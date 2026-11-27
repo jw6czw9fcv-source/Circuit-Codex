@@ -175,6 +175,7 @@ will key on, since that is the id the app already holds for each tool.
 - Cabling → [Wire sizing](#wire-gauge)
 - Cabling → [Wire & cable colors](#cable-colors)
 - Electrical safety → [Resettable fuse (PTC) sizing](#ptc-sizing)
+- Electrical safety → [TVS diode selection](#tvs-selection)
 - Electrical safety → [IP ratings](#ip-ratings)
 
 ### Tools
@@ -9653,6 +9654,72 @@ and I² Rmax.
 45 cases, the expected values from a Python implementation whose MF-R data is parsed from the data sheet's own text and checked against the app's table, number by number
 (all 24 models). The cases: the opening screen and the pickers; ten load currents across the series; ambients from −40 to +85 °C and between columns; voltages to 60 V and past it;
 loads no part holds; faults that trip, that may not, past Imax, and exactly at the trip; the packagings; mA and the linking; a cleared fault; remembered choices; seven refusals;
+the four examples.
+
+[↑ Index](#index)
+
+---
+
+<a id="tvs-selection"></a>
+## TVS diode selection
+
+`calc: tvs-selection` · PCB & interconnect › Electrical safety
+
+### What it computes
+
+The transient-voltage-suppressor diode for a line: the Vishay SMBJ (600 W) whose stand-off voltage covers the line's working voltage, with its order code, and the two
+checks that decide whether it protects: its clamping voltage at the surge against what the protected part survives, and the surge against its pulse rating at the
+starting temperature. The drawing shows the line, the TVS across it to ground (green, red when a check fails; two back to back when bidirectional), and the part.
+
+- **Pills:** **Unidirectional** (a line of one polarity) and **Bidirectional** (a line that swings both ways: the CA parts).
+- **Inputs:** the line's highest working voltage (with its tolerance), the voltage the protected part survives, the surge's peak current (a 10/1000 µs surge) and the starting
+  temperature. The **Your inputs** heading picks the packaging, which ends the order code: -E3/52 (7″ reel), -E3/5B (13″ reel), -M3/52 (halogen-free).
+- **Big result:** the order code, with the stand-off and the clamp at your surge under it, or what fails.
+- **Cells:** the stand-off voltage VWM, the clamping voltage at your surge, the surge rating at your temperature. **Rows:** the breakdown voltage, the leakage at the stand-off,
+  the margin to your part, the peak power at your surge against the derated 600 W, the marking code.
+- **Remembered:** the pill and the packaging.
+
+Examples: a 24 V industrial input (SMBJ28A), a 5 V line with a 7 V chip (even SMBJ5.0A clamps over 7 V), a hot board at 100 °C (40 % of the rating left), a ±12 V RS-485 line
+(SMBJ12CA).
+
+### Terms
+
+- **Stand-off voltage VWM:** the highest voltage the TVS stands without conducting (a leakage of microamps); the line's working voltage must stay under it.
+- **Breakdown voltage VBR:** where it starts to conduct (at the test current IT), a little above VWM.
+- **Clamping voltage VC:** the voltage across it while it carries a surge's peak current; the protected part must survive it.
+- **IPPM:** the peak pulse current it may carry with a 10/1000 µs surge (rising in 10 µs, falling to half in 1000 µs).
+- **Unidirectional, bidirectional:** a diode that clamps one way (forward it conducts like a diode), or two back to back that clamp both ways.
+
+### Sources
+
+- **Vishay, "SMBJ5.0A thru SMBJ188A Surface-Mount TRANSZORB® Transient Voltage Suppressors" (document 88392, revision 9 January 2024; PDF read as text in layout mode, its page
+  4 figures rendered with pdf.js and looked at):** 600 W peak pulse power with a 10/1000 µs waveform, non-repetitive, derated above 25 °C per fig. 2; the electrical
+  characteristics of the 47 types SMBJ5.0A to SMBJ188A, their marking codes (unidirectional and bidirectional), VBR minimum and maximum at IT, VWM, the leakage at VWM, IPPM, VC
+  at IPPM and the temperature coefficient; bidirectional types with the CA suffix and the same characteristics both ways, the leakage limit doubled for VWM of 10 V and less, and
+  SMBJ5.0CA's VBR maximum 7.25 V; fig. 2, the safe operating area, 100 % at a 25 °C initial junction temperature falling straight to 0 % at 150 °C (the typical curve above it is
+  not used); the ordering information, -E3/52 (7″ reel of 750), -E3/5B (13″ reel of 3200), M3 halogen-free.
+- **As printed:** SMBJ188A's VC × IPPM is 656 W (328 V × 2.0 A); every other type is within 3 % of 600 W. It is used as printed.
+- **Not read:** Littelfuse's SMBJ data sheet (the site refused the download).
+
+### Why the formulas are these
+
+**The choice:** the smallest VWM at or above the line's working voltage, which also gives the lowest clamping voltage. **The derating** is fig. 2's safe operating area:
+IPPM × (150 − TJ) / 125 above 25 °C. **The clamp at a smaller surge** (derived, a straight line between two printed points): VC(I) = VBRmax + (VC − VBRmax) I / IPPM, from the
+breakdown voltage at almost no current to the printed clamp at IPPM; real parts follow it closely, slightly under it. A part with a lower stand-off would clamp lower, but would
+conduct at the line's own voltage; so when even the chosen part clamps too high, no SMBJ protects that part, and a lower working voltage or a part that survives more is needed.
+
+### Assumptions and limits
+
+- **A 10/1000 µs surge:** shorter surges (8/20 µs, ESD) allow more peak power (the data sheet's fig. 1); the tool keeps to the waveform the ratings are given for.
+- **The starting temperature** is the junction's before the surge; at rest it is near the board's.
+- **One part, one surge:** non-repetitive; repeated surges heat it further.
+- **Display.** Three figures; the order code as Vishay writes it.
+
+### How it was checked
+
+38 cases, the expected values from a Python implementation whose SMBJ table is parsed from the data sheet's text and checked equal to the app's, and whose straight-line clamp
+gives each type's printed VC at its IPPM. The cases: the opening screen and the picker; twelve line voltages across the series; surges at and over IPPM; a part limit under the
+clamp; starting temperatures from −40 to 149 °C; bidirectional parts (SMBJ5.0CA's VBR, the doubled leakage, an over-rated surge); the packagings; remembered choices; six refusals;
 the four examples.
 
 [↑ Index](#index)

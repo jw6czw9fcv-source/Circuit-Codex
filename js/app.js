@@ -713,6 +713,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "starting-current") return renderStartingCurrent(domain, tool, favId);
   if (calcId === "power-derating") return renderPowerDerating(domain, tool, favId);
   if (calcId === "ptc-sizing") return renderPtcSizing(domain, tool, favId);
+  if (calcId === "tvs-selection") return renderTvsSelection(domain, tool, favId);
   if (calcId === "pwm-duty") return renderPwmDutyCycle(domain, tool, favId);
   if (calcId === "debounce-rc") return renderDebounceRc(domain, tool, favId);
   if (calcId === "wavelength") return renderWavelength(domain, tool, favId);
@@ -31594,6 +31595,202 @@ function renderPtcSizing(domain, tool, favId) {
         for (const key of ["I", "If"]) if (isFinite(state[key])) state[key] = Number((state[key] / f2).toPrecision(3)) * f2;
         paint();
       };
+    });
+    app.querySelector("select[data-pack]").onchange = (e) => { state.pack = e.target.value; setPref(C, "pack", state.pack); paint(); };
+  }
+
+  paint();
+}
+
+// ---------- TVS diode selection ----------
+// A TVS diode for a line: the Vishay SMBJ (600 W) whose stand-off voltage covers the line's working voltage, with the checks that matter: the surge is
+// within its pulse rating at the starting temperature, and its clamping voltage at the surge stays under what the protected part survives. Source, as
+// read this session: Vishay, "SMBJ5.0A thru SMBJ188A Surface-Mount TRANSZORB Transient Voltage Suppressors" (document 88392, revision 09-Jan-2024; PDF
+// read as text in layout mode, its figures rendered with pdf.js): 600 W peak pulse power with a 10/1000 us waveform, non-repetitive, derated above 25 °C
+// per fig. 2; the electrical characteristics of SMBJ5.0A to SMBJ188A (VBR min and max at IT, VWM, ID at VWM, IPPM, VC at IPPM, the temperature
+// coefficient), bidirectional parts with the CA suffix, the same characteristics both ways, ID doubled for VWM of 10 V and less, SMBJ5.0CA's VBR max 7.25 V;
+// fig. 2, the safe operating area, 100 % at a 25 °C initial junction temperature to 0 % at 150 °C; ordering, the base part number then -E3/52 (7" reel of
+// 750), -E3/5B (13" reel of 3200), M3 for halogen-free. SMBJ188A's printed VC x IPPM is 656 W (328 V x 2.0 A), the others within 3 % of 600 W; used as
+// printed. Derived: the clamping voltage at a surge I under IPPM by a straight line from VBR max to VC at IPPM, VC(I) = VBRmax + (VC - VBRmax) I / IPPM.
+// [type, uni marking, bi marking, VBR min, VBR max, IT mA, VWM, ID uA, IPPM A, VC V, TC %/°C], parsed from the data sheet's table (tvs_table.py)
+const TVS_SMBJ = [
+  ["SMBJ5.0A", "KE", "KE", 6.4, 7.07, 10.0, 5.0, 800.0, 65.2, 9.2, 0.057],
+  ["SMBJ6.0A", "KG", "KG", 6.67, 7.37, 10.0, 6.0, 800.0, 58.3, 10.3, 0.059],
+  ["SMBJ6.5A", "KK", "AK", 7.22, 7.98, 10.0, 6.5, 500.0, 53.6, 11.2, 0.061],
+  ["SMBJ7.0A", "KM", "KM", 7.78, 8.6, 10.0, 7.0, 200.0, 50.0, 12.0, 0.065],
+  ["SMBJ7.5A", "KP", "AP", 8.33, 9.21, 1.0, 7.5, 100.0, 46.5, 12.9, 0.067],
+  ["SMBJ8.0A", "KR", "AR", 8.89, 9.83, 1.0, 8.0, 50.0, 44.1, 13.6, 0.069],
+  ["SMBJ8.5A", "KT", "AT", 9.44, 10.4, 1.0, 8.5, 20.0, 41.7, 14.4, 0.073],
+  ["SMBJ9.0A", "KV", "AV", 10.0, 11.1, 1.0, 9.0, 10.0, 39.0, 15.4, 0.074],
+  ["SMBJ10A", "KX", "AX", 11.1, 12.3, 1.0, 10.0, 5.0, 35.3, 17.0, 0.078],
+  ["SMBJ11A", "KZ", "KZ", 12.2, 13.5, 1.0, 11.0, 5.0, 33.0, 18.2, 0.08],
+  ["SMBJ12A", "LE", "BE", 13.3, 14.7, 1.0, 12.0, 5.0, 30.2, 19.9, 0.083],
+  ["SMBJ13A", "LG", "LG", 14.4, 15.9, 1.0, 13.0, 1.0, 27.9, 21.5, 0.084],
+  ["SMBJ14A", "LK", "BK", 15.6, 17.2, 1.0, 14.0, 1.0, 25.9, 23.2, 0.087],
+  ["SMBJ15A", "LM", "BM", 16.7, 18.5, 1.0, 15.0, 1.0, 24.6, 24.4, 0.088],
+  ["SMBJ16A", "LP", "LM", 17.8, 19.7, 1.0, 16.0, 1.0, 23.1, 26.0, 0.089],
+  ["SMBJ17A", "LR", "LR", 18.9, 20.9, 1.0, 17.0, 1.0, 21.7, 27.6, 0.09],
+  ["SMBJ18A", "LT", "BT", 20.0, 22.1, 1.0, 18.0, 1.0, 20.5, 29.2, 0.092],
+  ["SMBJ20A", "LV", "LV", 22.2, 24.5, 1.0, 20.0, 1.0, 18.5, 32.4, 0.094],
+  ["SMBJ22A", "LX", "BX", 24.4, 26.9, 1.0, 22.0, 1.0, 16.9, 35.5, 0.096],
+  ["SMBJ24A", "LZ", "BZ", 26.7, 29.5, 1.0, 24.0, 1.0, 15.4, 38.9, 0.096],
+  ["SMBJ26A", "ME", "CE", 28.9, 31.9, 1.0, 26.0, 1.0, 14.3, 42.1, 0.097],
+  ["SMBJ28A", "MG", "MG", 31.1, 34.4, 1.0, 28.0, 1.0, 13.2, 45.4, 0.098],
+  ["SMBJ30A", "MK", "CK", 33.3, 36.8, 1.0, 30.0, 1.0, 12.4, 48.4, 0.099],
+  ["SMBJ33A", "MM", "CM", 36.7, 40.6, 1.0, 33.0, 1.0, 11.3, 53.3, 0.1],
+  ["SMBJ36A", "MP", "CP", 40.0, 44.2, 1.0, 36.0, 1.0, 10.3, 58.1, 0.1],
+  ["SMBJ40A", "MR", "CR", 44.4, 49.1, 1.0, 40.0, 1.0, 9.3, 64.5, 0.101],
+  ["SMBJ43A", "MT", "CT", 47.8, 52.8, 1.0, 43.0, 1.0, 8.6, 69.4, 0.102],
+  ["SMBJ45A", "MV", "MV", 50.0, 55.3, 1.0, 45.0, 1.0, 8.3, 72.7, 0.102],
+  ["SMBJ48A", "MX", "MX", 53.3, 58.9, 1.0, 48.0, 1.0, 7.8, 77.4, 0.103],
+  ["SMBJ51A", "MZ", "MZ", 56.7, 62.7, 1.0, 51.0, 1.0, 7.3, 82.4, 0.104],
+  ["SMBJ54A", "NE", "NE", 60.0, 66.3, 1.0, 54.0, 1.0, 6.9, 87.1, 0.104],
+  ["SMBJ58A", "NG", "NG", 64.4, 71.2, 1.0, 58.0, 1.0, 6.4, 93.6, 0.104],
+  ["SMBJ60A", "NK", "NK", 66.7, 73.7, 1.0, 60.0, 1.0, 6.2, 96.8, 0.105],
+  ["SMBJ64A", "NM", "NM", 71.1, 78.6, 1.0, 64.0, 1.0, 5.8, 103.0, 0.105],
+  ["SMBJ70A", "NP", "NP", 77.8, 86.0, 1.0, 70.0, 1.0, 5.3, 113.0, 0.105],
+  ["SMBJ75A", "NR", "NR", 83.3, 92.1, 1.0, 75.0, 1.0, 5.0, 121.0, 0.106],
+  ["SMBJ78A", "NT", "NT", 86.7, 95.8, 1.0, 78.0, 1.0, 4.8, 126.0, 0.106],
+  ["SMBJ85A", "NV", "NV", 94.4, 104.0, 1.0, 85.0, 1.0, 4.4, 137.0, 0.106],
+  ["SMBJ90A", "NX", "NX", 100.0, 111.0, 1.0, 90.0, 1.0, 4.1, 146.0, 0.106],
+  ["SMBJ100A", "NZ", "NZ", 111.0, 123.0, 1.0, 100.0, 1.0, 3.7, 162.0, 0.107],
+  ["SMBJ110A", "PE", "PE", 122.0, 135.0, 1.0, 110.0, 1.0, 3.4, 177.0, 0.107],
+  ["SMBJ120A", "PG", "PG", 133.0, 147.0, 1.0, 120.0, 1.0, 3.1, 193.0, 0.108],
+  ["SMBJ130A", "PK", "PK", 144.0, 159.0, 1.0, 130.0, 1.0, 2.9, 209.0, 0.108],
+  ["SMBJ150A", "PM", "PM", 167.0, 185.0, 1.0, 150.0, 1.0, 2.5, 243.0, 0.108],
+  ["SMBJ160A", "PP", "PP", 178.0, 197.0, 1.0, 160.0, 1.0, 2.3, 259.0, 0.108],
+  ["SMBJ170A", "PR", "PR", 189.0, 209.0, 1.0, 170.0, 1.0, 2.2, 275.0, 0.108],
+  ["SMBJ188A", "PS", "PS", 209.0, 231.0, 1.0, 188.0, 1.0, 2.0, 328.0, 0.108]
+];
+const TVS_POL = { uni: "Unidirectional", bi: "Bidirectional" };
+const TVS_PACK = { "-E3/52": "-E3/52 (7″ reel)", "-E3/5B": "-E3/5B (13″ reel)", "-M3/52": "-M3/52 (halogen-free)" };
+const TVS_NOTE = "A TVS diode sits across the line it protects and does nothing below its stand-off voltage (only a microamp-level leakage). A surge drives it into breakdown and it conducts heavily, clamping the line to its clamping voltage while it absorbs the energy. So it is chosen to stand off the line's highest working voltage, and to clamp below what the part it protects can survive at the surge's current. Its pulse rating is for a 10/1000 µs surge from 25 °C; a hotter start leaves less.";
+
+function renderTvsSelection(domain, tool, favId) {
+  const C = "tvs-selection";
+  const state = { pol: pref(C, "pol", "uni", Object.keys(TVS_POL)), pack: pref(C, "pack", "-E3/52", Object.keys(TVS_PACK)), Vw: 12, Vabs: 30, Ipp: 20, Tj: 25 };
+  const bi = () => state.pol === "bi";
+  const n3 = (v) => {
+    let s = String(Number(v.toPrecision(3)));
+    if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
+    return s.replace("-", "−");
+  };
+  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
+  const degC = (t) => `${n3(t)} °C`;
+
+  // ---------------- the numbers ----------------
+  function problem() {
+    const { Vw, Vabs, Ipp, Tj } = state;
+    if (!(Vw > 0)) return "Enter the line's highest working voltage.";
+    if (!(Vabs > Vw)) return "Enter what the protected part survives, above the working voltage.";
+    if (!(Ipp > 0)) return "Enter the surge's peak current.";
+    if (!isFinite(Tj) || Tj < -55 || Tj >= 150) return "Enter a starting temperature from −55 to under 150 °C.";
+    if (Vw > 188) return "Over 188 V: beyond the SMBJ series (SMBJ188A stands off 188 V).";
+    return "";
+  }
+  function calc() {
+    const r = TVS_SMBJ.find((x) => x[6] >= state.Vw * (1 - 1e-9));
+    const [type, mu, mb, bmin, bmax0, it, vwm, id0, ippm, vc] = r;
+    const bmax = bi() && type === "SMBJ5.0A" ? 7.25 : bmax0, id = bi() && vwm <= 10 ? 2 * id0 : id0;
+    const f = state.Tj <= 25 ? 1 : (150 - state.Tj) / 125, cap = ippm * f;
+    const vcI = bmax + ((vc - bmax) * state.Ipp) / ippm;
+    return { name: bi() ? type.replace(/A$/, "CA") : type, mark: bi() ? mb : mu, bmin, bmax, it, vwm, id, ippm, vc, f, cap, vcI, over: state.Ipp > cap, high: vcI > state.Vabs };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  // The line from the left to the protected part on the right, the TVS from the line to ground (green, the answer), the surge coming in.
+  function diagram() {
+    const ok = !problem(), k = ok ? calc() : null, c = !k ? WIRE : k.over || k.high ? RED : GREEN, x = 104;
+    // the wires stop at the part's box (x 236 to 292); the TVS and its labels stay left of it
+    let o = `<path d="M24 34 H236 M${x} 34 V56 M${x} 96 V118 M24 118 H236" stroke="${WIRE}" stroke-width="1.5"/><circle cx="${x}" cy="34" r="2.5" fill="${WIRE}"/><circle cx="${x}" cy="118" r="2.5" fill="${WIRE}"/>`;
+    // the TVS: a diode pointing down (cathode on the line), its bar bent like a zener; two back to back when bidirectional
+    const tri = (y0, up) => up ? `M${x - 9} ${y0 + 14} L${x + 9} ${y0 + 14} L${x} ${y0} Z` : `M${x - 9} ${y0} L${x + 9} ${y0} L${x} ${y0 + 14} Z`;
+    const bar = (y) => `M${x - 12} ${y - 3} L${x - 9} ${y} H${x + 9} L${x + 12} ${y + 3}`;
+    o += bi() ? `<path d="${tri(56, true)} ${tri(76, false)}" stroke="${c}" stroke-width="1.5" fill="none"/><path d="${bar(56)} ${bar(90)}" stroke="${c}" stroke-width="1.5" fill="none"/><path d="M${x} 70 V76 M${x} 90 V96" stroke="${c}" stroke-width="1.5"/>`
+      : `<path d="${tri(64, false)}" stroke="${c}" stroke-width="1.5" fill="none"/><path d="${bar(64)}" stroke="${c}" stroke-width="1.5" fill="none"/><path d="M${x} 56 V64 M${x} 78 V96" stroke="${c}" stroke-width="1.5"/>`;
+    o += lbl("dt", x + 18, 74, k ? k.name : "TVS", c, "start") + lbl("dvc", x + 18, 88, k ? `clamps at ${n3(k.vcI)} V` : "", c, "start");
+    o += `<rect x="236" y="22" width="56" height="108" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", 264, 70, "part", BLUE) + lbl("dva", 264, 86, ok ? `≤ ${n3(state.Vabs)} V` : "", BLUE);
+    o += `<path d="M40 24 l8 -10 l-2 7 l8 -1 l-8 10 l2 -7 z" fill="${GREY}"/>` + lbl("di", 60, 22, ok ? `surge ${si(state.Ipp, "A")}` : "surge", GREY, "start");
+    o += lbl("dw", 24, 50, ok ? `line ${n3(state.Vw)} V` : "line", BLUE, "start");
+    return `<svg width="320" height="140" viewBox="0 0 320 140" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const cell = (label, value, key) => `<div class="eseries-cell"><div style="font-weight:600;color:${domain.color};">${label}</div><div data-res="${key}">${value}</div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc();
+    const sub = k.over ? `but your ${si(state.Ipp, "A")} is over its ${si(k.cap, "A")} at ${degC(state.Tj)}: too much for one SMBJ`
+      : k.high ? `but it clamps at ${n3(k.vcI)} V, over your part's ${n3(state.Vabs)} V: no SMBJ clamps lower`
+      : `stands off ${n3(k.vwm)} V, clamps at ${n3(k.vcI)} V at ${si(state.Ipp, "A")}`;
+    let rows = row(`Breakdown VBR at ${n3(k.it)} mA`, `${n3(k.bmin)}–${n3(k.bmax)} V`, "vbr");
+    rows += row("Leakage at the stand-off", `${si(k.id * 1e-6, "A")} at most`, "id");
+    rows += row("Margin to your part", k.high ? `− ${n3(k.vcI - state.Vabs)} V` : `${n3(state.Vabs - k.vcI)} V`, "mg");
+    rows += row("Peak power at your surge", `${si(k.vcI * state.Ipp, "W")} of ${si(600 * k.f, "W")}`, "pw");
+    rows += row("Marking code", k.mark, "mk");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Vishay SMBJ to use</span></div>
+          <div class="result-value"><span class="num" data-res="big">${k.name}${state.pack}</span></div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${cell("Stand-off", `${n3(k.vwm)} V`, "c1")}${cell("Clamp, your surge", `${n3(k.vcI)} V`, "c2")}${cell(`Surge, ${degC(state.Tj)}`, si(k.cap, "A"), "c3")}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${TVS_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => { Object.assign(state, st); paint(); };
+  useExamples([
+    { title: "A 24 V industrial input", note: "24 V + 10 % = 26.4 V needs SMBJ28A; a 10 A surge clamps at 42.7 V, fine for a 60 V part.",
+      apply: example({ pol: "uni", Vw: 26.4, Vabs: 60, Ipp: 10, Tj: 25 }) },
+    { title: "A 5 V line, a 7 V chip", note: "SMBJ5.0A breaks down up to 7.07 V: even the smallest SMBJ clamps over 7 V.",
+      apply: example({ pol: "uni", Vw: 5, Vabs: 7, Ipp: 10, Tj: 25 }) },
+    { title: "A hot board at 100 °C", note: "SMBJ12A's 30.2 A rating keeps only 40 % at 100 °C: 12.1 A, under a 20 A surge.",
+      apply: example({ pol: "uni", Vw: 12, Vabs: 30, Ipp: 20, Tj: 100 }) },
+    { title: "An RS-485 line, ±12 V", note: "A line that swings both ways needs a bidirectional part: SMBJ12CA.",
+      apply: example({ pol: "bi", Vw: 12, Vabs: 30, Ipp: 15, Tj: 25 }) },
+  ]);
+
+  function paint() {
+    const sel = (attr, opts, cur) => `<select ${attr}>${opts.map(([k, t]) => `<option value="${k}" ${String(k) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const box = (name, key, v, unit) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${unit}</div></div>`;
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "The TVS that stands off your line and clamps the surge")}
+
+      ${pillRow(Object.entries(TVS_POL), state.pol, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label split" style="color:#8FC1F5;grid-template-columns:auto 1fr auto">
+        <span>Your inputs</span><span></span><span>${sel('class="label-select" data-pack', Object.entries(TVS_PACK), state.pack)}</span>
+      </div>
+      ${pair(box("Line's working voltage", "Vw", state.Vw, fixed("V")), box("Part survives up to", "Vabs", state.Vabs, fixed("V")))}${pair(box("Surge peak current", "Ipp", state.Ipp, fixed("A")), box("Starting temperature", "Tj", state.Tj, fixed("°C")))}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["VWM ≥ line's working voltage", "VC at the surge < what the part survives", "Surge ≤ IPPM (150 − TJ) / 125", "VC(I) ≈ VBRmax + (VC − VBRmax) I / IPPM"],
+        "A transient-voltage-suppressor diode is a large zener built to absorb surges: below its stand-off voltage VWM it leaks only microamps; in breakdown (VBR, a little above) it conducts and holds the line near its clamping voltage VC while a surge's current flows. Choose VWM at or above the line's highest working voltage (with its tolerance), then check that at the surge's peak current the clamping voltage stays under what the protected part can take, and that the current is within the part's pulse rating IPPM (Vishay SMBJ: 600 W with a 10/1000 µs surge, less from a hotter start: 100 % at 25 °C to none at 150 °C). Between breakdown and IPPM the clamping voltage rises roughly in a straight line with the current. A line that swings both ways (RS-485, AC) needs a bidirectional part."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint());
+    app.querySelectorAll(".pill").forEach((btn) => {
+      btn.onclick = () => { state.pol = btn.dataset.pill; setPref(C, "pol", state.pol); paint(); };
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => { state[key] = parseFloat(el.value); show(); };
     });
     app.querySelector("select[data-pack]").onchange = (e) => { state.pack = e.target.value; setPref(C, "pack", state.pack); paint(); };
   }
