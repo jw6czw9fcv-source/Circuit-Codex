@@ -343,6 +343,12 @@ const FORMULAS = [
     note: "The divisor is rounded to a whole number, so the rate comes out a little off. 8N1 frames are 10 bits.",
   },
   {
+    tool: "SPI clock & modes",
+    domain: "digital",
+    formulas: ["SCK = clock / divider", "Transfer = 8 × bytes / SCK", "Mode = 2 × CPOL + CPHA"],
+    note: "The fastest SPI clock an STM32, AVR (Arduino) or RP2040 makes within a slave's limit, with the prescaler or registers to set, the transfer time, and a timing diagram of the chosen mode and its capture edge.",
+  },
+  {
     tool: "Crystal load",
     domain: "digital",
     formulas: ["Load = CL1 × CL2 / (CL1 + CL2) + Stray", "CL1 = CL2 = 2 × (CL − Stray)"],

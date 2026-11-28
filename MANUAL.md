@@ -89,6 +89,7 @@ will key on, since that is the id the app already holds for each tool.
 - Timing & interfaces → [Switch debounce](#switch-debounce)
 - Timing & interfaces → [I2C pull-up resistor](#i2c-pull-up-resistor)
 - Timing & interfaces → [UART baud rate](#uart-baud-rate)
+- Timing & interfaces → [SPI clock & modes](#spi-clock)
 - Timing & interfaces → [Crystal load](#crystal-load)
 - Timing & interfaces → [Oscillator stability](#oscillator-stability)
 - Timing & interfaces → [PLL settings](#pll-settings)
@@ -7080,6 +7081,146 @@ The review made these changes:
 [↑ Index](#index)
 
 ---
+
+<a id="spi-clock"></a>
+## SPI clock & modes
+
+`calc: spi-clock` · Digital & logic circuits › Timing & interfaces
+
+### What it computes
+
+For an SPI master and the fastest clock its slave accepts, it computes:
+- **the clock SCK** the master really makes, shown large: the fastest of its
+  divider steps that stays at or under the slave's limit, red when even the
+  slowest step is too fast;
+- **the divider**, and how much of the slave's speed it uses;
+- **what to write:** the STM32 HAL prescaler constant and its CR1 BR bits, the
+  Arduino divider and its SPR1, SPR0 and SPI2X bits, or the RP2040's two
+  register values and the frequency `spi_init` returns;
+- **the bit time, the throughput** and the time for a number of bytes sent
+  back to back;
+- **the mode:** a timing diagram of CS, SCK, MOSI and MISO for one byte, the
+  edge that captures each bit (dashed), and the mode's names in each maker's
+  code.
+
+There are three controllers, one per pill: **STM32**, **AVR** (the
+Arduino Uno and its family) and **RP2040** (the same divider in RP2350).
+Each remembers its own clock; the mode is remembered too.
+
+### Source
+
+The dividers are per device, so the makers' own driver code was read, as
+text, from their GitHub repositories:
+- **ST's STM32G0 HAL** (stm32g0xx_hal_spi.h):
+  - the baud-rate prescaler is one of SPI_BAUDRATEPRESCALER_2, 4, 8 … 256,
+    CR1 BR[2:0] 000 to 111;
+  - CLKPolarity "specifies the serial clock steady state"
+    (SPI_POLARITY_LOW, SPI_POLARITY_HIGH), and CLKPhase "the clock active
+    edge for the bit capture" (SPI_PHASE_1EDGE, SPI_PHASE_2EDGE).
+- **The Arduino AVR core's SPI library** (SPI.h):
+  - SPISettings looks for the fastest clock that is at or under the one
+    asked for, among F_CPU / 2, 4, 8 … 128, set by SPR1, SPR0 and SPI2X
+    (its comment gives the table);
+  - when nothing is slow enough, it uses the slowest;
+  - SPI_CLOCK_DIV2 to SPI_CLOCK_DIV128, SPI_MODE0 to SPI_MODE3.
+- **The Raspberry Pi pico-sdk** (hardware_spi/spi.c, `spi_set_baudrate`,
+  shared by RP2040 and RP2350):
+  - the smallest even prescale from 2 to 254 with
+    freq_in < prescale × 256 × baudrate;
+  - then the post-divide, counted down from 256 for as long as one less
+    would still be fast enough, in integer arithmetic;
+  - it writes CPSDVSR = prescale and SCR = post-divide − 1, and returns
+    freq_in / (prescale × post-divide), rounded down to a whole hertz.
+  - clk_peri runs from clk_sys (clocks.c), 125 MHz by default on RP2040 and
+    150 MHz on RP2350 (platform_defs.h). That is where the 125 MHz default
+    comes from.
+- **Linux's spi.h** (include/uapi/linux/spi/spi.h): SPI_CPHA is bit 0 and
+  SPI_CPOL bit 1, so mode = 2 × CPOL + CPHA, SPI_MODE_0 to SPI_MODE_3.
+
+The STM32 HAL leaves the choice of prescaler to the program. The tool
+applies Arduino's rule to it, the fastest step within the slave's limit.
+
+### What it means
+
+- **SPI**, the serial peripheral interface, is a bus with a clock. The
+  **master** (the microcontroller, here) makes the clock; the **slave** (a
+  sensor, a flash chip, a display) follows it.
+- **The four lines:**
+  - **SCK**, the serial clock, made by the master;
+  - **MOSI**, master out, slave in: the master's data;
+  - **MISO**, master in, slave out: the slave's data, at the same time, so
+    SPI sends and receives at once (full duplex);
+  - **CS** (or SS, slave select), chip select: low picks one slave and
+    frames the transfer. Each slave has its own CS line.
+- **No baud rate to agree on.** Unlike a UART, the slave needs no clock of
+  its own: it reads its input on SCK's edges, whatever the speed, up to the
+  fastest SCK its datasheet allows. So there is no error to budget, only a
+  limit not to exceed.
+- **A divider** — the master cannot make any clock it likes: it divides its
+  peripheral clock by a step its hardware has. STM32 divides by a power of
+  two from 2 to 256, an AVR from 2 to 128. The RP2040 multiplies two
+  dividers, an even prescale CPSDVSR from 2 to 254 and SCR + 1 from 1 to
+  256, which reaches far more values.
+- **CPOL**, clock polarity — the level SCK rests at between transfers: 0
+  low, 1 high.
+- **CPHA**, clock phase — which edge captures a bit:
+  - 0: the first (leading) edge after CS falls. The first bit must already
+    be on the line when CS falls, and each next bit goes out on a trailing
+    edge.
+  - 1: the second (trailing) edge. Each bit goes out on a leading edge and
+    is captured on the next one.
+- **The mode** numbers the four combinations: mode = 2 × CPOL + CPHA. Modes
+  0 and 3 capture on the rising edge, modes 1 and 2 on the falling one.
+  Master and slave must use the same mode. A slave's datasheet often gives
+  it as a timing diagram rather than a number: compare it with the drawing
+  here (where SCK rests, and on which edge the data is steady).
+- **MSB first** — most parts send the most significant bit first, as drawn
+  (7 down to 0); some can be set to LSB first.
+
+### Why the formulas are these
+
+    SCK      = Clock / Divider
+    Divider  = the smallest step with SCK ≤ the slave's max
+    RP2040:  Divider = CPSDVSR × (SCR + 1)
+    Transfer = 8 × Bytes / SCK
+    Mode     = 2 × CPOL + CPHA
+
+- **The divider steps decide the answer, not the arithmetic.** At 64 MHz,
+  for a slave that takes 20 MHz, an STM32's ÷2 gives 32 MHz, too fast. The
+  next step, ÷4, gives 16 MHz: only 80 % of what the slave could take.
+- **The RP2040 gets closer.** At 125 MHz, for 12 MHz, its prescale 2 and
+  SCR 5 make ÷12, 10.4 MHz. A power-of-two divider would stop at ÷16,
+  7.81 MHz.
+- **Too slow to reach.** On a 16 MHz Uno, a slave limited to 100 kHz cannot
+  be served: even ÷128 is 125 kHz. Arduino uses it anyway, and the result
+  turns red. The cure is a slower clock prescaler for the whole chip, or
+  bit-banging the bus in software.
+- **The transfer time** is 8 bits per byte at SCK. It counts the bits only.
+  A real transfer adds the gaps between bytes, while the program or the DMA
+  loads the next one, and the chip-select set-up and hold times the slave's
+  datasheet gives.
+
+### Worked examples (the tool's)
+
+- **Arduino Uno, a 10 MHz part:** 16 MHz ÷ 2 = 8 MHz is the fastest step
+  under 10 MHz; SPI_CLOCK_DIV2, SPR1 SPR0 0 0 with SPI2X 1; 8 bytes take
+  8 µs.
+- **STM32, a 20 MHz part, mode 3:** ÷4 = 16 MHz, 80 % of its speed;
+  SPI_BAUDRATEPRESCALER_4, BR 001; SPI_POLARITY_HIGH with SPI_PHASE_2EDGE.
+- **RP2040 at 125 MHz, a 12 MHz part:** CPSDVSR 2, SCR 5, ÷12, 10.4 MHz;
+  `spi_init` returns 10,416,666 Hz.
+- **Uno, a 100 kHz part:** ÷128 = 125 kHz, 125 % of the part's limit, red.
+
+### Limits
+
+- The peripheral clock is what feeds the SPI block, which is not always the
+  CPU clock: on STM32 the HAL says only that the SPI clock "is derived from
+  the master clock"; the chip's reference manual names the bus clock that
+  feeds the SPI block, which a bus prescaler may have divided. Enter that.
+- Only the three controllers' dividers are modelled. Other parts (ESP32,
+  PIC, SAM) have dividers of their own.
+- The highest SCK a controller's pins can really drive is in its own
+  datasheet; ÷2 is the divider's limit, not necessarily the pin's.
 
 <a id="crystal-load"></a>
 ## Crystal load

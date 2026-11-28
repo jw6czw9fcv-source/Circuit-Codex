@@ -748,6 +748,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "karnaugh") return renderKarnaugh(domain, tool, favId);
   if (calcId === "i2c-pullup") return renderI2CPullup(domain, tool, favId);
   if (calcId === "uart-baud") return renderUartBaud(domain, tool, favId);
+  if (calcId === "spi-clock") return renderSpiClock(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -31793,6 +31794,191 @@ function renderTvsSelection(domain, tool, favId) {
       el.oninput = () => { state[key] = parseFloat(el.value); show(); };
     });
     app.querySelector("select[data-pack]").onchange = (e) => { state.pack = e.target.value; setPref(C, "pack", state.pack); paint(); };
+  }
+
+  paint();
+}
+
+// ---------- SPI clock & modes ----------
+// The SPI clock a controller makes for a slave, and when each bit is captured. Sources, the makers' own driver code read as text this session (GitHub):
+// ST's STM32G0 HAL (stm32g0xx_hal_spi.h): the baud-rate prescaler is one of SPI_BAUDRATEPRESCALER_2 to _256 (CR1 BR[2:0] 000 to 111); CLKPolarity
+// "specifies the serial clock steady state" (SPI_POLARITY_LOW, _HIGH); CLKPhase "the clock active edge for the bit capture" (SPI_PHASE_1EDGE, _2EDGE).
+// The Arduino AVR core's SPI library (SPI.h): SPISettings finds "the fastest clock that is less than or equal to the given clock rate" among F_CPU / 2
+// to / 128 (SPR1, SPR0 and SPI2X, its table), or the slowest when nothing is slow enough; SPI_CLOCK_DIV2 to DIV128, SPI_MODE0 to 3. The Raspberry Pi
+// pico-sdk (hardware_spi/spi.c, spi_set_baudrate, shared by RP2040 and RP2350): the smallest even prescale from 2 to 254 with
+// freq_in < prescale x 256 x baudrate, then the post-divide counted down from 256 until freq_in / (prescale x (postdiv - 1)) > baudrate, in integer
+// arithmetic; it writes CPSDVSR = prescale and SCR = postdiv - 1 and returns freq_in / (prescale x postdiv), an integer. clk_peri is clocked from
+// clk_sys (clocks.c), 125 MHz by default on RP2040 and 150 MHz on RP2350 (platform_defs.h). Linux's uapi spi.h: SPI_CPHA is bit 0 and SPI_CPOL bit 1,
+// SPI_MODE_0 to _3, so mode = 2 CPOL + CPHA. The HAL leaves the choice of prescaler to the user; the tool applies Arduino's rule to STM32 too.
+const SPI_CTRL = {
+  stm: { label: "STM32", clk: 64, divs: [2, 4, 8, 16, 32, 64, 128, 256] },
+  avr: { label: "AVR", clk: 16, divs: [2, 4, 8, 16, 32, 64, 128] },
+  rp: { label: "RP2040", clk: 125 },
+};
+const SPI_MODE_TXT = ["Mode 0 · CPOL 0, CPHA 0", "Mode 1 · CPOL 0, CPHA 1", "Mode 2 · CPOL 1, CPHA 0", "Mode 3 · CPOL 1, CPHA 1"];
+const SPI_NOTE = "The SPI clock SCK is made by the master: it divides its peripheral clock by one of the steps its hardware has, so it picks the fastest step at or under the fastest SCK the slave's datasheet allows. There is no baud rate to agree on and no error to budget, as UART has: the slave simply follows the clock. The transfer time counts the bits only; the gaps between bytes and the chip-select set-up come on top.";
+
+function renderSpiClock(domain, tool, favId) {
+  const C = "spi-clock";
+  const clkOf = (k) => { const v = pref(C, "clk-" + k, SPI_CTRL[k].clk); return typeof v === "number" && v > 0 ? v : SPI_CTRL[k].clk; };
+  const ctrl0 = pref(C, "ctrl", "stm", Object.keys(SPI_CTRL));
+  const state = { ctrl: ctrl0, mode: pref(C, "mode", 0, [0, 1, 2, 3]), clk: clkOf(ctrl0), max: 10, bytes: 8 };
+  const n3 = (v) => {
+    let s = String(Number(v.toPrecision(3)));
+    if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
+    return s.replace("-", "−");
+  };
+  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
+  const cpol = () => state.mode >> 1, cpha = () => state.mode & 1;
+  const rising = () => cpol() === cpha();
+
+  // ---------------- the numbers ----------------
+  function problem() {
+    if (!(state.clk > 0)) return "Enter the controller's peripheral clock.";
+    if (!(state.max > 0)) return "Enter the fastest SCK the slave accepts, from its datasheet.";
+    if (!(state.bytes >= 1) || !Number.isInteger(state.bytes)) return "Enter a whole number of bytes, 1 or more.";
+    return "";
+  }
+  function calc() {
+    const f = state.clk * 1e6, mx = state.max * 1e6, k = SPI_CTRL[state.ctrl];
+    let div, sck, code, bits, slow = false;
+    if (state.ctrl === "rp") {
+      // pico-sdk's spi_set_baudrate, integer for integer
+      const fi = Math.round(f), b = Math.round(mx);
+      let p, pd;
+      for (p = 2; p <= 254; p += 2) if (fi < p * 256 * b) break;
+      if (p > 254) { p = 254; pd = 256; slow = true; }
+      else for (pd = 256; pd > 1; --pd) if (Math.floor(fi / (p * (pd - 1))) > b) break;
+      div = p * pd; sck = fi / div;
+      code = `${Math.floor(fi / div).toLocaleString("en-US")} Hz`;
+      bits = `CPSDVSR ${p} · SCR ${pd - 1}`;
+    } else {
+      const i = k.divs.findIndex((d) => f / d <= mx * (1 + 1e-9));
+      div = k.divs[i < 0 ? k.divs.length - 1 : i]; sck = f / div; slow = i < 0;
+      const n = Math.log2(div) - 1;
+      if (state.ctrl === "stm") { code = `SPI_BAUDRATEPRESCALER_${div}`; bits = n.toString(2).padStart(3, "0"); }
+      else {
+        // Arduino's encoding: 2^(clockDiv + 1), 6 becomes 7, then SPI2X inverted
+        const cd = (n === 6 ? 7 : n) ^ 1, spr = (cd >> 1) & 3;
+        code = `SPI_CLOCK_DIV${div}`; bits = `${spr >> 1} ${spr & 1} · ${cd & 1}`;
+      }
+    }
+    return { f, mx, div, sck, code, bits, over: sck > mx * (1 + 1e-9), slow };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  // CS, SCK (green, the answer), MOSI and MISO for one byte, MSB first, in the chosen mode; dashed lines at the capture edges.
+  function diagram() {
+    const k = problem() ? null : calc(), sc = k && k.over ? RED : GREEN;
+    const h = 16, xc = 50, t0 = xc + h, L = 44, E = 336, sH = 44, sL = 58;
+    let o = `<path d="M${L} 14 H${xc} V28 H${t0 + 16 * h} V14 H${E}" stroke="${BLUE}" stroke-width="1.5"/>`;
+    let y = cpol() ? sH : sL, d = `M${L} ${y} H${t0}`;
+    for (let e = 0; e < 16; e++) { y = y === sH ? sL : sH; d += ` V${y} H${e < 15 ? t0 + (e + 1) * h : E}`; }
+    o += `<path d="${d}" stroke="${sc}" stroke-width="1.5"/>`;
+    // CPHA 0: the first bit is out when CS falls and changes on trailing edges; CPHA 1: each bit goes out on a leading edge
+    const a0 = cpha() ? t0 : xc;
+    [81, 107].forEach((yc) => {
+      let p = "";
+      for (let i = 0; i < 8; i++) {
+        const a = a0 + 2 * i * h, b = a + 2 * h;
+        p += `M${a} ${yc} L${a + 3} ${yc - 7} H${b - 3} L${b} ${yc} L${b - 3} ${yc + 7} H${a + 3} Z `;
+        o += lbl("", a + h, yc + 4, String(7 - i), BLUE);
+      }
+      o += `<path d="${p}" stroke="${BLUE}" stroke-width="1.5"/><path d="M${L} ${yc} H${a0} M${a0 + 16 * h} ${yc} H${E}" stroke="${WIRE}" stroke-width="1.5"/>`;
+    });
+    for (let e = cpha(); e < 16; e += 2) {
+      const x = t0 + e * h;
+      o += `<path d="M${x} 40 V118" stroke="${GREY}" stroke-width="1" stroke-dasharray="2 3"/>`;
+    }
+    o += lbl("", 4, 25, "CS", GREY, "start") + lbl("", 4, 55, "SCK", GREY, "start") + lbl("", 4, 85, "MOSI", GREY, "start") + lbl("", 4, 111, "MISO", GREY, "start");
+    o += lbl("dm", 4, 136, `Mode ${state.mode}: idles ${cpol() ? "high" : "low"}, captures on the ${rising() ? "rising" : "falling"} edge (dashed)`, GREY, "start");
+    return `<svg width="340" height="142" viewBox="0 0 340 142" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const cell = (label, value, key) => `<div class="eseries-cell"><div style="font-weight:600;color:${domain.color};">${label}</div><div data-res="${key}">${value}</div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), name = SPI_CTRL[state.ctrl].label;
+    const slowest = state.ctrl === "rp" ? "CPSDVSR 254 × 256 is the slowest RP2040 setting" : state.ctrl === "avr" ? `÷${k.div} is AVR's slowest, and Arduino uses it anyway` : `÷${k.div} is the slowest STM32 prescaler`;
+    const sub = k.over ? `but over your ${si(k.mx, "Hz")}: ${slowest}` : `÷${k.div} from ${si(k.f, "Hz")}, within your ${si(k.mx, "Hz")}`;
+    let rows = row("Bit time", si(1 / k.sck, "s"), "bt");
+    rows += row("Throughput", si(k.sck / 8, "B/s"), "tp");
+    rows += row(`${state.bytes} byte${state.bytes === 1 ? "" : "s"}, back to back`, si((8 * state.bytes) / k.sck, "s"), "tt");
+    rows += state.ctrl === "stm" ? row("HAL prescaler", k.code, "code") + row("CR1 BR[2:0]", k.bits, "bits")
+      : state.ctrl === "avr" ? row("Arduino divider", k.code, "code") + row("SPR1 SPR0 · SPI2X", k.bits, "bits")
+      : row("spi_init returns", k.code, "code") + row("Registers", k.bits, "bits");
+    rows += row(`Mode, ${state.ctrl === "stm" ? "HAL" : state.ctrl === "avr" ? "Arduino" : "pico-sdk"}`,
+      state.ctrl === "stm" ? `SPI_POLARITY_${cpol() ? "HIGH" : "LOW"} · SPI_PHASE_${cpha() + 1}EDGE` : state.ctrl === "avr" ? `SPI_MODE${state.mode}` : `SPI_CPOL_${cpol()} · SPI_CPHA_${cpha()}`, "md");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">SCK on the ${name}</span></div>
+          <div class="result-value"><span class="num" data-res="big"${k.over ? ` style="color:${RED}"` : ""}>${si(k.sck, "Hz")}</span></div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${cell("Divider", `÷${k.div}`, "c1")}${cell("Of the slave's max", `${n3((100 * k.sck) / k.mx)} %`, "c2")}${cell("Capture edge", rising() ? "rising" : "falling", "c3")}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${SPI_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => { Object.assign(state, st); paint(); };
+  useExamples([
+    { title: "Arduino Uno, a 10 MHz part", note: "16 MHz ÷ 2 = 8 MHz is the fastest step under 10 MHz: 8 bytes take 8 µs.",
+      apply: example({ ctrl: "avr", clk: 16, max: 10, bytes: 8, mode: 0 }) },
+    { title: "STM32, a 20 MHz part", note: "64 MHz ÷ 2 = 32 MHz is too fast for it; ÷ 4 gives 16 MHz, 80 % of its speed.",
+      apply: example({ ctrl: "stm", clk: 64, max: 20, bytes: 8, mode: 3 }) },
+    { title: "RP2040 at 125 MHz, 12 MHz", note: "Its two dividers make ÷ 12, 10.4 MHz, where a power-of-two divider stops at ÷ 16, 7.81 MHz.",
+      apply: example({ ctrl: "rp", clk: 125, max: 12, bytes: 8, mode: 0 }) },
+    { title: "Uno, a 100 kHz part", note: "Even the slowest step, 16 MHz ÷ 128 = 125 kHz, is too fast; Arduino uses it anyway.",
+      apply: example({ ctrl: "avr", clk: 16, max: 0.1, bytes: 8, mode: 0 }) },
+  ]);
+
+  function paint() {
+    const sel = (attr, opts, cur) => `<select ${attr}>${opts.map(([k, t]) => `<option value="${k}" ${String(k) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const box = (name, key, v, unit) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${unit}</div></div>`;
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "The fastest clock your slave takes, and its capture edge")}
+
+      ${pillRow(Object.entries(SPI_CTRL).map(([k, v]) => [k, v.label]), state.ctrl, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label split" style="color:#8FC1F5;grid-template-columns:auto 1fr auto">
+        <span>Your inputs</span><span></span><span>${sel('class="label-select" data-mode', SPI_MODE_TXT.map((t, i) => [i, t]), state.mode)}</span>
+      </div>
+      ${pair(box("Peripheral clock", "clk", state.clk, fixed("MHz")), box("Slave's max SCK", "max", state.max, fixed("MHz")))}${pair(box("Bytes per transfer", "bytes", state.bytes, fixed("bytes")), "")}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["SCK = clock / divider", "Divider = the smallest step with SCK ≤ the slave's max", "RP2040: divider = CPSDVSR × (SCR + 1)", "Transfer = 8 × bytes / SCK", "Mode = 2 × CPOL + CPHA"],
+        "SPI, the serial peripheral interface, moves data on a clock the master makes, SCK. On each clock cycle one bit goes out on MOSI (master out, slave in) and one comes back on MISO (master in, slave out), so it sends and receives at once; CS, chip select, goes low to pick the slave and frames the transfer. The master divides its peripheral clock: STM32 by a power of two from 2 to 256, an AVR from 2 to 128, an RP2040 by an even prescale CPSDVSR times SCR + 1, which reaches far more values. The four modes say when bits move. CPOL is the level SCK idles at; CPHA which edge captures a bit: 0 the first (leading) edge after CS falls, 1 the second (trailing); the other edge shifts the next bit out. Master and slave must use the same mode, which the slave's datasheet gives, often as a timing diagram rather than a number."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint());
+    app.querySelectorAll(".pill").forEach((btn) => {
+      btn.onclick = () => { state.ctrl = btn.dataset.pill; setPref(C, "ctrl", state.ctrl); state.clk = clkOf(state.ctrl); paint(); };
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        state[key] = parseFloat(el.value);
+        if (key === "clk" && state.clk > 0) setPref(C, "clk-" + state.ctrl, state.clk);
+        show();
+      };
+    });
+    app.querySelector("select[data-mode]").onchange = (e) => { state.mode = +e.target.value; setPref(C, "mode", state.mode); show(); };
   }
 
   paint();
