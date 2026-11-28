@@ -196,6 +196,7 @@ will key on, since that is the id the app already holds for each tool.
 - Reference → [Formula search](#formula-search)
 - Reference → [Physical constants](#physical-constants)
 - Reference → [SI units](#si-units)
+- Reference → [Serial buses](#serial-buses)
 
 Tools finished before this file existed get their section when they are next
 touched. The completeness pass under **Before release** in `TODO.md` catches
@@ -11312,6 +11313,102 @@ The review made these changes:
   rad/s.
 - **Search:** also by note and by unit expression.
 - **The rest:** keywords, the first cases and this section.
+
+[↑ Index](#index)
+
+---
+
+<a id="serial-buses"></a>
+## Serial buses
+
+`calc: serial-buses` · Tools › Reference
+
+### What it shows
+
+A table of the seven serial buses a board meets — SPI, I²C, UART, RS-232,
+RS-485, CAN and 1-Wire — with, for each, its lines, its fastest rate, how
+far it reaches and whether it sends both ways at once. Tap a bus to see:
+- **its wiring, drawn:** the master and its slaves, the pull-up resistors
+  of the open-drain buses, the 120 Ω terminations of the differential
+  pairs, the chip-selects of SPI, the crossed TX and RX of a UART;
+- **eight facts:** lines, signal levels, topology, how a device is picked,
+  speed, reach, terminations and the standard it comes from;
+- **a paragraph** explaining how it works, with its source.
+
+The bus shown is remembered. The examples pick a bus for a job.
+
+"No spec" means no standard gives the figure: SPI and UART have no
+standards document at all, and the 1-Wire data sheet gives no length. The
+table says so rather than quote a figure nobody published.
+
+### Sources
+
+Each figure comes from one of these, read this session:
+- **I²C — NXP UM10204, rev. 7.0 (1 October 2021):** page 1, up to
+  100 kbit/s in Standard-mode, 400 kbit/s in Fast-mode, 1 Mbit/s in
+  Fast-mode Plus and 3.4 Mbit/s in High-speed mode, and Ultra Fast-mode,
+  unidirectional, up to 5 Mbit/s; table 11, Cb at most 400 pF (550 pF in
+  Fast-mode Plus); levels referred to 0.3 and 0.7 Vdd.
+- **RS-485 — TI SLLA272D, The RS-485 Design Guide (revised May 2021):** a
+  −7 V to +12 V common-mode range; up to 32 unit loads, each about 12 kΩ, and
+  1/8-unit-load parts allowing 256; 10 Mbps at 40 ft and 4000 ft at
+  100 kbps; drivers of at least 1.5 V across 54 Ω, receivers down to
+  200 mV; 120 Ω cable terminated with 120 Ω at each end; half duplex on one
+  pair, full duplex on two.
+- **RS-232 — TI SLLA037A, Interface Circuits for TIA/EIA-232-F (September
+  2002).** Its text uses a font that cannot be extracted, so its pages were
+  rendered and read as images (the electrical specification, doc page 4):
+  - a 0 is driven between +5 and +15 V, a 1 between −5 and −15 V;
+  - receivers switch at ±3 V, a 2 V noise margin;
+  - pins withstand ±25 V; a load of 3 to 7 kΩ;
+  - at most 2500 pF of cable, "about 15 to 20 meters";
+  - at most 20 kbit/s, slew rate at most 30 V/µs.
+- **CAN — TI SLOA101B, Introduction to the Controller Area Network
+  (revised May 2016):** ISO 11898 high speed, at most 1 Mbps on 40 m with at
+  most 30 nodes, stubs of 0.3 m; 120 Ω twisted pair terminated with 120 Ω at
+  both ends, never on a node; recessive about 2.5 V on both lines,
+  dominant CANH about 3.5 V and CANL about 1.5 V; 11-bit or 29-bit
+  identifiers, the lower one winning arbitration.
+- **1-Wire — the Dallas DS18B20 data sheet (050400, a distributor's copy):**
+  one bus master and one or more slaves; open-drain outputs and a pull-up of
+  "approximately 5 kΩ" (4.7 kΩ in its figures); a reset pulse of at least
+  480 µs; time slots of 60 to 120 µs with 1 µs of recovery; a unique 64-bit
+  ROM code; parasite power from the data line.
+- **SPI and UART:** no standard; the driver code read for the SPI clock &
+  modes and UART baud rate tools.
+
+**Derived:** 1-Wire's 16 kbit/s is one bit per slot of at least 60 µs plus
+1 µs of recovery, 1 / 61 µs. RS-485's 12 m and 1200 m are its 40 ft and
+4000 ft (the guide itself gives 1200 m for a 22 AWG cable).
+
+### What it means
+
+- **Single-ended or differential.** SPI, I²C, UART, RS-232 and 1-Wire
+  signal on one wire against ground: noise picked up along the cable adds
+  straight to the signal. RS-485 and CAN use a pair, and the receiver reads
+  only the difference between the two wires, so noise that hits both is
+  cancelled. That is why they reach hundreds of metres.
+- **One driver per line, or open-drain.** On SPI, UART and RS-232 each line
+  runs one way and has one driver: MOSI and SCK from the master, MISO from
+  the slave, TX from its own side. I²C and 1-Wire are open-drain: devices
+  only pull low and a resistor pulls high, so many devices can share a line
+  without fighting.
+- **Termination.** On a long pair a signal reflects from an open end. A
+  resistor equal to the cable's characteristic impedance, 120 Ω, at each end
+  of the trunk absorbs it. Not on the nodes, and not in the middle.
+- **Duplex.** Full duplex sends and receives at once, on separate lines
+  (SPI, UART, RS-232, RS-485 on two pairs); half duplex shares the line and
+  takes turns (I²C, RS-485 on one pair, CAN, 1-Wire).
+- **Picking a device.** SPI selects with a wire per device; I²C and 1-Wire
+  with an address on the bus itself; CAN names messages, not devices, and
+  every node listens to all of them.
+
+### Limits
+
+- The rates and lengths are each standard's own figures, which trade off:
+  RS-485's 10 Mbit/s and 1200 m do not happen together.
+- The newer variants (CAN FD, RS-485 parts faster than the standard,
+  I²C Hs-mode and UFm timing) are named but not detailed.
 
 [↑ Index](#index)
 

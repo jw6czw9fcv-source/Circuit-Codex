@@ -212,7 +212,7 @@ const DOMAINS = [
         title: "Reference",
         tools: [
           { name: "Formula search", was: "Formula", calc: "formula-search" }, { name: "Glossary" }, { name: "Physical constants", calc: "physical-constants" }, { name: "SI units", was: "SI-Units", calc: "si-units" },
-          { name: "Quiescent current" }, { name: "4-20mA loop conversion" }, { name: "Lumen/Watt" }, { name: "Serial buses" },
+          { name: "Quiescent current" }, { name: "4-20mA loop conversion" }, { name: "Lumen/Watt" }, { name: "Serial buses", calc: "serial-buses" },
         ],
       },
       { title: "Links", tools: [{ name: "Saved links" }] },
@@ -396,6 +396,7 @@ const TOOL_KEYWORDS = {
   "ind-series-parallel": "inductor inductors inductance series parallel combine total coil choke henry uh mh",
   "impedance": "impedance ac ohm's law ohms law reactance rlc rl rc lc series parallel phase angle power factor resonance inductor capacitor xl xc var va apparent true reactive power",
   "trace-width": "pcb trace width current ampacity capacity ipc-2152 ipc 2152 ipc-2221 copper oz weight temperature rise heating resistance voltage drop",
+  "serial-buses": "serial bus buses interface comparison protocol spi i2c iic twi uart serial rs-232 rs232 eia-232 tia-232 rs-485 rs485 eia-485 can bus controller area network iso 11898 1-wire onewire one wire dallas ds18b20 twisted pair differential termination 120 ohm pull-up wiring distance cable length speed half duplex full duplex",
   "si-units": "si units base derived bipm volt ohm farad henry siemens weber tesla watt joule coulomb hertz radian lumen lux candela kelvin ampere dimensions",
   "rms-calculator": "rms peak average ac voltage current true rms crest form factor pwm pulse duty sawtooth rectified meter",
 };
@@ -438,6 +439,7 @@ const RELATED = {
   "555-timer": ["pwm-duty", "flip-flops"],
   "dec-hex-bin": ["ascii-table"],
   "i2c-pullup": ["i2c-timing", "uart-baud", "rc-charge"],
+  "serial-buses": ["spi-clock", "i2c-timing", "uart-baud"],
   "spi-clock": ["uart-baud", "i2c-pullup", "pll"],
   "i2c-timing": ["i2c-pullup", "spi-clock", "uart-baud"],
   "uart-baud": ["crystal-load", "osc-stability", "pll"],

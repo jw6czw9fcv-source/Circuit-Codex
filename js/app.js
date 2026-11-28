@@ -750,6 +750,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "uart-baud") return renderUartBaud(domain, tool, favId);
   if (calcId === "spi-clock") return renderSpiClock(domain, tool, favId);
   if (calcId === "i2c-timing") return renderI2cTiming(domain, tool, favId);
+  if (calcId === "serial-buses") return renderSerialBuses(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -32173,6 +32174,167 @@ function renderI2cTiming(domain, tool, favId) {
         show();
       };
     });
+  }
+
+  paint();
+}
+
+// ---------- Serial buses ----------
+// A comparison of the serial buses a board meets, each with its wiring drawn. Sources, read this session: NXP UM10204 rev. 7.0 (I2C: page 1 speeds,
+// table 11, table 4); TI SLLA272D, The RS-485 Design Guide (rev. May 2021: -7 V to +12 V common mode, 32 unit loads of about 12 kOhm, 10 Mbps at 40 ft,
+// 4000 ft at 100 kbps, 1.5 V into 54 Ohm, 200 mV receivers, 120 Ohm at each cable end, half or full duplex); TI SLLA037A, Interface Circuits for
+// TIA/EIA-232-F (Sept. 2002, its pages rendered as images: 0 = +5 to +15 V, 1 = -5 to -15 V, +/-3 V receivers, +/-25 V pins, 3 to 7 kOhm loads,
+// 2500 pF or about 15 to 20 m, 20 kbit/s, 30 V/us); TI SLOA101B, Introduction to the CAN (rev. May 2016: ISO 11898 high speed, 1 Mbps at 40 m, 30 nodes,
+// 0.3 m stubs, 120 Ohm pair and ends, recessive about 2.5 V, dominant CANH about 3.5 V and CANL about 1.5 V, 11- or 29-bit identifiers, the lower wins);
+// Dallas DS18B20 data sheet (050400, a distributor copy: one master, open drain, about 5 kOhm pull-up, 4.7 kOhm in its figures, reset at least 480 us,
+// time slots 60 to 120 us with 1 us recovery, a 64-bit ROM code, parasite power); SPI from the driver code of the SPI tool; UART from the UART tool.
+// SPI and UART have no standard: the table says so instead of a number. 1-Wire's 16 kbit/s is derived: one bit per 60 us slot plus 1 us.
+const BUSES = [
+  { id: "spi", name: "SPI", wires: "3 + CS", speed: "no spec", reach: "no spec", duplex: "full",
+    rows: [["Lines", "SCK, MOSI, MISO, a CS each"], ["Signals", "logic levels, one way each"], ["Clock", "made by the master"], ["Topology", "one master, many slaves"],
+      ["Picks a slave", "its own CS, pulled low"], ["Speed", "the slave's max SCK"], ["Reach", "no spec: a board bus"], ["Standard", "none: makers' code"]],
+    note: "SCK, MOSI and MISO are shared and each slave has its own chip-select line. A bit goes out and one comes back on every clock, so SPI sends and receives at once. No standards body defines it: the four modes (CPOL, CPHA) come from the makers' driver code, and the SPI clock & modes tool works out the clock a controller can make." },
+  { id: "i2c", name: "I2C", wires: "2", speed: "3.4 Mbit/s", reach: "400 pF", duplex: "half",
+    rows: [["Lines", "SDA, SCL"], ["Signals", "open-drain, pulled up"], ["Levels", "0.3 and 0.7 Vdd"], ["Topology", "controllers and targets"],
+      ["Picks a target", "7-bit address (or 10-bit)"], ["Speed", "0.1, 0.4, 1, 3.4 Mbit/s"], ["Reach", "Cb ≤ 400 pF (550 in Fm+)"], ["Standard", "NXP UM10204 rev. 7"]],
+    note: "Two open-drain lines shared by every device, each pulled up by one resistor. A controller starts each transfer with the target's 7-bit address and a read/write bit; the target acknowledges. The speeds are Standard, Fast, Fast-mode Plus and High-speed mode; Ultra Fast-mode (5 Mbit/s) sends one way only. Its length is limited by capacitance, not metres: the I2C pull-up resistor and I2C bus timing tools size it." },
+  { id: "uart", name: "UART", wires: "2", speed: "no spec", reach: "no spec", duplex: "full",
+    rows: [["Lines", "TX, RX, crossed"], ["Signals", "logic levels, idle high"], ["Frame", "start, 8 data, stop (8N1)"], ["Topology", "point to point"],
+      ["Clock", "none: both set the baud"], ["Speed", "no spec: per device"], ["Reach", "no spec: a board link"], ["Standard", "none: per device"]],
+    note: "Each side's TX goes to the other's RX, with a shared ground. There is no clock wire: both ends must agree on the baud rate, and each byte is framed by a start bit and a stop bit. The levels are the chips' own logic levels; RS-232 is the same frame at line levels. The UART baud rate tool checks the divider error." },
+  { id: "rs232", name: "RS-232", wires: "2", speed: "20 kbit/s", reach: "15–20 m", duplex: "full",
+    rows: [["Lines", "TxD, RxD, ground"], ["Signals", "single-ended, ±5 to ±15 V"], ["A 0 (space)", "+5 to +15 V"], ["A 1 (mark)", "−5 to −15 V"],
+      ["Receiver", "±3 V, 2 V margin"], ["Speed", "20 kbit/s, ≤ 30 V/µs"], ["Reach", "2500 pF, about 15–20 m"], ["Standard", "TIA/EIA-232-F"]],
+    note: "One driver and one receiver per line, referred to a common ground, with a line driver chip turning logic levels into ±5 to ±15 V and a receiver turning them back. The polarity is inverted: a 0 is the positive voltage. The cable is limited by its capacitance, 2500 pF, which is about 15 to 20 m, and the standard's maximum rate is 20 kbit/s. Source: TI SLLA037A, Interface Circuits for TIA/EIA-232-F." },
+  { id: "rs485", name: "RS-485", wires: "1 pair", speed: "10 Mbit/s", reach: "1200 m", duplex: "half",
+    rows: [["Lines", "A and B, twisted pair"], ["Signals", "differential, ≥ 1.5 V"], ["Receiver", "200 mV threshold"], ["Common mode", "−7 to +12 V"],
+      ["Nodes", "32 unit loads (12 kΩ)"], ["Speed", "10 Mbit/s at 12 m"], ["Reach", "1200 m at 100 kbit/s"], ["Ends", "120 Ω at each end"]],
+    note: "A balanced pair of 120 Ω cable, terminated with 120 Ω at both ends of the trunk and nowhere else, with the nodes on short stubs. The receiver reads the difference between A and B, so noise picked up on both is rejected. One pair is half duplex (one talker at a time); two pairs make it full duplex. Speed and length trade off: 10 Mbit/s reaches 40 ft (12 m), 100 kbit/s reaches 4000 ft (1200 m). Parts rated 1/8 unit load allow 256 nodes. Source: TI SLLA272D, The RS-485 Design Guide." },
+  { id: "can", name: "CAN", wires: "1 pair", speed: "1 Mbit/s", reach: "40 m", duplex: "half",
+    rows: [["Lines", "CANH and CANL, a pair"], ["Recessive (1)", "both near 2.5 V"], ["Dominant (0)", "CANH 3.5 V, CANL 1.5 V"], ["Nodes", "up to 30"],
+      ["Picks", "messages: 11- or 29-bit ID"], ["Speed", "1 Mbit/s at 40 m"], ["Ends", "120 Ω at each end"], ["Standard", "ISO 11898 (high speed)"]],
+    note: "A twisted pair of 120 Ω, terminated with 120 Ω at both ends and never on a node, which would leave the bus unterminated once that node is unplugged. Messages are labelled, not nodes: every node hears every message, and when two start together the lower identifier wins, bit by bit, because a dominant 0 overwrites a recessive 1. 1 Mbit/s reaches 40 m with stubs of 0.3 m at most. Source: TI SLOA101B, Introduction to the Controller Area Network." },
+  { id: "onewire", name: "1-Wire", wires: "1", speed: "16 kbit/s", reach: "no spec", duplex: "half",
+    rows: [["Lines", "DQ and ground"], ["Signals", "open-drain, ≈ 5 kΩ pull-up"], ["Topology", "one master, many slaves"], ["Picks a slave", "its 64-bit ROM code"],
+      ["Reset", "low for ≥ 480 µs"], ["Speed", "a bit per 60–120 µs slot"], ["Power", "can come from DQ itself"], ["Reach", "not in this data sheet"]],
+    note: "One open-drain data line pulled up by about 5 kΩ (4.7 kΩ in the data sheet's figures), plus ground. Every transfer starts with a reset pulse and the slaves' presence pulse; each device has a unique 64-bit ROM code (a family code, a 48-bit serial number and a CRC) that the master uses to pick it. One bit takes a time slot of at least 60 µs plus 1 µs of recovery, so at most about 16 kbit/s. A parasite-powered part draws its supply from DQ while it is high. Source: the Dallas DS18B20 data sheet." },
+];
+
+function renderSerialBuses(domain, tool, favId) {
+  const C = "serial-buses";
+  const state = { bus: pref(C, "bus", "i2c", BUSES.map((b) => b.id)) };
+  const B = () => BUSES.find((b) => b.id === state.bus);
+
+  // ---------------- the drawings ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099";
+  const lbl = (x, y, t, c = GREY, a = "middle") => `<text x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const box = (x, y, w, h, t) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl(x + w / 2, y + h / 2 + 4, t, BLUE);
+  const wire = (d) => `<path d="${d}" stroke="${WIRE}" stroke-width="1.5" fill="none"/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`;
+  // a US resistor, vertical from y1 to y2: leads, then six zigzag strokes over 18 px
+  const resV = (x, y1, y2, mid) => {
+    const m = mid === undefined ? (y1 + y2) / 2 : mid, a = m - 9;
+    let d = `M${x} ${y1} V${a}`;
+    for (let i = 0; i < 6; i++) d += ` L${x + (i % 2 ? -5 : 5)} ${a + 1.5 + i * 3}`;
+    d += ` L${x} ${a + 18} V${y2}`;
+    return `<path d="${d}" stroke="${BLUE}" stroke-width="1.5" fill="none" stroke-linejoin="round"/>`;
+  };
+  const tri = (x, y, right) => right ? `<path d="M${x} ${y - 7} L${x + 12} ${y} L${x} ${y + 7} Z" stroke="${BLUE}" stroke-width="1.5"/>` : `<path d="M${x + 12} ${y - 7} L${x} ${y} L${x + 12} ${y + 7} Z" stroke="${BLUE}" stroke-width="1.5"/>`;
+  // a pair bus (RS-485, CAN): two lines, 120 ohm at each end, three nodes hanging below
+  function pair(a, b, node, labW) {
+    const x0 = 6 + labW, x1 = 314, ya = 30, yb = 58;
+    let o = wire(`M${x0} ${ya} H${x1} M${x0} ${yb} H${x1}`) + lbl(4, ya + 4, a, GREY, "start") + lbl(4, yb + 4, b, GREY, "start");
+    [x0 + 10, x1 - 10].forEach((x) => { o += dot(x, ya) + dot(x, yb) + resV(x, ya, yb) + lbl(x + (x < 160 ? 10 : -10), 48, "120 Ω", BLUE, x < 160 ? "start" : "end"); });
+    [96, 162, 228].forEach((x) => { o += wire(`M${x - 8} ${ya} V86 M${x + 8} ${yb} V86`) + dot(x - 8, ya) + dot(x + 8, yb) + box(x - 28, 86, 56, 30, node); });
+    return o;
+  }
+  function diagram() {
+    let o = "";
+    if (state.bus === "spi") {
+      o += box(6, 18, 56, 98, "Master");
+      [["SCK", 28], ["MOSI", 44], ["MISO", 60]].forEach(([t, y]) => { o += wire(`M62 ${y} H318`) + lbl(70, y - 3, t, GREY, "start"); });
+      [[150, "Slave 1"], [250, "Slave 2"]].forEach(([x, t]) => {
+        [16, 35, 54].forEach((dx, i) => { const y = [28, 44, 60][i]; o += wire(`M${x + dx} ${y} V86`) + dot(x + dx, y); });
+        o += box(x, 86, 70, 34, t);
+      });
+      o += wire("M62 100 H150") + wire("M62 114 H136 V130 H238 V108 H250") + lbl(100, 96, "CS1", GREY) + lbl(100, 126, "CS2", GREY);
+    } else if (state.bus === "i2c") {
+      o += wire("M30 10 H74") + lbl(80, 14, "Vdd", GREY, "start") + resV(38, 10, 46, 26) + resV(62, 10, 66, 26) + dot(38, 46) + dot(62, 66) + lbl(28, 30, "Rp", BLUE, "end");
+      o += wire("M26 46 H318 M26 66 H318") + lbl(4, 50, "SDA", GREY, "start") + lbl(4, 70, "SCL", GREY, "start");
+      [[86, "Controller"], [170, "Target 1"], [250, "Target 2"]].forEach(([x, t]) => { o += wire(`M${x + 18} 46 V92 M${x + 42} 66 V92`) + dot(x + 18, 46) + dot(x + 42, 66) + box(x, 92, 66, 28, t); });
+    } else if (state.bus === "uart") {
+      o += box(6, 20, 80, 92, "") + box(244, 20, 80, 92, "") + lbl(46, 14, "Device A") + lbl(284, 14, "Device B");
+      o += lbl(80, 44, "TX", BLUE, "end") + lbl(80, 74, "RX", BLUE, "end") + lbl(80, 100, "GND", BLUE, "end") + lbl(250, 44, "TX", BLUE, "start") + lbl(250, 74, "RX", BLUE, "start") + lbl(250, 100, "GND", BLUE, "start");
+      o += wire("M86 40 H132 L198 70 H244 M86 70 H132 L198 40 H244 M86 96 H244");
+    } else if (state.bus === "rs232") {
+      o += box(6, 14, 44, 96, "") + box(280, 14, 44, 96, "") + lbl(28, 66, "UART", BLUE) + lbl(302, 66, "UART", BLUE);
+      o += wire("M50 34 H64 M76 34 H254 M266 34 H280 M50 78 H64 M76 78 H254 M266 78 H280") + tri(64, 34, true) + tri(254, 34, true) + tri(64, 78, false) + tri(254, 78, false);
+      o += lbl(165, 28, "TxD  ±5 to ±15 V") + lbl(165, 72, "RxD") + wire("M50 102 H280") + lbl(165, 98, "ground (signal common)");
+      o += lbl(165, 124, "a driver and a receiver on each line", GREY);
+    } else if (state.bus === "rs485") {
+      o += pair("A", "B", "Node", 14);
+    } else if (state.bus === "can") {
+      o += pair("CANH", "CANL", "Node", 36);
+    } else {
+      o += wire("M30 10 H66") + lbl(72, 14, "Vdd", GREY, "start") + resV(40, 10, 46) + dot(40, 46) + lbl(50, 30, "4.7 kΩ", BLUE, "start");
+      o += wire("M26 46 H318 M26 72 H318") + lbl(4, 50, "DQ", GREY, "start") + lbl(4, 76, "GND", GREY, "start");
+      [[86, "Master"], [170, "DS18B20"], [250, "DS18B20"]].forEach(([x, t]) => { o += wire(`M${x + 20} 46 V92 M${x + 44} 72 V92`) + dot(x + 20, 46) + dot(x + 44, 72) + box(x, 92, 66, 28, t); });
+    }
+    return `<svg width="330" height="134" viewBox="0 0 330 134" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the table and the facts ----------------
+  const grid = "grid-template-columns:60px 1fr 1.2fr 1fr 44px;gap:4px;align-items:center";
+  function tableHTML() {
+    const head = `<div style="display:grid;${grid};padding:4px 8px;font-size:12px;font-weight:600;color:${domain.color}"><span>Bus</span><span>Lines</span><span>Fastest</span><span>Reach</span><span>Duplex</span></div>`;
+    return head + BUSES.map((b) => {
+      const on = b.id === state.bus;
+      return `<div class="bus-row" data-bus="${b.id}" style="display:grid;${grid};padding:7px 8px;border-radius:8px;cursor:pointer;font-size:13px;${on ? `background:${domain.bg};font-weight:700;color:#fff` : ""}">
+        <span data-res="n-${b.id}">${b.name}</span><span data-res="w-${b.id}">${b.wires}</span><span data-res="s-${b.id}">${b.speed}</span><span data-res="r-${b.id}">${b.reach}</span><span data-res="d-${b.id}">${b.duplex}</span></div>`;
+    }).join("");
+  }
+  const row = (label, value, i) => `<div class="notation-row"><span>${label}</span><span data-res="v${i}">${value}</span></div>`;
+  function factsHTML() {
+    const b = B();
+    return `<div class="section-label" style="color:#5DCAA5" data-res="title">${b.name}</div>
+      <div class="field notation-box">${b.rows.map(([l, v], i) => row(l, v, i)).join("")}<div class="cx-note" data-res="note">${b.note}</div></div>`;
+  }
+  function show() {
+    app.querySelector('[data-res="table"]').innerHTML = tableHTML();
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="facts"]').innerHTML = factsHTML();
+    wireRows();
+  }
+  function wireRows() {
+    app.querySelectorAll("[data-bus]").forEach((el) => { el.onclick = () => { state.bus = el.dataset.bus; setPref(C, "bus", state.bus); show(); }; });
+  }
+
+  const example = (bus) => () => { state.bus = bus; paint(); };
+  useExamples([
+    { title: "A long cable between buildings", note: "RS-485: a balanced pair, 1200 m at 100 kbit/s, with 120 Ω at each end.", apply: example("rs485") },
+    { title: "Sensors on one board, few pins", note: "I2C: two shared lines, one 7-bit address per part, up to 400 pF of bus.", apply: example("i2c") },
+    { title: "Nodes in a machine or a car", note: "CAN: 1 Mbit/s at 40 m; the message with the lower identifier wins the bus.", apply: example("can") },
+    { title: "Temperature sensors on one pin", note: "1-Wire: one line and ground, each sensor picked by its 64-bit ROM code.", apply: example("onewire") },
+  ]);
+
+  function paint() {
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Which bus, how it is wired, how fast and how far")}
+
+      <div data-res="table">${tableHTML()}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div data-res="facts">${factsHTML()}</div>
+
+      ${formulaSection(
+        ["RS-485, CAN: 120 Ω at each end of the pair", "I2C, 1-Wire: open drain, one pull-up per line", "SPI: one chip-select per slave", "UART, RS-232: TX to the other's RX"],
+        "A bus is chosen by distance, speed, the number of devices and the pins it costs. On a board, SPI needs a chip-select line per device but no addresses, and runs as fast as the slave allows; I2C shares two lines between many devices, picked by address, at a few hundred kHz; a UART links two devices with no clock. Off the board, single-ended lines give out quickly: RS-232 swings ±5 to ±15 V for about 15 to 20 m. A differential pair cancels the noise it picks up, so RS-485 reaches 1200 m and CAN 40 m at 1 Mbit/s; both need 120 Ω across the pair at each end to stop reflections. 1-Wire trades speed for a single line, with power from the line itself. Tap a bus in the table to see it wired."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint());
+    wireRows();
   }
 
   paint();
