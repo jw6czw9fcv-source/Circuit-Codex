@@ -103,7 +103,7 @@ const DOMAINS = [
       {
         title: "Timing & interfaces",
         tools: [
-          { name: "PWM (duty cycle)", calc: "pwm-duty" }, { name: "Switch debounce", was: "Debounce / RC timing", calc: "debounce-rc" }, { name: "I2C pull-up resistor", calc: "i2c-pullup" }, { name: "UART baud rate", calc: "uart-baud" }, { name: "SPI clock & modes", calc: "spi-clock" }, { name: "I2C bus timing" },
+          { name: "PWM (duty cycle)", calc: "pwm-duty" }, { name: "Switch debounce", was: "Debounce / RC timing", calc: "debounce-rc" }, { name: "I2C pull-up resistor", calc: "i2c-pullup" }, { name: "UART baud rate", calc: "uart-baud" }, { name: "SPI clock & modes", calc: "spi-clock" }, { name: "I2C bus timing", calc: "i2c-timing" },
           { name: "Crystal load", was: "Crystal load capacitance", calc: "crystal-load" }, { name: "Oscillator stability", was: "Oscillator stability (ppm → Hz)", calc: "osc-stability" }, { name: "PLL settings", was: "PLL multiplication factor", calc: "pll" },
         ],
       },
@@ -232,7 +232,7 @@ const TASKS = [
   { id: "resistor", title: "Choose a resistor", subtitle: "Values, power, dividers",
     calcs: ["e-series", "resistor-power-rating", "series-parallel", "voltage-divider", "current-divider", "led-series-resistor"] },
   { id: "timing", title: "Timing & clocks", subtitle: "RC, 555, crystals, UART",
-    calcs: ["rc-charge", "555-timer", "multivibrator", "debounce-rc", "pwm-duty", "crystal-load", "osc-stability", "pll", "uart-baud", "spi-clock"] },
+    calcs: ["rc-charge", "555-timer", "multivibrator", "debounce-rc", "pwm-duty", "crystal-load", "osc-stability", "pll", "uart-baud", "spi-clock", "i2c-timing"] },
   { id: "power", title: "Power a circuit", subtitle: "Batteries, rectifiers, wires",
     calcs: ["battery-runtime", "c-rate", "rectifier-bridge", "rectifier-halfwave-cap", "wire-gauge"] },
 ];
@@ -297,6 +297,7 @@ const TOOL_KEYWORDS = {
   "i2c-pullup": "i2c pull up resistor bus capacitance",
   "uart-baud": "serial baud rate divisor error",
   "spi-clock": "spi serial peripheral interface sck sclk clock mosi miso cs ss chip select cpol cpha spi mode 0 1 2 3 clock polarity phase capture edge prescaler divider spi speed stm32 hal avr arduino spisettings rp2040 rp2350 pico sdk spi_set_baudrate transfer time throughput",
+  "i2c-timing": "i2c iic twi smbus bus timing scl sda clock speed frequency standard mode fast mode fast-mode plus fm+ 100 khz 400 khz 1 mhz tlow thigh rise time fall time bus capacitance pull up transfer time transaction address byte 7-bit address read write r/w ack reserved addresses um10204 nxp",
   "crystal-load": "crystal load capacitance pierce oscillator",
   "osc-stability": "ppm crystal drift ageing clock accuracy",
   "pll": "pll multiplier divider clock stm32 rp2040",
@@ -436,8 +437,9 @@ const RELATED = {
   "multivibrator": ["555-timer"],
   "555-timer": ["pwm-duty", "flip-flops"],
   "dec-hex-bin": ["ascii-table"],
-  "i2c-pullup": ["uart-baud", "rc-charge"],
+  "i2c-pullup": ["i2c-timing", "uart-baud", "rc-charge"],
   "spi-clock": ["uart-baud", "i2c-pullup", "pll"],
+  "i2c-timing": ["i2c-pullup", "spi-clock", "uart-baud"],
   "uart-baud": ["crystal-load", "osc-stability", "pll"],
   "crystal-load": ["osc-stability", "pll"],
   "osc-stability": ["ppm-converter"],

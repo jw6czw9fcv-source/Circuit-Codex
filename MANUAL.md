@@ -90,6 +90,7 @@ will key on, since that is the id the app already holds for each tool.
 - Timing & interfaces → [I2C pull-up resistor](#i2c-pull-up-resistor)
 - Timing & interfaces → [UART baud rate](#uart-baud-rate)
 - Timing & interfaces → [SPI clock & modes](#spi-clock)
+- Timing & interfaces → [I2C bus timing](#i2c-timing)
 - Timing & interfaces → [Crystal load](#crystal-load)
 - Timing & interfaces → [Oscillator stability](#oscillator-stability)
 - Timing & interfaces → [PLL settings](#pll-settings)
@@ -7221,6 +7222,141 @@ applies Arduino's rule to it, the fastest step within the slave's limit.
   PIC, SAM) have dividers of their own.
 - The highest SCK a controller's pins can really drive is in its own
   datasheet; ÷2 is the divider's limit, not necessarily the pin's.
+
+[↑ Index](#index)
+
+---
+
+<a id="i2c-timing"></a>
+## I2C bus timing
+
+`calc: i2c-timing` · Digital & logic circuits › Timing & interfaces
+
+### What it computes
+
+For an I²C bus in Standard mode (100 kHz), Fast mode (400 kHz) or Fast-mode
+Plus (1 MHz), from its supply, pull-up, capacitance and fall time, it
+computes:
+- **the fastest SCL the bus allows,** shown large: the specification's own
+  formula, capped at the mode's rating. The line under it says which one
+  sets it, or what is out of the specification (a rise time too slow or too
+  fast, too much capacitance, a fall time outside its range);
+- **the rise time** of the bus and how much of the mode's limit it uses;
+- **the time per byte**, nine clocks;
+- **the mode's minimum low and high times** and **the fall time allowed**;
+- **transfer times:** a write of N data bytes, and a register read of N
+  bytes (write the register number, repeated START, read);
+- **the address byte:** the 7-bit address shifted left with R/W, for write
+  and for read, with a warning when the address is one the specification
+  reserves.
+
+The drawing shows SCL and SDA for a START, the address byte and the
+acknowledge, at the bus's own proportions: the sloped edges are the rise
+and fall times against the clock period. The mode and Vdd are remembered.
+The fall time starts at the mode's maximum and follows the mode until you
+type your own.
+
+### Source
+
+**NXP UM10204, I²C-bus specification and user manual, rev. 7.0 (1 October
+2021)**, the same document as the pull-up tool. Read as text in layout mode,
+table 11 and equation 3 rendered with pdf.js to check the columns:
+- **Table 11, the SDA and SCL bus lines** (Standard / Fast / Fast-mode Plus),
+  all referred to 0.3 and 0.7 Vdd:
+  - fSCL at most 100, 400 and 1000 kHz;
+  - tLOW at least 4.7, 1.3 and 0.5 µs; tHIGH at least 4.0, 0.6 and 0.26 µs;
+  - tHD;STA (hold after a START) at least 4.0, 0.6 and 0.26 µs; tSU;STA
+    (set-up of a repeated START) 4.7, 0.6 and 0.26 µs; tSU;STO (set-up of a
+    STOP) 4.0, 0.6 and 0.26 µs; tBUF (bus free between STOP and START) 4.7,
+    1.3 and 0.5 µs;
+  - tr at most 1000, 300 and 120 ns, and at least 20 ns in Fast mode;
+  - tf at most 300, 300 and 120 ns, and at least 20 ns × (Vdd / 5.5 V) in
+    Fast mode and Fast-mode Plus;
+  - Cb at most 400, 400 and 550 pF.
+- **Section 7.2.1, equation 3:** fmax = 1 / (tLOW(min) + tHIGH(min) +
+  tr(actual) + tf(actual)). The text adds that "actual results are slower,
+  as real parts do not tend to control tLOW and tHIGH to the minimum".
+- **Section 7.1:** the rise time between 0.3 and 0.7 Vdd is 0.8473 × Rp ×
+  Cb (derived in the I2C pull-up resistor section).
+- **Figures 9 and 10:** each byte is eight bits and an acknowledge, nine
+  clocks; the first byte after START is the 7-bit target address with the
+  R/W bit last (0 write, 1 read).
+- **Table 4, the reserved addresses:** 0000 000 the general call (R/W 0) and
+  the START byte (R/W 1); 0000 001 CBUS; 0000 010 a different bus format;
+  0000 011 future purposes; 0000 1XX Hs-mode controller codes; 1111 1XX the
+  device ID; 1111 0XX 10-bit addressing. The text allows a reserved address
+  to be used for a target "if it is known that the reserved address is never
+  going to be used for its intended purpose".
+
+Hs-mode (3.4 MHz) has its own tables (12 and 13) and is not modelled.
+
+### What it means
+
+- **SCL and SDA.** SCL is the clock, made by the controller (the master);
+  SDA carries the data both ways. Both are **open-drain**: a device can only
+  pull a line low, and the pull-up resistor Rp lets it rise again.
+- **The bus capacitance Cb** is every pin on the bus, up to 10 pF each, plus
+  the wiring. With Rp it makes the rise slow: an RC, not a step.
+- **tLOW and tHIGH** — the least time SCL may stay low and stay high, per
+  mode. A controller set to "400 kHz" divides its clock to meet them.
+- **The rise time tr** — the time a line takes to climb from 0.3 to 0.7 Vdd;
+  **the fall time tf** — the time to fall back, set by the weakest driver
+  pulling it down. Both are part of every clock period.
+- **START and STOP** — SDA falling while SCL is high is a START; SDA rising
+  while SCL is high is a STOP. Everywhere else SDA only changes while SCL is
+  low (look at the drawing).
+- **ACK** — after each byte the receiver pulls SDA low for a ninth clock to
+  acknowledge it.
+- **The address byte** — a 7-bit address is sent shifted left one place,
+  with the R/W bit in bit 0. Datasheets disagree about which they print:
+  an EEPROM "at 0x50" is written as 0xA0 and read as 0xA1. If a datasheet
+  gives an 8-bit address, halve it for this field.
+
+### Why the formulas are these
+
+    fmax      = 1 / (tLOW + tHIGH + tr + tf),  at most the mode's fSCL
+    tr        = 0.8473 × Rp × Cb
+    Byte      = 9 clocks
+    Write     ≈ tHD;STA + 9 × (1 + N) / f + tSU;STO
+    Reg. read ≈ 9 × (3 + N) / f + 2 × tHD;STA + tSU;STA + tSU;STO
+    Address byte = 2 × address + R/W
+
+- **The clock period holds four parts.** The controller holds SCL low for
+  at least tLOW, then releases it; the line takes tr to rise; it stays high
+  at least tHIGH; then it takes tf to fall. Nothing can be shorter than the
+  minimums, so the period is at least their sum. That is equation 3.
+- **Example, Fast mode, 2.2 kΩ and 100 pF:** tr = 0.8473 × 2.2 kΩ × 100 pF
+  = 186 ns. With the worst fall time, 300 ns: 1 / (1.3 + 0.6 + 0.186 +
+  0.3 µs) = 419 kHz, so 400 kHz holds.
+- **The same bus at 1 MHz** is out of the specification: 186 ns is over
+  Fast-mode Plus's 120 ns. With 1 kΩ pull-ups the rise is 84.7 ns, and
+  1 / (0.5 + 0.26 + 0.0847 + 0.12 µs) = 1.04 MHz: 1 MHz is in reach. The
+  pull-up tool checks that the drivers can sink the larger current.
+- **The fall time.** It depends on the driver, not on Rp, and data sheets
+  rarely give it. The table's maximum is the safe figure; a measured one
+  gives a truer limit.
+- **Transfers.** A write is a START, the address byte, N data bytes and a
+  STOP: 9 × (1 + N) clocks. A register read (most sensors and EEPROMs)
+  writes the address and the register number, sends a repeated START, then
+  the address again with R/W = 1 and reads N bytes: 9 × (3 + N) clocks. The
+  START, repeated START and STOP minimums are added. Real controllers leave
+  gaps of their own between bytes, so the times are a floor.
+- **Example, 16 bytes from an EEPROM at 100 kHz:** 9 × 19 = 171 clocks,
+  1.71 ms, plus 2 × 4.0 + 4.7 + 4.0 µs: about 1.73 ms.
+
+### Limits
+
+- tLOW and tHIGH are the specification's minimums. A controller usually
+  counts a little more, and the slowest device on the bus (its own
+  datasheet) may need more still: the specification says to use the most
+  limiting device's values.
+- A device may hold SCL low to make the controller wait (clock stretching);
+  that time is not counted.
+- Very long buses add the signal's time of flight (section 7.2.1).
+
+[↑ Index](#index)
+
+---
 
 <a id="crystal-load"></a>
 ## Crystal load

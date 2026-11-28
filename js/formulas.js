@@ -349,6 +349,12 @@ const FORMULAS = [
     note: "The fastest SPI clock an STM32, AVR (Arduino) or RP2040 makes within a slave's limit, with the prescaler or registers to set, the transfer time, and a timing diagram of the chosen mode and its capture edge.",
   },
   {
+    tool: "I2C bus timing",
+    domain: "digital",
+    formulas: ["fmax = 1 / (tLOW + tHIGH + tr + tf)", "tr = 0.8473 × Rp × Cb", "Address byte = 2 × address + R/W"],
+    note: "Per the I2C specification (UM10204, table 11 and equation 3): the fastest SCL a bus's rise and fall times allow in each mode, the rise-time check, transfer times at nine clocks a byte, and the address byte with the reserved addresses.",
+  },
+  {
     tool: "Crystal load",
     domain: "digital",
     formulas: ["Load = CL1 × CL2 / (CL1 + CL2) + Stray", "CL1 = CL2 = 2 × (CL − Stray)"],

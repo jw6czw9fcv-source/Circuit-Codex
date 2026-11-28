@@ -749,6 +749,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "i2c-pullup") return renderI2CPullup(domain, tool, favId);
   if (calcId === "uart-baud") return renderUartBaud(domain, tool, favId);
   if (calcId === "spi-clock") return renderSpiClock(domain, tool, favId);
+  if (calcId === "i2c-timing") return renderI2cTiming(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -31979,6 +31980,199 @@ function renderSpiClock(domain, tool, favId) {
       };
     });
     app.querySelector("select[data-mode]").onchange = (e) => { state.mode = +e.target.value; setPref(C, "mode", state.mode); show(); };
+  }
+
+  paint();
+}
+
+// ---------- I2C bus timing ----------
+// How fast an I2C bus can really clock, and how long its transfers take. Source, read this session: NXP UM10204, I2C-bus specification and user manual,
+// rev. 7.0 (1 October 2021), text in layout mode, its table and equation rendered with pdf.js. Table 11 (SDA and SCL bus lines, Standard / Fast /
+// Fast-mode Plus): fSCL max 100, 400, 1000 kHz; tHD;STA min 4.0, 0.6, 0.26 us; tLOW min 4.7, 1.3, 0.5 us; tHIGH min 4.0, 0.6, 0.26 us; tSU;STA min 4.7, 0.6,
+// 0.26 us; tr max 1000, 300, 120 ns (Fast min 20 ns); tf max 300, 300, 120 ns (Fast and Fast-mode Plus min 20 ns x VDD / 5.5 V); tSU;STO min 4.0, 0.6,
+// 0.26 us; tBUF min 4.7, 1.3, 0.5 us; Cb max 400, 400, 550 pF; all referred to 0.3 and 0.7 VDD. Section 7.2.1, equation 3:
+// fmax = 1 / (tLOW(min) + tHIGH(min) + tr(actual) + tf(actual)), "actual results are slower, as real parts do not tend to control tLOW and tHIGH to the
+// minimum". Section 7.1 (as in the pull-up tool): the rise time between 0.3 and 0.7 VDD is 0.8473 x Rp x Cb. Figure 9: every byte is eight bits and an
+// acknowledge, nine clocks, the first byte the 7-bit target address and R/W (figure 10, 0 = write). Table 4: the reserved addresses 0000 XXX and 1111 XXX.
+// The transfer times add the START, repeated START and STOP minimums to nine clock periods a byte: an estimate, the controller's own gaps come on top.
+const I2CT_MODES = {
+  std: { label: "100 kHz", name: "Standard mode", f: 100e3, lo: 4.7e-6, hi: 4.0e-6, hdsta: 4.0e-6, susta: 4.7e-6, susto: 4.0e-6, buf: 4.7e-6, tr: 1000e-9, trMin: 0, tf: 300e-9, tfMin: false, cb: 400e-12 },
+  fast: { label: "400 kHz", name: "Fast mode", f: 400e3, lo: 1.3e-6, hi: 0.6e-6, hdsta: 0.6e-6, susta: 0.6e-6, susto: 0.6e-6, buf: 1.3e-6, tr: 300e-9, trMin: 20e-9, tf: 300e-9, tfMin: true, cb: 400e-12 },
+  fmp: { label: "1 MHz", name: "Fast-mode Plus", f: 1000e3, lo: 0.5e-6, hi: 0.26e-6, hdsta: 0.26e-6, susta: 0.26e-6, susto: 0.26e-6, buf: 0.5e-6, tr: 120e-9, trMin: 0, tf: 120e-9, tfMin: true, cb: 550e-12 },
+};
+// Table 4: [first address, last address, what it is reserved for]
+const I2CT_RESERVED = [
+  [0x00, 0x00, "the general call (write) and the START byte (read)"], [0x01, 0x01, "CBUS"], [0x02, 0x02, "a different bus format"], [0x03, 0x03, "future purposes"],
+  [0x04, 0x07, "Hs-mode controller codes"], [0x78, 0x7b, "10-bit addressing"], [0x7c, 0x7f, "the device ID"],
+];
+const I2CT_NOTE = "I2C has two open-drain lines, SCL the clock and SDA the data, pulled up by resistors: a device can only pull a line low, and the pull-up brings it back slowly, through the bus capacitance. The controller holds SCL low for at least tLOW and lets it go high for at least tHIGH, but each rise and fall takes time too, and that time is part of every clock period. So the clock a slow-rising bus can reach is lower than its mode's rating, whatever the controller is set to.";
+
+function renderI2cTiming(domain, tool, favId) {
+  const C = "i2c-timing";
+  const mode0 = pref(C, "mode", "fast", Object.keys(I2CT_MODES));
+  const state = { mode: mode0, vdd: 3.3, rp: 2.2, cb: 100, tf: I2CT_MODES[mode0].tf * 1e9, tfTyped: false, bytes: 2, addr: "50" };
+  { const v = pref(C, "vdd", 3.3); if (typeof v === "number" && v > 0) state.vdd = v; }
+  const M = () => I2CT_MODES[state.mode];
+  const n3 = (v) => {
+    let s = String(Number(v.toPrecision(3)));
+    if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
+    return s.replace("-", "−");
+  };
+  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
+  const hex = (v) => "0x" + v.toString(16).toUpperCase().padStart(2, "0");
+  const addrOf = () => {
+    const s = String(state.addr).trim().replace(/^0x/i, "");
+    return /^[0-9a-f]{1,2}$/i.test(s) && parseInt(s, 16) <= 0x7f ? parseInt(s, 16) : NaN;
+  };
+
+  // ---------------- the numbers ----------------
+  function problem() {
+    if (!(state.vdd > 0)) return "Enter the bus supply, Vdd.";
+    if (!(state.rp > 0)) return "Enter the pull-up resistor.";
+    if (!(state.cb > 0)) return "Enter the bus capacitance.";
+    if (!(state.tf > 0)) return "Enter the fall time: the table's maximum if you do not know it.";
+    if (!(state.bytes >= 0) || !Number.isInteger(state.bytes)) return "Enter a whole number of data bytes, 0 or more.";
+    if (!isFinite(addrOf())) return "Enter a 7-bit address in hex, 00 to 7F.";
+    return "";
+  }
+  function calc() {
+    const m = M(), tr = 0.8473 * state.rp * 1e3 * state.cb * 1e-12, tf = state.tf * 1e-9;
+    const fBus = 1 / (m.lo + m.hi + tr + tf), f = Math.min(fBus, m.f), T = 1 / f;
+    const tfMin = m.tfMin ? (20e-9 * state.vdd) / 5.5 : 0;
+    const a = addrOf(), res = I2CT_RESERVED.find(([x, y]) => a >= x && a <= y);
+    return {
+      tr, tf, fBus, f, T, tfMin, a, res,
+      wr: m.hdsta + 9 * (1 + state.bytes) * T + m.susto,
+      rd: 2 * m.hdsta + m.susta + m.susto + 9 * (3 + state.bytes) * T,
+      trOver: tr > m.tr * (1 + 1e-9), trFast: tr < m.trMin * (1 - 1e-9), tfOut: tf > m.tf * (1 + 1e-9) || tf < tfMin * (1 - 1e-9), cbOver: state.cb * 1e-12 > m.cb * (1 + 1e-9),
+    };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  // START, the address byte with W, and the target's ACK, nine clocks drawn at the bus's own proportions: the sloped edges are tr and tf against the period.
+  function diagram() {
+    const ok = !problem(), k = ok ? calc() : null, m = M();
+    const sc = k && k.trOver ? RED : GREEN, W = 28, x0 = 62, sH = 66, sL = 86, dH = 26, dL = 46;
+    let er = 0.12, ef = 0.06;
+    if (k) { er = k.tr / k.T; ef = k.tf / k.T; const s = Math.min(1, 0.8 / (er + ef)); er *= s; ef *= s; }
+    const wr = er * W, wf = ef * W, wl = ((W - wr - wf) * m.lo) / (m.lo + m.hi);
+    const bits = [];
+    const a = k ? k.a : 0x50;
+    for (let i = 6; i >= 0; i--) bits.push((a >> i) & 1);
+    bits.push(0, 0);
+    // SCL: high, falls at x0 (after the START), then nine clocks: low wl, rising wr, high, falling wf
+    let d = `M44 ${sH} H${x0 - wf} L${x0} ${sL}`;
+    for (let i = 0; i < 9; i++) {
+      const x = x0 + i * W;
+      d += ` H${(x + wl).toFixed(1)} L${(x + wl + wr).toFixed(1)} ${sH} H${(x + W - wf).toFixed(1)} L${(x + W).toFixed(1)} ${sL}`;
+    }
+    d += ` H336`;
+    // SDA: high, falls during SCL high (the START), each bit set in the middle of the low time
+    let s = `M44 ${dH} H${x0 - 10 - wf} L${x0 - 10} ${dL}`, lvl = 0;
+    bits.forEach((b, i) => {
+      const x = x0 + i * W + wl / 2;
+      if (b !== lvl) s += b ? ` H${x.toFixed(1)} L${(x + wr).toFixed(1)} ${dH}` : ` H${x.toFixed(1)} L${(x + wf).toFixed(1)} ${dL}`;
+      lvl = b;
+    });
+    s += ` H336`;
+    let o = `<path d="${d}" stroke="${sc}" stroke-width="1.5" stroke-linejoin="round"/><path d="${s}" stroke="${BLUE}" stroke-width="1.5" stroke-linejoin="round"/>`;
+    ["A6", "A5", "A4", "A3", "A2", "A1", "A0", "W", "ACK"].forEach((t, i) => { o += lbl("", x0 + i * W + W / 2 + 2, 14, t, GREY); });
+    o += lbl("", 4, 40, "SDA", GREY, "start") + lbl("", 4, 80, "SCL", GREY, "start") + lbl("", x0 - 14, 14, "S", GREY);
+    o += lbl("dl", 4, 110, k ? `START, ${hex(k.a)} and write, ACK: ${si(k.f, "Hz")}` : "START, the address and write, ACK", GREY, "start");
+    return `<svg width="340" height="118" viewBox="0 0 340 118" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div class="eseries-cell"><div style="font-weight:600;color:${domain.color};">${label}</div><div data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), m = M();
+    const capped = k.fBus > m.f * (1 + 1e-9);
+    const sub = k.trOver ? `but your rise time ${si(k.tr, "s")} is over the ${si(m.tr, "s")} ${m.name} allows: lower Rp or Cb`
+      : k.trFast ? `but your rise time ${si(k.tr, "s")} is under the ${si(m.trMin, "s")} minimum ${m.name} sets: raise Rp`
+      : k.cbOver ?`but ${n3(state.cb)} pF is over the ${n3(m.cb * 1e12)} pF ${m.name} allows`
+      : k.tfOut ? `but a fall time of ${n3(state.tf)} ns is outside what ${m.name} allows`
+      : capped ? `${m.name}'s limit; your bus alone would reach ${si(k.fBus, "Hz")}`
+      : `under ${m.name}'s ${si(m.f, "Hz")}: the rise and fall times take the rest`;
+    const N = state.bytes, bs = `${N} byte${N === 1 ? "" : "s"}`;
+    let rows = row("Minimum tLOW · tHIGH", `${si(m.lo, "s")} · ${si(m.hi, "s")}`, "lh");
+    rows += row("Fall time allowed", m.tfMin ? `${si(k.tfMin, "s")} – ${si(m.tf, "s")}` : `up to ${si(m.tf, "s")}`, "tfa", k.tfOut ? RED : "");
+    rows += row(`Write of ${bs}, about`, si(k.wr, "s"), "wr");
+    rows += row(`Register read of ${bs}, about`, si(k.rd, "s"), "rd");
+    rows += row("Address byte, write · read", `${hex(k.a << 1)} · ${hex((k.a << 1) | 1)}`, "ab");
+    const resv = k.res ? `<div class="error-text" data-res="resv" style="color:#E0A85E">${hex(k.a)} is reserved for ${k.res[2]} (UM10204 table 4); use it only if that purpose never appears on your bus.</div>` : "";
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Fastest SCL on this bus</span></div>
+          <div class="result-value"><span class="num" data-res="big">${si(k.f, "Hz")}</span></div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${cell("Rise time", si(k.tr, "s"), "c1", k.trOver || k.trFast ? RED : "")}${cell(`of ${si(m.tr, "s")} allowed`, `${n3((100 * k.tr) / m.tr)} %`, "c2", k.trOver ? RED : "")}${cell("Per byte, 9 clocks", si(9 * k.T, "s"), "c3")}</div>
+        ${resv}
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${I2CT_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => { Object.assign(state, st, { tf: I2CT_MODES[st.mode].tf * 1e9, tfTyped: false }); paint(); };
+  useExamples([
+    { title: "Fast mode, 2.2 kΩ and 100 pF", note: "It rises in 186 ns; the bus alone would reach 419 kHz, so 400 kHz holds.",
+      apply: example({ mode: "fast", vdd: 3.3, rp: 2.2, cb: 100, bytes: 2, addr: "50" }) },
+    { title: "The same at 1 MHz", note: "186 ns is over the 120 ns Fast-mode Plus allows: those pull-ups are too weak.",
+      apply: example({ mode: "fmp", vdd: 3.3, rp: 2.2, cb: 100, bytes: 2, addr: "50" }) },
+    { title: "1 MHz with 1 kΩ pull-ups", note: "1 kΩ and 100 pF rise in 84.7 ns, inside the 120 ns: 1 MHz is in reach.",
+      apply: example({ mode: "fmp", vdd: 3.3, rp: 1, cb: 100, bytes: 2, addr: "50" }) },
+    { title: "16 bytes from an EEPROM", note: "A register read of 16 bytes at 100 kHz: 171 clocks, about 1.73 ms; 0x50 is sent as 0xA0, then 0xA1.",
+      apply: example({ mode: "std", vdd: 3.3, rp: 4.7, cb: 100, bytes: 16, addr: "50" }) },
+  ]);
+
+  function paint() {
+    const box = (name, key, v, unit, text) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="${text ? "text" : "number"}" ${text ? 'autocapitalize="characters" autocomplete="off" spellcheck="false"' : 'inputmode="decimal" step="any"'} data-key="${key}" value="${text ? v : fmt(v)}" />${unit}</div></div>`;
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "The clock your bus allows, and how long transfers take")}
+
+      ${pillRow(Object.entries(I2CT_MODES).map(([k, v]) => [k, v.label]), state.mode, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs</div>
+      ${pair(box("Vdd", "vdd", state.vdd, fixed("V")), box("Pull-up Rp", "rp", state.rp, fixed("kΩ")))}${pair(box("Bus capacitance", "cb", state.cb, fixed("pF")), box("Fall time", "tf", state.tf, fixed("ns")))}${pair(box("Data bytes", "bytes", state.bytes, fixed("bytes")), box("Address, 7-bit", "addr", state.addr, fixed("hex"), true))}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["fmax = 1 / (tLOW + tHIGH + tr + tf)", "tr = 0.8473 × Rp × Cb", "Write ≈ tHD;STA + 9 (1 + N) / f + tSU;STO", "Register read ≈ 9 (3 + N) / f + 2 tHD;STA + tSU;STA + tSU;STO", "Address byte = 2 × address + R/W"],
+        "SCL is the clock and SDA the data; both are open-drain, so a device can only pull them low and the pull-up resistor Rp lets them rise, slowly, through the bus capacitance Cb. The I2C specification (NXP UM10204, table 11) gives each mode a minimum low time tLOW and high time tHIGH for SCL, and a maximum rise time tr and fall time tf, all measured between 30 % and 70 % of Vdd; the rise of an RC is 0.8473 Rp Cb over that span. A clock period holds a low time, a high time, a rise and a fall, so the fastest clock is 1 / (tLOW + tHIGH + tr + tf), the specification's own equation 3, capped by the mode's rating. The fall time depends on the weakest driver; without its datasheet, the table's maximum is the safe figure. Each byte is eight bits and an acknowledge (ACK) from the receiver: nine clocks. The first byte after START is the 7-bit address shifted left, with R/W in bit 0 (0 write, 1 read). A register read writes the register number first, then sends a repeated START and the address again with R/W = 1. Real controllers add gaps of their own, so the transfer times are a floor."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint());
+    app.querySelectorAll(".pill").forEach((btn) => {
+      btn.onclick = () => {
+        state.mode = btn.dataset.pill; setPref(C, "mode", state.mode);
+        if (!state.tfTyped) state.tf = M().tf * 1e9;
+        paint();
+      };
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        if (key === "addr") state.addr = el.value;
+        else state[key] = parseFloat(el.value);
+        if (key === "tf") state.tfTyped = true;
+        if (key === "vdd" && state.vdd > 0) setPref(C, "vdd", state.vdd);
+        show();
+      };
+    });
   }
 
   paint();
