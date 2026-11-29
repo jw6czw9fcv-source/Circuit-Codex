@@ -62,7 +62,6 @@ will key on, since that is the id the app already holds for each tool.
 - Rectifiers → [Bridge rectifier](#bridge-rectifier)
 - Rectifiers → [Center-tap rectifier](#center-tap-rectifier)
 - Rectifiers → [Rectifier ripple](#rectifier-ripple)
-- Thyristors (SCR, TRIAC) & MOSFET → [AC phase control](#ac-phase-control)
 - Op-amps → [Inverting](#inverting)
 - Op-amps → [Non-inverting](#non-inverting)
 - Op-amps → [Buffer](#buffer)
@@ -149,6 +148,7 @@ will key on, since that is the id the app already holds for each tool.
 - Motors → [Back-EMF / Lenz's law](#back-emf)
 - Motors → [Stepper motor torque/step](#stepper-torque)
 - Motors → [Starting current estimation](#starting-current)
+- Switching & control → [AC phase control](#ac-phase-control)
 - Switching & control → [RC snubber](#rc-snubber)
 
 ### PCB & interconnect
@@ -3949,153 +3949,6 @@ drawn waveform came from a simulation, so the two disagreed; and a badge
 warning that the rule was strained, which the simulation makes unneeded. It
 now offers the three rectifiers, takes its figures from the simulation with
 the rule beside them, and is renamed Rectifier ripple.
-
-[↑ Index](#index)
-
----
-
-<a id="thyristor-firing"></a>
-## AC phase control
-
-`calc: thyristor-firing` · Active & semiconductor devices › Thyristors (SCR, TRIAC) & MOSFET
-(formerly Thyristor firing angle)
-
-### What it computes
-
-For phase control of a resistive load from the mains, with an SCR, a TRIAC
-or a pair of MOSFETs, at a chosen angle:
-- the power (TRIAC, MOSFET) or the DC output (SCR);
-- the RMS voltage and current;
-- the share of full power;
-- the delay from each zero crossing at which the device is switched;
-- the peak voltage the device must block;
-- for the MOSFETs, the power they lose;
-- the waveforms.
-
-### Source
-
-No standard is needed. The results are averages of the chopped sine,
-derived below, and match the formulas of power-electronics textbooks for
-phase-controlled circuits with a resistive load.
-
-### What it means
-
-A **thyristor** is a semiconductor switch for AC. It stays off until a
-short pulse on its **gate** (G) turns it on. It then stays on by itself
-until the current through it falls to zero, which on AC happens at the end
-of every half-cycle. So it can be switched on at any point of each
-half-cycle, but it switches itself off at the next zero crossing.
-
-- **SCR** (silicon-controlled rectifier) — conducts one way only, like a
-  diode with a gate. It passes one half of each cycle, from the moment it is
-  fired, and gives DC.
-- **TRIAC** — conducts both ways and is fired in each half-cycle. It passes
-  both halves, so the load gets AC. Lamp dimmers, heater controls and simple
-  motor speed controls use it.
-- **Firing angle, α** — how far into each half-cycle the gate is fired,
-  from 0° (at once, full power) to 180° (never, no power). Firing later cuts
-  off the start of each half-wave: this is **leading-edge** control.
-- **Gate delay** — the same angle as a time after the zero crossing:
-  α / 360° of a mains period, so 4.17 ms for 90° at 60 Hz. A microcontroller
-  dimmer waits that long after it detects the zero crossing, then pulses the
-  gate.
-- **MOSFET** — a transistor switch that turns on and off whenever its gate
-  says, not only at the zero crossing. Each MOSFET has a built-in diode (the
-  body diode) that conducts backwards. One MOSFET alone would therefore
-  still pass one half-wave, so an AC switch uses two back to back with their
-  sources joined: one blocks each direction, and one gate signal drives
-  both.
-- **Cut-off angle, β** — with MOSFETs the switch is turned on at each zero
-  crossing and off at β. This cuts the end of each half-wave instead of its
-  start: **trailing-edge** control. β runs from 0° (off at once, no power)
-  to 180° (never off, full power). It suits LED lamps and electronic
-  transformers, and it is quieter, because the current starts gently from
-  zero instead of jumping up.
-- **Turns off at** — β as a time after the zero crossing.
-- **Rds(on)** — the small resistance of a MOSFET that is switched on, from
-  its datasheet (tens to hundreds of milliohms for mains parts). The load
-  current flows through both MOSFETs, so they dissipate Irms² × 2 × Rds(on).
-  That power becomes heat in the MOSFETs, which is what the heatsink must
-  carry away.
-- **Of full power** — the power at this angle as a share of the power with
-  the switch always on. Power changes slowly near 0° and 180° and fastest
-  around 90°, where it is exactly half.
-- **PIV / Vds rating** — the peak voltage the device blocks while it is
-  off: the mains peak. Choose a part rated above it, with margin.
-
-### Why the formulas are these
-
-With a TRIAC the load sees Vp·sin θ from α to π in each half-cycle. Its
-power is Vrms² / R, and the RMS of that chopped sine over a half-cycle is
-
-    Vrms = Vac × √((π − α + sin 2α / 2) / π)        (TRIAC)
-
-This is Vac at α = 0 and 0 at α = π. The share of full power is the square
-of Vrms / Vac, which is the bracket under the root.
-
-An SCR conducts only one half of each cycle. So its RMS is that of a
-half-wave, (Vp / 2)·√(…), and its average, the DC, is
-
-    Vdc = (Vp / 2π) × (1 + cos α)
-
-This is Vp/π at α = 0, the plain half-wave rectifier.
-
-With MOSFETs the load sees Vp·sin θ from 0 to β instead. Because the sine
-is symmetric about 90°, the part from 0 to β carries the same energy as the
-part from 180° − β to 180°. So
-
-    k = (β − sin 2β / 2) / π,   Irms = Vac × √k / (Rload + 2 × Rds(on))
-
-For a resistive load, trailing-edge control at β gives exactly the power
-of leading-edge control at α = 180° − β. The two differ in the shape of
-the current, not in the power. The MOSFETs' on-resistance is in series with
-the load, so it is included in the current.
-
-The gate delay (thyristors) and the turn-off time (MOSFETs) are the angle
-/ (360° × f).
-
-### Assumptions and limits
-
-- **A resistive load** — lamp, heater. With a motor or a transformer the
-  current lags the voltage, a thyristor does not turn off at the zero
-  crossing of the voltage, and a MOSFET switching off an inductive current
-  must absorb its energy. These formulas do not hold for such loads.
-- **Switches.**
-  - A real thyristor drops 1–2 V while on, small against mains voltages,
-    and needs a minimum holding current to stay on.
-  - The MOSFET loss is the conduction loss only. Switching losses at each
-    turn-off, and the rise of Rds(on) as the part heats, add to it.
-- Phase control chops the current sharply, which causes electrical noise and
-  harmonics, and dimmers need filtering to meet emission limits. This is not
-  covered.
-
-### What it deliberately does not do
-
-- **Gate drive** is not covered: pulse current, opto-isolation, snubbers,
-  and the floating supply a MOSFET pair's gate needs.
-- **Inductive loads** need a different analysis, as above.
-
-### How it was checked
-
-- TRIAC, 120 V, 144 Ω (a 100 W lamp), α = 90°: 84.85 V RMS and 50 W,
-  exactly half of the 100 W at α = 0. Gate delay 4.167 ms at 60 Hz, PIV
-  169.7 V.
-- SCR at 90°: Vdc 27.01 V (Vp / 2π), 60 V RMS, 25 W.
-- A 1 kW, 230 V heater at 60°: 80.4% of full power, 3.333 ms at 50 Hz.
-- SCR, 24 V AC at 45°: 9.222 V DC.
-- MOSFETs, same lamp, β = 90°:
-  - with Rds(on) = 0: 50 W;
-  - with 2 × 100 mΩ: 49.86 W, and 69.25 mW lost in the MOSFETs.
-- β = 120° gives 80.4%, the TRIAC's figure at 60°.
-
-The review put the power (TRIAC) or the DC (SCR) first and large, showed
-the gate delay the tool already worked out, and limited the units to real
-ones (volts, 50 or 60 Hz, ohms to megohms). It also moved the waveform's
-legend off the waves and added plain definitions and examples.
-
-On Pierre's request it then added the MOSFET pair as a third switch, with
-trailing-edge control, its own waveform and its conduction loss. The tool
-was renamed AC phase control, and the old name stays findable in search.
 
 [↑ Index](#index)
 
@@ -12532,6 +12385,163 @@ rated current; remembered choices; four refusals; the four examples.
 
 ---
 
+<a id="thyristor-firing"></a>
+## AC phase control
+
+`calc: thyristor-firing` · Power electronics › Switching & control
+(formerly Thyristor firing angle)
+
+### What it computes
+
+For phase control of a resistive load from the mains, with an SCR, a TRIAC
+or a pair of MOSFETs, at a chosen angle:
+- the power (TRIAC, MOSFET) or the DC output (SCR);
+- the RMS voltage and current;
+- the share of full power;
+- the delay from each zero crossing at which the device is switched;
+- the peak voltage the device must block;
+- for the MOSFETs, the power they lose;
+- the waveforms.
+
+### Source
+
+No standard is needed. The results are averages of the chopped sine,
+derived below, and match the formulas of power-electronics textbooks for
+phase-controlled circuits with a resistive load.
+
+### What it means
+
+A **thyristor** is a semiconductor switch for AC. It stays off until a
+short pulse on its **gate** (G) turns it on. It then stays on by itself
+until the current through it falls to zero, which on AC happens at the end
+of every half-cycle. So it can be switched on at any point of each
+half-cycle, but it switches itself off at the next zero crossing.
+
+- **SCR** (silicon-controlled rectifier) — conducts one way only, like a
+  diode with a gate. It passes one half of each cycle, from the moment it is
+  fired, and gives DC.
+- **TRIAC** — conducts both ways and is fired in each half-cycle. It passes
+  both halves, so the load gets AC. Lamp dimmers, heater controls and simple
+  motor speed controls use it.
+- **Firing angle, α** — how far into each half-cycle the gate is fired,
+  from 0° (at once, full power) to 180° (never, no power). Firing later cuts
+  off the start of each half-wave: this is **leading-edge** control.
+- **Gate delay** — the same angle as a time after the zero crossing:
+  α / 360° of a mains period, so 4.17 ms for 90° at 60 Hz. A microcontroller
+  dimmer waits that long after it detects the zero crossing, then pulses the
+  gate.
+- **MOSFET** — a transistor switch that turns on and off whenever its gate
+  says, not only at the zero crossing. Each MOSFET has a built-in diode (the
+  body diode) that conducts backwards. One MOSFET alone would therefore
+  still pass one half-wave, so an AC switch uses two back to back with their
+  sources joined: one blocks each direction, and one gate signal drives
+  both.
+- **Cut-off angle, β** — with MOSFETs the switch is turned on at each zero
+  crossing and off at β. This cuts the end of each half-wave instead of its
+  start: **trailing-edge** control. β runs from 0° (off at once, no power)
+  to 180° (never off, full power). It suits LED lamps and electronic
+  transformers, and it is quieter, because the current starts gently from
+  zero instead of jumping up.
+- **Turns off at** — β as a time after the zero crossing.
+- **Rds(on)** — the small resistance of a MOSFET that is switched on, from
+  its datasheet (tens to hundreds of milliohms for mains parts). The load
+  current flows through both MOSFETs, so they dissipate Irms² × 2 × Rds(on).
+  That power becomes heat in the MOSFETs, which is what the heatsink must
+  carry away.
+- **Of full power** — the power at this angle as a share of the power with
+  the switch always on. Power changes slowly near 0° and 180° and fastest
+  around 90°, where it is exactly half.
+- **PIV / Vds rating** — the peak voltage the device blocks while it is
+  off: the mains peak. Choose a part rated above it, with margin.
+
+### Why the formulas are these
+
+With a TRIAC the load sees Vp·sin θ from α to π in each half-cycle. Its
+power is Vrms² / R, and the RMS of that chopped sine over a half-cycle is
+
+    Vrms = Vac × √((π − α + sin 2α / 2) / π)        (TRIAC)
+
+This is Vac at α = 0 and 0 at α = π. The share of full power is the square
+of Vrms / Vac, which is the bracket under the root.
+
+An SCR conducts only one half of each cycle. So its RMS is that of a
+half-wave, (Vp / 2)·√(…), and its average, the DC, is
+
+    Vdc = (Vp / 2π) × (1 + cos α)
+
+This is Vp/π at α = 0, the plain half-wave rectifier.
+
+With MOSFETs the load sees Vp·sin θ from 0 to β instead. Because the sine
+is symmetric about 90°, the part from 0 to β carries the same energy as the
+part from 180° − β to 180°. So
+
+    k = (β − sin 2β / 2) / π,   Irms = Vac × √k / (Rload + 2 × Rds(on))
+
+For a resistive load, trailing-edge control at β gives exactly the power
+of leading-edge control at α = 180° − β. The two differ in the shape of
+the current, not in the power. The MOSFETs' on-resistance is in series with
+the load, so it is included in the current.
+
+The gate delay (thyristors) and the turn-off time (MOSFETs) are the angle
+/ (360° × f).
+
+### Assumptions and limits
+
+- **A resistive load** — lamp, heater. With a motor or a transformer the
+  current lags the voltage, a thyristor does not turn off at the zero
+  crossing of the voltage, and a MOSFET switching off an inductive current
+  must absorb its energy. These formulas do not hold for such loads.
+- **Switches.**
+  - A real thyristor drops 1–2 V while on, small against mains voltages,
+    and needs a minimum holding current to stay on.
+  - The MOSFET loss is the conduction loss only. Switching losses at each
+    turn-off, and the rise of Rds(on) as the part heats, add to it.
+- Phase control chops the current sharply, which causes electrical noise and
+  harmonics, and dimmers need filtering to meet emission limits. This is not
+  covered.
+
+### What it deliberately does not do
+
+- **Gate drive** is not covered: pulse current, opto-isolation, snubbers,
+  and the floating supply a MOSFET pair's gate needs.
+- **Inductive loads** need a different analysis, as above.
+
+### How it was checked
+
+- TRIAC, 120 V, 144 Ω (a 100 W lamp), α = 90°: 84.85 V RMS and 50 W,
+  exactly half of the 100 W at α = 0. Gate delay 4.167 ms at 60 Hz, PIV
+  169.7 V.
+- SCR at 90°: Vdc 27.01 V (Vp / 2π), 60 V RMS, 25 W.
+- A 1 kW, 230 V heater at 60°: 80.4% of full power, 3.333 ms at 50 Hz.
+- SCR, 24 V AC at 45°: 9.222 V DC.
+- MOSFETs, same lamp, β = 90°:
+  - with Rds(on) = 0: 50 W;
+  - with 2 × 100 mΩ: 49.86 W, and 69.25 mW lost in the MOSFETs.
+- β = 120° gives 80.4%, the TRIAC's figure at 60°.
+
+The review put the power (TRIAC) or the DC (SCR) first and large, showed
+the gate delay the tool already worked out, and limited the units to real
+ones (volts, 50 or 60 Hz, ohms to megohms). It also moved the waveform's
+legend off the waves and added plain definitions and examples.
+
+On Pierre's request it then added the MOSFET pair as a third switch, with
+trailing-edge control, its own waveform and its conduction loss. The tool
+was renamed AC phase control, and the old name stays findable in search.
+
+### The snubber across it
+
+For the TRIAC and the SCR the drawing shows an RC snubber, Rs and Cs in
+series across the thyristor. It keeps a fast transient on the line, or the
+voltage that comes back when the thyristor turns off, from rising fast
+enough to fire it by itself. The button under the result, "Size the RC
+snubber across it", opens the RC snubber tool in its Resistive case with
+this screen's mains voltage, frequency and firing angle. The MOSFET pair
+switches itself off and has no such button.
+
+[↑ Index](#index)
+
+---
+
 <a id="rc-snubber"></a>
 ## RC snubber
 
@@ -12549,6 +12559,9 @@ Three ways to describe the load, one per pill:
 - **Resistive** — the static case: the line's own inductance, or an
   inductor added in series, against a fast transient.
 
+A **firing angle α** (90° by default, the worst case) sets the voltage the
+capacitor holds when the TRIAC fires, for the resistor's power.
+
 The result is a pair of standard values from the series the tolerance
 select names (±10 % · E12 by default): the capacitor at or above the exact
 one, the resistor nearest the damping it then needs, stepping the capacitor
@@ -12565,6 +12578,10 @@ it, for those standard parts:
 The mode, the tolerance, the line voltage and the frequency are remembered.
 The dV/dt rating starts at 10 V/µs for the commutating cases and 50 V/µs for
 the static one, and follows the mode until you type your own.
+
+**From AC phase control.** Its button "Size the RC snubber across it" opens
+this tool in the Resistive case with its mains voltage, frequency and firing
+angle: a dimmer's load is a resistor there.
 
 ### Source
 
@@ -12639,7 +12656,7 @@ examples read the graph by eye, so the tool differs a little:
     E   = √2 V sin φ,  φ = tan⁻¹(2π f L / RL)     (pure inductance: √2 V)
     ω0  = (dV/dt rating) / ((dV/dt)n × E)
     C   = 1 / (ω0² L),   Rs = 2 ρ √(L / C)
-    P   ≈ 2 f × ½ C (√2 V)² = 2 f C V²
+    P   ≈ 2 f × ½ C (√2 V sin α)² = 2 f C V² sin² α
     I   ≈ V × 2π f C      (while the TRIAC is off)
 
 - **The normalised dV/dt** (dV/dt)n is figure 18's value at the chosen ρ:
@@ -12651,10 +12668,10 @@ examples read the graph by eye, so the tool differs a little:
   (0.943 × 325 V) = 32.6 × 10³ rad/s, C = 2.57 nF and Rs = 14.3 kΩ. In E12:
   3.3 nF and 12 kΩ, which give ρ 0.57, 8.62 V/µs and a 411 V peak: a 600 V
   TRIAC.
-- **The resistor's power.** The capacitor holds up to the line peak when the
-  TRIAC fires, and it fires twice per cycle, so P ≈ 2 f × ½ C (√2 V)², the
-  worst case of phase control at 90°. Part of that energy goes into the
-  TRIAC, so this errs high.
+- **The resistor's power.** When the TRIAC fires at the angle α the
+  capacitor holds the line's voltage at that instant, √2 V sin α, and it
+  fires twice per cycle, so P ≈ 2 f × ½ C (√2 V sin α)²: largest at 90°, the
+  default. Part of that energy goes into the TRIAC, so this errs high.
 - **The current while off** flows through the load and the snubber: it is
   what can keep a small load from switching fully off.
 

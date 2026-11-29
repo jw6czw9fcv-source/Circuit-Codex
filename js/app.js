@@ -276,9 +276,9 @@ function favoriteId(domain, section, tool) {
 }
 
 // The key a favourite was stored under before calc ids, from the tool's
-// name and section then (`was`, `wasSection` in data.js where they changed).
+// name, section and domain then (`was`, `wasSection`, `wasDomain` in data.js where they changed).
 function legacyFavoriteId(domain, section, tool) {
-  return `${domain.id}:${tool.wasSection || section.title}:${tool.was || tool.name}`;
+  return `${tool.wasDomain || domain.id}:${tool.wasSection || section.title}:${tool.was || tool.name}`;
 }
 
 function findByFavoriteId(id) {
@@ -32369,6 +32369,8 @@ function renderSerialBuses(domain, tool, favId) {
 // The worked examples (120 V, 8 A, 5 V/us, rho 0.6: 0.029 uF, 1400 ohm; 240 V, 100 uH, 50 V/us, rho 0.3: 0.2464 uF, 12 ohm) read figure 18 by eye.
 const SNUB_MODES = { cur: "Load current", lr: "Load L & R", stat: "Resistive" };
 const SNUB_RMIN = [[200, 3.3], [300, 6.8], [400, 11], [600, 39], [800, 51]];
+// Set by the Thyristor/TRIAC firing angle tool just before it opens this one: its mains, its firing angle and a resistive load. Read once.
+let SNUB_HANDOFF = null;
 const SNUB_NOTE = "A TRIAC turns off when its current crosses zero. With an inductive load the line voltage is not zero then, so the voltage across the TRIAC jumps back up; if it rises faster than the TRIAC's commutating dV/dt rating, the TRIAC turns on again by itself. A series R and C across it slows that rise: the load's inductance and the capacitor ring, and the resistor damps the ringing. The damping factor rho trades the two effects: a low rho means a smaller capacitor but a higher voltage peak on the TRIAC. With a resistive load the risk is the static dV/dt of a fast transient on the line, slowed by the line's own inductance or an added series inductor.";
 
 // AN1048 appendix C, normalised to E = 1 and w0 = 1: the thyristor voltage, the time of its peak, and the time it crosses a level.
@@ -32403,12 +32405,13 @@ function renderRcSnubber(domain, tool, favId) {
   const C = "rc-snubber";
   const state = {
     mode: pref(C, "mode", "cur", Object.keys(SNUB_MODES)), tol: pref(C, "tol", 10, STD_TOLS),
-    V: 230, f: 50, I: 2, Lmh: 200, RL: 20, Luh: 100, rho: 0.6, dv: 10, dvTyped: false,
+    V: 230, f: 50, I: 2, Lmh: 200, RL: 20, Luh: 100, rho: 0.6, dv: 10, dvTyped: false, alpha: 90,
   };
   { const v = pref(C, "V", 230); if (typeof v === "number" && v > 0) state.V = v; }
   { const v = pref(C, "f", 50); if (typeof v === "number" && v > 0) state.f = v; }
   const dvDefault = (m) => (m === "stat" ? 50 : 10);
   state.dv = dvDefault(state.mode);
+  if (SNUB_HANDOFF) { Object.assign(state, SNUB_HANDOFF); state.dv = dvDefault(state.mode); SNUB_HANDOFF = null; }
   const n3 = (v) => {
     let s = String(Number(v.toPrecision(3)));
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
@@ -32426,7 +32429,7 @@ function renderRcSnubber(domain, tool, favId) {
 
   // ---------------- the numbers ----------------
   function problem() {
-    const { mode, V, f, I, Lmh, RL, Luh, rho, dv } = state;
+    const { mode, V, f, I, Lmh, RL, Luh, rho, dv, alpha } = state;
     if (!(V > 0) || V > 1000) return "Enter the line voltage, RMS, up to 1000 V.";
     if (!(f > 0)) return "Enter the line frequency.";
     if (mode === "cur" && !(I > 0)) return "Enter the load current, RMS.";
@@ -32435,6 +32438,7 @@ function renderRcSnubber(domain, tool, favId) {
     if (mode === "stat" && !(Luh > 0)) return "Enter the series inductance: the line's, or an inductor you add.";
     if (!(dv > 0)) return "Enter the TRIAC's dV/dt rating, from its data sheet.";
     if (!(rho >= 0.1 && rho <= 2)) return "Enter a damping factor from 0.1 to 2.";
+    if (!(alpha >= 0 && alpha <= 180)) return "Enter the firing angle, 0 to 180°: 90° is the worst case.";
     return "";
   }
   function calc() {
@@ -32459,7 +32463,8 @@ function renderRcSnubber(domain, tool, favId) {
     const row = SNUB_RMIN.find(([v]) => v >= vpk2 * (1 - 1e-9));
     return {
       L, E, phi, kind, n, w0, Cx, Rx, series, Cs, Rs, rho2, w02, n2, dv2, vpk2, row,
-      P: 2 * f * Cs * V * V, Ioff: V * w * Cs,
+      // the capacitor holds the line's instantaneous voltage, sqrt2 V sin alpha, when the TRIAC fires, twice a cycle
+      P: 2 * f * Cs * V * V * Math.sin((state.alpha * Math.PI) / 180) ** 2, Ioff: V * w * Cs,
       fast: dv2 > dv * 1e6 * (1 + 1e-9), lowR: row ? Rs < row[1] * (1 - 1e-9) : false,
     };
   }
@@ -32512,7 +32517,7 @@ function renderRcSnubber(domain, tool, favId) {
     rows += row("Voltage step E", si(k.E, "V"), "E");
     rows += row(`Figure 18 at ρ ${n3(state.rho)}`, `${n3(k.n.vpk)} E, ${n3(k.n.s)} E·ω0`, "fig");
     rows += row("Natural frequency", si(k.w02 / (2 * Math.PI), "Hz"), "f0");
-    rows += row("Resistor power, worst", si(k.P, "W"), "P");
+    rows += row(`Resistor power at ${n3(state.alpha)}°`, si(k.P, "W"), "P");
     rows += row("Current while off", si(k.Ioff, "A"), "Ioff");
     rows += row("Table 1 minimum Rs", k.row ? `${k.row[1]} Ω up to ${k.row[0]} V` : "over 800 V: beyond it", "rmin", k.lowR ? RED : "");
     return `<div class="result-field">
@@ -32546,9 +32551,10 @@ function renderRcSnubber(domain, tool, favId) {
     const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
     const dvBox = box(state.mode === "stat" ? "TRIAC (dV/dt)s" : "TRIAC (dV/dt)c", "dv", state.dv, fixed("V/µs"));
     const rhoBox = box("Damping ρ", "rho", state.rho, "");
-    const load = state.mode === "cur" ? pair(box("Load current", "I", state.I, fixed("A")), rhoBox) + pair(dvBox, "")
-      : state.mode === "lr" ? pair(box("Load inductance", "Lmh", state.Lmh, fixed("mH")), box("Load resistance", "RL", state.RL, fixed("Ω"))) + pair(dvBox, rhoBox)
-      : pair(box("Series inductance", "Luh", state.Luh, fixed("µH")), rhoBox) + pair(dvBox, "");
+    const aBox = box("Firing angle α", "alpha", state.alpha, fixed("°"));
+    const load = state.mode === "cur" ? pair(box("Load current", "I", state.I, fixed("A")), rhoBox) + pair(dvBox, aBox)
+      : state.mode === "lr" ? pair(box("Load inductance", "Lmh", state.Lmh, fixed("mH")), box("Load resistance", "RL", state.RL, fixed("Ω"))) + pair(dvBox, rhoBox) + pair(aBox, "")
+      : pair(box("Series inductance", "Luh", state.Luh, fixed("µH")), rhoBox) + pair(dvBox, aBox);
     app.innerHTML = `
       ${calcHeader(tool, favId, "The R and C that keep a TRIAC from turning back on")}
 
@@ -32563,8 +32569,8 @@ function renderRcSnubber(domain, tool, favId) {
       <div data-res="result">${resultHTML()}</div>
 
       ${formulaSection(
-        ["E = √2 V sin φ (pure inductance: √2 V)", "ω0 = (dV/dt) / ((dV/dt)n · E)", "C = 1 / (ω0² L)", "Rs = 2 ρ √(L / C)", "P ≈ 2 f · ½ C (√2 V)²"],
-        "This follows onsemi's application note AN1048. A TRIAC's data sheet gives two dV/dt ratings: the commutating (dV/dt)c, how fast the voltage may come back as it turns off an inductive load, measured from 10 to 63 % of the peak, and the static (dV/dt)s for a transient while it is off, from 0 to 63 %. At turn-off the load inductance L and the snubber capacitor C ring, at the natural frequency ω0 = 1/√(LC), from the voltage step E: the line's instantaneous voltage when the current crosses zero, √2 V sin φ for a load of phase angle φ. The damping factor ρ = (Rs/2)√(C/L) sets the shape of the wave: AN1048's figure 18 gives its peak and its dV/dt in units of E and E·ω0, computed here from the note's own equations rather than read off the graph. Choose ρ, then ω0 follows from the rating, C from ω0 and L, and Rs from ρ. Each time the TRIAC turns on, the capacitor dumps its energy into Rs and the TRIAC: twice per line cycle. Rs must not be too small either, or that discharge's dI/dt damages the TRIAC: table 1 gives a minimum. With only the load current known, the load is taken as a pure inductance, the conservative case."
+        ["E = √2 V sin φ (pure inductance: √2 V)", "ω0 = (dV/dt) / ((dV/dt)n · E)", "C = 1 / (ω0² L)", "Rs = 2 ρ √(L / C)", "P ≈ 2 f · ½ C (√2 V sin α)²"],
+        "This follows onsemi's application note AN1048. A TRIAC's data sheet gives two dV/dt ratings: the commutating (dV/dt)c, how fast the voltage may come back as it turns off an inductive load, measured from 10 to 63 % of the peak, and the static (dV/dt)s for a transient while it is off, from 0 to 63 %. At turn-off the load inductance L and the snubber capacitor C ring, at the natural frequency ω0 = 1/√(LC), from the voltage step E: the line's instantaneous voltage when the current crosses zero, √2 V sin φ for a load of phase angle φ. The damping factor ρ = (Rs/2)√(C/L) sets the shape of the wave: AN1048's figure 18 gives its peak and its dV/dt in units of E and E·ω0, computed here from the note's own equations rather than read off the graph. Choose ρ, then ω0 follows from the rating, C from ω0 and L, and Rs from ρ. Each time the TRIAC turns on, the capacitor dumps its energy into Rs and the TRIAC: twice per line cycle, from the voltage the line has at the firing angle α, so 90° is the worst case; a dimmer's α comes from the Thyristor/TRIAC firing angle tool, which opens this one with its mains and angle. Rs must not be too small either, or that discharge's dI/dt damages the TRIAC: table 1 gives a minimum. With only the load current known, the load is taken as a pure inductance, the conservative case."
       )}
       ${calcFooter("")}
     `;
@@ -36728,10 +36734,19 @@ function renderThyristorFiring(domain, tool, favId) {
     const leftStop = isMosfet ? 83.5 : isTriac ? 99 : 100;
     const rightStart = isMosfet ? 132.5 : 115;
 
+    // The RC snubber across the thyristor, under it and clear of the gate lead: sized by the RC snubber tool, so drawn as a part, not an answer.
+    const snubber = isMosfet ? "" : `<path d="M70 20 V62 H80 M104 62 H136 M142 62 H160 V20" stroke="${wire}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M80 62 L83 57 L89 67 L95 57 L101 67 L104 62" stroke="${comp}" stroke-width="1.8" stroke-linejoin="round" fill="none"/>
+      <path d="M136 54 V70 M142 54 V70" stroke="${comp}" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="70" cy="20" r="2.6" fill="${wire}"/><circle cx="160" cy="20" r="2.6" fill="${wire}"/>
+      <text x="92" y="82" fill="${comp}" font-size="11" font-weight="600" text-anchor="middle">Rs</text>
+      <text x="139" y="82" fill="${comp}" font-size="11" font-weight="600" text-anchor="middle">Cs</text>`;
+
     return `<svg width="260" height="110" viewBox="-20 -16 260 110" fill="none">
       <path d="M30 20 H${leftStop}" stroke="${wire}" stroke-width="1.6" stroke-linecap="round"/>
       <path d="M${rightStart} 20 H190" stroke="${wire}" stroke-width="1.6" stroke-linecap="round"/>
       ${device}
+      ${snubber}
 
       <path d="M190 20 V35" stroke="${wire}" stroke-width="1.6" stroke-linecap="round"/>
       <path d="${zig(190, 35)}" stroke="${comp}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
@@ -36898,6 +36913,7 @@ function renderThyristorFiring(domain, tool, favId) {
       </div>
 
       <div data-res="results">${resultsHTML(r)}</div>
+      ${state.device === "mosfet" ? "" : `<button type="button" class="chip-btn" data-snub style="margin-top:10px">Size the RC snubber across it ›</button>`}
 
       ${formulaSection(
         state.device === "mosfet"
@@ -36907,7 +36923,7 @@ function renderThyristorFiring(domain, tool, favId) {
           : ["Vp = Vac × √2, PIV = Vp", "Vdc = (Vp / 2π) × (1 + cos α)", "Vrms = (Vp / 2) × √((π − α + sin(2α)/2) / π)", "Idc = Vdc / Rload", "P = Irms² × Rload"],
         state.device === "mosfet"
           ? "A MOSFET can be switched off at any moment, not only when the current reaches zero. Two of them back to back, sources joined, make an AC switch: one alone would still conduct one way through its built-in body diode. Turned on at each zero crossing and off at the angle β, they cut the end of each half-wave instead of its start — trailing-edge dimming, gentler on LED lamps and electronic transformers, and quieter. For a resistive load the power at β equals a TRIAC's fired at 180° − β. Each MOSFET is a small resistance, Rds(on), when on; the two dissipate the current squared times twice that. Each must be rated above the mains peak, Vac × √2 (Vds rating). Turns off at is β as time after each zero crossing."
-          : "A thyristor is a switch for AC that turns on when its gate (G) gets a pulse and stays on until the current falls to zero at the end of the half-cycle. Firing it later in each half-cycle — at the firing angle α, from 0° (at once) to 180° (never) — cuts off the start of each wave and so reduces the power: this is how lamp dimmers and heater and motor controls work. An SCR conducts one way only, so it passes one half-cycle and gives DC; a TRIAC conducts both ways and passes both halves, which is why dimmers use it. The gate delay is α converted to time after each zero crossing. PIV (peak inverse voltage) is the highest voltage the device must block while off — the mains peak, Vac × √2 — so choose a part rated above it. Power falls slowly near 0° and 180° and fastest near 90°. The load is a resistor (lamp, heater); a motor or transformer behaves differently."
+          : "A thyristor is a switch for AC that turns on when its gate (G) gets a pulse and stays on until the current falls to zero at the end of the half-cycle. Firing it later in each half-cycle — at the firing angle α, from 0° (at once) to 180° (never) — cuts off the start of each wave and so reduces the power: this is how lamp dimmers and heater and motor controls work. An SCR conducts one way only, so it passes one half-cycle and gives DC; a TRIAC conducts both ways and passes both halves, which is why dimmers use it. The gate delay is α converted to time after each zero crossing. PIV (peak inverse voltage) is the highest voltage the device must block while off — the mains peak, Vac × √2 — so choose a part rated above it. Power falls slowly near 0° and 180° and fastest near 90°. The load is a resistor (lamp, heater); a motor or transformer behaves differently. Across the thyristor sits an RC snubber (Rs, Cs), which keeps line transients and the voltage at turn-off from rising fast enough to fire it by itself; the button opens the RC snubber tool with these mains and this firing angle."
       )}
       ${calcFooter()}
     `;
@@ -36943,6 +36959,12 @@ function renderThyristorFiring(domain, tool, favId) {
     document.getElementById("tf-alpha-dec").onclick = () => { state.alpha = Math.max(0, state.alpha - 1); syncAlpha(); };
     document.getElementById("tf-alpha-inc").onclick = () => { state.alpha = Math.min(180, state.alpha + 1); syncAlpha(); };
     document.getElementById("tf-alpha-reset").onclick = () => { state.alpha = 90; syncAlpha(); };
+    // RC snubber opens in its resistive (static) case, with the mains and the firing angle; the load here is a resistor.
+    const snub = app.querySelector("[data-snub]");
+    if (snub) snub.onclick = () => {
+      SNUB_HANDOFF = { mode: "stat", V: state.vac, f: state.freq, alpha: state.alpha };
+      location.hash = toolRoute(findByCalc("rc-snubber"));
+    };
   }
 
   paint();

@@ -77,7 +77,6 @@ const DOMAINS = [
       { title: "Transistors (BJT)", tools: [{ name: "BJT biasing", was: "BJT biasing (voltage divider)", calc: "transistor-bias" }, { name: "BJT as a switch", was: "NPN/PNP as a switch", calc: "transistor-switch" }, { name: "BJT currents", was: "BJT currents (hFE, IC)", calc: "transistor-example" }] },
       { title: "MOSFET / IGBT", tools: [{ name: "MOSFET biasing", was: "Biasing", calc: "mosfet-bias" }, { name: "MOSFET switching", was: "Switching calculation", calc: "mosfet-switch" }] },
       { title: "Rectifiers", tools: [{ name: "Half-wave rectifier", was: "Half-wave", calc: "rectifier-halfwave" }, { name: "Bridge rectifier", was: "Full-wave (bridge)", calc: "rectifier-bridge" }, { name: "Center-tap rectifier", was: "Full-wave with center tap", calc: "rectifier-centertap" }, { name: "Rectifier ripple", was: "Half-wave with capacitor (ripple)", calc: "rectifier-halfwave-cap" }] },
-      { title: "Thyristors (SCR, TRIAC) & MOSFET", tools: [{ name: "AC phase control", was: "Firing angle basics", calc: "thyristor-firing" }] },
       {
         title: "Op-amps",
         tools: [
@@ -151,7 +150,7 @@ const DOMAINS = [
       { title: "Battery", tools: [{ name: "Battery runtime", was: "Runtime / capacity estimation", calc: "battery-runtime" }, { name: "Battery C-rate", was: "C-rate", calc: "c-rate" }, { name: "Internal resistance", was: "Battery internal resistance", calc: "internal-resistance" }, { name: "Battery types & sizes", calc: "battery-sizes" }, { name: "Button cell sizes", was: "Button cells", calc: "button-cells" }, { name: "Accumulators" }] },
       { title: "Thermal management", tools: [{ name: "Heat sink sizing", calc: "heat-sink", mergedNames: ["Thermal resistance (θJA / θJC)"] },{ name: "Power derating", calc: "power-derating" }, { name: "Power density" }] },
       { title: "Motors", tools: [{ name: "Torque & power conversion", calc: "torque-power" }, { name: "Back-EMF / Lenz's law", calc: "back-emf" }, { name: "Stepper motor torque/step", calc: "stepper-torque" }, { name: "RPM ↔ frequency conversion", calc: "rpm-frequency" }, { name: "Starting current estimation", calc: "starting-current" }] },
-      { title: "Switching & control", tools: [{ name: "Relay driver" }, { name: "RC snubber", calc: "rc-snubber" }] },
+      { title: "Switching & control", tools: [{ name: "AC phase control", was: "Firing angle basics", wasSection: "Thyristors (SCR, TRIAC) & MOSFET", wasDomain: "active", calc: "thyristor-firing" }, { name: "RC snubber", calc: "rc-snubber" }, { name: "Relay driver" }] },
     ],
   },
   {
