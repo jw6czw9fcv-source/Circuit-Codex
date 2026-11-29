@@ -32455,10 +32455,14 @@ function renderRcSnubber(domain, tool, favId) {
     if (mode === "lr" && !(RL >= 0)) return "Enter the load resistance, 0 or more.";
     if (mode === "stat" && !(Luh > 0)) return "Enter the series inductance: the line's, or an inductor you add.";
     if (mode === "mos") {
-      if (!(Rload > 0)) return "Enter the load resistance.";
+      if (state.load === "stat" && !(Rload > 0)) return "Enter the load resistance.";
+      if (state.load === "cur" && !(I > 0)) return "Enter the load current, RMS.";
+      if (state.load === "lr" && !(Lmh > 0)) return "Enter the load inductance.";
+      if (state.load === "lr" && !(RL >= 0)) return "Enter the load resistance, 0 or more.";
       if (!(Lw > 0)) return "Enter the wiring inductance of the loop around the MOSFETs.";
       if (!(Coss > 0)) return "Enter the MOSFET's output capacitance Coss, from its data sheet.";
       if (!(Vds > 0)) return "Enter the MOSFET's VDS rating.";
+      { const Vt = Math.SQRT2 * V * Math.sin((alpha * Math.PI) / 180); if (!(Vds > Vt)) return `The VDS rating has to be above the line at β, ${si(Vt, "V")}.`; }
       if (!(alpha >= 0 && alpha <= 180)) return "Enter the cut-off angle, 0 to 180°: 90° is the worst case.";
       return "";
     }
@@ -32468,11 +32472,26 @@ function renderRcSnubber(domain, tool, favId) {
     return "";
   }
   function calcMos() {
-    const { V, f, Rload, Lw, Coss, Vds } = state, L = Lw * 1e-6, Co = Coss * 1e-12, series = eSeriesForTolerance(state.tol);
-    const Vt = Math.SQRT2 * V * Math.sin((state.alpha * Math.PI) / 180), I = Vt / Rload, Z0 = Math.sqrt(L / Co);
-    const Cx = 3 * Co, Rx = Z0, Cs = nextUp(Cx, series), Rs = nearestESeries(Rx, series).value, Ct = Co + Cs;
+    const { V, f, Rload, Lw, Coss, Vds } = state, Co = Coss * 1e-12, series = eSeriesForTolerance(state.tol), w = 2 * Math.PI * f;
+    const th = (state.alpha * Math.PI) / 180, Vt = Math.SQRT2 * V * Math.sin(th);
+    // the load's inductance adds to the wiring's; an R-L load switched on at the voltage zero carries
+    // i = (sqrt2 V / Z) [sin(th - phi) + sin(phi) e^(-th R / (w L))] at the cut-off angle (pure inductance: R = 0)
+    let Lload = 0, I, phi = null;
+    if (state.load === "stat") I = Vt / Rload;
+    else {
+      const R = state.load === "lr" ? state.RL : 0;
+      Lload = state.load === "lr" ? state.Lmh * 1e-3 : V / (w * state.I);
+      const X = w * Lload, Z = Math.hypot(R, X);
+      phi = Math.atan2(X, R);
+      I = Math.abs((Math.SQRT2 * V / Z) * (Math.sin(th - phi) + Math.sin(phi) * Math.exp((-th * R) / X)));
+    }
+    const L = Lw * 1e-6 + Lload, Z0 = Math.sqrt(L / Co);
+    // Todd's three times Coss, unless ROHM's eq. 2 needs more to hold the inductance's energy under the VDS rating; then the resistor that
+    // damps the loop critically, zeta = (Rs / 2) sqrt((Coss + Cs) / L) = 1, which is Todd's sqrt(L / Coss) when Cs = 3 Coss
+    const Ce = (L * I * I) / (Vds * Vds - Vt * Vt), Cx = Math.max(3 * Co, Ce), energy = Ce > 3 * Co, Rx = 2 * Math.sqrt(L / (Co + Cx));
+    const Cs = nextUp(Cx, series), Rs = nearestESeries(2 * Math.sqrt(L / (Co + Cs)), series).value, Ct = Co + Cs;
     const peak = Math.sqrt(Vt * Vt + (L * I * I) / Ct);
-    return { series, Vt, I, Z0, Cx, Rx, Cs, Rs, peak, spike0: Vt + I * Z0, fr0: 1 / (2 * Math.PI * Math.sqrt(L * Co)), fr2: 1 / (2 * Math.PI * Math.sqrt(L * Ct)),
+    return { series, Vt, I, L, Lload, phi, Z0, Cx, Rx, Cs, Rs, peak, energy, spike0: Vt + I * Z0, fr0: 1 / (2 * Math.PI * Math.sqrt(L * Co)), fr2: 1 / (2 * Math.PI * Math.sqrt(L * Ct)),
       P: f * (L * I * I + Cs * Vt * Vt), over: peak > Vds * (1 + 1e-9) };
   }
   function calc() {
@@ -32519,10 +32538,12 @@ function renderRcSnubber(domain, tool, favId) {
       o = `<path d="M28 ${yT} H60 M100 ${yT} H116 M158 ${yT} H${xs} M28 ${yB} H${xs} M28 ${yT} V62 M28 88 V${yB}" stroke="${WIRE}" stroke-width="1.5"/>`;
       o += `<circle cx="28" cy="75" r="13" stroke="${BLUE}" stroke-width="1.5"/><path d="M20 75 q4 -8 8 0 t8 0" stroke="${BLUE}" stroke-width="1.5"/>`;
       o += lbl("dv", 48, 72, ok ? `${n3(state.V)} V` : "line", BLUE, "start") + lbl("df", 48, 86, ok ? `${n3(state.f)} Hz` : "", BLUE, "start");
-      o += zigH(60, 100, yT, BLUE) + lbl("dr", 80, 10, ok ? `${si(state.Rload, "Ω")}` : "Rload", BLUE);
-      let h3 = `M116 ${yT}`;
-      for (let i = 0; i < 3; i++) h3 += ` a7 7 0 0 1 14 0`;
-      o += `<path d="${h3}" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("dl", 137, 10, ok ? `L ${si(state.Lw * 1e-6, "H")}` : "wiring L", BLUE);
+      const humps = (x0, n) => { let h = `M${x0} ${yT}`; for (let i = 0; i < n; i++) h += ` a7 7 0 0 1 14 0`; return `<path d="${h}" stroke="${BLUE}" stroke-width="1.5"/>`; };
+      if (state.load === "stat") o += zigH(60, 100, yT, BLUE);
+      else if (state.load === "cur") o += `<path d="M60 ${yT} H65 M93 ${yT} H100" stroke="${WIRE}" stroke-width="1.5"/>` + humps(65, 2);
+      else o += zigH(56, 78, yT, BLUE) + humps(79, 1) + `<path d="M93 ${yT} H100" stroke="${WIRE}" stroke-width="1.5"/>`;
+      o += lbl("dr", 80, 10, !ok ? "load" : state.load === "stat" ? si(state.Rload, "Ω") : state.load === "cur" ? `L ${si(k.Lload, "H")}` : `${si(state.RL, "Ω")}, ${si(k.Lload, "H")}`, BLUE);
+      o += humps(116, 3) + lbl("dl", 137, 38, ok ? `wiring ${si(state.Lw * 1e-6, "H")}` : "wiring L", BLUE);
       const xm = xt + 6, fet = (y0, up) => {
         const d = up ? y0 : y0 + 30, s = up ? y0 + 30 : y0;
         return `<path d="M${xt - 6} ${y0 + 4} V${y0 + 26}" stroke="${BLUE}" stroke-width="1.8"/>`
@@ -32579,8 +32600,9 @@ function renderRcSnubber(domain, tool, favId) {
     if (state.mode === "mos") {
       const k = calcMos();
       const sub = k.over ? `but the peak may reach ${si(k.peak, "V")}, over your ${n3(state.Vds)} V: less wiring or a higher-rated MOSFET`
-        : `exact ${si(k.Rx, "Ω")} and ${si(k.Cx, "F")}: Rs = √(L/Coss), Cs = 3 Coss`;
+        : k.energy ? `exact ${si(k.Rx, "Ω")} and ${si(k.Cx, "F")}: Cs holds ½ L I² under ${n3(state.Vds)} V` : `exact ${si(k.Rx, "Ω")} and ${si(k.Cx, "F")}: Cs = 3 Coss, damped at ζ = 1`;
       let rows = row("Current at turn-off", si(k.I, "A"), "I");
+      if (state.load !== "stat") rows += row("Loop inductance, with the load", si(k.L, "H"), "L");
       rows += row("Line voltage at turn-off", si(k.Vt, "V"), "E");
       rows += row("Without a snubber", `${si(k.spike0, "V")}, rings at ${si(k.fr0, "Hz")}`, "s0");
       rows += row("Characteristic impedance", si(k.Z0, "Ω"), "z0");
@@ -32638,7 +32660,11 @@ function renderRcSnubber(domain, tool, favId) {
     const dvBox = box(`${SNUB_DEVICES[state.device]} (dV/dt)${state.mode === "stat" || state.device === "scr" ? "s" : "c"}`, "dv", state.dv, fixed("V/µs"));
     const rhoBox = box("Damping ρ", "rho", state.rho, "");
     const aBox = box("Firing angle α", "alpha", state.alpha, fixed("°"));
-    const mosIn = pair(box("Load resistance", "Rload", state.Rload, fixed("Ω")), box("Cut-off angle β", "alpha", state.alpha, fixed("°")))
+    const bBox = box("Cut-off angle β", "alpha", state.alpha, fixed("°"));
+    const mosLoad = state.load === "stat" ? pair(box("Load resistance", "Rload", state.Rload, fixed("Ω")), bBox)
+      : state.load === "cur" ? pair(box("Load current", "I", state.I, fixed("A")), bBox)
+      : pair(box("Load inductance", "Lmh", state.Lmh, fixed("mH")), box("Load resistance", "RL", state.RL, fixed("Ω"))) + pair(bBox, "");
+    const mosIn = mosLoad
       + pair(box("Wiring inductance", "Lw", state.Lw, fixed("µH")), box("MOSFET Coss", "Coss", state.Coss, fixed("pF"))) + pair(box("MOSFET VDS rating", "Vds", state.Vds, fixed("V")), "");
     const load = state.mode === "mos" ? mosIn : state.mode === "cur" ? pair(box("Load current", "I", state.I, fixed("A")), rhoBox) + pair(dvBox, aBox)
       : state.mode === "lr" ? pair(box("Load inductance", "Lmh", state.Lmh, fixed("mH")), box("Load resistance", "RL", state.RL, fixed("Ω"))) + pair(dvBox, rhoBox) + pair(aBox, "")
@@ -32647,19 +32673,19 @@ function renderRcSnubber(domain, tool, favId) {
       ${calcHeader(tool, favId, "The R and C that tame a thyristor or MOSFET at turn-off")}
 
       ${pillRow(Object.entries(SNUB_DEVICES), state.device, domain.bg)}
+      ${pillRow(Object.entries(SNUB_LOADS), state.load, domain.bg)}
 
       <div class="diagram-box">${diagram()}</div>
 
       ${tolHeading("snub-tol", state.tol)}
-      ${state.mode === "mos" ? "" : `<div class="section-label" style="margin-top:2px">Load</div>${pillRow(Object.entries(SNUB_LOADS), state.load, domain.bg)}`}
       ${pair(box("Line voltage", "V", state.V, fixed("V")), box("Frequency", "f", state.f, fixed("Hz")))}${load}
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
 
       ${state.mode === "mos" ? formulaSection(
-        ["I = √2 V sin β / Rload", "Spike = I √(L / Coss)", "Cs = 3 Coss,  Rs = √(L / Coss)", "Vpk ≤ √((√2 V sin β)² + L I² / (Coss + Cs))", "P = 2 f (½ L I² + ½ Cs (√2 V sin β)²)"],
-        "This follows Philip Todd's Unitrode paper on snubbers and ROHM's snubber design note. When a MOSFET turns off a current I, the inductance L of the loop around it (the wiring, and the load's own) keeps the current flowing into the MOSFET's output capacitance Coss: the voltage overshoots by I√(L/Coss) and rings at 1/(2π√(L Coss)). Todd's RC snubber adds a capacitor three times Coss, which halves the ringing frequency, and a resistor equal to the characteristic impedance √(L/Coss), which damps it near Q = 1. ROHM's energy balance bounds the peak: all of the inductance's energy, ½ L I², ends in the capacitors at worst. Each turn-off costs the resistor the inductance's energy and the capacitor's, ½ Cs V², and a trailing-edge dimmer turns off twice per mains cycle, at the cut-off angle β, where the line is at √2 V sin β."
+        ["Resistive: I = √2 V sin β / R,  L = wiring", "Inductive: I = (√2 V / Z) [sin(β − φ) + sin φ · e^(−β R / ωL)]", "Spike = I √(L / Coss)", "Cs = max(3 Coss, L I² / (VDS² − (√2 V sin β)²))", "Rs = 2 √(L / (Coss + Cs))   (ζ = 1)", "Vpk ≤ √((√2 V sin β)² + L I² / (Coss + Cs))", "P = 2 f (½ L I² + ½ Cs (√2 V sin β)²)"],
+        "This follows Philip Todd's Unitrode paper on snubbers and ROHM's snubber design note. When a MOSFET turns off a current I, the inductance L of the loop around it (the wiring, and the load's own) keeps the current flowing into the MOSFET's output capacitance Coss: the voltage overshoots by I√(L/Coss) and rings at 1/(2π√(L Coss)). Todd's RC snubber adds a capacitor three times Coss, which halves the ringing frequency, and a resistor equal to the characteristic impedance √(L/Coss), which damps it near Q = 1: that is critical damping, ζ = (Rs/2)√((Coss + Cs)/L) = 1, the rule used here for any Cs. ROHM's energy balance sizes the capacitor when the inductance holds more energy than three times Coss can take under the VDS rating, Cs > L I² / (VDS² − V²), and bounds the peak: all of the inductance's energy, ½ L I², ends in the capacitors at worst. Each turn-off costs the resistor the inductance's energy and the capacitor's, ½ Cs V², and a trailing-edge dimmer turns off twice per mains cycle, at the cut-off angle β, where the line is at √2 V sin β. With an inductive load the load's own inductance joins the wiring's in L, and the current at β is that of an R-L load switched on at the voltage zero, the standard result written above (derived here, not taken from the two notes): its whole energy has to go into the snubber at every turn-off."
       ) : formulaSection(
         ["E = √2 V sin φ (pure inductance: √2 V)", "ω0 = (dV/dt) / ((dV/dt)n · E)", "C = 1 / (ω0² L)", "Rs = 2 ρ √(L / C)", "P ≈ 2 f · ½ C (√2 V sin α)²"],
         "This follows onsemi's application note AN1048. A TRIAC's data sheet gives two dV/dt ratings: the commutating (dV/dt)c, how fast the voltage may come back as it turns off an inductive load, measured from 10 to 63 % of the peak, and the static (dV/dt)s for a transient while it is off, from 0 to 63 %. At turn-off the load inductance L and the snubber capacitor C ring, at the natural frequency ω0 = 1/√(LC), from the voltage step E: the line's instantaneous voltage when the current crosses zero, √2 V sin φ for a load of phase angle φ. The damping factor ρ = (Rs/2)√(C/L) sets the shape of the wave: AN1048's figure 18 gives its peak and its dV/dt in units of E and E·ω0, computed here from the note's own equations rather than read off the graph. Choose ρ, then ω0 follows from the rating, C from ω0 and L, and Rs from ρ. Each time the TRIAC turns on, the capacitor dumps its energy into Rs and the TRIAC: twice per line cycle, from the voltage the line has at the firing angle α, so 90° is the worst case; a dimmer's α comes from the Thyristor/TRIAC firing angle tool, which opens this one with its mains and angle. Rs must not be too small either, or that discharge's dI/dt damages the TRIAC: table 1 gives a minimum. With only the load current known, the load is taken as a pure inductance, the conservative case."
@@ -37061,7 +37087,7 @@ function renderThyristorFiring(domain, tool, favId) {
     // RC snubber opens in its resistive (static) case for a thyristor, or its MOSFET case for the pair, with the mains, the angle and the load.
     const snub = app.querySelector("[data-snub]");
     if (snub) snub.onclick = () => {
-      SNUB_HANDOFF = state.device === "mosfet" ? { mode: "mos", V: state.vac, f: state.freq, alpha: state.alpha, Rload: si("rload") }
+      SNUB_HANDOFF = state.device === "mosfet" ? { mode: "mos", load: "stat", V: state.vac, f: state.freq, alpha: state.alpha, Rload: si("rload") }
         : { mode: "stat", device: state.device === "scr" ? "scr" : "triac", V: state.vac, f: state.freq, alpha: state.alpha };
       location.hash = toolRoute(findByCalc("rc-snubber"));
     };

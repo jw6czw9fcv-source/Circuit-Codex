@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=bf837f944c" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=c9d25cd334" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -14911,13 +14911,13 @@ opens the RC snubber's MOSFET case, with the cut-off angle and the load.</p>
 <section class="tool" id="rc-snubber" style="--accent:#EF9F27">
   <div class="crumb">Power electronics › Switching &amp; control</div>
   <h2>RC snubber</h2>
-  <figure class="shot"><img src="manual/img/rc-snubber.jpg?h=c2626aa5c4" loading="lazy" alt="RC snubber as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/rc-snubber.jpg?h=c6e3f527a9" loading="lazy" alt="RC snubber as it appears in the app" width="430" height="932"></figure>
   <h3>What it computes</h3>
 <p>The series resistor Rs and capacitor Cs to put across a TRIAC so that the
 voltage it sees when it turns off rises no faster than its dV/dt rating, or
 or an SCR, or across a MOSFET pair so that its turn-off spike is damped.
 The pills choose the switch, <strong>TRIAC</strong>, <strong>SCR</strong> or <strong>MOSFET pair</strong>; for the
-thyristors, three <strong>Load</strong> buttons choose how the load is described:
+three <strong>Load</strong> buttons, under the switch, choose how the load is described:
 - <strong>From current</strong> — only the inductive load's RMS current is known: it is
   taken as a pure inductance, the conservative case;
 - <strong>From L &amp; R</strong> — its inductance and resistance are known: its phase angle
@@ -15017,14 +15017,31 @@ Coss, and the voltage overshoots and rings.</p>
   on whether the RC frequency should be above or below the surge's, so it
   is not used.)</p>
 <p><strong>Applied to the dimmer.</strong> The voltage the pair cuts is the line's at the
-angle β, √2 V sin β, and the current that of the resistive load, √2 V
-sin β / Rload. The pair turns off twice per mains cycle, so fsw = 2 f:</p>
-<pre><code>I     = √2 V sin β / Rload
-Spike = I √(L / Coss)            (without a snubber, above the line)
-Cs    = 3 Coss,   Rs = √(L / Coss)
+angle β, √2 V sin β. The pair turns off twice per mains cycle, so fsw = 2 f.
+The load buttons set the current it cuts and the inductance L in the loop:
+- <strong>Resistive:</strong> I = √2 V sin β / Rload, and L is the wiring alone;
+- <strong>From current</strong> (a pure inductance, L = V / (2π f I)) and <strong>From L &amp; R:</strong>
+  the load's inductance adds to the wiring's, and the current at β is that
+  of an R-L load switched on at the voltage zero,
+  i = (√2 V / Z) [sin(β − φ) + sin φ · e^(−β R / ωL)], the standard result
+  for that transient, derived here rather than taken from the two notes.</p>
+<pre><code>Spike = I √(L / Coss)            (without a snubber, above the line)
+Cs    = max(3 Coss, L I² / (VDS² − (√2 V sin β)²))
+Rs    = 2 √(L / (Coss + Cs))     (ζ = 1)
 Vpk  ≤ √((√2 V sin β)² + L I² / (Coss + Cs))
 P     = 2 f (½ L I² + ½ Cs (√2 V sin β)²)
 </code></pre>
+<ul>
+<li><strong>The capacitor</strong> is Todd's three times Coss, unless ROHM's equation 2
+  needs more to hold the inductance's energy under the VDS rating; that is
+  what an inductive load does, and the line under the result says so.</li>
+<li><strong>The resistor</strong> damps the loop critically: ζ = (Rs/2)√((Coss + Cs)/L)
+  = 1. With Cs = 3 Coss this is exactly Todd's √(L/Coss), since
+  2√(L/4Coss) = √(L/Coss); the same rule then holds for a larger Cs.</li>
+<li><strong>An inductive load</strong> on a trailing-edge pair is costly: 2 A into a pure
+  inductance at 230 V and 90° stores ½ L I² ≈ 1.5 J at every turn-off, so
+  the snubber needs about 12 µF and its resistor about 210 W.</li>
+</ul>
 <p>The peak is ROHM's energy bound: it assumes the resistor absorbs nothing,
 so the real peak is lower. It is red when it passes the VDS rating. The
 defaults are Todd's 2 µH and 330 pF. The wiring inductance is the hard

@@ -12553,7 +12553,7 @@ The series resistor Rs and capacitor Cs to put across a TRIAC so that the
 voltage it sees when it turns off rises no faster than its dV/dt rating, or
 or an SCR, or across a MOSFET pair so that its turn-off spike is damped.
 The pills choose the switch, **TRIAC**, **SCR** or **MOSFET pair**; for the
-thyristors, three **Load** buttons choose how the load is described:
+three **Load** buttons, under the switch, choose how the load is described:
 - **From current** — only the inductive load's RMS current is known: it is
   taken as a pure inductance, the conservative case;
 - **From L & R** — its inductance and resistance are known: its phase angle
@@ -12667,14 +12667,30 @@ Coss, and the voltage overshoots and rings.
   is not used.)
 
 **Applied to the dimmer.** The voltage the pair cuts is the line's at the
-angle β, √2 V sin β, and the current that of the resistive load, √2 V
-sin β / Rload. The pair turns off twice per mains cycle, so fsw = 2 f:
+angle β, √2 V sin β. The pair turns off twice per mains cycle, so fsw = 2 f.
+The load buttons set the current it cuts and the inductance L in the loop:
+- **Resistive:** I = √2 V sin β / Rload, and L is the wiring alone;
+- **From current** (a pure inductance, L = V / (2π f I)) and **From L & R:**
+  the load's inductance adds to the wiring's, and the current at β is that
+  of an R-L load switched on at the voltage zero,
+  i = (√2 V / Z) [sin(β − φ) + sin φ · e^(−β R / ωL)], the standard result
+  for that transient, derived here rather than taken from the two notes.
 
-    I     = √2 V sin β / Rload
     Spike = I √(L / Coss)            (without a snubber, above the line)
-    Cs    = 3 Coss,   Rs = √(L / Coss)
+    Cs    = max(3 Coss, L I² / (VDS² − (√2 V sin β)²))
+    Rs    = 2 √(L / (Coss + Cs))     (ζ = 1)
     Vpk  ≤ √((√2 V sin β)² + L I² / (Coss + Cs))
     P     = 2 f (½ L I² + ½ Cs (√2 V sin β)²)
+
+- **The capacitor** is Todd's three times Coss, unless ROHM's equation 2
+  needs more to hold the inductance's energy under the VDS rating; that is
+  what an inductive load does, and the line under the result says so.
+- **The resistor** damps the loop critically: ζ = (Rs/2)√((Coss + Cs)/L)
+  = 1. With Cs = 3 Coss this is exactly Todd's √(L/Coss), since
+  2√(L/4Coss) = √(L/Coss); the same rule then holds for a larger Cs.
+- **An inductive load** on a trailing-edge pair is costly: 2 A into a pure
+  inductance at 230 V and 90° stores ½ L I² ≈ 1.5 J at every turn-off, so
+  the snubber needs about 12 µF and its resistor about 210 W.
 
 The peak is ROHM's energy bound: it assumes the resistor absorbs nothing,
 so the real peak is lower. It is red when it passes the VDS rating. The
