@@ -32191,37 +32191,40 @@ function renderI2cTiming(domain, tool, favId) {
 // the user: its 1-Wire master runs standard 15.6 kbps and overdrive 110 kbps, with a long line mode; neither gives a cable length); Maxim AN3925,
 // 1-Wire Extended Network Standard (Oct 26, 2006, saved by the user: a front end for long, noisy lines, recovery 5 us instead of 1 us at standard
 // speed, its line-length guide being AN148, not read); Maxim AN155, 1-Wire Software Resource Guide (Jul 08, 2008, saved by the user: its API sets
-// "Normal (16kb) or Overdrive (142kb)", so overdrive depends on the master); SPI from the
-// driver code of the SPI tool; UART from the UART tool. SPI and UART have no standard: the table says so instead of a number.
+// "Normal (16kb) or Overdrive (142kb)", so overdrive depends on the master); TI SLLA270, CAN Physical Layer Requirements (Jan. 2008: table 1,
+// 40 m at 1 Mbps, 100 m at 0.5, 200 m at 0.25, 500 m at 0.10, 1000 m at 0.05; over 100 m, Mbps x m <= 50); TI SLYT441A, Extending the SPI bus for
+// long-distance communication (rev. Nov. 2025: SPI is designed for short distances, 1 to 20 Mbps; 100 m and more needs differential transceivers
+// and delay compensation, 5 ns/m each way); the MAX32665 data sheet's table 3, UARTs up to 4000 kbaud; SPI from the driver code of the SPI tool;
+// UART from the UART tool. UART has no standard, and no 1-Wire length has been read: the table says so instead of a number.
 const BUSES = [
-  { id: "spi", name: "SPI", wires: "3 + CS", speed: "no spec", reach: "no spec", duplex: "full",
+  { id: "spi", name: "SPI", wires: "3 + CS", speed: "1–20 Mbit/s", reach: "short–100 m", duplex: "full",
     rows: [["Lines", "SCK, MOSI, MISO, a CS each"], ["Signals", "logic levels, one way each"], ["Clock", "made by the master"], ["Topology", "one master, many slaves"],
-      ["Picks a slave", "its own CS, pulled low"], ["Speed", "the slave's max SCK"], ["Reach", "no spec: a board bus"], ["Standard", "none: makers' code"]],
-    note: "SCK, MOSI and MISO are shared and each slave has its own chip-select line. A bit goes out and one comes back on every clock, so SPI sends and receives at once. No standards body defines it: the four modes (CPOL, CPHA) come from the makers' driver code, and the SPI clock & modes tool works out the clock a controller can make." },
-  { id: "i2c", name: "I2C", wires: "2", speed: "3.4 Mbit/s", reach: "400 pF", duplex: "half",
+      ["Picks a slave", "its own CS, pulled low"], ["Speed", "1–20 Mbit/s typical"], ["Reach", "short; 100 m with drivers"], ["Standard", "none: makers' code"]],
+    note: "SCK, MOSI and MISO are shared and each slave has its own chip-select line. A bit goes out and one comes back on every clock, so SPI sends and receives at once. No standards body defines it: the four modes (CPOL, CPHA) come from the makers' driver code, and the SPI clock & modes tool works out the clock a controller can make. It is meant for short distances, typically at 1 to 20 Mbit/s: over a long cable the slave's data comes back two cable delays late (about 5 ns/m each way, 1 µs on 100 m), so going 100 m or more takes differential transceivers and a delayed clock to read the slave by. Source: TI SLYT441A, Extending the SPI bus for long-distance communication." },
+  { id: "i2c", name: "I2C", wires: "2", speed: "0–3.4 Mbit/s", reach: "≤ 400 pF", duplex: "half",
     rows: [["Lines", "SDA, SCL"], ["Signals", "open-drain, pulled up"], ["Levels", "0.3 and 0.7 Vdd"], ["Topology", "controllers and targets"],
       ["Picks a target", "7-bit address (or 10-bit)"], ["Speed", "0.1, 0.4, 1, 3.4 Mbit/s"], ["Reach", "Cb ≤ 400 pF (550 in Fm+)"], ["Standard", "NXP UM10204 rev. 7"]],
     note: "Two open-drain lines shared by every device, each pulled up by one resistor. A controller starts each transfer with the target's 7-bit address and a read/write bit; the target acknowledges. The speeds are Standard, Fast, Fast-mode Plus and High-speed mode; Ultra Fast-mode (5 Mbit/s) sends one way only. Its length is limited by capacitance, not metres: the I2C pull-up resistor and I2C bus timing tools size it." },
-  { id: "uart", name: "UART", wires: "2", speed: "no spec", reach: "no spec", duplex: "full",
-    rows: [["Lines", "TX, RX, crossed"], ["Signals", "logic levels, idle high"], ["Frame", "start, 8 data, stop (8N1)"], ["Topology", "point to point"],
-      ["Clock", "none: both set the baud"], ["Speed", "no spec: per device"], ["Reach", "no spec: a board link"], ["Standard", "none: per device"]],
-    note: "Each side's TX goes to the other's RX, with a shared ground. There is no clock wire: both ends must agree on the baud rate, and each byte is framed by a start bit and a stop bit. The levels are the chips' own logic levels; RS-232 is the same frame at line levels. The UART baud rate tool checks the divider error." },
-  { id: "rs232", name: "RS-232", wires: "2", speed: "20 kbit/s", reach: "15–20 m", duplex: "full",
-    rows: [["Lines", "TxD, RxD, ground"], ["Signals", "single-ended, ±5 to ±15 V"], ["A 0 (space)", "+5 to +15 V"], ["A 1 (mark)", "−5 to −15 V"],
-      ["Receiver", "±3 V, 2 V margin"], ["Speed", "20 kbit/s, ≤ 30 V/µs"], ["Reach", "2500 pF, about 15–20 m"], ["Standard", "TIA/EIA-232-F"]],
-    note: "One driver and one receiver per line, referred to a common ground, with a line driver chip turning logic levels into ±5 to ±15 V and a receiver turning them back. The polarity is inverted: a 0 is the positive voltage. The cable is limited by its capacitance, 2500 pF, which is about 15 to 20 m, and the standard's maximum rate is 20 kbit/s. Source: TI SLLA037A, Interface Circuits for TIA/EIA-232-F." },
-  { id: "rs485", name: "RS-485", wires: "1 pair", speed: "10 Mbit/s", reach: "1200 m", duplex: "half",
-    rows: [["Lines", "A and B, twisted pair"], ["Signals", "differential, ≥ 1.5 V"], ["Receiver", "200 mV threshold"], ["Common mode", "−7 to +12 V"],
-      ["Nodes", "32 unit loads (12 kΩ)"], ["Speed", "10 Mbit/s at 12 m"], ["Reach", "1200 m at 100 kbit/s"], ["Ends", "120 Ω at each end"]],
-    note: "A balanced pair of 120 Ω cable, terminated with 120 Ω at both ends of the trunk and nowhere else, with the nodes on short stubs. The receiver reads the difference between A and B, so noise picked up on both is rejected. One pair is half duplex (one talker at a time); two pairs make it full duplex. Speed and length trade off: 10 Mbit/s reaches 40 ft (12 m), 100 kbit/s reaches 4000 ft (1200 m). Parts rated 1/8 unit load allow 256 nodes. Source: TI SLLA272D, The RS-485 Design Guide." },
-  { id: "can", name: "CAN", wires: "1 pair", speed: "1 Mbit/s", reach: "40 m", duplex: "half",
-    rows: [["Lines", "CANH and CANL, a pair"], ["Recessive (1)", "both near 2.5 V"], ["Dominant (0)", "CANH 3.5 V, CANL 1.5 V"], ["Nodes", "up to 30"],
-      ["Picks", "messages: 11- or 29-bit ID"], ["Speed", "1 Mbit/s at 40 m"], ["Ends", "120 Ω at each end"], ["Standard", "ISO 11898 (high speed)"]],
-    note: "A twisted pair of 120 Ω, terminated with 120 Ω at both ends and never on a node, which would leave the bus unterminated once that node is unplugged. Messages are labelled, not nodes: every node hears every message, and when two start together the lower identifier wins, bit by bit, because a dominant 0 overwrites a recessive 1. 1 Mbit/s reaches 40 m with stubs of 0.3 m at most. Source: TI SLOA101B, Introduction to the Controller Area Network." },
-  { id: "onewire", name: "1-Wire", wires: "1", speed: "110 kbit/s", reach: "no spec", duplex: "half",
+  { id: "onewire", name: "1-Wire", wires: "1", speed: "15.6–110 kbit/s", reach: "no spec", duplex: "half",
     rows: [["Lines", "DQ and ground"], ["Signals", "open-drain, ≈ 5 kΩ pull-up"], ["Topology", "one master, many slaves"], ["Picks a slave", "its 64-bit ROM code"],
       ["Reset", "low for ≥ 480 µs"], ["Speed", "15.6 kbit/s, 110 overdrive"], ["Power", "can come from DQ itself"], ["Reach", "not in these data sheets"]],
     note: "One open-drain data line pulled up by about 5 kΩ (4.7 kΩ in the data sheet's figures), plus ground. Every transfer starts with a reset pulse and the slaves' presence pulse; each device has a unique 64-bit ROM code (a family code, a 48-bit serial number and a CRC) that the master uses to pick it. Each bit has its own time slot: a 1-Wire master such as the MAX32665's runs standard speed at 15.6 kbit/s and overdrive at 110 kbit/s, for slaves that support it, and offers a long line mode that samples later; Maxim's software guide calls the two speeds 16 kb and 142 kb, so overdrive depends on the master. A parasite-powered part draws its supply from DQ while it is high. For long, noisy lines Maxim's newer parts have an Extended Network front end (a noise filter, hysteresis, and 5 µs of recovery between bits instead of 1 µs); none of these documents gives a cable length, which Maxim covers in its application note 148. Sources: the Dallas DS18B20 and Maxim MAX32665 data sheets, Maxim AN3925 and AN155." },
+  { id: "uart", name: "UART", wires: "2", speed: "no spec", reach: "no spec", duplex: "full",
+    rows: [["Lines", "TX, RX, crossed"], ["Signals", "logic levels, idle high"], ["Frame", "start, 8 data, stop (8N1)"], ["Topology", "point to point"],
+      ["Clock", "none: both set the baud"], ["Speed", "no spec: per device"], ["Reach", "no spec: a board link"], ["Standard", "none: per device"]],
+    note: "Each side's TX goes to the other's RX, with a shared ground. There is no clock wire: both ends must agree on the baud rate, and each byte is framed by a start bit and a stop bit. The levels are the chips' own logic levels; RS-232 is the same frame at line levels. The rates are per device, with no standard behind them: a MAX32665's UARTs go up to 4,000 kbaud. The UART baud rate tool checks the divider error." },
+  { id: "rs232", name: "RS-232", wires: "2", speed: "≤ 20 kbit/s", reach: "15–20 m", duplex: "full",
+    rows: [["Lines", "TxD, RxD, ground"], ["Signals", "single-ended, ±5 to ±15 V"], ["A 0 (space)", "+5 to +15 V"], ["A 1 (mark)", "−5 to −15 V"],
+      ["Receiver", "±3 V, 2 V margin"], ["Speed", "20 kbit/s, ≤ 30 V/µs"], ["Reach", "2500 pF, about 15–20 m"], ["Standard", "TIA/EIA-232-F"]],
+    note: "One driver and one receiver per line, referred to a common ground, with a line driver chip turning logic levels into ±5 to ±15 V and a receiver turning them back. The polarity is inverted: a 0 is the positive voltage. The cable is limited by its capacitance, 2500 pF, which is about 15 to 20 m, and the standard's maximum rate is 20 kbit/s. Source: TI SLLA037A, Interface Circuits for TIA/EIA-232-F." },
+  { id: "rs485", name: "RS-485", wires: "1 pair", speed: "0.1–10 Mbit/s", reach: "12–1200 m", duplex: "half",
+    rows: [["Lines", "A and B, twisted pair"], ["Signals", "differential, ≥ 1.5 V"], ["Receiver", "200 mV threshold"], ["Common mode", "−7 to +12 V"],
+      ["Nodes", "32 unit loads (12 kΩ)"], ["Speed", "10 Mbit/s at 12 m"], ["Reach", "1200 m at 100 kbit/s"], ["Ends", "120 Ω at each end"]],
+    note: "A balanced pair of 120 Ω cable, terminated with 120 Ω at both ends of the trunk and nowhere else, with the nodes on short stubs. The receiver reads the difference between A and B, so noise picked up on both is rejected. One pair is half duplex (one talker at a time); two pairs make it full duplex. Speed and length trade off: 10 Mbit/s reaches 40 ft (12 m), 100 kbit/s reaches 4000 ft (1200 m). Parts rated 1/8 unit load allow 256 nodes. Source: TI SLLA272D, The RS-485 Design Guide." },
+  { id: "can", name: "CAN", wires: "1 pair", speed: "0.05–1 Mbit/s", reach: "40–1000 m", duplex: "half",
+    rows: [["Lines", "CANH and CANL, a pair"], ["Recessive (1)", "both near 2.5 V"], ["Dominant (0)", "CANH 3.5 V, CANL 1.5 V"], ["Nodes", "up to 30"],
+      ["Picks", "messages: 11- or 29-bit ID"], ["Speed", "1 Mbit/s at 40 m"], ["Reach", "1000 m at 50 kbit/s"], ["Ends", "120 Ω at each end"]],
+    note: "A twisted pair of 120 Ω, terminated with 120 Ω at both ends and never on a node, which would leave the bus unterminated once that node is unplugged. Messages are labelled, not nodes: every node hears every message, and when two start together the lower identifier wins, bit by bit, because a dominant 0 overwrites a recessive 1. ISO 11898 high speed gives 1 Mbit/s on 40 m with stubs of 0.3 m at most; slower buses reach further: TI suggests 100 m at 500 kbit/s, 200 m at 250 kbit/s, 500 m at 100 kbit/s and 1000 m at 50 kbit/s, and over 100 m keeps Mbit/s × metres at 50 or less. Sources: TI SLOA101B, Introduction to the Controller Area Network, and SLLA270, CAN Physical Layer Requirements." },
 ];
 
 function renderSerialBuses(domain, tool, favId) {
@@ -32288,12 +32291,13 @@ function renderSerialBuses(domain, tool, favId) {
   }
 
   // ---------------- the table and the facts ----------------
-  const grid = "grid-template-columns:60px 1fr 1.2fr 1fr 44px;gap:4px;align-items:center";
+  const grid = "grid-template-columns:54px 0.8fr 1.5fr 1.2fr 40px;gap:4px;align-items:center";
   function tableHTML() {
-    const head = `<div style="display:grid;${grid};padding:4px 8px;font-size:12px;font-weight:600;color:${domain.color}"><span>Bus</span><span>Lines</span><span>Fastest</span><span>Reach</span><span>Duplex</span></div>`;
+    const head = `<div style="display:grid;${grid};padding:4px 8px;font-size:12px;font-weight:600;color:${domain.color}"><span>Bus</span><span>Lines</span><span>Speed</span><span>Reach</span><span>Duplex</span></div>`;
+    const group = (t) => `<div style="padding:8px 8px 2px;font-size:11px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:#8A9099">${t}</div>`;
     return head + BUSES.map((b) => {
       const on = b.id === state.bus;
-      return `<div class="bus-row" data-bus="${b.id}" style="display:grid;${grid};padding:7px 8px;border-radius:8px;cursor:pointer;font-size:13px;${on ? `background:${domain.bg};font-weight:700;color:#fff` : ""}">
+      return (b.id === "spi" ? group("Chip buses: one master, many chips") : b.id === "uart" ? group("Cable links: point to point and field buses") : "") + `<div class="bus-row" data-bus="${b.id}" style="display:grid;${grid};padding:7px 8px;border-radius:8px;cursor:pointer;font-size:13px;${on ? `background:${domain.bg};font-weight:700;color:#fff` : ""}">
         <span data-res="n-${b.id}">${b.name}</span><span data-res="w-${b.id}">${b.wires}</span><span data-res="s-${b.id}">${b.speed}</span><span data-res="r-${b.id}">${b.reach}</span><span data-res="d-${b.id}">${b.duplex}</span></div>`;
     }).join("");
   }

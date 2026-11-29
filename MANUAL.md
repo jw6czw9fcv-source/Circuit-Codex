@@ -11325,9 +11325,14 @@ The review made these changes:
 
 ### What it shows
 
-A table of the seven serial buses a board meets — SPI, I²C, UART, RS-232,
-RS-485, CAN and 1-Wire — with, for each, its lines, its fastest rate, how
-far it reaches and whether it sends both ways at once. Tap a bus to see:
+A table of the seven serial buses a board meets, in two groups:
+- **chip buses**, one master and many chips on a board: SPI, I²C and
+  1-Wire;
+- **cable links**: a UART, its line-level forms RS-232 and RS-485, and the
+  CAN field bus, reach rising down the list.
+
+For each: its lines, its range of speeds, its range of reach and whether it
+sends both ways at once. Tap a bus to see:
 - **its wiring, drawn:** the master and its slaves, the pull-up resistors
   of the open-drain buses, the 120 Ω terminations of the differential
   pairs, the chip-selects of SPI, the crossed TX and RX of a UART;
@@ -11337,9 +11342,11 @@ far it reaches and whether it sends both ways at once. Tap a bus to see:
 
 The bus shown is remembered. The examples pick a bus for a job.
 
-"No spec" means no standard gives the figure: SPI and UART have no
-standards document at all, and the 1-Wire data sheet gives no length. The
-table says so rather than quote a figure nobody published.
+"No spec" means no source read gives the figure: UART has no standards
+document at all, and none of the 1-Wire documents read gives a cable
+length. The table says so rather than quote a figure nobody published.
+Where speed and reach trade off (RS-485, CAN), the ranges pair up: the
+fastest rate goes with the shortest cable.
 
 ### Sources
 
@@ -11392,8 +11399,20 @@ Each figure comes from one of these, read this session:
   Overdrive (142kb)". The MAX32665 gives 15.6 and 110 kbps: overdrive
   depends on the master, and the tool shows the MAX32665's figures. No
   line length here either.
-- **SPI and UART:** no standard; the driver code read for the SPI clock &
-  modes and UART baud rate tools.
+- **CAN lengths — TI SLLA270, Controller Area Network Physical Layer
+  Requirements (January 2008), table 1:** 40 m at 1 Mbps, 100 m at 0.5,
+  200 m at 0.25, 500 m at 0.10 and 1000 m at 0.05; for buses over 100 m, a
+  rule of thumb: signalling rate (Mbps) × bus length (m) ≤ 50.
+- **SPI over distance — TI SLYT441A, Extending the SPI bus for
+  long-distance communication (revised November 2025):** SPI is "designed
+  for short-distance communication", with data rates of 1 to 20 Mbps; a
+  long cable delays the slave's data by twice the cable delay (5 ns/m, so
+  1 µs on 100 m), and distances of 100 m or more need differential
+  transceivers and a compensated clock.
+- **UART:** no standard; the driver code read for the UART baud rate tool,
+  and the MAX32665 data sheet's table 3, UARTs up to 4000 kbaud, as one
+  device's figure.
+- **SPI modes:** the driver code read for the SPI clock & modes tool.
 
 **Derived:** RS-485's 12 m and 1200 m are its 40 ft and 4000 ft (the guide
 itself gives 1200 m for a 22 AWG cable).

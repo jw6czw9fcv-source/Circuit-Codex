@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=2ff13a7996" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=ddb8d2c7a2" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -20265,11 +20265,15 @@ volts, amperes and ohms.</p>
 <section class="tool" id="serial-buses" style="--accent:#9AA0A8">
   <div class="crumb">Tools › Reference</div>
   <h2>Serial buses</h2>
-  <figure class="shot"><img src="manual/img/serial-buses.jpg?h=da6a13088a" loading="lazy" alt="Serial buses as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/serial-buses.jpg?h=b592e9235f" loading="lazy" alt="Serial buses as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
-<p>A table of the seven serial buses a board meets — SPI, I²C, UART, RS-232,
-RS-485, CAN and 1-Wire — with, for each, its lines, its fastest rate, how
-far it reaches and whether it sends both ways at once. Tap a bus to see:
+<p>A table of the seven serial buses a board meets, in two groups:
+- <strong>chip buses</strong>, one master and many chips on a board: SPI, I²C and
+  1-Wire;
+- <strong>cable links</strong>: a UART, its line-level forms RS-232 and RS-485, and the
+  CAN field bus, reach rising down the list.</p>
+<p>For each: its lines, its range of speeds, its range of reach and whether it
+sends both ways at once. Tap a bus to see:
 - <strong>its wiring, drawn:</strong> the master and its slaves, the pull-up resistors
   of the open-drain buses, the 120 Ω terminations of the differential
   pairs, the chip-selects of SPI, the crossed TX and RX of a UART;
@@ -20277,9 +20281,11 @@ far it reaches and whether it sends both ways at once. Tap a bus to see:
   speed, reach, terminations and the standard it comes from;
 - <strong>a paragraph</strong> explaining how it works, with its source.</p>
 <p>The bus shown is remembered. The examples pick a bus for a job.</p>
-<p>"No spec" means no standard gives the figure: SPI and UART have no
-standards document at all, and the 1-Wire data sheet gives no length. The
-table says so rather than quote a figure nobody published.</p>
+<p>"No spec" means no source read gives the figure: UART has no standards
+document at all, and none of the 1-Wire documents read gives a cable
+length. The table says so rather than quote a figure nobody published.
+Where speed and reach trade off (RS-485, CAN), the ranges pair up: the
+fastest rate goes with the shortest cable.</p>
 <h3>Sources</h3>
 <p>Each figure comes from one of these, read this session:
 - <strong>I²C — NXP UM10204, rev. 7.0 (1 October 2021):</strong> page 1, up to
@@ -20330,8 +20336,20 @@ table says so rather than quote a figure nobody published.</p>
   Overdrive (142kb)". The MAX32665 gives 15.6 and 110 kbps: overdrive
   depends on the master, and the tool shows the MAX32665's figures. No
   line length here either.
-- <strong>SPI and UART:</strong> no standard; the driver code read for the SPI clock &amp;
-  modes and UART baud rate tools.</p>
+- <strong>CAN lengths — TI SLLA270, Controller Area Network Physical Layer
+  Requirements (January 2008), table 1:</strong> 40 m at 1 Mbps, 100 m at 0.5,
+  200 m at 0.25, 500 m at 0.10 and 1000 m at 0.05; for buses over 100 m, a
+  rule of thumb: signalling rate (Mbps) × bus length (m) ≤ 50.
+- <strong>SPI over distance — TI SLYT441A, Extending the SPI bus for
+  long-distance communication (revised November 2025):</strong> SPI is "designed
+  for short-distance communication", with data rates of 1 to 20 Mbps; a
+  long cable delays the slave's data by twice the cable delay (5 ns/m, so
+  1 µs on 100 m), and distances of 100 m or more need differential
+  transceivers and a compensated clock.
+- <strong>UART:</strong> no standard; the driver code read for the UART baud rate tool,
+  and the MAX32665 data sheet's table 3, UARTs up to 4000 kbaud, as one
+  device's figure.
+- <strong>SPI modes:</strong> the driver code read for the SPI clock &amp; modes tool.</p>
 <p><strong>Derived:</strong> RS-485's 12 m and 1200 m are its 40 ft and 4000 ft (the guide
 itself gives 1200 m for a 22 AWG cable).</p>
 <h3>What it means</h3>
