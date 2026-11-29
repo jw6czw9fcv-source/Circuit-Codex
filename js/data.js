@@ -101,10 +101,16 @@ const DOMAINS = [
       { title: "Sequential logic", tools: [{ name: "Flip-flops", was: "Flip-flops (SR, D, JK, T)", calc: "flip-flops" }, { name: "Multivibrators", was: "Multivibrators (astable/monostable)", calc: "multivibrator" }, { name: "555 timer", was: "555 Timer (astable/monostable)", calc: "555-timer" }] },
       { title: "Number systems", tools: [{ name: "Number bases", was: "DEC / HEX / OCT / BIN conversion", calc: "dec-hex-bin" }, { name: "ASCII table", calc: "ascii-table" }] },
       {
-        title: "Timing & interfaces",
+        title: "Clocks & timing",
         tools: [
-          { name: "PWM (duty cycle)", calc: "pwm-duty" }, { name: "Switch debounce", was: "Debounce / RC timing", calc: "debounce-rc" }, { name: "I2C pull-up resistor", calc: "i2c-pullup" }, { name: "UART baud rate", calc: "uart-baud" }, { name: "SPI clock & modes", calc: "spi-clock" }, { name: "I2C bus timing", calc: "i2c-timing" },
-          { name: "Crystal load", was: "Crystal load capacitance", calc: "crystal-load" }, { name: "Oscillator stability", was: "Oscillator stability (ppm → Hz)", calc: "osc-stability" }, { name: "PLL settings", was: "PLL multiplication factor", calc: "pll" },
+          { name: "Crystal load", was: "Crystal load capacitance", wasSection: "Timing & interfaces", calc: "crystal-load" }, { name: "Oscillator stability", was: "Oscillator stability (ppm → Hz)", wasSection: "Timing & interfaces", calc: "osc-stability" },
+          { name: "PLL settings", was: "PLL multiplication factor", wasSection: "Timing & interfaces", calc: "pll" }, { name: "PWM (duty cycle)", wasSection: "Timing & interfaces", calc: "pwm-duty" }, { name: "Switch debounce", was: "Debounce / RC timing", wasSection: "Timing & interfaces", calc: "debounce-rc" },
+        ],
+      },
+      {
+        title: "Serial interfaces",
+        tools: [
+          { name: "UART baud rate", wasSection: "Timing & interfaces", calc: "uart-baud" }, { name: "SPI clock & modes", calc: "spi-clock" }, { name: "I2C bus timing", calc: "i2c-timing" }, { name: "I2C pull-up resistor", wasSection: "Timing & interfaces", calc: "i2c-pullup" },
         ],
       },
       { title: "Data conversion", tools: [{ name: "ADC resolution", was: "ADC resolution / quantization", calc: "adc" }, { name: "DAC resolution", calc: "dac" }, { name: "SNR estimation", calc: "snr" }] },

@@ -85,15 +85,15 @@ will key on, since that is the id the app already holds for each tool.
 - Sequential logic → [555 timer](#555-timer)
 - Number systems → [Number bases](#number-bases)
 - Number systems → [ASCII table](#ascii-table)
-- Timing & interfaces → [PWM (duty cycle)](#pwm-duty-cycle)
-- Timing & interfaces → [Switch debounce](#switch-debounce)
-- Timing & interfaces → [I2C pull-up resistor](#i2c-pull-up-resistor)
-- Timing & interfaces → [UART baud rate](#uart-baud-rate)
-- Timing & interfaces → [SPI clock & modes](#spi-clock)
-- Timing & interfaces → [I2C bus timing](#i2c-timing)
-- Timing & interfaces → [Crystal load](#crystal-load)
-- Timing & interfaces → [Oscillator stability](#oscillator-stability)
-- Timing & interfaces → [PLL settings](#pll-settings)
+- Clocks & timing → [Crystal load](#crystal-load)
+- Clocks & timing → [Oscillator stability](#oscillator-stability)
+- Clocks & timing → [PLL settings](#pll-settings)
+- Clocks & timing → [PWM (duty cycle)](#pwm-duty-cycle)
+- Clocks & timing → [Switch debounce](#switch-debounce)
+- Serial interfaces → [UART baud rate](#uart-baud-rate)
+- Serial interfaces → [SPI clock & modes](#spi-clock)
+- Serial interfaces → [I2C bus timing](#i2c-timing)
+- Serial interfaces → [I2C pull-up resistor](#i2c-pull-up-resistor)
 - Data conversion → [ADC resolution](#adc-resolution)
 - Data conversion → [DAC resolution](#dac-resolution)
 - Data conversion → [SNR estimation](#snr-estimation)
@@ -6487,882 +6487,10 @@ The review made these changes:
 
 ---
 
-<a id="pwm-duty"></a>
-## PWM (duty cycle)
-
-`calc: pwm-duty` · Digital & logic circuits › Timing & interfaces
-
-### What it computes
-
-For a pulse-width-modulated signal, the tool links six live boxes:
-- **Frequency** and **Duty**, the usual way to specify a PWM signal;
-- **Ton** (the pulse) and **Toff** (the gap), the way it is read off a
-  scope;
-- **High level** and **Low level**, in volts.
-
-From them it computes:
-- **the average voltage**, shown large;
-- **the RMS voltage**;
-- **the period**.
-
-The waveform shows two periods, with the average as a dashed line. The
-slider under it sets the duty. The high and low levels are remembered.
-
-### Source
-
-The formulas follow from the definitions. Two examples were checked
-against documents:
-- **The Arduino reference for analogWrite()** (reference-en, read on
-  GitHub), which gives:
-  - the PWM frequency: 490 Hz on most Uno, Nano and Mini pins, and
-    980 Hz on pins 5 and 6;
-  - the value range: 0 (always off) to 255 (always on).
-- **An ebm-papst DC fan catalogue page** (speed setting, p. 175). It
-  states a four-wire interface "in accordance with Intel specifications
-  for 12 VDC fans, PWM frequency 25 kHz". Intel's own 4-wire PWM fan
-  specification could not be opened (the copies found refused access),
-  so it was not read.
-
-The hobby-servo figures are the common convention, not a standard:
-- a pulse every 20 ms (50 Hz);
-- 1 ms to 2 ms wide, with 1.5 ms at the centre.
-
-### What it means
-
-**PWM**, pulse-width modulation, switches a signal fully on and off,
-fast, and sets how long it stays on.
-- **Ton** — the pulse, how long the signal stays high.
-- **Toff** — the gap, how long it stays low.
-- **T** — the period, Ton + Toff. **f = 1 / T** is the frequency.
-- **The duty cycle D** — the share of each period spent high, from 0 %
-  (always off) to 100 % (always on).
-- **The average** — a load too slow to follow the switching responds to
-  the average. That load can be a motor, a heater, the eye watching an
-  LED, or a low-pass filter. This is how PWM sets a speed, a brightness or
-  a DC level with a switch that wastes almost nothing: it is either fully
-  on or fully off.
-- **The RMS** — the steady voltage that would heat a resistor the same.
-  With a low level of 0 V, the power into a resistor is D times the full
-  power.
-- **A negative low level** — an H-bridge switching between +V and −V.
-  The average then goes from −V to +V as the duty goes from 0 to 100 %.
-
-The boxes work like this:
-- **Typing a frequency** rescales the pulse and keeps the duty.
-- **Typing a duty** redistributes it and keeps the frequency.
-- **Ton and Toff** are independent, so two readings off a scope can be
-  typed one after the other.
-
-### Why the formulas are these
-
-    D = Ton / T,   T = Ton + Toff = 1 / f
-    Average = Vlow + D × (Vhigh − Vlow)
-    RMS     = √(Vlow² × (1 − D) + Vhigh² × D)
-
-- **The average** is the time-weighted mean of the two levels: Vhigh for
-  a share D of the time and Vlow for the rest.
-- **The RMS** is the square root of the time-weighted mean of the
-  squares, by definition.
-
-### Assumptions and limits
-
-- **Ideal edges.** The rise and fall times are taken as zero. With real
-  edges the average shifts a little, most at very short pulses.
-- **Ideal averaging.** The average is what a perfect filter, or an
-  infinitely slow load, would see. How much ripple remains depends on the
-  filter or the load: see the RC filter tool.
-- **Frequency is a design choice the tool does not make.** It must be
-  high enough for the load to average: no visible flicker, no audible
-  whine (20 kHz is the usual upper limit of hearing). It must also be
-  low enough for the switching losses to stay small.
-
-### What it deliberately does not do
-
-- Timer register values (prescaler, top, compare) are not computed: they
-  differ from one microcontroller family to the next.
-- Filtering the PWM into a DC level is the RC filter tool's job.
-
-### How it was checked
-
-- **1 kHz, 50 %, 5 V / 0 V:** Ton 500 µs, average 2.5 V, RMS 3.536 V,
-  period 1 ms.
-- **25 % at 1 kHz:** 250 µs on, 750 µs off, average 1.25 V.
-- **2 kHz** with the duty kept at 50 %: 250 µs on.
-- **Ton 200 µs, then Toff 800 µs:** 1 kHz and 20 %.
-- **150 % typed:** held at 100 %, Toff 0, average 5 V.
-- **+12 V / −12 V at 75 %:** average 6 V, RMS 12 V.
-- **Examples:**
-  - servo: 1.5 ms on, 18.5 ms off, 7.5 %;
-  - analogWrite(128): 490 Hz, 50.2 %, 2.51 V;
-  - PC fan at 40 %: 16 µs at 25 kHz;
-  - 12 V motor at 75 %: 9 V.
-
-The review made these changes:
-- It replaced the two mode pills with six live boxes.
-- It put the average voltage first and large.
-- It redrew the waveform:
-  - the pulse in the part blue, not the domain colour;
-  - two periods, with the average dashed in green;
-  - 11 px labels instead of 9 px;
-  - the duty slider under it.
-- It limited the units to real ones (Hz–MHz, ns–s), and the levels to V
-  with a ± key.
-- It added plain definitions, examples, and remembered levels.
-
-[↑ Index](#index)
-
----
-
-<a id="debounce-rc"></a>
-## Switch debounce
-
-`calc: debounce-rc` · Digital & logic circuits › Timing & interfaces
-(formerly Debounce / RC timing)
-
-### What it computes
-
-It sizes the RC debouncer from Jack Ganssle's guide: Vcc through R1 to the
-switch, R2 from the switch to C, and C feeding a Schmitt-trigger input.
-- **Sizing.** Type the bounce time, C, Vcc and the input's worst-case
-  thresholds (VT− at its highest, VT+ at its lowest), and R1 and R2 are
-  sized so that both the press and the release take the bounce time to
-  change the input.
-- **Checking.** Type R1 and R2 to check a circuit you have.
-
-The output shows:
-- **the delays of the circuit built from standard values,** rounded up to
-  the next value of the chosen series. The shorter delay is shown large,
-  with the press and release delays beneath;
-- **the two resistors** in standard values;
-- **the pressed input level** caused by input leakage through R2.
-
-Two small graphs show C's voltage after a press, falling through R2, and
-after a release, rising through R1 + R2. Each is drawn against the bounce
-window, with a dot where it crosses the threshold: green after the bounce,
-amber inside it. Vcc, the thresholds and the series are remembered.
-
-**Standard values.** The resistors' tolerance, with its E series, is picked in the "Your inputs" heading above the inputs, as in the Passive components tools: ±0.1 % to ±20 %, ±5 % being E24 and ±1 % E96; it sets the series the sized resistors are rounded to and the tolerance their spread uses.
-
-### Source
-
-- **Jack Ganssle, *A Guide to Debouncing*, part 2** (ganssle.com) was
-  read for:
-  - the circuit;
-  - the method: R2 from the press, R1 + R2 from the release, each against
-    the worst-case threshold;
-  - his worked example: 20 ms, 74AHCT14 at 5 V; with 0.1 µF R2 = 185 kΩ,
-    and with 1 µF R2 = 18 kΩ, R1 + R2 = 101 kΩ, R1 = 82 kΩ;
-  - the leakage concern;
-  - his measured bounce times: most switches well under 10 ms, so he
-    designs for 20 ms.
-
-  His equations are images on the page and could not be read as text.
-  They were rebuilt from the RC charge law, and reproduce all three of his
-  resistor values.
-- **TI SN74AHCT14 datasheet (SCLS246T, October 2023)** was read for the
-  thresholds:
-  - VT+ (rising) is 0.9–1.9 V at 4.5 V, and 1.0–2.1 V at 5.5 V;
-  - VT− (falling) is 0.5–1.5 V at 4.5 V, and 0.6–1.7 V at 5.5 V;
-  - Ganssle's 0.9 V and 1.7 V are the extremes;
-  - the input current is ±1 µA.
-- **Nexperia 74HC_HCT14 datasheet (rev. 10, 29 February 2024)**, table 10,
-  was read for the 74HC14 thresholds:
-  - at 4.5 V, VT+ is 1.7–3.15 V and VT− 0.9–2.0 V;
-  - the input leakage is ±1.0 µA over temperature.
-
-### What it means
-
-- **Contact bounce** — a switch's contacts bounce for a few milliseconds
-  when it is pressed or released. A fast input would see every bounce as
-  another press.
-- **The RC delay** — C slows the input down. Pressing empties C through
-  R2; releasing fills it through R1 + R2. The input changes only once C
-  crosses its threshold, after the bouncing is over.
-- **R1** — the pull-up. It also limits the current through the switch
-  while it is held.
-- **R2** — sets the press delay, and limits the current the contacts take
-  from C.
-  - Without R2 (C straight across the switch), a press registers on the
-    very first contact, and the contacts take C's full discharge.
-  - The bounce after that first contact is still filtered: an opening is
-    too short for C to recharge past VT+ through R1.
-- **A Schmitt-trigger input** — it has two thresholds, VT− for a falling
-  input and VT+ for a rising one, with a gap between them (hysteresis).
-  So a slow, noisy edge switches it only once.
-  - Ganssle warns never to feed C straight to a microcontroller input, as
-    few have any hysteresis. An input without it does unpredictable things
-    on a slow edge.
-  - Some microcontrollers do have Schmitt-trigger inputs: check the
-    datasheet, and use its thresholds.
-- **Worst case** — thresholds vary between parts and with the supply. The
-  highest VT− and the lowest VT+ give the shortest delays, so those are
-  the values to design with.
-- **Pressed input** — the input's leakage (up to 1 µA) flows through R2
-  while the switch is held, lifting the input up to 1 µA × R2 above
-  ground.
-  - Ganssle rejected 180 kΩ (0.18 V, against a lowest threshold of 0.5 V)
-    and moved to 1 µF to bring R2 down to 18 kΩ.
-  - The tool cautions from 0.1 V.
-
-### Why the formulas are these
-
-    Press delay   = R2 × C × ln(Vcc / VT−)
-    Release delay = (R1 + R2) × C × −ln(1 − VT+ / Vcc)
-    Sizing:  R2 = t / (C × ln(Vcc / VT−)),   R1 + R2 = t / (C × −ln(1 − VT+ / Vcc))
-
-- **Press:** C falls from Vcc toward 0 through R2 alone, following
-  V = Vcc × e^(−t/R2C). It reaches VT− after R2C × ln(Vcc / VT−).
-- **Release:** C rises from 0 toward Vcc through R1 + R2, following
-  V = Vcc × (1 − e^(−t/(R1+R2)C)). It reaches VT+ after
-  (R1 + R2)C × −ln(1 − VT+ / Vcc).
-- **Bounce makes the real delays longer.** Each opening during a press
-  lets C climb back a little, so these delays are the shortest the
-  circuit can give, which is what the design needs.
-- **Typing the bounce time, C or the thresholds** sizes R1 and R2.
-  **Typing R1 or R2** checks them, as typed.
-- **The standard values are rounded up,** so the built circuit never
-  waits less than the bounce time. Ganssle rounded to the nearest values
-  (18 k, 82 k): that gives 19.4 ms and 19.8 ms, a little under his 20 ms,
-  which already doubles the bounce he measured.
-
-### Assumptions and limits
-
-- **Full charge and discharge.** Each delay starts from C fully charged
-  or fully empty. A press released before C has emptied gives a shorter
-  release delay.
-- **Leakage only through R2 is shown.** The released input also sits up
-  to 1 µA × (R1 + R2) below Vcc.
-- **Bounce time is the switch's.** Measure it, or use Ganssle's 20 ms.
-  Some switches bounce far longer.
-
-### What it deliberately does not do
-
-- Firmware debouncing, which Ganssle's guide also covers, is not
-  modelled.
-- The RC charge itself, with any threshold, has its own tool: RC
-  charge/discharge.
-
-### How it was checked
-
-- **20 ms, 1 µF, 74AHCT14 at 5 V (1.7 V, 0.9 V):**
-  - exact R2 18.539 kΩ and R1 82.242 kΩ, so R1 + R2 = 100.78 kΩ
-    (Ganssle's 101 kΩ);
-  - E24, rounded up: 20 kΩ and 91 kΩ;
-  - delays: press 21.58 ms, release 22.03 ms;
-  - pressed input ≤ 20 mV.
-- **0.1 µF:** R2 = 185.39 kΩ (Ganssle's 185 kΩ). With 200 kΩ (E24) the
-  pressed input sits at 200 mV, and the tool cautions.
-- **50 ms:** R2 46.347 kΩ, R1 205.6 kΩ.
-- **10 k and 10 k typed with 1 µF:** press 10.79 ms, release 3.969 ms,
-  shorter than 20 ms.
-- **74HC14 at 4.5 V (2.0 V, 1.7 V), 1 µF, 20 ms:** 27 kΩ and 18 kΩ
-  (E24), shorter delay 21.35 ms.
-- **R2 = 0:** the press delay is 0 s, and the tool says why.
-
-The review made these changes:
-- It replaced the single-resistor circuit, C straight across the switch,
-  with Ganssle's two-resistor circuit and his worst-case method.
-- It made Vcc count. It was an input the result never used, because the
-  threshold was a percentage.
-- It replaced the guessed 50 % threshold with VT− and VT+ in volts, from
-  the datasheet.
-- It replaced the unsourced bounce-time table with Ganssle's
-  measurements.
-- It added the two graphs and the leakage check.
-- It limited the units to real ones (Ω–MΩ, pF–µF, µs–s, volts).
-- It put the result first and large, added examples, and remembers the
-  input's thresholds.
-- The tool was renamed Switch debounce, on Pierre's choice.
-
-[↑ Index](#index)
-
----
-
-<a id="i2c-pullup"></a>
-## I2C pull-up resistor
-
-`calc: i2c-pullup` · Digital & logic circuits › Timing & interfaces
-
-### What it computes
-
-For an I²C bus, given the speed mode, the supply, the bus capacitance and
-the number of devices, it computes:
-- **the window** of pull-up resistances that work;
-- **a suggested value** inside it, snapped to a standard E-series and shown
-  large. The result says which limit sets the top of the window: the rise
-  time, or the devices' leakage;
-- **for the Rp you have:** its rise time, the current it asks a device to
-  sink, and how far leakage pulls the high level down through it.
-
-The mode, the series and Vdd are remembered.
-
-**Standard values.** The resistors' tolerance, with its E series, is picked in the "Your inputs" heading above the inputs, as in the Passive components tools: ±0.1 % to ±20 %, ±5 % being E24 and ±1 % E96; it sets the series the suggested Rp is rounded to and the tolerance its spread uses.
-
-### Source
-
-**NXP UM10204, I²C-bus specification and user manual, rev. 7.0 (1 October
-2021)**, was read for every limit:
-- **Section 7.1, pull-up resistor sizing:**
-  - the rise time is measured between 0.3 and 0.7 Vdd, which gives
-    T = 0.8473 × RC;
-  - Rp(max) = t_r / (0.8473 × Cb);
-  - Rp(min) is set by the minimum sink current: 3 mA for Standard and Fast
-    mode, 20 mA for Fast-mode Plus;
-  - portable, low-power designs "can use a value toward the higher end of
-    the range".
-- **Table 10, the I/O stages:**
-  - V_OL1 is 0.4 V at 3 mA when Vdd > 2 V;
-  - V_OL2 is 0.2 Vdd at 2 mA when Vdd ≤ 2 V, for Fast mode and Fast-mode
-    Plus only;
-  - I_OL at 0.4 V is 3, 3 and 20 mA;
-  - each I/O pin is at most 10 pF.
-- **Table 11, the bus lines:**
-  - the rise time t_r is at most 1000, 300 and 120 ns;
-  - the bus capacitance Cb is at most 400, 400 and 550 pF;
-  - the high-level noise margin is 0.2 Vdd.
-- **Section 7.4, input leakage:** each connection may draw up to 10 µA at
-  the high level, and "due to the required noise margin of 0.2 VDD for
-  the HIGH level, this input current limits the maximum value of Rp."
-
-### What it means
-
-- **Open-drain.** I²C lines are open-drain: a device can only pull a line
-  low. Nothing drives it high; the pull-up resistor Rp brings it back.
-  That single fact produces the bounds, pulling in opposite directions.
-- **I_OL** — the current a device is rated to sink while holding the line
-  at the output-low level V_OL. Too small an Rp asks for more.
-- **The rise time t_r** — the time the line takes to climb from 0.3 to
-  0.7 Vdd. Too large an Rp makes it too slow for the mode.
-- **The bus capacitance Cb** — every pin on the bus, up to 10 pF each, plus
-  the wiring. It is the input people are most wrong about, and the whole
-  upper bound scales with it.
-- **Leakage** — every device may leak up to 10 µA into the line. Through
-  Rp, that pulls the high level down, and it must not cost more than the
-  0.2 Vdd noise margin. With many devices this, and not the rise time,
-  sets the top of the window.
-
-### Why the formulas are these
-
-    Rp min          = (Vdd − V_OL) / I_OL        V_OL = 0.4 V, or 0.2 Vdd at 2 V or less
-    Rp max          = t_r / (0.8473 × Cb)
-    Rp max, leakage = 0.2 Vdd / (n × 10 µA)
-    Suggested       = √(Rp min × Rp max), on the E-series
-
-- **The lower bound is the pull-down.** When a device asserts the line,
-  its transistor has to hold it below V_OL while the pull-up pushes
-  (Vdd − V_OL) / Rp into it.
-- **The upper bound is the rise.** Going up, the line is just an RC: the
-  pull-up charging the bus capacitance. An RC charge reaches 0.3 Vdd at
-  RC × ln(1/0.7), and 0.7 Vdd at RC × ln(1/0.3). The difference is
-  RC × ln(7/3) = 0.8473 RC, the factor the spec prints.
-- **The leakage bound** is Ohm's law. n devices × 10 µA through Rp must
-  drop no more than 0.2 Vdd.
-- **The suggestion** is the geometric mean of the two bounds: the centre
-  of the window on a logarithmic scale, which is what "equal margin on
-  both sides" means when the ends can differ by a decade. The spec's own
-  advice for low-power designs is the high end instead.
-- **Finding Cb.** Measure the rise time with a known Rp, and the same
-  formula gives Cb = t_r / (0.8473 × Rp).
-- **When the window closes.** Rp max falls as the bus capacitance rises,
-  while Rp min does not move. At 3.3 V in Fast mode the two cross at about
-  366 pF. Past that no resistor rises in time without overloading the pull-down. That is a
-  dead end, not a poor choice. The ways out are:
-  - a shorter bus, or fewer devices;
-  - a slower mode;
-  - a bus buffer that splits the bus into segments (UM10204 section 7.2).
-
-### Assumptions and limits
-
-- **Bus capacitance is an estimate.** UM10204 gives no capacitance per
-  centimetre of wiring, so the tool does not guess one. Measure it on a
-  long bus, as above.
-- **One lumped capacitance and an ideal resistor.** At Fast-mode Plus,
-  with long tracks, the line no longer behaves as one RC.
-- **Standard mode at 2 V or less** has no output-low level in UM10204.
-  The tool keeps 0.4 V at 3 mA and says so.
-- **I_OL follows the mode and the supply,** unless you type a value: a
-  particular part may be rated differently.
-
-### What it deliberately does not do
-
-- **Current-source or switched pull-ups** (UM10204 section 7.2.4): a
-  different circuit, with different arithmetic.
-- **Bus buffers and repeaters:** they split a bus into segments, each
-  with its own capacitance and resistor. Run the tool once per segment.
-- **Level shifters:** a MOSFET level shifter between two voltage domains
-  puts a pull-up on each side, and the two interact.
-
-### How it was checked
-
-- **400 kHz, 3.3 V, 100 pF, 2 devices:**
-  - window 966.7 Ω – 3.541 kΩ, 1.8 kΩ suggested;
-  - with 2.2 kΩ: rise time 186.4 ns, sink current 1.318 mA, leakage drop
-    44 mV.
-- **100 kHz, same bus:** up to 11.8 kΩ, 3.3 kΩ suggested.
-- **100 kHz with 10 devices:** leakage caps Rp at 6.6 kΩ, and 2.4 kΩ is
-  suggested.
-- **1.8 V at 400 kHz:** I_OL drops to 2 mA, Rp min is 720 Ω, and 1.6 kΩ is
-  suggested.
-- **1 MHz, 3.3 V, 200 pF:** 145–708.1 Ω, 330 Ω suggested.
-- **370 pF at 400 kHz and 3.3 V:** no value works.
-
-The review made these changes:
-- It added the output-low level below 2 V, 0.2 Vdd at 2 mA. The tool used
-  0.4 V at 3 mA at any supply, which put Rp min too low on a 1.8 V bus
-  (467 Ω instead of 720 Ω).
-- It added the input-leakage limit (UM10204 section 7.4), with a Devices
-  field.
-- It replaced the unsourced "a few pF per centimetre of track" with the
-  spec's 10 pF per pin and the measure-the-rise-time method.
-- It put the suggestion first and large, and named which limit sets the
-  window.
-- It added examples, remembered the mode, series and Vdd, enlarged the
-  10 px labels to 11 px, and added plain definitions.
-
-[↑ Index](#index)
-
----
-
-<a id="uart-baud"></a>
-## UART baud rate
-
-`calc: uart-baud` · Digital & logic circuits › Timing & interfaces
-
-### What it computes
-
-From a peripheral clock and a wanted baud rate, it computes:
-- **the divisor** the UART needs, and the divisor actually written once
-  it is rounded;
-- **the rate that divisor gives,** and the resulting **error**, shown
-  large;
-- **the frame time** for 8N1.
-
-There are two kinds of divider, each at 16x or 8x oversampling:
-- **16x / 8x:** the integer divider of the AVR, the 16550 family and PIC.
-- **STM32 16x / 8x:** the finer divider of STM32's USART.
-
-A table gives the error of every standard rate on the same clock; tap one
-to try it. The drawing shows the sample points walking off the bits as
-the error grows. The mode and the clock are remembered.
-
-### Source
-
-There is no single standard for baud generation: it is per-device. Three
-sources were read:
-- **ST's STM32G0 HAL driver** (stm32g0xx_hal_uart.h and .c, on GitHub):
-  - UART_DIV_SAMPLING16 is round(PCLK / baud);
-  - UART_DIV_SAMPLING8 is round(2 × PCLK / baud);
-  - the authorized BRR is UART_BRR_MIN 0x10 (16) to UART_BRR_MAX 0xFFFF.
-- **The Arduino AVR core** (HardwareSerial.cpp, ArduinoCore-avr on
-  GitHub):
-  - begin() tries U2X, the 8x mode, first;
-  - it falls back to 16x only for 57600 at 16 MHz (for bootloader
-    compatibility), or when the divisor would exceed 4095.
-- **The error budget** is derived below from the sampling behaviour, not
-  quoted.
-
-### What it means
-
-- **A UART** sends bytes one bit at a time, with no clock wire. Both ends
-  agree on a rate, the baud, in bits per second.
-- **Its own oscillator** — it has none. It divides whatever clock it is
-  given, and the divisor is a whole number, so the rate comes out a
-  little off.
-- **Oversampling** (16x or 8x) — how many clock periods of the divided
-  clock the receiver counts per bit, to find the middle of each bit.
-- **8N1** — one start bit, eight data bits, no parity, one stop bit: ten
-  bits per frame.
-- **Register names:**
-  - an AVR writes UBRR = divisor − 1;
-  - an STM32 writes BRR, which at 16x is the divisor shown. At 8x the
-    HAL computes USARTDIV, shown here, and repacks it into BRR.
-
-### Why the formulas are these
-
-    Integer:  Divisor = Clock / (Oversample × Baud),  Actual = Clock / (Oversample × round(Divisor))
-    STM32:    BRR = round(Clock / Baud) at 16x,  round(2 × Clock / Baud) at 8x
-              Actual = Clock / BRR,  or 2 × Clock / USARTDIV
-    Error  = (Actual − Baud) / Baud
-
-**Integer dividers.** At 16 MHz, 115200 baud and 16x, the divisor comes
-to 8.681. Written as 9, the line runs at 111,111 baud, 3.55 % slow.
-- That single fact is why 14.7456 MHz crystals exist: 14,745,600 / 16 =
-  921,600, which divides exactly into every standard rate. 11.0592 MHz and
-  18.432 MHz are the same trick at other speeds.
-- **An Arduino Uno does better than that figure.** Its core uses 8x mode
-  first: 16 MHz / (8 × 17) = 117,647 baud, 2.12 % fast.
-
-**STM32.** STM32's USART divides in whole clock cycles per bit, sixteen
-times finer than an integer 16x divider. The same 16 MHz at 115200
-writes BRR = 139: 115,108 baud, −0.08 %.
-
-**How much error a link survives.** There is no clock shared between the
-two ends. The receiver finds the falling edge of the start bit, starts
-its own counter, and samples each bit at what it believes is the middle.
-Taking the receiver as the reference, it samples bit *n* at
-
-    (n + 0.5) × T_rx
-
-while the transmitter's bit *n* occupies
-
-    [ n × T_tx , (n+1) × T_tx ]
-
-With r = T_tx / T_rx, the sample lands in the right bit only while
-
-    n × r  <  n + 0.5  <  (n+1) × r
-
-Nothing resynchronises inside a frame, so the worst case is the last bit.
-For 8N1 that is the stop bit, n = 9:
-
-    9 r < 9.5      →  r < 1.0556
-    9.5 < 10 r     →  r > 0.95
-
-So the two clocks may differ by about −5.0 % to +5.56 %, usually quoted as
-±5 %.
-- It is slightly asymmetric because the sample point is fixed at mid-bit,
-  while the bit it must land in is what stretches.
-- That budget covers **both** ends together. Hence 2 % each as the
-  practical rule: it leaves room for the other end, edge jitter and
-  finite rise time.
-- **The tool's colours:** blue up to 2 %, amber to 3 %, red beyond. The
-  caution says "fails outright" only past 5 %.
-
-The error does **not** accumulate across a message. The receiver re-finds
-the start edge on every frame, so the drift resets ten bits at a time.
-
-**The drawing shows exactly this.** The waveform is drawn at the
-transmitter's real bit width, stretched or squeezed by the error, while
-the sample marks stay evenly spaced where the receiver puts them. Raise
-the error, and the marks that fall outside their own bit turn red.
-
-### Assumptions and limits
-
-- **8N1 is assumed.** Parity or a second stop bit makes the frame longer
-  and the budget tighter.
-- **One end's error.** The receiver is taken as exact. In reality both
-  ends have error and the two add, which is why the caution starts at 2 %
-  rather than 5 %.
-- **STM32 as ST's HAL writes it,** read from the G0 driver only; the
-  other STM32 families' drivers were not read. Other vendors' fractional
-  dividers (SAM, nRF and others) have their own resolution, and are not
-  modelled.
-- **Oversampling is a divider stage, not noise immunity.** 8x doubles the
-  top speed from a given clock, and halves the margin around each sample.
-
-### What it deliberately does not do
-
-- **Auto-baud detection**, where the receiver measures a known character.
-- **Anything above the physical layer:** framing errors, break detection,
-  flow control.
-
-### How it was checked
-
-- **16 MHz, 115200, integer 16x:** divisor 8.681, 9 used, 111,111 Bd,
-  −3.55 %.
-- **16 MHz at 9600:** 104, +0.16 %.
-- **Arduino Uno (8x), 16 MHz at 115200:** 17, 117,647 Bd, +2.12 %.
-- **STM32 16x, 16 MHz at 115200:** BRR 139, 115,108 Bd, −0.08 %. At 8x,
-  USARTDIV 278 gives the same.
-- **14.7456 MHz at 115200:** exactly 8, 0.00 %.
-- **8 MHz at 115200, integer 16x:** 4 used, +8.51 %, fails.
-- **STM32 at 1 MHz and 115200:** BRR would be 9, under the HAL's minimum
-  of 16, so the tool refuses it.
-
-The review made these changes:
-- It added STM32's divider from ST's HAL. The tool modelled only integer
-  dividers, which overstated an STM32's error about fortyfold at 16 MHz
-  and 115200.
-- It put the error first and large.
-- It reworded the caution: a single end at 3.55 % does not fail, it uses
-  most of the shared budget; only past 5 % does a frame fail.
-- It added the Arduino detail (8x first), checked against the core's
-  source, and examples.
-- It remembers the mode and the clock, and enlarged the 9 px labels to
-  11 px.
-
-[↑ Index](#index)
-
----
-
-<a id="spi-clock"></a>
-## SPI clock & modes
-
-`calc: spi-clock` · Digital & logic circuits › Timing & interfaces
-
-### What it computes
-
-For an SPI master and the fastest clock its slave accepts, it computes:
-- **the clock SCK** the master really makes, shown large: the fastest of its
-  divider steps that stays at or under the slave's limit, red when even the
-  slowest step is too fast;
-- **the divider**, and how much of the slave's speed it uses;
-- **what to write:** the STM32 HAL prescaler constant and its CR1 BR bits, the
-  Arduino divider and its SPR1, SPR0 and SPI2X bits, or the RP2040's two
-  register values and the frequency `spi_init` returns;
-- **the bit time, the throughput** and the time for a number of bytes sent
-  back to back;
-- **the mode:** a timing diagram of CS, SCK, MOSI and MISO for one byte, the
-  edge that captures each bit (dashed), and the mode's names in each maker's
-  code.
-
-There are three controllers, one per pill: **STM32**, **AVR** (the
-Arduino Uno and its family) and **RP2040** (the same divider in RP2350).
-Each remembers its own clock; the mode is remembered too.
-
-### Source
-
-The dividers are per device, so the makers' own driver code was read, as
-text, from their GitHub repositories:
-- **ST's STM32G0 HAL** (stm32g0xx_hal_spi.h):
-  - the baud-rate prescaler is one of SPI_BAUDRATEPRESCALER_2, 4, 8 … 256,
-    CR1 BR[2:0] 000 to 111;
-  - CLKPolarity "specifies the serial clock steady state"
-    (SPI_POLARITY_LOW, SPI_POLARITY_HIGH), and CLKPhase "the clock active
-    edge for the bit capture" (SPI_PHASE_1EDGE, SPI_PHASE_2EDGE).
-- **The Arduino AVR core's SPI library** (SPI.h):
-  - SPISettings looks for the fastest clock that is at or under the one
-    asked for, among F_CPU / 2, 4, 8 … 128, set by SPR1, SPR0 and SPI2X
-    (its comment gives the table);
-  - when nothing is slow enough, it uses the slowest;
-  - SPI_CLOCK_DIV2 to SPI_CLOCK_DIV128, SPI_MODE0 to SPI_MODE3.
-- **The Raspberry Pi pico-sdk** (hardware_spi/spi.c, `spi_set_baudrate`,
-  shared by RP2040 and RP2350):
-  - the smallest even prescale from 2 to 254 with
-    freq_in < prescale × 256 × baudrate;
-  - then the post-divide, counted down from 256 for as long as one less
-    would still be fast enough, in integer arithmetic;
-  - it writes CPSDVSR = prescale and SCR = post-divide − 1, and returns
-    freq_in / (prescale × post-divide), rounded down to a whole hertz.
-  - clk_peri runs from clk_sys (clocks.c), 125 MHz by default on RP2040 and
-    150 MHz on RP2350 (platform_defs.h). That is where the 125 MHz default
-    comes from.
-- **Linux's spi.h** (include/uapi/linux/spi/spi.h): SPI_CPHA is bit 0 and
-  SPI_CPOL bit 1, so mode = 2 × CPOL + CPHA, SPI_MODE_0 to SPI_MODE_3.
-
-The STM32 HAL leaves the choice of prescaler to the program. The tool
-applies Arduino's rule to it, the fastest step within the slave's limit.
-
-### What it means
-
-- **SPI**, the serial peripheral interface, is a bus with a clock. The
-  **master** (the microcontroller, here) makes the clock; the **slave** (a
-  sensor, a flash chip, a display) follows it.
-- **The four lines:**
-  - **SCK**, the serial clock, made by the master;
-  - **MOSI**, master out, slave in: the master's data;
-  - **MISO**, master in, slave out: the slave's data, at the same time, so
-    SPI sends and receives at once (full duplex);
-  - **CS** (or SS, slave select), chip select: low picks one slave and
-    frames the transfer. Each slave has its own CS line.
-- **No baud rate to agree on.** Unlike a UART, the slave needs no clock of
-  its own: it reads its input on SCK's edges, whatever the speed, up to the
-  fastest SCK its datasheet allows. So there is no error to budget, only a
-  limit not to exceed.
-- **A divider** — the master cannot make any clock it likes: it divides its
-  peripheral clock by a step its hardware has. STM32 divides by a power of
-  two from 2 to 256, an AVR from 2 to 128. The RP2040 multiplies two
-  dividers, an even prescale CPSDVSR from 2 to 254 and SCR + 1 from 1 to
-  256, which reaches far more values.
-- **CPOL**, clock polarity — the level SCK rests at between transfers: 0
-  low, 1 high.
-- **CPHA**, clock phase — which edge captures a bit:
-  - 0: the first (leading) edge after CS falls. The first bit must already
-    be on the line when CS falls, and each next bit goes out on a trailing
-    edge.
-  - 1: the second (trailing) edge. Each bit goes out on a leading edge and
-    is captured on the next one.
-- **The mode** numbers the four combinations: mode = 2 × CPOL + CPHA. Modes
-  0 and 3 capture on the rising edge, modes 1 and 2 on the falling one.
-  Master and slave must use the same mode. A slave's datasheet often gives
-  it as a timing diagram rather than a number: compare it with the drawing
-  here (where SCK rests, and on which edge the data is steady).
-- **MSB first** — most parts send the most significant bit first, as drawn
-  (7 down to 0); some can be set to LSB first.
-
-### Why the formulas are these
-
-    SCK      = Clock / Divider
-    Divider  = the smallest step with SCK ≤ the slave's max
-    RP2040:  Divider = CPSDVSR × (SCR + 1)
-    Transfer = 8 × Bytes / SCK
-    Mode     = 2 × CPOL + CPHA
-
-- **The divider steps decide the answer, not the arithmetic.** At 64 MHz,
-  for a slave that takes 20 MHz, an STM32's ÷2 gives 32 MHz, too fast. The
-  next step, ÷4, gives 16 MHz: only 80 % of what the slave could take.
-- **The RP2040 gets closer.** At 125 MHz, for 12 MHz, its prescale 2 and
-  SCR 5 make ÷12, 10.4 MHz. A power-of-two divider would stop at ÷16,
-  7.81 MHz.
-- **Too slow to reach.** On a 16 MHz Uno, a slave limited to 100 kHz cannot
-  be served: even ÷128 is 125 kHz. Arduino uses it anyway, and the result
-  turns red. The cure is a slower clock prescaler for the whole chip, or
-  bit-banging the bus in software.
-- **The transfer time** is 8 bits per byte at SCK. It counts the bits only.
-  A real transfer adds the gaps between bytes, while the program or the DMA
-  loads the next one, and the chip-select set-up and hold times the slave's
-  datasheet gives.
-
-### Worked examples (the tool's)
-
-- **Arduino Uno, a 10 MHz part:** 16 MHz ÷ 2 = 8 MHz is the fastest step
-  under 10 MHz; SPI_CLOCK_DIV2, SPR1 SPR0 0 0 with SPI2X 1; 8 bytes take
-  8 µs.
-- **STM32, a 20 MHz part, mode 3:** ÷4 = 16 MHz, 80 % of its speed;
-  SPI_BAUDRATEPRESCALER_4, BR 001; SPI_POLARITY_HIGH with SPI_PHASE_2EDGE.
-- **RP2040 at 125 MHz, a 12 MHz part:** CPSDVSR 2, SCR 5, ÷12, 10.4 MHz;
-  `spi_init` returns 10,416,666 Hz.
-- **Uno, a 100 kHz part:** ÷128 = 125 kHz, 125 % of the part's limit, red.
-
-### Limits
-
-- The peripheral clock is what feeds the SPI block, which is not always the
-  CPU clock: on STM32 the HAL says only that the SPI clock "is derived from
-  the master clock"; the chip's reference manual names the bus clock that
-  feeds the SPI block, which a bus prescaler may have divided. Enter that.
-- Only the three controllers' dividers are modelled. Other parts (ESP32,
-  PIC, SAM) have dividers of their own.
-- The highest SCK a controller's pins can really drive is in its own
-  datasheet; ÷2 is the divider's limit, not necessarily the pin's.
-
-[↑ Index](#index)
-
----
-
-<a id="i2c-timing"></a>
-## I2C bus timing
-
-`calc: i2c-timing` · Digital & logic circuits › Timing & interfaces
-
-### What it computes
-
-For an I²C bus in Standard mode (100 kHz), Fast mode (400 kHz) or Fast-mode
-Plus (1 MHz), from its supply, pull-up, capacitance and fall time, it
-computes:
-- **the fastest SCL the bus allows,** shown large: the specification's own
-  formula, capped at the mode's rating. The line under it says which one
-  sets it, or what is out of the specification (a rise time too slow or too
-  fast, too much capacitance, a fall time outside its range);
-- **the rise time** of the bus and how much of the mode's limit it uses;
-- **the time per byte**, nine clocks;
-- **the mode's minimum low and high times** and **the fall time allowed**;
-- **transfer times:** a write of N data bytes, and a register read of N
-  bytes (write the register number, repeated START, read);
-- **the address byte:** the 7-bit address shifted left with R/W, for write
-  and for read, with a warning when the address is one the specification
-  reserves.
-
-The drawing shows SCL and SDA for a START, the address byte and the
-acknowledge, at the bus's own proportions: the sloped edges are the rise
-and fall times against the clock period. The mode and Vdd are remembered.
-The fall time starts at the mode's maximum and follows the mode until you
-type your own.
-
-### Source
-
-**NXP UM10204, I²C-bus specification and user manual, rev. 7.0 (1 October
-2021)**, the same document as the pull-up tool. Read as text in layout mode,
-table 11 and equation 3 rendered with pdf.js to check the columns:
-- **Table 11, the SDA and SCL bus lines** (Standard / Fast / Fast-mode Plus),
-  all referred to 0.3 and 0.7 Vdd:
-  - fSCL at most 100, 400 and 1000 kHz;
-  - tLOW at least 4.7, 1.3 and 0.5 µs; tHIGH at least 4.0, 0.6 and 0.26 µs;
-  - tHD;STA (hold after a START) at least 4.0, 0.6 and 0.26 µs; tSU;STA
-    (set-up of a repeated START) 4.7, 0.6 and 0.26 µs; tSU;STO (set-up of a
-    STOP) 4.0, 0.6 and 0.26 µs; tBUF (bus free between STOP and START) 4.7,
-    1.3 and 0.5 µs;
-  - tr at most 1000, 300 and 120 ns, and at least 20 ns in Fast mode;
-  - tf at most 300, 300 and 120 ns, and at least 20 ns × (Vdd / 5.5 V) in
-    Fast mode and Fast-mode Plus;
-  - Cb at most 400, 400 and 550 pF.
-- **Section 7.2.1, equation 3:** fmax = 1 / (tLOW(min) + tHIGH(min) +
-  tr(actual) + tf(actual)). The text adds that "actual results are slower,
-  as real parts do not tend to control tLOW and tHIGH to the minimum".
-- **Section 7.1:** the rise time between 0.3 and 0.7 Vdd is 0.8473 × Rp ×
-  Cb (derived in the I2C pull-up resistor section).
-- **Figures 9 and 10:** each byte is eight bits and an acknowledge, nine
-  clocks; the first byte after START is the 7-bit target address with the
-  R/W bit last (0 write, 1 read).
-- **Table 4, the reserved addresses:** 0000 000 the general call (R/W 0) and
-  the START byte (R/W 1); 0000 001 CBUS; 0000 010 a different bus format;
-  0000 011 future purposes; 0000 1XX Hs-mode controller codes; 1111 1XX the
-  device ID; 1111 0XX 10-bit addressing. The text allows a reserved address
-  to be used for a target "if it is known that the reserved address is never
-  going to be used for its intended purpose".
-
-Hs-mode (3.4 MHz) has its own tables (12 and 13) and is not modelled.
-
-### What it means
-
-- **SCL and SDA.** SCL is the clock, made by the controller (the master);
-  SDA carries the data both ways. Both are **open-drain**: a device can only
-  pull a line low, and the pull-up resistor Rp lets it rise again.
-- **The bus capacitance Cb** is every pin on the bus, up to 10 pF each, plus
-  the wiring. With Rp it makes the rise slow: an RC, not a step.
-- **tLOW and tHIGH** — the least time SCL may stay low and stay high, per
-  mode. A controller set to "400 kHz" divides its clock to meet them.
-- **The rise time tr** — the time a line takes to climb from 0.3 to 0.7 Vdd;
-  **the fall time tf** — the time to fall back, set by the weakest driver
-  pulling it down. Both are part of every clock period.
-- **START and STOP** — SDA falling while SCL is high is a START; SDA rising
-  while SCL is high is a STOP. Everywhere else SDA only changes while SCL is
-  low (look at the drawing).
-- **ACK** — after each byte the receiver pulls SDA low for a ninth clock to
-  acknowledge it.
-- **The address byte** — a 7-bit address is sent shifted left one place,
-  with the R/W bit in bit 0. Datasheets disagree about which they print:
-  an EEPROM "at 0x50" is written as 0xA0 and read as 0xA1. If a datasheet
-  gives an 8-bit address, halve it for this field.
-
-### Why the formulas are these
-
-    fmax      = 1 / (tLOW + tHIGH + tr + tf),  at most the mode's fSCL
-    tr        = 0.8473 × Rp × Cb
-    Byte      = 9 clocks
-    Write     ≈ tHD;STA + 9 × (1 + N) / f + tSU;STO
-    Reg. read ≈ 9 × (3 + N) / f + 2 × tHD;STA + tSU;STA + tSU;STO
-    Address byte = 2 × address + R/W
-
-- **The clock period holds four parts.** The controller holds SCL low for
-  at least tLOW, then releases it; the line takes tr to rise; it stays high
-  at least tHIGH; then it takes tf to fall. Nothing can be shorter than the
-  minimums, so the period is at least their sum. That is equation 3.
-- **Example, Fast mode, 2.2 kΩ and 100 pF:** tr = 0.8473 × 2.2 kΩ × 100 pF
-  = 186 ns. With the worst fall time, 300 ns: 1 / (1.3 + 0.6 + 0.186 +
-  0.3 µs) = 419 kHz, so 400 kHz holds.
-- **The same bus at 1 MHz** is out of the specification: 186 ns is over
-  Fast-mode Plus's 120 ns. With 1 kΩ pull-ups the rise is 84.7 ns, and
-  1 / (0.5 + 0.26 + 0.0847 + 0.12 µs) = 1.04 MHz: 1 MHz is in reach. The
-  pull-up tool checks that the drivers can sink the larger current.
-- **The fall time.** It depends on the driver, not on Rp, and data sheets
-  rarely give it. The table's maximum is the safe figure; a measured one
-  gives a truer limit.
-- **Transfers.** A write is a START, the address byte, N data bytes and a
-  STOP: 9 × (1 + N) clocks. A register read (most sensors and EEPROMs)
-  writes the address and the register number, sends a repeated START, then
-  the address again with R/W = 1 and reads N bytes: 9 × (3 + N) clocks. The
-  START, repeated START and STOP minimums are added. Real controllers leave
-  gaps of their own between bytes, so the times are a floor.
-- **Example, 16 bytes from an EEPROM at 100 kHz:** 9 × 19 = 171 clocks,
-  1.71 ms, plus 2 × 4.0 + 4.7 + 4.0 µs: about 1.73 ms.
-
-### Limits
-
-- tLOW and tHIGH are the specification's minimums. A controller usually
-  counts a little more, and the slowest device on the bus (its own
-  datasheet) may need more still: the specification says to use the most
-  limiting device's values.
-- A device may hold SCL low to make the controller wait (clock stretching);
-  that time is not counted.
-- Very long buses add the signal's time of flight (section 7.2.1).
-
-[↑ Index](#index)
-
----
-
 <a id="crystal-load"></a>
 ## Crystal load
 
-`calc: crystal-load` · Digital & logic circuits › Timing & interfaces
+`calc: crystal-load` · Digital & logic circuits › Clocks & timing
 (formerly Crystal load capacitance)
 
 ### What it computes
@@ -7617,7 +6745,7 @@ The review made these changes:
 <a id="osc-stability"></a>
 ## Oscillator stability
 
-`calc: osc-stability` · Digital & logic circuits › Timing & interfaces
+`calc: osc-stability` · Digital & logic circuits › Clocks & timing
 (formerly Oscillator stability (ppm → Hz))
 
 ### What it computes
@@ -7760,7 +6888,7 @@ The review made these changes:
 <a id="pll"></a>
 ## PLL settings
 
-`calc: pll` · Digital & logic circuits › Timing & interfaces
+`calc: pll` · Digital & logic circuits › Clocks & timing
 (formerly PLL multiplication factor)
 
 ### What it computes
@@ -7930,6 +7058,878 @@ The review made these changes:
   next chip.
 - Without a USB branch, the diagram drops its empty top band, which keeps
   Generic's result above the tab bar with the second row of pills.
+
+[↑ Index](#index)
+
+---
+
+<a id="pwm-duty"></a>
+## PWM (duty cycle)
+
+`calc: pwm-duty` · Digital & logic circuits › Clocks & timing
+
+### What it computes
+
+For a pulse-width-modulated signal, the tool links six live boxes:
+- **Frequency** and **Duty**, the usual way to specify a PWM signal;
+- **Ton** (the pulse) and **Toff** (the gap), the way it is read off a
+  scope;
+- **High level** and **Low level**, in volts.
+
+From them it computes:
+- **the average voltage**, shown large;
+- **the RMS voltage**;
+- **the period**.
+
+The waveform shows two periods, with the average as a dashed line. The
+slider under it sets the duty. The high and low levels are remembered.
+
+### Source
+
+The formulas follow from the definitions. Two examples were checked
+against documents:
+- **The Arduino reference for analogWrite()** (reference-en, read on
+  GitHub), which gives:
+  - the PWM frequency: 490 Hz on most Uno, Nano and Mini pins, and
+    980 Hz on pins 5 and 6;
+  - the value range: 0 (always off) to 255 (always on).
+- **An ebm-papst DC fan catalogue page** (speed setting, p. 175). It
+  states a four-wire interface "in accordance with Intel specifications
+  for 12 VDC fans, PWM frequency 25 kHz". Intel's own 4-wire PWM fan
+  specification could not be opened (the copies found refused access),
+  so it was not read.
+
+The hobby-servo figures are the common convention, not a standard:
+- a pulse every 20 ms (50 Hz);
+- 1 ms to 2 ms wide, with 1.5 ms at the centre.
+
+### What it means
+
+**PWM**, pulse-width modulation, switches a signal fully on and off,
+fast, and sets how long it stays on.
+- **Ton** — the pulse, how long the signal stays high.
+- **Toff** — the gap, how long it stays low.
+- **T** — the period, Ton + Toff. **f = 1 / T** is the frequency.
+- **The duty cycle D** — the share of each period spent high, from 0 %
+  (always off) to 100 % (always on).
+- **The average** — a load too slow to follow the switching responds to
+  the average. That load can be a motor, a heater, the eye watching an
+  LED, or a low-pass filter. This is how PWM sets a speed, a brightness or
+  a DC level with a switch that wastes almost nothing: it is either fully
+  on or fully off.
+- **The RMS** — the steady voltage that would heat a resistor the same.
+  With a low level of 0 V, the power into a resistor is D times the full
+  power.
+- **A negative low level** — an H-bridge switching between +V and −V.
+  The average then goes from −V to +V as the duty goes from 0 to 100 %.
+
+The boxes work like this:
+- **Typing a frequency** rescales the pulse and keeps the duty.
+- **Typing a duty** redistributes it and keeps the frequency.
+- **Ton and Toff** are independent, so two readings off a scope can be
+  typed one after the other.
+
+### Why the formulas are these
+
+    D = Ton / T,   T = Ton + Toff = 1 / f
+    Average = Vlow + D × (Vhigh − Vlow)
+    RMS     = √(Vlow² × (1 − D) + Vhigh² × D)
+
+- **The average** is the time-weighted mean of the two levels: Vhigh for
+  a share D of the time and Vlow for the rest.
+- **The RMS** is the square root of the time-weighted mean of the
+  squares, by definition.
+
+### Assumptions and limits
+
+- **Ideal edges.** The rise and fall times are taken as zero. With real
+  edges the average shifts a little, most at very short pulses.
+- **Ideal averaging.** The average is what a perfect filter, or an
+  infinitely slow load, would see. How much ripple remains depends on the
+  filter or the load: see the RC filter tool.
+- **Frequency is a design choice the tool does not make.** It must be
+  high enough for the load to average: no visible flicker, no audible
+  whine (20 kHz is the usual upper limit of hearing). It must also be
+  low enough for the switching losses to stay small.
+
+### What it deliberately does not do
+
+- Timer register values (prescaler, top, compare) are not computed: they
+  differ from one microcontroller family to the next.
+- Filtering the PWM into a DC level is the RC filter tool's job.
+
+### How it was checked
+
+- **1 kHz, 50 %, 5 V / 0 V:** Ton 500 µs, average 2.5 V, RMS 3.536 V,
+  period 1 ms.
+- **25 % at 1 kHz:** 250 µs on, 750 µs off, average 1.25 V.
+- **2 kHz** with the duty kept at 50 %: 250 µs on.
+- **Ton 200 µs, then Toff 800 µs:** 1 kHz and 20 %.
+- **150 % typed:** held at 100 %, Toff 0, average 5 V.
+- **+12 V / −12 V at 75 %:** average 6 V, RMS 12 V.
+- **Examples:**
+  - servo: 1.5 ms on, 18.5 ms off, 7.5 %;
+  - analogWrite(128): 490 Hz, 50.2 %, 2.51 V;
+  - PC fan at 40 %: 16 µs at 25 kHz;
+  - 12 V motor at 75 %: 9 V.
+
+The review made these changes:
+- It replaced the two mode pills with six live boxes.
+- It put the average voltage first and large.
+- It redrew the waveform:
+  - the pulse in the part blue, not the domain colour;
+  - two periods, with the average dashed in green;
+  - 11 px labels instead of 9 px;
+  - the duty slider under it.
+- It limited the units to real ones (Hz–MHz, ns–s), and the levels to V
+  with a ± key.
+- It added plain definitions, examples, and remembered levels.
+
+[↑ Index](#index)
+
+---
+
+<a id="debounce-rc"></a>
+## Switch debounce
+
+`calc: debounce-rc` · Digital & logic circuits › Clocks & timing
+(formerly Debounce / RC timing)
+
+### What it computes
+
+It sizes the RC debouncer from Jack Ganssle's guide: Vcc through R1 to the
+switch, R2 from the switch to C, and C feeding a Schmitt-trigger input.
+- **Sizing.** Type the bounce time, C, Vcc and the input's worst-case
+  thresholds (VT− at its highest, VT+ at its lowest), and R1 and R2 are
+  sized so that both the press and the release take the bounce time to
+  change the input.
+- **Checking.** Type R1 and R2 to check a circuit you have.
+
+The output shows:
+- **the delays of the circuit built from standard values,** rounded up to
+  the next value of the chosen series. The shorter delay is shown large,
+  with the press and release delays beneath;
+- **the two resistors** in standard values;
+- **the pressed input level** caused by input leakage through R2.
+
+Two small graphs show C's voltage after a press, falling through R2, and
+after a release, rising through R1 + R2. Each is drawn against the bounce
+window, with a dot where it crosses the threshold: green after the bounce,
+amber inside it. Vcc, the thresholds and the series are remembered.
+
+**Standard values.** The resistors' tolerance, with its E series, is picked in the "Your inputs" heading above the inputs, as in the Passive components tools: ±0.1 % to ±20 %, ±5 % being E24 and ±1 % E96; it sets the series the sized resistors are rounded to and the tolerance their spread uses.
+
+### Source
+
+- **Jack Ganssle, *A Guide to Debouncing*, part 2** (ganssle.com) was
+  read for:
+  - the circuit;
+  - the method: R2 from the press, R1 + R2 from the release, each against
+    the worst-case threshold;
+  - his worked example: 20 ms, 74AHCT14 at 5 V; with 0.1 µF R2 = 185 kΩ,
+    and with 1 µF R2 = 18 kΩ, R1 + R2 = 101 kΩ, R1 = 82 kΩ;
+  - the leakage concern;
+  - his measured bounce times: most switches well under 10 ms, so he
+    designs for 20 ms.
+
+  His equations are images on the page and could not be read as text.
+  They were rebuilt from the RC charge law, and reproduce all three of his
+  resistor values.
+- **TI SN74AHCT14 datasheet (SCLS246T, October 2023)** was read for the
+  thresholds:
+  - VT+ (rising) is 0.9–1.9 V at 4.5 V, and 1.0–2.1 V at 5.5 V;
+  - VT− (falling) is 0.5–1.5 V at 4.5 V, and 0.6–1.7 V at 5.5 V;
+  - Ganssle's 0.9 V and 1.7 V are the extremes;
+  - the input current is ±1 µA.
+- **Nexperia 74HC_HCT14 datasheet (rev. 10, 29 February 2024)**, table 10,
+  was read for the 74HC14 thresholds:
+  - at 4.5 V, VT+ is 1.7–3.15 V and VT− 0.9–2.0 V;
+  - the input leakage is ±1.0 µA over temperature.
+
+### What it means
+
+- **Contact bounce** — a switch's contacts bounce for a few milliseconds
+  when it is pressed or released. A fast input would see every bounce as
+  another press.
+- **The RC delay** — C slows the input down. Pressing empties C through
+  R2; releasing fills it through R1 + R2. The input changes only once C
+  crosses its threshold, after the bouncing is over.
+- **R1** — the pull-up. It also limits the current through the switch
+  while it is held.
+- **R2** — sets the press delay, and limits the current the contacts take
+  from C.
+  - Without R2 (C straight across the switch), a press registers on the
+    very first contact, and the contacts take C's full discharge.
+  - The bounce after that first contact is still filtered: an opening is
+    too short for C to recharge past VT+ through R1.
+- **A Schmitt-trigger input** — it has two thresholds, VT− for a falling
+  input and VT+ for a rising one, with a gap between them (hysteresis).
+  So a slow, noisy edge switches it only once.
+  - Ganssle warns never to feed C straight to a microcontroller input, as
+    few have any hysteresis. An input without it does unpredictable things
+    on a slow edge.
+  - Some microcontrollers do have Schmitt-trigger inputs: check the
+    datasheet, and use its thresholds.
+- **Worst case** — thresholds vary between parts and with the supply. The
+  highest VT− and the lowest VT+ give the shortest delays, so those are
+  the values to design with.
+- **Pressed input** — the input's leakage (up to 1 µA) flows through R2
+  while the switch is held, lifting the input up to 1 µA × R2 above
+  ground.
+  - Ganssle rejected 180 kΩ (0.18 V, against a lowest threshold of 0.5 V)
+    and moved to 1 µF to bring R2 down to 18 kΩ.
+  - The tool cautions from 0.1 V.
+
+### Why the formulas are these
+
+    Press delay   = R2 × C × ln(Vcc / VT−)
+    Release delay = (R1 + R2) × C × −ln(1 − VT+ / Vcc)
+    Sizing:  R2 = t / (C × ln(Vcc / VT−)),   R1 + R2 = t / (C × −ln(1 − VT+ / Vcc))
+
+- **Press:** C falls from Vcc toward 0 through R2 alone, following
+  V = Vcc × e^(−t/R2C). It reaches VT− after R2C × ln(Vcc / VT−).
+- **Release:** C rises from 0 toward Vcc through R1 + R2, following
+  V = Vcc × (1 − e^(−t/(R1+R2)C)). It reaches VT+ after
+  (R1 + R2)C × −ln(1 − VT+ / Vcc).
+- **Bounce makes the real delays longer.** Each opening during a press
+  lets C climb back a little, so these delays are the shortest the
+  circuit can give, which is what the design needs.
+- **Typing the bounce time, C or the thresholds** sizes R1 and R2.
+  **Typing R1 or R2** checks them, as typed.
+- **The standard values are rounded up,** so the built circuit never
+  waits less than the bounce time. Ganssle rounded to the nearest values
+  (18 k, 82 k): that gives 19.4 ms and 19.8 ms, a little under his 20 ms,
+  which already doubles the bounce he measured.
+
+### Assumptions and limits
+
+- **Full charge and discharge.** Each delay starts from C fully charged
+  or fully empty. A press released before C has emptied gives a shorter
+  release delay.
+- **Leakage only through R2 is shown.** The released input also sits up
+  to 1 µA × (R1 + R2) below Vcc.
+- **Bounce time is the switch's.** Measure it, or use Ganssle's 20 ms.
+  Some switches bounce far longer.
+
+### What it deliberately does not do
+
+- Firmware debouncing, which Ganssle's guide also covers, is not
+  modelled.
+- The RC charge itself, with any threshold, has its own tool: RC
+  charge/discharge.
+
+### How it was checked
+
+- **20 ms, 1 µF, 74AHCT14 at 5 V (1.7 V, 0.9 V):**
+  - exact R2 18.539 kΩ and R1 82.242 kΩ, so R1 + R2 = 100.78 kΩ
+    (Ganssle's 101 kΩ);
+  - E24, rounded up: 20 kΩ and 91 kΩ;
+  - delays: press 21.58 ms, release 22.03 ms;
+  - pressed input ≤ 20 mV.
+- **0.1 µF:** R2 = 185.39 kΩ (Ganssle's 185 kΩ). With 200 kΩ (E24) the
+  pressed input sits at 200 mV, and the tool cautions.
+- **50 ms:** R2 46.347 kΩ, R1 205.6 kΩ.
+- **10 k and 10 k typed with 1 µF:** press 10.79 ms, release 3.969 ms,
+  shorter than 20 ms.
+- **74HC14 at 4.5 V (2.0 V, 1.7 V), 1 µF, 20 ms:** 27 kΩ and 18 kΩ
+  (E24), shorter delay 21.35 ms.
+- **R2 = 0:** the press delay is 0 s, and the tool says why.
+
+The review made these changes:
+- It replaced the single-resistor circuit, C straight across the switch,
+  with Ganssle's two-resistor circuit and his worst-case method.
+- It made Vcc count. It was an input the result never used, because the
+  threshold was a percentage.
+- It replaced the guessed 50 % threshold with VT− and VT+ in volts, from
+  the datasheet.
+- It replaced the unsourced bounce-time table with Ganssle's
+  measurements.
+- It added the two graphs and the leakage check.
+- It limited the units to real ones (Ω–MΩ, pF–µF, µs–s, volts).
+- It put the result first and large, added examples, and remembers the
+  input's thresholds.
+- The tool was renamed Switch debounce, on Pierre's choice.
+
+[↑ Index](#index)
+
+---
+
+<a id="uart-baud"></a>
+## UART baud rate
+
+`calc: uart-baud` · Digital & logic circuits › Serial interfaces
+
+### What it computes
+
+From a peripheral clock and a wanted baud rate, it computes:
+- **the divisor** the UART needs, and the divisor actually written once
+  it is rounded;
+- **the rate that divisor gives,** and the resulting **error**, shown
+  large;
+- **the frame time** for 8N1.
+
+There are two kinds of divider, each at 16x or 8x oversampling:
+- **16x / 8x:** the integer divider of the AVR, the 16550 family and PIC.
+- **STM32 16x / 8x:** the finer divider of STM32's USART.
+
+A table gives the error of every standard rate on the same clock; tap one
+to try it. The drawing shows the sample points walking off the bits as
+the error grows. The mode and the clock are remembered.
+
+### Source
+
+There is no single standard for baud generation: it is per-device. Three
+sources were read:
+- **ST's STM32G0 HAL driver** (stm32g0xx_hal_uart.h and .c, on GitHub):
+  - UART_DIV_SAMPLING16 is round(PCLK / baud);
+  - UART_DIV_SAMPLING8 is round(2 × PCLK / baud);
+  - the authorized BRR is UART_BRR_MIN 0x10 (16) to UART_BRR_MAX 0xFFFF.
+- **The Arduino AVR core** (HardwareSerial.cpp, ArduinoCore-avr on
+  GitHub):
+  - begin() tries U2X, the 8x mode, first;
+  - it falls back to 16x only for 57600 at 16 MHz (for bootloader
+    compatibility), or when the divisor would exceed 4095.
+- **The error budget** is derived below from the sampling behaviour, not
+  quoted.
+
+### What it means
+
+- **A UART** sends bytes one bit at a time, with no clock wire. Both ends
+  agree on a rate, the baud, in bits per second.
+- **Its own oscillator** — it has none. It divides whatever clock it is
+  given, and the divisor is a whole number, so the rate comes out a
+  little off.
+- **Oversampling** (16x or 8x) — how many clock periods of the divided
+  clock the receiver counts per bit, to find the middle of each bit.
+- **8N1** — one start bit, eight data bits, no parity, one stop bit: ten
+  bits per frame.
+- **Register names:**
+  - an AVR writes UBRR = divisor − 1;
+  - an STM32 writes BRR, which at 16x is the divisor shown. At 8x the
+    HAL computes USARTDIV, shown here, and repacks it into BRR.
+
+### Why the formulas are these
+
+    Integer:  Divisor = Clock / (Oversample × Baud),  Actual = Clock / (Oversample × round(Divisor))
+    STM32:    BRR = round(Clock / Baud) at 16x,  round(2 × Clock / Baud) at 8x
+              Actual = Clock / BRR,  or 2 × Clock / USARTDIV
+    Error  = (Actual − Baud) / Baud
+
+**Integer dividers.** At 16 MHz, 115200 baud and 16x, the divisor comes
+to 8.681. Written as 9, the line runs at 111,111 baud, 3.55 % slow.
+- That single fact is why 14.7456 MHz crystals exist: 14,745,600 / 16 =
+  921,600, which divides exactly into every standard rate. 11.0592 MHz and
+  18.432 MHz are the same trick at other speeds.
+- **An Arduino Uno does better than that figure.** Its core uses 8x mode
+  first: 16 MHz / (8 × 17) = 117,647 baud, 2.12 % fast.
+
+**STM32.** STM32's USART divides in whole clock cycles per bit, sixteen
+times finer than an integer 16x divider. The same 16 MHz at 115200
+writes BRR = 139: 115,108 baud, −0.08 %.
+
+**How much error a link survives.** There is no clock shared between the
+two ends. The receiver finds the falling edge of the start bit, starts
+its own counter, and samples each bit at what it believes is the middle.
+Taking the receiver as the reference, it samples bit *n* at
+
+    (n + 0.5) × T_rx
+
+while the transmitter's bit *n* occupies
+
+    [ n × T_tx , (n+1) × T_tx ]
+
+With r = T_tx / T_rx, the sample lands in the right bit only while
+
+    n × r  <  n + 0.5  <  (n+1) × r
+
+Nothing resynchronises inside a frame, so the worst case is the last bit.
+For 8N1 that is the stop bit, n = 9:
+
+    9 r < 9.5      →  r < 1.0556
+    9.5 < 10 r     →  r > 0.95
+
+So the two clocks may differ by about −5.0 % to +5.56 %, usually quoted as
+±5 %.
+- It is slightly asymmetric because the sample point is fixed at mid-bit,
+  while the bit it must land in is what stretches.
+- That budget covers **both** ends together. Hence 2 % each as the
+  practical rule: it leaves room for the other end, edge jitter and
+  finite rise time.
+- **The tool's colours:** blue up to 2 %, amber to 3 %, red beyond. The
+  caution says "fails outright" only past 5 %.
+
+The error does **not** accumulate across a message. The receiver re-finds
+the start edge on every frame, so the drift resets ten bits at a time.
+
+**The drawing shows exactly this.** The waveform is drawn at the
+transmitter's real bit width, stretched or squeezed by the error, while
+the sample marks stay evenly spaced where the receiver puts them. Raise
+the error, and the marks that fall outside their own bit turn red.
+
+### Assumptions and limits
+
+- **8N1 is assumed.** Parity or a second stop bit makes the frame longer
+  and the budget tighter.
+- **One end's error.** The receiver is taken as exact. In reality both
+  ends have error and the two add, which is why the caution starts at 2 %
+  rather than 5 %.
+- **STM32 as ST's HAL writes it,** read from the G0 driver only; the
+  other STM32 families' drivers were not read. Other vendors' fractional
+  dividers (SAM, nRF and others) have their own resolution, and are not
+  modelled.
+- **Oversampling is a divider stage, not noise immunity.** 8x doubles the
+  top speed from a given clock, and halves the margin around each sample.
+
+### What it deliberately does not do
+
+- **Auto-baud detection**, where the receiver measures a known character.
+- **Anything above the physical layer:** framing errors, break detection,
+  flow control.
+
+### How it was checked
+
+- **16 MHz, 115200, integer 16x:** divisor 8.681, 9 used, 111,111 Bd,
+  −3.55 %.
+- **16 MHz at 9600:** 104, +0.16 %.
+- **Arduino Uno (8x), 16 MHz at 115200:** 17, 117,647 Bd, +2.12 %.
+- **STM32 16x, 16 MHz at 115200:** BRR 139, 115,108 Bd, −0.08 %. At 8x,
+  USARTDIV 278 gives the same.
+- **14.7456 MHz at 115200:** exactly 8, 0.00 %.
+- **8 MHz at 115200, integer 16x:** 4 used, +8.51 %, fails.
+- **STM32 at 1 MHz and 115200:** BRR would be 9, under the HAL's minimum
+  of 16, so the tool refuses it.
+
+The review made these changes:
+- It added STM32's divider from ST's HAL. The tool modelled only integer
+  dividers, which overstated an STM32's error about fortyfold at 16 MHz
+  and 115200.
+- It put the error first and large.
+- It reworded the caution: a single end at 3.55 % does not fail, it uses
+  most of the shared budget; only past 5 % does a frame fail.
+- It added the Arduino detail (8x first), checked against the core's
+  source, and examples.
+- It remembers the mode and the clock, and enlarged the 9 px labels to
+  11 px.
+
+[↑ Index](#index)
+
+---
+
+<a id="spi-clock"></a>
+## SPI clock & modes
+
+`calc: spi-clock` · Digital & logic circuits › Serial interfaces
+
+### What it computes
+
+For an SPI master and the fastest clock its slave accepts, it computes:
+- **the clock SCK** the master really makes, shown large: the fastest of its
+  divider steps that stays at or under the slave's limit, red when even the
+  slowest step is too fast;
+- **the divider**, and how much of the slave's speed it uses;
+- **what to write:** the STM32 HAL prescaler constant and its CR1 BR bits, the
+  Arduino divider and its SPR1, SPR0 and SPI2X bits, or the RP2040's two
+  register values and the frequency `spi_init` returns;
+- **the bit time, the throughput** and the time for a number of bytes sent
+  back to back;
+- **the mode:** a timing diagram of CS, SCK, MOSI and MISO for one byte, the
+  edge that captures each bit (dashed), and the mode's names in each maker's
+  code.
+
+There are three controllers, one per pill: **STM32**, **AVR** (the
+Arduino Uno and its family) and **RP2040** (the same divider in RP2350).
+Each remembers its own clock; the mode is remembered too.
+
+### Source
+
+The dividers are per device, so the makers' own driver code was read, as
+text, from their GitHub repositories:
+- **ST's STM32G0 HAL** (stm32g0xx_hal_spi.h):
+  - the baud-rate prescaler is one of SPI_BAUDRATEPRESCALER_2, 4, 8 … 256,
+    CR1 BR[2:0] 000 to 111;
+  - CLKPolarity "specifies the serial clock steady state"
+    (SPI_POLARITY_LOW, SPI_POLARITY_HIGH), and CLKPhase "the clock active
+    edge for the bit capture" (SPI_PHASE_1EDGE, SPI_PHASE_2EDGE).
+- **The Arduino AVR core's SPI library** (SPI.h):
+  - SPISettings looks for the fastest clock that is at or under the one
+    asked for, among F_CPU / 2, 4, 8 … 128, set by SPR1, SPR0 and SPI2X
+    (its comment gives the table);
+  - when nothing is slow enough, it uses the slowest;
+  - SPI_CLOCK_DIV2 to SPI_CLOCK_DIV128, SPI_MODE0 to SPI_MODE3.
+- **The Raspberry Pi pico-sdk** (hardware_spi/spi.c, `spi_set_baudrate`,
+  shared by RP2040 and RP2350):
+  - the smallest even prescale from 2 to 254 with
+    freq_in < prescale × 256 × baudrate;
+  - then the post-divide, counted down from 256 for as long as one less
+    would still be fast enough, in integer arithmetic;
+  - it writes CPSDVSR = prescale and SCR = post-divide − 1, and returns
+    freq_in / (prescale × post-divide), rounded down to a whole hertz.
+  - clk_peri runs from clk_sys (clocks.c), 125 MHz by default on RP2040 and
+    150 MHz on RP2350 (platform_defs.h). That is where the 125 MHz default
+    comes from.
+- **Linux's spi.h** (include/uapi/linux/spi/spi.h): SPI_CPHA is bit 0 and
+  SPI_CPOL bit 1, so mode = 2 × CPOL + CPHA, SPI_MODE_0 to SPI_MODE_3.
+
+The STM32 HAL leaves the choice of prescaler to the program. The tool
+applies Arduino's rule to it, the fastest step within the slave's limit.
+
+### What it means
+
+- **SPI**, the serial peripheral interface, is a bus with a clock. The
+  **master** (the microcontroller, here) makes the clock; the **slave** (a
+  sensor, a flash chip, a display) follows it.
+- **The four lines:**
+  - **SCK**, the serial clock, made by the master;
+  - **MOSI**, master out, slave in: the master's data;
+  - **MISO**, master in, slave out: the slave's data, at the same time, so
+    SPI sends and receives at once (full duplex);
+  - **CS** (or SS, slave select), chip select: low picks one slave and
+    frames the transfer. Each slave has its own CS line.
+- **No baud rate to agree on.** Unlike a UART, the slave needs no clock of
+  its own: it reads its input on SCK's edges, whatever the speed, up to the
+  fastest SCK its datasheet allows. So there is no error to budget, only a
+  limit not to exceed.
+- **A divider** — the master cannot make any clock it likes: it divides its
+  peripheral clock by a step its hardware has. STM32 divides by a power of
+  two from 2 to 256, an AVR from 2 to 128. The RP2040 multiplies two
+  dividers, an even prescale CPSDVSR from 2 to 254 and SCR + 1 from 1 to
+  256, which reaches far more values.
+- **CPOL**, clock polarity — the level SCK rests at between transfers: 0
+  low, 1 high.
+- **CPHA**, clock phase — which edge captures a bit:
+  - 0: the first (leading) edge after CS falls. The first bit must already
+    be on the line when CS falls, and each next bit goes out on a trailing
+    edge.
+  - 1: the second (trailing) edge. Each bit goes out on a leading edge and
+    is captured on the next one.
+- **The mode** numbers the four combinations: mode = 2 × CPOL + CPHA. Modes
+  0 and 3 capture on the rising edge, modes 1 and 2 on the falling one.
+  Master and slave must use the same mode. A slave's datasheet often gives
+  it as a timing diagram rather than a number: compare it with the drawing
+  here (where SCK rests, and on which edge the data is steady).
+- **MSB first** — most parts send the most significant bit first, as drawn
+  (7 down to 0); some can be set to LSB first.
+
+### Why the formulas are these
+
+    SCK      = Clock / Divider
+    Divider  = the smallest step with SCK ≤ the slave's max
+    RP2040:  Divider = CPSDVSR × (SCR + 1)
+    Transfer = 8 × Bytes / SCK
+    Mode     = 2 × CPOL + CPHA
+
+- **The divider steps decide the answer, not the arithmetic.** At 64 MHz,
+  for a slave that takes 20 MHz, an STM32's ÷2 gives 32 MHz, too fast. The
+  next step, ÷4, gives 16 MHz: only 80 % of what the slave could take.
+- **The RP2040 gets closer.** At 125 MHz, for 12 MHz, its prescale 2 and
+  SCR 5 make ÷12, 10.4 MHz. A power-of-two divider would stop at ÷16,
+  7.81 MHz.
+- **Too slow to reach.** On a 16 MHz Uno, a slave limited to 100 kHz cannot
+  be served: even ÷128 is 125 kHz. Arduino uses it anyway, and the result
+  turns red. The cure is a slower clock prescaler for the whole chip, or
+  bit-banging the bus in software.
+- **The transfer time** is 8 bits per byte at SCK. It counts the bits only.
+  A real transfer adds the gaps between bytes, while the program or the DMA
+  loads the next one, and the chip-select set-up and hold times the slave's
+  datasheet gives.
+
+### Worked examples (the tool's)
+
+- **Arduino Uno, a 10 MHz part:** 16 MHz ÷ 2 = 8 MHz is the fastest step
+  under 10 MHz; SPI_CLOCK_DIV2, SPR1 SPR0 0 0 with SPI2X 1; 8 bytes take
+  8 µs.
+- **STM32, a 20 MHz part, mode 3:** ÷4 = 16 MHz, 80 % of its speed;
+  SPI_BAUDRATEPRESCALER_4, BR 001; SPI_POLARITY_HIGH with SPI_PHASE_2EDGE.
+- **RP2040 at 125 MHz, a 12 MHz part:** CPSDVSR 2, SCR 5, ÷12, 10.4 MHz;
+  `spi_init` returns 10,416,666 Hz.
+- **Uno, a 100 kHz part:** ÷128 = 125 kHz, 125 % of the part's limit, red.
+
+### Limits
+
+- The peripheral clock is what feeds the SPI block, which is not always the
+  CPU clock: on STM32 the HAL says only that the SPI clock "is derived from
+  the master clock"; the chip's reference manual names the bus clock that
+  feeds the SPI block, which a bus prescaler may have divided. Enter that.
+- Only the three controllers' dividers are modelled. Other parts (ESP32,
+  PIC, SAM) have dividers of their own.
+- The highest SCK a controller's pins can really drive is in its own
+  datasheet; ÷2 is the divider's limit, not necessarily the pin's.
+
+[↑ Index](#index)
+
+---
+
+<a id="i2c-timing"></a>
+## I2C bus timing
+
+`calc: i2c-timing` · Digital & logic circuits › Serial interfaces
+
+### What it computes
+
+For an I²C bus in Standard mode (100 kHz), Fast mode (400 kHz) or Fast-mode
+Plus (1 MHz), from its supply, pull-up, capacitance and fall time, it
+computes:
+- **the fastest SCL the bus allows,** shown large: the specification's own
+  formula, capped at the mode's rating. The line under it says which one
+  sets it, or what is out of the specification (a rise time too slow or too
+  fast, too much capacitance, a fall time outside its range);
+- **the rise time** of the bus and how much of the mode's limit it uses;
+- **the time per byte**, nine clocks;
+- **the mode's minimum low and high times** and **the fall time allowed**;
+- **transfer times:** a write of N data bytes, and a register read of N
+  bytes (write the register number, repeated START, read);
+- **the address byte:** the 7-bit address shifted left with R/W, for write
+  and for read, with a warning when the address is one the specification
+  reserves.
+
+The drawing shows SCL and SDA for a START, the address byte and the
+acknowledge, at the bus's own proportions: the sloped edges are the rise
+and fall times against the clock period. The mode and Vdd are remembered.
+The fall time starts at the mode's maximum and follows the mode until you
+type your own.
+
+### Source
+
+**NXP UM10204, I²C-bus specification and user manual, rev. 7.0 (1 October
+2021)**, the same document as the pull-up tool. Read as text in layout mode,
+table 11 and equation 3 rendered with pdf.js to check the columns:
+- **Table 11, the SDA and SCL bus lines** (Standard / Fast / Fast-mode Plus),
+  all referred to 0.3 and 0.7 Vdd:
+  - fSCL at most 100, 400 and 1000 kHz;
+  - tLOW at least 4.7, 1.3 and 0.5 µs; tHIGH at least 4.0, 0.6 and 0.26 µs;
+  - tHD;STA (hold after a START) at least 4.0, 0.6 and 0.26 µs; tSU;STA
+    (set-up of a repeated START) 4.7, 0.6 and 0.26 µs; tSU;STO (set-up of a
+    STOP) 4.0, 0.6 and 0.26 µs; tBUF (bus free between STOP and START) 4.7,
+    1.3 and 0.5 µs;
+  - tr at most 1000, 300 and 120 ns, and at least 20 ns in Fast mode;
+  - tf at most 300, 300 and 120 ns, and at least 20 ns × (Vdd / 5.5 V) in
+    Fast mode and Fast-mode Plus;
+  - Cb at most 400, 400 and 550 pF.
+- **Section 7.2.1, equation 3:** fmax = 1 / (tLOW(min) + tHIGH(min) +
+  tr(actual) + tf(actual)). The text adds that "actual results are slower,
+  as real parts do not tend to control tLOW and tHIGH to the minimum".
+- **Section 7.1:** the rise time between 0.3 and 0.7 Vdd is 0.8473 × Rp ×
+  Cb (derived in the I2C pull-up resistor section).
+- **Figures 9 and 10:** each byte is eight bits and an acknowledge, nine
+  clocks; the first byte after START is the 7-bit target address with the
+  R/W bit last (0 write, 1 read).
+- **Table 4, the reserved addresses:** 0000 000 the general call (R/W 0) and
+  the START byte (R/W 1); 0000 001 CBUS; 0000 010 a different bus format;
+  0000 011 future purposes; 0000 1XX Hs-mode controller codes; 1111 1XX the
+  device ID; 1111 0XX 10-bit addressing. The text allows a reserved address
+  to be used for a target "if it is known that the reserved address is never
+  going to be used for its intended purpose".
+
+Hs-mode (3.4 MHz) has its own tables (12 and 13) and is not modelled.
+
+### What it means
+
+- **SCL and SDA.** SCL is the clock, made by the controller (the master);
+  SDA carries the data both ways. Both are **open-drain**: a device can only
+  pull a line low, and the pull-up resistor Rp lets it rise again.
+- **The bus capacitance Cb** is every pin on the bus, up to 10 pF each, plus
+  the wiring. With Rp it makes the rise slow: an RC, not a step.
+- **tLOW and tHIGH** — the least time SCL may stay low and stay high, per
+  mode. A controller set to "400 kHz" divides its clock to meet them.
+- **The rise time tr** — the time a line takes to climb from 0.3 to 0.7 Vdd;
+  **the fall time tf** — the time to fall back, set by the weakest driver
+  pulling it down. Both are part of every clock period.
+- **START and STOP** — SDA falling while SCL is high is a START; SDA rising
+  while SCL is high is a STOP. Everywhere else SDA only changes while SCL is
+  low (look at the drawing).
+- **ACK** — after each byte the receiver pulls SDA low for a ninth clock to
+  acknowledge it.
+- **The address byte** — a 7-bit address is sent shifted left one place,
+  with the R/W bit in bit 0. Datasheets disagree about which they print:
+  an EEPROM "at 0x50" is written as 0xA0 and read as 0xA1. If a datasheet
+  gives an 8-bit address, halve it for this field.
+
+### Why the formulas are these
+
+    fmax      = 1 / (tLOW + tHIGH + tr + tf),  at most the mode's fSCL
+    tr        = 0.8473 × Rp × Cb
+    Byte      = 9 clocks
+    Write     ≈ tHD;STA + 9 × (1 + N) / f + tSU;STO
+    Reg. read ≈ 9 × (3 + N) / f + 2 × tHD;STA + tSU;STA + tSU;STO
+    Address byte = 2 × address + R/W
+
+- **The clock period holds four parts.** The controller holds SCL low for
+  at least tLOW, then releases it; the line takes tr to rise; it stays high
+  at least tHIGH; then it takes tf to fall. Nothing can be shorter than the
+  minimums, so the period is at least their sum. That is equation 3.
+- **Example, Fast mode, 2.2 kΩ and 100 pF:** tr = 0.8473 × 2.2 kΩ × 100 pF
+  = 186 ns. With the worst fall time, 300 ns: 1 / (1.3 + 0.6 + 0.186 +
+  0.3 µs) = 419 kHz, so 400 kHz holds.
+- **The same bus at 1 MHz** is out of the specification: 186 ns is over
+  Fast-mode Plus's 120 ns. With 1 kΩ pull-ups the rise is 84.7 ns, and
+  1 / (0.5 + 0.26 + 0.0847 + 0.12 µs) = 1.04 MHz: 1 MHz is in reach. The
+  pull-up tool checks that the drivers can sink the larger current.
+- **The fall time.** It depends on the driver, not on Rp, and data sheets
+  rarely give it. The table's maximum is the safe figure; a measured one
+  gives a truer limit.
+- **Transfers.** A write is a START, the address byte, N data bytes and a
+  STOP: 9 × (1 + N) clocks. A register read (most sensors and EEPROMs)
+  writes the address and the register number, sends a repeated START, then
+  the address again with R/W = 1 and reads N bytes: 9 × (3 + N) clocks. The
+  START, repeated START and STOP minimums are added. Real controllers leave
+  gaps of their own between bytes, so the times are a floor.
+- **Example, 16 bytes from an EEPROM at 100 kHz:** 9 × 19 = 171 clocks,
+  1.71 ms, plus 2 × 4.0 + 4.7 + 4.0 µs: about 1.73 ms.
+
+### Limits
+
+- tLOW and tHIGH are the specification's minimums. A controller usually
+  counts a little more, and the slowest device on the bus (its own
+  datasheet) may need more still: the specification says to use the most
+  limiting device's values.
+- A device may hold SCL low to make the controller wait (clock stretching);
+  that time is not counted.
+- Very long buses add the signal's time of flight (section 7.2.1).
+
+[↑ Index](#index)
+
+---
+
+<a id="i2c-pullup"></a>
+## I2C pull-up resistor
+
+`calc: i2c-pullup` · Digital & logic circuits › Serial interfaces
+
+### What it computes
+
+For an I²C bus, given the speed mode, the supply, the bus capacitance and
+the number of devices, it computes:
+- **the window** of pull-up resistances that work;
+- **a suggested value** inside it, snapped to a standard E-series and shown
+  large. The result says which limit sets the top of the window: the rise
+  time, or the devices' leakage;
+- **for the Rp you have:** its rise time, the current it asks a device to
+  sink, and how far leakage pulls the high level down through it.
+
+The mode, the series and Vdd are remembered.
+
+**Standard values.** The resistors' tolerance, with its E series, is picked in the "Your inputs" heading above the inputs, as in the Passive components tools: ±0.1 % to ±20 %, ±5 % being E24 and ±1 % E96; it sets the series the suggested Rp is rounded to and the tolerance its spread uses.
+
+### Source
+
+**NXP UM10204, I²C-bus specification and user manual, rev. 7.0 (1 October
+2021)**, was read for every limit:
+- **Section 7.1, pull-up resistor sizing:**
+  - the rise time is measured between 0.3 and 0.7 Vdd, which gives
+    T = 0.8473 × RC;
+  - Rp(max) = t_r / (0.8473 × Cb);
+  - Rp(min) is set by the minimum sink current: 3 mA for Standard and Fast
+    mode, 20 mA for Fast-mode Plus;
+  - portable, low-power designs "can use a value toward the higher end of
+    the range".
+- **Table 10, the I/O stages:**
+  - V_OL1 is 0.4 V at 3 mA when Vdd > 2 V;
+  - V_OL2 is 0.2 Vdd at 2 mA when Vdd ≤ 2 V, for Fast mode and Fast-mode
+    Plus only;
+  - I_OL at 0.4 V is 3, 3 and 20 mA;
+  - each I/O pin is at most 10 pF.
+- **Table 11, the bus lines:**
+  - the rise time t_r is at most 1000, 300 and 120 ns;
+  - the bus capacitance Cb is at most 400, 400 and 550 pF;
+  - the high-level noise margin is 0.2 Vdd.
+- **Section 7.4, input leakage:** each connection may draw up to 10 µA at
+  the high level, and "due to the required noise margin of 0.2 VDD for
+  the HIGH level, this input current limits the maximum value of Rp."
+
+### What it means
+
+- **Open-drain.** I²C lines are open-drain: a device can only pull a line
+  low. Nothing drives it high; the pull-up resistor Rp brings it back.
+  That single fact produces the bounds, pulling in opposite directions.
+- **I_OL** — the current a device is rated to sink while holding the line
+  at the output-low level V_OL. Too small an Rp asks for more.
+- **The rise time t_r** — the time the line takes to climb from 0.3 to
+  0.7 Vdd. Too large an Rp makes it too slow for the mode.
+- **The bus capacitance Cb** — every pin on the bus, up to 10 pF each, plus
+  the wiring. It is the input people are most wrong about, and the whole
+  upper bound scales with it.
+- **Leakage** — every device may leak up to 10 µA into the line. Through
+  Rp, that pulls the high level down, and it must not cost more than the
+  0.2 Vdd noise margin. With many devices this, and not the rise time,
+  sets the top of the window.
+
+### Why the formulas are these
+
+    Rp min          = (Vdd − V_OL) / I_OL        V_OL = 0.4 V, or 0.2 Vdd at 2 V or less
+    Rp max          = t_r / (0.8473 × Cb)
+    Rp max, leakage = 0.2 Vdd / (n × 10 µA)
+    Suggested       = √(Rp min × Rp max), on the E-series
+
+- **The lower bound is the pull-down.** When a device asserts the line,
+  its transistor has to hold it below V_OL while the pull-up pushes
+  (Vdd − V_OL) / Rp into it.
+- **The upper bound is the rise.** Going up, the line is just an RC: the
+  pull-up charging the bus capacitance. An RC charge reaches 0.3 Vdd at
+  RC × ln(1/0.7), and 0.7 Vdd at RC × ln(1/0.3). The difference is
+  RC × ln(7/3) = 0.8473 RC, the factor the spec prints.
+- **The leakage bound** is Ohm's law. n devices × 10 µA through Rp must
+  drop no more than 0.2 Vdd.
+- **The suggestion** is the geometric mean of the two bounds: the centre
+  of the window on a logarithmic scale, which is what "equal margin on
+  both sides" means when the ends can differ by a decade. The spec's own
+  advice for low-power designs is the high end instead.
+- **Finding Cb.** Measure the rise time with a known Rp, and the same
+  formula gives Cb = t_r / (0.8473 × Rp).
+- **When the window closes.** Rp max falls as the bus capacitance rises,
+  while Rp min does not move. At 3.3 V in Fast mode the two cross at about
+  366 pF. Past that no resistor rises in time without overloading the pull-down. That is a
+  dead end, not a poor choice. The ways out are:
+  - a shorter bus, or fewer devices;
+  - a slower mode;
+  - a bus buffer that splits the bus into segments (UM10204 section 7.2).
+
+### Assumptions and limits
+
+- **Bus capacitance is an estimate.** UM10204 gives no capacitance per
+  centimetre of wiring, so the tool does not guess one. Measure it on a
+  long bus, as above.
+- **One lumped capacitance and an ideal resistor.** At Fast-mode Plus,
+  with long tracks, the line no longer behaves as one RC.
+- **Standard mode at 2 V or less** has no output-low level in UM10204.
+  The tool keeps 0.4 V at 3 mA and says so.
+- **I_OL follows the mode and the supply,** unless you type a value: a
+  particular part may be rated differently.
+
+### What it deliberately does not do
+
+- **Current-source or switched pull-ups** (UM10204 section 7.2.4): a
+  different circuit, with different arithmetic.
+- **Bus buffers and repeaters:** they split a bus into segments, each
+  with its own capacitance and resistor. Run the tool once per segment.
+- **Level shifters:** a MOSFET level shifter between two voltage domains
+  puts a pull-up on each side, and the two interact.
+
+### How it was checked
+
+- **400 kHz, 3.3 V, 100 pF, 2 devices:**
+  - window 966.7 Ω – 3.541 kΩ, 1.8 kΩ suggested;
+  - with 2.2 kΩ: rise time 186.4 ns, sink current 1.318 mA, leakage drop
+    44 mV.
+- **100 kHz, same bus:** up to 11.8 kΩ, 3.3 kΩ suggested.
+- **100 kHz with 10 devices:** leakage caps Rp at 6.6 kΩ, and 2.4 kΩ is
+  suggested.
+- **1.8 V at 400 kHz:** I_OL drops to 2 mA, Rp min is 720 Ω, and 1.6 kΩ is
+  suggested.
+- **1 MHz, 3.3 V, 200 pF:** 145–708.1 Ω, 330 Ω suggested.
+- **370 pF at 400 kHz and 3.3 V:** no value works.
+
+The review made these changes:
+- It added the output-low level below 2 V, 0.2 Vdd at 2 mA. The tool used
+  0.4 V at 3 mA at any supply, which put Rp min too low on a 1.8 V bus
+  (467 Ω instead of 720 Ω).
+- It added the input-leakage limit (UM10204 section 7.4), with a Devices
+  field.
+- It replaced the unsourced "a few pF per centimetre of track" with the
+  spec's 10 pF per pin and the measure-the-rise-time method.
+- It put the suggestion first and large, and named which limit sets the
+  window.
+- It added examples, remembered the mode, series and Vdd, enlarged the
+  10 px labels to 11 px, and added plain definitions.
 
 [↑ Index](#index)
 
