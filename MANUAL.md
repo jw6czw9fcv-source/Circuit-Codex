@@ -149,6 +149,7 @@ will key on, since that is the id the app already holds for each tool.
 - Motors → [Back-EMF / Lenz's law](#back-emf)
 - Motors → [Stepper motor torque/step](#stepper-torque)
 - Motors → [Starting current estimation](#starting-current)
+- Switching & control → [RC snubber](#rc-snubber)
 
 ### PCB & interconnect
 
@@ -12526,6 +12527,148 @@ falls as the voltage squared, by the same factor.
 35 cases, the expected values from a Python implementation that replays each case's taps, typing and picks, itself checked against both sources' examples. The cases: the
 opening screen and the pickers; code letters across the table (A's "up to", V's "over"); each starting method; powers, voltages and a rated current; single phase; kW; a cleared
 rated current; remembered choices; four refusals; the four examples.
+
+[↑ Index](#index)
+
+---
+
+<a id="rc-snubber"></a>
+## RC snubber
+
+`calc: rc-snubber` · Power electronics › Switching & control
+
+### What it computes
+
+The series resistor Rs and capacitor Cs to put across a TRIAC so that the
+voltage it sees when it turns off rises no faster than its dV/dt rating.
+Three ways to describe the load, one per pill:
+- **Load current** — only the RMS current is known: the load is taken as a
+  pure inductance, the conservative case;
+- **Load L & R** — its inductance and resistance are known: its phase
+  angle sets the voltage step;
+- **Resistive** — the static case: the line's own inductance, or an
+  inductor added in series, against a fast transient.
+
+The result is a pair of standard values from the series the tolerance
+select names (±10 % · E12 by default): the capacitor at or above the exact
+one, the resistor nearest the damping it then needs, stepping the capacitor
+up when rounding the resistor would push the dV/dt over the rating. Under
+it, for those standard parts:
+- the **peak voltage** on the TRIAC (its VDRM must be above it);
+- the **dV/dt** they give, by the data sheet definition of the rating;
+- the **damping factor** ρ they give;
+- the load inductance, the voltage step E, figure 18's normalised values,
+  the natural frequency, the resistor's worst-case power, the current that
+  flows through the snubber while the TRIAC is off, and table 1's minimum
+  resistor, in red when Rs is under it.
+
+The mode, the tolerance, the line voltage and the frequency are remembered.
+The dV/dt rating starts at 10 V/µs for the commutating cases and 50 V/µs for
+the static one, and follows the mode until you type your own.
+
+### Source
+
+**onsemi AN1048/D, RC Snubber Networks for Thyristor Power Control and
+Transient Suppression (Rev. 3, June 2008)**, read as text, with figure 18 and
+table 1 rendered with pdf.js:
+- **The TRIAC design procedure:**
+  1. pick a damping factor ρ on figure 18, trading the peak voltage against
+     dV/dt, and read the normalised dV/dt; the voltage step is
+     E = √2 V sin φ, φ = tan⁻¹(XL / RL), or, "if only the load current is
+     known, assume a pure inductance", L = V / (2π f I) and E = √2 V;
+  2. the resonance criterion: ω0 = (spec dV/dt) / ((dV/dt) normalised × E),
+     C = 1 / (ω0² L);
+  3. the damping criterion: Rs = 2ρ √(L / C).
+- **Appendix C**, the C-R-L model (RL = 0, M = 1, no reverse recovery
+  current): the TRIAC's voltage after turn-off is
+  e(t) = E − E [cos ωt − (α/ω) sin ωt] e^(−αt), with α = ρ ω0 and
+  ω = ω0 √(1 − ρ²); hyperbolic functions above critical damping, and
+  (1 − αt) at it.
+- **Figure 18** plots, against ρ, the normalised peak VPK / E and several
+  dV/dt measures in units of E ω0. The text says the data sheet ratings use
+  two of them: 0 to 63 % for the static (dV/dt)s, 10 to 63 % for the
+  commutating (dV/dt)c.
+- **Page 8, table 1**, the minimum non-inductive snubber resistor for
+  non-sensitive-gate TRIACs (IGT > 10 mA, 8 to 40 A RMS) with four-quadrant
+  triggering: 3.3, 6.8, 11, 39 and 51 Ω for a peak capacitor voltage of 200,
+  300, 400, 600 and 800 V.
+- **Page 9:** the capacitor's energy ½ C V² "transfers to the snubber
+  resistor and thyristor every time it turns on", PAV = 120 Ec at 60 Hz.
+- **The static design (figure 27):** a resistive load with 100 µH in series
+  and E = √2 V.
+
+**Computed rather than read off the graph.** Figure 18 is computed here
+from appendix C's equations, which reproduce it: VPK / E is 2 at ρ = 0,
+1.25 at 0.6 and 1.05 at 2; the 0–63 % curve starts at 0.69 and the 10–63 %
+one at 0.89, as drawn, both measured against the peak. The note's worked
+examples read the graph by eye, so the tool differs a little:
+- 120 V, 8 A, 5 V/µs, ρ 0.6: the note reads 1.0 and gets 0.029 µF and
+  1400 Ω; the 10–63 % definition a (dV/dt)c rating uses gives 0.943, so
+  25.7 nF and 1.49 kΩ;
+- 240 V, 100 µH, 50 V/µs, ρ 0.3 (the note rounds E to 340 V): the note
+  reads 0.73 and gets 0.2464 µF and 12 Ω; the static 0–63 % value is 0.759.
+
+### What it means
+
+- **A TRIAC** is a bidirectional thyristor: a gate pulse turns it on in
+  either direction, and it stays on until its current falls to zero.
+- **Commutation.** With an inductive load, the current crosses zero when the
+  line voltage is not zero; the moment the TRIAC turns off, that voltage
+  reappears across it at once. If it rises faster than the TRIAC's
+  **commutating dV/dt rating**, (dV/dt)c, charge left in the TRIAC turns it
+  back on: it fails to turn off.
+- **Static dV/dt**, (dV/dt)s, is the same failure while the TRIAC is off,
+  from a fast transient on the line. With a resistive load there is no
+  commutation step, but transients still arrive.
+- **The snubber** is a resistor and a capacitor in series across the TRIAC.
+  At turn-off the load inductance L and the capacitor ring at the natural
+  frequency ω0 = 1/√(LC); the resistor damps the ringing.
+- **The damping factor** ρ = (Rs/2)√(C/L) sets the wave's shape. A low ρ
+  needs a smaller capacitor but lets the voltage overshoot further (up to
+  2 E); a high ρ steepens the initial rise. AN1048 notes ρ = 0.3 minimises
+  the capacitor.
+- **The voltage step E** is the line's instantaneous voltage when the
+  current crosses zero: √2 V sin φ for a load of phase angle φ, the full
+  peak √2 V for a pure inductance.
+- **Rs too small** is the other hazard: at every turn-on the capacitor
+  discharges through Rs into the TRIAC, and a fast current rise (dI/dt)
+  damages it. Table 1 gives the minimum.
+
+### Why the formulas are these
+
+    E   = √2 V sin φ,  φ = tan⁻¹(2π f L / RL)     (pure inductance: √2 V)
+    ω0  = (dV/dt rating) / ((dV/dt)n × E)
+    C   = 1 / (ω0² L),   Rs = 2 ρ √(L / C)
+    P   ≈ 2 f × ½ C (√2 V)² = 2 f C V²
+    I   ≈ V × 2π f C      (while the TRIAC is off)
+
+- **The normalised dV/dt** (dV/dt)n is figure 18's value at the chosen ρ:
+  the wave rises in units of E ω0, so a faster ω0 or a larger step gives a
+  faster rise. The rating fixes ω0, the load fixes L, so C follows, and Rs
+  comes from ρ.
+- **Example, a 230 V, 2 A inductive load, 10 V/µs, ρ 0.6:** L = 230 /
+  (2π × 50 × 2) = 366 mH, E = 325 V, (dV/dt)n = 0.943, so ω0 = 10 V/µs /
+  (0.943 × 325 V) = 32.6 × 10³ rad/s, C = 2.57 nF and Rs = 14.3 kΩ. In E12:
+  3.3 nF and 12 kΩ, which give ρ 0.57, 8.62 V/µs and a 411 V peak: a 600 V
+  TRIAC.
+- **The resistor's power.** The capacitor holds up to the line peak when the
+  TRIAC fires, and it fires twice per cycle, so P ≈ 2 f × ½ C (√2 V)², the
+  worst case of phase control at 90°. Part of that energy goes into the
+  TRIAC, so this errs high.
+- **The current while off** flows through the load and the snubber: it is
+  what can keep a small load from switching fully off.
+
+### Limits
+
+- The model ignores the load's resistance in the wave (RL = 0), core losses
+  and the TRIAC's reverse recovery current, as figure 18 does; AN1048 says
+  real dV/dt is usually lower than the theoretical value because of core
+  losses, and that the design must be checked on the real load.
+- Table 1 is for non-sensitive-gate TRIACs of 8 to 40 A with four-quadrant
+  triggering; sensitive-gate parts and optocoupler drivers have their own
+  figures in AN1048.
+- Snubbers across relay contacts and across inductive loads switched by a
+  contact are a different design, not covered here.
 
 [↑ Index](#index)
 

@@ -740,6 +740,12 @@ const FORMULAS = [
     note: "The smallest Bourns MF-R polymer PTC that holds a load at the hottest ambient (the data sheet's thermal derating table), with its order code, and the checks: a fault trips it at the coldest ambient, the supply is within its voltage, the fault within its interrupt current.",
   },
   {
+    tool: "RC snubber",
+    domain: "power",
+    formulas: ["\u03c90 = (dV/dt) / ((dV/dt)n \u00b7 E)", "C = 1 / (\u03c90\u00b2 L)", "Rs = 2 \u03c1 \u221a(L / C)"],
+    note: "Per onsemi AN1048: the series R and C across a TRIAC that keep the voltage it sees at turn-off under its commutating (or static) dV/dt rating, for a chosen damping factor, with the peak voltage, the resistor's power and its table 1 minimum.",
+  },
+  {
     tool: "Power derating",
     domain: "power",
     formulas: ["Knee: P = P_r (T_m − T) / (T_m − T_k)", "Per °C: P = P25 − k (T − 25)", "θJA = 1 / k,  TJmax = 25 + P25 / k"],

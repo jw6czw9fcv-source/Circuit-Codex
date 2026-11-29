@@ -751,6 +751,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "spi-clock") return renderSpiClock(domain, tool, favId);
   if (calcId === "i2c-timing") return renderI2cTiming(domain, tool, favId);
   if (calcId === "serial-buses") return renderSerialBuses(domain, tool, favId);
+  if (calcId === "rc-snubber") return renderRcSnubber(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -32348,6 +32349,239 @@ function renderSerialBuses(domain, tool, favId) {
     `;
     wireCalc(favId, () => paint());
     wireRows();
+  }
+
+  paint();
+}
+
+// ---------- RC snubber ----------
+// The series RC across a TRIAC that holds the reapplied dV/dt under its rating. Source, read this session: onsemi AN1048/D, RC Snubber Networks for
+// Thyristor Power Control and Transient Suppression (Rev. 3, June 2008; text in layout mode, figure 18 and table 1 rendered with pdf.js).
+// Its TRIAC design procedure: pick a damping factor rho on figure 18 (normalised VPK = VPK / E and dV/dt / (E w0), for RL = 0, M = 1, IRRM = 0);
+// E = sqrt2 VRMS sin(phi), phi = atan(XL / RL), or with only the load current known a pure inductance, L = VRMS / (2 pi f IRMS) and E = sqrt2 VRMS;
+// the resonance criterion w0 = (spec dV/dt) / ((dV/dt)normalised E), C = 1 / (w0^2 L); the damping criterion Rs = 2 rho sqrt(L / C).
+// Appendix C's C-R-L step response, e(t) = E - V0L (cos wt - (a/w) sin wt) e^-at with a = rho w0, w = w0 sqrt(1 - rho^2) (cosh and sinh above
+// critical damping, (1 - at) at it), gives figure 18 exactly: VPK/E 2 at rho 0, 1.25 at 0.6, 1.05 at 2; the device data sheet definitions it names
+// are 0 to 63 % for the static (dV/dt)s and 10 to 63 % for the commutating (dV/dt)c, here both referred to the peak, as the curves bear out.
+// Static design (resistive load): the inductance in the line or an added series inductor, E = sqrt2 VRMS (figure 27, 100 uH). Page 8, the energy
+// 1/2 C V^2 goes to the resistor and the thyristor at every turn-on, PAV = 120 Ec at 60 Hz, so 2 f Ec; table 1, the minimum non-inductive snubber
+// resistor for non-sensitive-gate TRIACs, 8 to 40 A, four-quadrant triggering: 3.3, 6.8, 11, 39, 51 ohm at a peak of 200, 300, 400, 600, 800 V.
+// The worked examples (120 V, 8 A, 5 V/us, rho 0.6: 0.029 uF, 1400 ohm; 240 V, 100 uH, 50 V/us, rho 0.3: 0.2464 uF, 12 ohm) read figure 18 by eye.
+const SNUB_MODES = { cur: "Load current", lr: "Load L & R", stat: "Resistive" };
+const SNUB_RMIN = [[200, 3.3], [300, 6.8], [400, 11], [600, 39], [800, 51]];
+const SNUB_NOTE = "A TRIAC turns off when its current crosses zero. With an inductive load the line voltage is not zero then, so the voltage across the TRIAC jumps back up; if it rises faster than the TRIAC's commutating dV/dt rating, the TRIAC turns on again by itself. A series R and C across it slows that rise: the load's inductance and the capacitor ring, and the resistor damps the ringing. The damping factor rho trades the two effects: a low rho means a smaller capacitor but a higher voltage peak on the TRIAC. With a resistive load the risk is the static dV/dt of a fast transient on the line, slowed by the line's own inductance or an added series inductor.";
+
+// AN1048 appendix C, normalised to E = 1 and w0 = 1: the thyristor voltage, the time of its peak, and the time it crosses a level.
+function snubWave(rho, t) {
+  if (rho < 1) {
+    const w = Math.sqrt(1 - rho * rho);
+    return 1 - (Math.cos(w * t) - (rho / w) * Math.sin(w * t)) * Math.exp(-rho * t);
+  }
+  if (rho === 1) return 1 - (1 - t) * Math.exp(-t);
+  const b = Math.sqrt(rho * rho - 1);
+  return 1 - (Math.cosh(b * t) - (rho / b) * Math.sinh(b * t)) * Math.exp(-rho * t);
+}
+function snubPeakTime(rho) {
+  if (rho < 1) { const w = Math.sqrt(1 - rho * rho); return (Math.PI - Math.atan2(2 * rho * w, w * w - rho * rho)) / w; }
+  if (rho === 1) return 2;
+  const b = Math.sqrt(rho * rho - 1);
+  return Math.atanh((2 * rho * b) / (rho * rho + b * b)) / b;
+}
+function snubCross(rho, level, hi) {
+  let lo = 0;
+  for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (snubWave(rho, m) < level) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+// Figure 18 at one damping factor: the normalised peak, and the normalised dV/dt by the data sheet definition the rating uses
+function snubNorm(rho, kind) {
+  const tp = snubPeakTime(rho), vpk = snubWave(rho, tp), t63 = snubCross(rho, 0.63 * vpk, tp);
+  const s = kind === "s" ? (0.63 * vpk) / t63 : (0.53 * vpk) / (t63 - snubCross(rho, 0.1 * vpk, tp));
+  return { vpk, s };
+}
+
+function renderRcSnubber(domain, tool, favId) {
+  const C = "rc-snubber";
+  const state = {
+    mode: pref(C, "mode", "cur", Object.keys(SNUB_MODES)), tol: pref(C, "tol", 10, STD_TOLS),
+    V: 230, f: 50, I: 2, Lmh: 200, RL: 20, Luh: 100, rho: 0.6, dv: 10, dvTyped: false,
+  };
+  { const v = pref(C, "V", 230); if (typeof v === "number" && v > 0) state.V = v; }
+  { const v = pref(C, "f", 50); if (typeof v === "number" && v > 0) state.f = v; }
+  const dvDefault = (m) => (m === "stat" ? 50 : 10);
+  state.dv = dvDefault(state.mode);
+  const n3 = (v) => {
+    let s = String(Number(v.toPrecision(3)));
+    if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
+    return s.replace("-", "−");
+  };
+  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
+  const vus = (v) => `${n3(v / 1e6)} V/µs`;
+  const nextUp = (v, name) => {
+    const vals = eSeriesValues(name), places = vals[0] >= 100 ? 3 : 2;
+    const scale = Math.pow(10, Math.floor(Math.log10(v)) - (places - 1)), m = v / scale;
+    const hit = vals.find((x) => x >= m * (1 - 1e-9));
+    return hit === undefined ? vals[0] * scale * 10 : hit * scale;
+  };
+
+  // ---------------- the numbers ----------------
+  function problem() {
+    const { mode, V, f, I, Lmh, RL, Luh, rho, dv } = state;
+    if (!(V > 0) || V > 1000) return "Enter the line voltage, RMS, up to 1000 V.";
+    if (!(f > 0)) return "Enter the line frequency.";
+    if (mode === "cur" && !(I > 0)) return "Enter the load current, RMS.";
+    if (mode === "lr" && !(Lmh > 0)) return "Enter the load inductance.";
+    if (mode === "lr" && !(RL >= 0)) return "Enter the load resistance, 0 or more.";
+    if (mode === "stat" && !(Luh > 0)) return "Enter the series inductance: the line's, or an inductor you add.";
+    if (!(dv > 0)) return "Enter the TRIAC's dV/dt rating, from its data sheet.";
+    if (!(rho >= 0.1 && rho <= 2)) return "Enter a damping factor from 0.1 to 2.";
+    return "";
+  }
+  function calc() {
+    const { mode, V, f, I, Lmh, RL, Luh, rho, dv } = state, w = 2 * Math.PI * f;
+    let L, E, phi = null;
+    if (mode === "cur") { L = V / (w * I); E = Math.SQRT2 * V; }
+    else if (mode === "lr") { L = Lmh * 1e-3; phi = Math.atan2(w * L, RL); E = Math.SQRT2 * V * Math.sin(phi); }
+    else { L = Luh * 1e-6; E = Math.SQRT2 * V; }
+    const kind = mode === "stat" ? "s" : "c", n = snubNorm(rho, kind);
+    const w0 = (dv * 1e6) / (n.s * E), Cx = 1 / (w0 * w0 * L), Rx = 2 * rho * Math.sqrt(L / Cx);
+    // the standard C at or above the exact one, and the standard R nearest the damping it then needs; rounding R moves rho, so step C up
+    // through the series until the pair really meets the rating
+    const series = eSeriesForTolerance(state.tol);
+    let Cs = nextUp(Cx, series), Rs, rho2, w02, n2, dv2;
+    for (let i = 0; i < 12; i++) {
+      Rs = nearestESeries(2 * rho * Math.sqrt(L / Cs), series).value;
+      rho2 = (Rs / 2) * Math.sqrt(Cs / L); w02 = 1 / Math.sqrt(L * Cs); n2 = snubNorm(rho2, kind); dv2 = n2.s * E * w02;
+      if (dv2 <= dv * 1e6 * (1 + 1e-9)) break;
+      Cs = nextUp(Cs * (1 + 1e-6), series);
+    }
+    const vpk2 = n2.vpk * E;
+    const row = SNUB_RMIN.find(([v]) => v >= vpk2 * (1 - 1e-9));
+    return {
+      L, E, phi, kind, n, w0, Cx, Rx, series, Cs, Rs, rho2, w02, n2, dv2, vpk2, row,
+      P: 2 * f * Cs * V * V, Ioff: V * w * Cs,
+      fast: dv2 > dv * 1e6 * (1 + 1e-9), lowR: row ? Rs < row[1] * (1 - 1e-9) : false,
+    };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const zigH = (x1, x2, y, c) => { const a = (x1 + x2) / 2 - 12; let d = `M${x1} ${y} H${a}`; for (let i = 0; i < 6; i++) d += ` L${a + 2 + i * 4} ${y + (i % 2 ? 5 : -5)}`; return `<path d="${d} L${a + 24} ${y} H${x2}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`; };
+  const zigV = (x, y1, y2, c) => { const a = (y1 + y2) / 2 - 12; let d = `M${x} ${y1} V${a}`; for (let i = 0; i < 6; i++) d += ` L${x + (i % 2 ? -5 : 5)} ${a + 2 + i * 4}`; return `<path d="${d} L${x} ${a + 24} V${y2}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`; };
+  // The line on the left, the load on the top wire, the TRIAC, and the snubber across it (green, the answer; red when it misses the rating).
+  function diagram() {
+    const ok = !problem(), k = ok ? calc() : null, sc = k && (k.fast || k.lowR) ? RED : GREEN, yT = 22, yB = 124, xt = 196, xs = 282;
+    const lr = state.mode === "lr";
+    let o = `<path d="M28 ${yT} H60 M116 ${yT} H${lr ? 130 : xs}${lr ? ` M162 ${yT} H${xs}` : ""} M28 ${yB} H${xs} M28 ${yT} V62 M28 88 V${yB}" stroke="${WIRE}" stroke-width="1.5"/>`;
+    o += `<circle cx="28" cy="75" r="13" stroke="${BLUE}" stroke-width="1.5"/><path d="M20 75 q4 -8 8 0 t8 0" stroke="${BLUE}" stroke-width="1.5"/>`;
+    o += lbl("dv", 48, 72, ok ? `${n3(state.V)} V` : "line", BLUE, "start") + lbl("df", 48, 86, ok ? `${n3(state.f)} Hz` : "", BLUE, "start");
+    // the load: an inductor on the top wire, and its resistance in L & R mode
+    let hump = `M60 ${yT}`;
+    for (let i = 0; i < 4; i++) hump += ` a7 7 0 0 1 14 0`;
+    o += `<path d="${hump}" stroke="${BLUE}" stroke-width="1.5"/>`;
+    o += lbl("dl", 88, 10, k ? `L ${si(k.L, "H")}` : "load", BLUE);
+    if (lr) o += zigH(130, 162, yT, BLUE) + lbl("dr", 146, 10, ok ? `${si(state.RL, "Ω")}` : "", BLUE);
+    // the TRIAC: two opposite triangles between two bars, the gate from the lower bar
+    o += `<path d="M${xt} ${yT} V62 M${xt} 88 V${yB}" stroke="${WIRE}" stroke-width="1.5"/>`;
+    o += `<path d="M${xt - 14} 62 H${xt + 14} M${xt - 14} 88 H${xt + 14}" stroke="${BLUE}" stroke-width="1.5"/>`;
+    o += `<path d="M${xt - 13} 62 L${xt - 1} 62 L${xt - 7} 88 Z M${xt + 1} 88 L${xt + 13} 88 L${xt + 7} 62 Z" stroke="${BLUE}" stroke-width="1.5" stroke-linejoin="round"/>`;
+    o += `<path d="M${xt - 14} 88 L${xt - 26} 102" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", xt - 30, 114, "G", GREY);
+    o += lbl("", xt + 18, 79, "TRIAC", BLUE, "start");
+    o += lbl("dp", xt + 18, 112, k ? `peak ${si(k.vpk2, "V")}` : "", GREY, "start");
+    // the snubber: R then C, from the top wire to the bottom one
+    o += `<path d="M${xs} ${yT} V34 M${xs} 62 V84 M${xs} 90 V${yB}" stroke="${WIRE}" stroke-width="1.5"/>` + zigV(xs, 34, 62, sc);
+    o += `<path d="M${xs - 11} 84 H${xs + 11} M${xs - 11} 90 H${xs + 11}" stroke="${sc}" stroke-width="2"/>`;
+    o += lbl("drs", xs + 14, 52, k ? si(k.Rs, "Ω") : "Rs", sc, "start") + lbl("dcs", xs + 14, 91, k ? si(k.Cs, "F") : "Cs", sc, "start");
+    o += `<circle cx="${xt}" cy="${yT}" r="2.5" fill="${WIRE}"/><circle cx="${xt}" cy="${yB}" r="2.5" fill="${WIRE}"/>`;
+    return `<svg width="330" height="134" viewBox="0 0 330 134" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div class="eseries-cell"><div style="font-weight:600;color:${domain.color};">${label}</div><div data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), def = k.kind === "s" ? "0–63 %" : "10–63 %";
+    const sub = k.fast ? `but with these it rises at ${vus(k.dv2)}, over your ${n3(state.dv)} V/µs: take the next C up`
+      : k.lowR ? `but ${si(k.Rs, "Ω")} is under table 1's ${k.row[1]} Ω for ${k.row[0]} V: raise Rs`
+      : `exact ${si(k.Rx, "Ω")} and ${si(k.Cx, "F")}; with these, ρ ${n3(k.rho2)}`;
+    let rows = row("Load inductance", si(k.L, "H"), "L");
+    if (k.phi !== null) rows += row("Load phase angle", `${n3((k.phi * 180) / Math.PI)}°`, "phi");
+    rows += row("Voltage step E", si(k.E, "V"), "E");
+    rows += row(`Figure 18 at ρ ${n3(state.rho)}`, `${n3(k.n.vpk)} E, ${n3(k.n.s)} E·ω0`, "fig");
+    rows += row("Natural frequency", si(k.w02 / (2 * Math.PI), "Hz"), "f0");
+    rows += row("Resistor power, worst", si(k.P, "W"), "P");
+    rows += row("Current while off", si(k.Ioff, "A"), "Ioff");
+    rows += row("Table 1 minimum Rs", k.row ? `${k.row[1]} Ω up to ${k.row[0]} V` : "over 800 V: beyond it", "rmin", k.lowR ? RED : "");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Snubber across the TRIAC (${k.series})</span></div>
+          <div class="result-value"><span class="num" data-res="big"${k.fast || k.lowR ? ` style="color:${RED}"` : ""}>${si(k.Rs, "Ω")} + ${si(k.Cs, "F")}</span></div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${cell("Peak on it", si(k.vpk2, "V"), "c1")}${cell(`dV/dt, ${def}`, vus(k.dv2), "c2", k.fast ? RED : "")}${cell("Damping ρ", n3(k.rho2), "c3")}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${SNUB_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => { Object.assign(state, st, { dvTyped: true }); paint(); };
+  useExamples([
+    { title: "onsemi's 120 V, 8 A example", note: "5 V/µs at ρ 0.6: 25.7 nF and 1.49 kΩ exactly; AN1048 read its graph for 0.029 µF and 1400 Ω.",
+      apply: example({ mode: "cur", V: 120, f: 60, I: 8, rho: 0.6, dv: 5, tol: 10 }) },
+    { title: "onsemi's 240 V, 100 µH case", note: "50 V/µs at ρ 0.3 gives 10 Ω + 330 nF, but table 1 asks 39 Ω at a 497 V peak.",
+      apply: example({ mode: "stat", V: 240, f: 60, Luh: 100, rho: 0.3, dv: 50, tol: 10 }) },
+    { title: "A 230 V motor, 2 A", note: "10 V/µs at ρ 0.6: 12 kΩ + 3.3 nF, a 411 V peak, so a 600 V TRIAC.",
+      apply: example({ mode: "cur", V: 230, f: 50, I: 2, rho: 0.6, dv: 10, tol: 10 }) },
+    { title: "Lower damping, a smaller C", note: "The same motor at ρ 0.3: 8.2 kΩ + 1.8 nF, but a 476 V peak on the TRIAC.",
+      apply: example({ mode: "cur", V: 230, f: 50, I: 2, rho: 0.3, dv: 10, tol: 10 }) },
+  ]);
+
+  function paint() {
+    const box = (name, key, v, unit) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${unit}</div></div>`;
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
+    const dvBox = box(state.mode === "stat" ? "TRIAC (dV/dt)s" : "TRIAC (dV/dt)c", "dv", state.dv, fixed("V/µs"));
+    const rhoBox = box("Damping ρ", "rho", state.rho, "");
+    const load = state.mode === "cur" ? pair(box("Load current", "I", state.I, fixed("A")), rhoBox) + pair(dvBox, "")
+      : state.mode === "lr" ? pair(box("Load inductance", "Lmh", state.Lmh, fixed("mH")), box("Load resistance", "RL", state.RL, fixed("Ω"))) + pair(dvBox, rhoBox)
+      : pair(box("Series inductance", "Luh", state.Luh, fixed("µH")), rhoBox) + pair(dvBox, "");
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "The R and C that keep a TRIAC from turning back on")}
+
+      ${pillRow(Object.entries(SNUB_MODES), state.mode, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      ${tolHeading("snub-tol", state.tol)}
+      ${pair(box("Line voltage", "V", state.V, fixed("V")), box("Frequency", "f", state.f, fixed("Hz")))}${load}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["E = √2 V sin φ (pure inductance: √2 V)", "ω0 = (dV/dt) / ((dV/dt)n · E)", "C = 1 / (ω0² L)", "Rs = 2 ρ √(L / C)", "P ≈ 2 f · ½ C (√2 V)²"],
+        "This follows onsemi's application note AN1048. A TRIAC's data sheet gives two dV/dt ratings: the commutating (dV/dt)c, how fast the voltage may come back as it turns off an inductive load, measured from 10 to 63 % of the peak, and the static (dV/dt)s for a transient while it is off, from 0 to 63 %. At turn-off the load inductance L and the snubber capacitor C ring, at the natural frequency ω0 = 1/√(LC), from the voltage step E: the line's instantaneous voltage when the current crosses zero, √2 V sin φ for a load of phase angle φ. The damping factor ρ = (Rs/2)√(C/L) sets the shape of the wave: AN1048's figure 18 gives its peak and its dV/dt in units of E and E·ω0, computed here from the note's own equations rather than read off the graph. Choose ρ, then ω0 follows from the rating, C from ω0 and L, and Rs from ρ. Each time the TRIAC turns on, the capacitor dumps its energy into Rs and the TRIAC: twice per line cycle. Rs must not be too small either, or that discharge's dI/dt damages the TRIAC: table 1 gives a minimum. With only the load current known, the load is taken as a pure inductance, the conservative case."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint());
+    wireTol("snub-tol", state, C, () => paint());
+    app.querySelectorAll(".pill").forEach((btn) => {
+      btn.onclick = () => { state.mode = btn.dataset.pill; setPref(C, "mode", state.mode); if (!state.dvTyped) state.dv = dvDefault(state.mode); paint(); };
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        state[key] = parseFloat(el.value);
+        if (key === "dv") state.dvTyped = true;
+        if ((key === "V" || key === "f") && state[key] > 0) setPref(C, key, state[key]);
+        show();
+      };
+    });
   }
 
   paint();
