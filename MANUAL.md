@@ -12530,13 +12530,13 @@ was renamed AC phase control, and the old name stays findable in search.
 
 ### The snubber across it
 
-For the TRIAC and the SCR the drawing shows an RC snubber, Rs and Cs in
-series across the thyristor. It keeps a fast transient on the line, or the
+The drawing shows an RC snubber, Rs and Cs in series across the switch. It keeps a fast transient on the line, or the
 voltage that comes back when the thyristor turns off, from rising fast
 enough to fire it by itself. The button under the result, "Size the RC
 snubber across it", opens the RC snubber tool in its Resistive case with
 this screen's mains voltage, frequency and firing angle. The MOSFET pair
-switches itself off and has no such button.
+has one too: it switches off mid-cycle with current flowing, so its button
+opens the RC snubber's MOSFET case, with the cut-off angle and the load.
 
 [↑ Index](#index)
 
@@ -12550,14 +12550,18 @@ switches itself off and has no such button.
 ### What it computes
 
 The series resistor Rs and capacitor Cs to put across a TRIAC so that the
-voltage it sees when it turns off rises no faster than its dV/dt rating.
-Three ways to describe the load, one per pill:
-- **Load current** — only the RMS current is known: the load is taken as a
-  pure inductance, the conservative case;
-- **Load L & R** — its inductance and resistance are known: its phase
+voltage it sees when it turns off rises no faster than its dV/dt rating, or
+across a MOSFET pair so that its turn-off spike is damped. One case per pill:
+- **Inductive** — only the load's RMS current is known: the load is taken as
+  a pure inductance, the conservative case;
+- **L & R** — the load's inductance and resistance are known: its phase
   angle sets the voltage step;
 - **Resistive** — the static case: the line's own inductance, or an
   inductor added in series, against a fast transient.
+
+- **MOSFET** — a trailing-edge pair that cuts the current at the angle β:
+  the load resistance, the wiring inductance of the loop, the MOSFETs'
+  output capacitance Coss and their VDS rating (see *The MOSFET case*).
 
 A **firing angle α** (90° by default, the worst case) sets the voltage the
 capacitor holds when the TRIAC fires, for the resistor's power.
@@ -12581,7 +12585,8 @@ the static one, and follows the mode until you type your own.
 
 **From AC phase control.** Its button "Size the RC snubber across it" opens
 this tool in the Resistive case with its mains voltage, frequency and firing
-angle: a dimmer's load is a resistor there.
+angle: a dimmer's load is a resistor there. With its MOSFET pair, the button
+opens the MOSFET case with the mains, the cut-off angle and the load resistance.
 
 ### Source
 
@@ -12624,6 +12629,46 @@ examples read the graph by eye, so the tool differs a little:
   25.7 nF and 1.49 kΩ;
 - 240 V, 100 µH, 50 V/µs, ρ 0.3 (the note rounds E to 340 V): the note
   reads 0.73 and gets 0.2464 µF and 12 Ω; the static 0–63 % value is 0.759.
+
+### The MOSFET case
+
+A MOSFET pair in a trailing-edge dimmer turns off in the middle of the
+half-cycle, with the load current flowing. The inductance L of the loop
+around it keeps that current going into the MOSFETs' output capacitance
+Coss, and the voltage overshoots and rings.
+
+**Sources.**
+- **Philip C. Todd, Snubber Circuits: Theory, Design and Application
+  (Unitrode, May 1993; the copy on TI's E2E forum):** the RC snubber
+  damps a parasitic resonance; without it a switch turning off I rings at
+  1/(2π√(L Coss)) with a spike of I √(L/Coss); a snubber capacitor three
+  times Coss halves the ringing frequency, "a near optimum value ... since
+  it allows damping very near Q = 1", and the resistor is set equal to
+  the characteristic impedance √(L/Coss). His example: 2 µH, 330 pF and
+  1 A give 78 V at 6.2 MHz; 1000 pF brings it to 3.1 MHz, and 78 Ω removes
+  the ringing. The resistor's power is p = 2f(½ C V²) = f C V².
+- **ROHM, SiC MOSFET Snubber circuit design methods (62AN037E Rev.002,
+  April 2020):** equation 2, C > L I² / (Vsurge² − Vbus²), assuming all
+  the inductance's energy goes into the capacitor; equation 4, P = L I² fsw
+  / 2 + C V² fsw / 2. (Its equation 5 and the sentence before it disagree
+  on whether the RC frequency should be above or below the surge's, so it
+  is not used.)
+
+**Applied to the dimmer.** The voltage the pair cuts is the line's at the
+angle β, √2 V sin β, and the current that of the resistive load, √2 V
+sin β / Rload. The pair turns off twice per mains cycle, so fsw = 2 f:
+
+    I     = √2 V sin β / Rload
+    Spike = I √(L / Coss)            (without a snubber, above the line)
+    Cs    = 3 Coss,   Rs = √(L / Coss)
+    Vpk  ≤ √((√2 V sin β)² + L I² / (Coss + Cs))
+    P     = 2 f (½ L I² + ½ Cs (√2 V sin β)²)
+
+The peak is ROHM's energy bound: it assumes the resistor absorbs nothing,
+so the real peak is lower. It is red when it passes the VDS rating. The
+defaults are Todd's 2 µH and 330 pF. The wiring inductance is the hard
+figure; Todd measures it on a scope, adding capacitance across the switch
+until the ringing frequency halves.
 
 ### What it means
 
@@ -12686,6 +12731,8 @@ examples read the graph by eye, so the tool differs a little:
   figures in AN1048.
 - Snubbers across relay contacts and across inductive loads switched by a
   contact are a different design, not covered here.
+- The MOSFET case takes the load as a resistor with a wiring inductance in
+  series; an inductive load on a trailing-edge dimmer stores far more energy.
 
 [↑ Index](#index)
 
