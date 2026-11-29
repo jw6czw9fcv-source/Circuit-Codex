@@ -11369,7 +11369,16 @@ Each figure comes from one of these, read this session:
   - receivers switch at ±3 V, a 2 V noise margin;
   - pins withstand ±25 V; a load of 3 to 7 kΩ;
   - at most 2500 pF of cable, "about 15 to 20 meters";
-  - at most 20 kbit/s, slew rate at most 30 V/µs.
+  - at most 20 kbit/s, slew rate at most 30 V/µs;
+  - doc page 6, the maximum line length: 2500 pF less a receiver's 20 pF
+    leaves 2480 pF; standard cable has about 100 pF/m of mutual
+    capacitance, plus stray capacitance; "for shielded cable, the maximum
+    line length is 20 meters; for unshielded cable, it is more than 40
+    meters". Its figure 5 works the same rule, length = 2480 pF / cable
+    pF per metre, to 10 m for shielded cable at about 300 pF/m. The note
+    is not consistent, so the tool gives the rule and the 10–40 m span;
+  - doc page 13: TI's SN75LP1185 and SN75LPE185 were made for data
+    signalling rates over 256 kbit/s.
 - **CAN — TI SLOA101B, Introduction to the Controller Area Network
   (revised May 2016):** ISO 11898 high speed, at most 1 Mbps on 40 m with at
   most 30 nodes, stubs of 0.3 m; 120 Ω twisted pair terminated with 120 Ω at

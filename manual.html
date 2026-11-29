@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=c71b3f1edb" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=ff99c6b924" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -20265,7 +20265,7 @@ volts, amperes and ohms.</p>
 <section class="tool" id="serial-buses" style="--accent:#9AA0A8">
   <div class="crumb">Tools › Reference</div>
   <h2>Serial buses</h2>
-  <figure class="shot"><img src="manual/img/serial-buses.jpg?h=c9fc5fbcfd" loading="lazy" alt="Serial buses as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/serial-buses.jpg?h=33f73d7140" loading="lazy" alt="Serial buses as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
 <p>A table of the seven serial buses a board meets, in two groups:
 - <strong>chip buses</strong>, one master and many chips on a board: SPI, I²C and
@@ -20306,7 +20306,16 @@ fastest rate goes with the shortest cable.</p>
   - receivers switch at ±3 V, a 2 V noise margin;
   - pins withstand ±25 V; a load of 3 to 7 kΩ;
   - at most 2500 pF of cable, "about 15 to 20 meters";
-  - at most 20 kbit/s, slew rate at most 30 V/µs.
+  - at most 20 kbit/s, slew rate at most 30 V/µs;
+  - doc page 6, the maximum line length: 2500 pF less a receiver's 20 pF
+    leaves 2480 pF; standard cable has about 100 pF/m of mutual
+    capacitance, plus stray capacitance; "for shielded cable, the maximum
+    line length is 20 meters; for unshielded cable, it is more than 40
+    meters". Its figure 5 works the same rule, length = 2480 pF / cable
+    pF per metre, to 10 m for shielded cable at about 300 pF/m. The note
+    is not consistent, so the tool gives the rule and the 10–40 m span;
+  - doc page 13: TI's SN75LP1185 and SN75LPE185 were made for data
+    signalling rates over 256 kbit/s.
 - <strong>CAN — TI SLOA101B, Introduction to the Controller Area Network
   (revised May 2016):</strong> ISO 11898 high speed, at most 1 Mbps on 40 m with at
   most 30 nodes, stubs of 0.3 m; 120 Ω twisted pair terminated with 120 Ω at

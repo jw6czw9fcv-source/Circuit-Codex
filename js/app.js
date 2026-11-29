@@ -32184,7 +32184,9 @@ function renderI2cTiming(domain, tool, favId) {
 // table 11, table 4); TI SLLA272D, The RS-485 Design Guide (rev. May 2021: -7 V to +12 V common mode, 32 unit loads of about 12 kOhm, 10 Mbps at 40 ft,
 // 4000 ft at 100 kbps, 1.5 V into 54 Ohm, 200 mV receivers, 120 Ohm at each cable end, half or full duplex); TI SLLA037A, Interface Circuits for
 // TIA/EIA-232-F (Sept. 2002, its pages rendered as images: 0 = +5 to +15 V, 1 = -5 to -15 V, +/-3 V receivers, +/-25 V pins, 3 to 7 kOhm loads,
-// 2500 pF or about 15 to 20 m, 20 kbit/s, 30 V/us); TI SLOA101B, Introduction to the CAN (rev. May 2016: ISO 11898 high speed, 1 Mbps at 40 m, 30 nodes,
+// 2500 pF or about 15 to 20 m, 20 kbit/s, 30 V/us; doc page 6: 2480 pF of line after a 20 pF receiver, about 100 pF/m of mutual capacitance,
+// 20 m shielded and more than 40 m unshielded, while its figure 5 gives 10 m shielded at about 300 pF/m; doc page 13: the SN75LP1185 and
+// SN75LPE185 for data rates over 256 kbit/s); TI SLOA101B, Introduction to the CAN (rev. May 2016: ISO 11898 high speed, 1 Mbps at 40 m, 30 nodes,
 // 0.3 m stubs, 120 Ohm pair and ends, recessive about 2.5 V, dominant CANH about 3.5 V and CANL about 1.5 V, 11- or 29-bit identifiers, the lower wins);
 // Dallas DS18B20 data sheet (050400, a distributor copy: one master, open drain, about 5 kOhm pull-up, 4.7 kOhm in its figures, reset at least 480 us,
 // time slots 60 to 120 us with 1 us recovery, a 64-bit ROM code, parasite power); Maxim MAX32665-MAX32668 data sheet (19-100411, Mouser copy, saved by
@@ -32216,10 +32218,10 @@ const BUSES = [
     rows: [["Lines", "TX, RX, crossed"], ["Signals", "logic levels, idle high"], ["Frame", "start, 8 data, stop (8N1)"], ["Topology", "point to point"],
       ["Clock", "none: both set the baud"], ["Speed", "no spec: per device"], ["Reach", "no spec: a board link"], ["Standard", "none: per device"]],
     note: "Each side's TX goes to the other's RX, with a shared ground. There is no clock wire: both ends must agree on the baud rate, and each byte is framed by a start bit and a stop bit. The levels are the chips' own logic levels; RS-232 is the same frame at line levels. The rates are per device, with no standard behind them: a MAX32665's UARTs go up to 4,000 kbaud. The UART baud rate tool checks the divider error." },
-  { id: "rs232", name: "RS-232", wires: "2", speed: "≤ 20 kbit/s", reach: "15–20 m", duplex: "full",
+  { id: "rs232", name: "RS-232", wires: "2", speed: "≤ 20 kbit/s", reach: "10–40 m", duplex: "full",
     rows: [["Lines", "TxD, RxD, ground"], ["Signals", "single-ended, ±5 to ±15 V"], ["A 0 (space)", "+5 to +15 V"], ["A 1 (mark)", "−5 to −15 V"],
-      ["Receiver", "±3 V, 2 V margin"], ["Speed", "20 kbit/s, ≤ 30 V/µs"], ["Reach", "2500 pF, about 15–20 m"], ["Standard", "TIA/EIA-232-F"]],
-    note: "One driver and one receiver per line, referred to a common ground, with a line driver chip turning logic levels into ±5 to ±15 V and a receiver turning them back. The polarity is inverted: a 0 is the positive voltage. The cable is limited by its capacitance, 2500 pF, which is about 15 to 20 m, and the standard's maximum rate is 20 kbit/s. Source: TI SLLA037A, Interface Circuits for TIA/EIA-232-F." },
+      ["Receiver", "±3 V, 2 V margin"], ["Speed", "20 kbit/s; fast parts > 256k"], ["Reach", "2480 pF ÷ cable pF/m"], ["Standard", "TIA/EIA-232-F"]],
+    note: "One driver and one receiver per line, referred to a common ground, with a line driver chip turning logic levels into ±5 to ±15 V and a receiver turning them back. The polarity is inverted: a 0 is the positive voltage. The standard's maximum rate is 20 kbit/s, with edges no faster than 30 V/µs; TI's fast drivers such as the SN75LP1185 go beyond 256 kbit/s. The cable is limited by its capacitance: the standard allows 2500 pF, 2480 pF once a receiver's 20 pF is taken off, so the length is 2480 pF divided by the cable's capacitance per metre. With standard cable of about 100 pF/m TI's note gives 20 m shielded and more than 40 m unshielded, though its own figure works out 10 m for shielded cable at about 300 pF/m: measure or look up your cable. Source: TI SLLA037A, Interface Circuits for TIA/EIA-232-F." },
   { id: "rs485", name: "RS-485", wires: "1 pair", speed: "0.1–10 Mbit/s", reach: "12–1200 m", duplex: "half",
     rows: [["Lines", "A and B, twisted pair"], ["Signals", "differential, ≥ 1.5 V"], ["Receiver", "200 mV threshold"], ["Common mode", "−7 to +12 V"],
       ["Nodes", "32 unit loads (12 kΩ)"], ["Speed", "10 Mbit/s at 12 m"], ["Reach", "1200 m at 100 kbit/s"], ["Ends", "120 Ω at each end"]],
@@ -32340,7 +32342,7 @@ function renderSerialBuses(domain, tool, favId) {
 
       ${formulaSection(
         ["RS-485, CAN: 120 Ω at each end of the pair", "I2C, 1-Wire: open drain, one pull-up per line", "SPI: one chip-select per slave", "UART, RS-232: TX to the other's RX"],
-        "A bus is chosen by distance, speed, the number of devices and the pins it costs. On a board, SPI needs a chip-select line per device but no addresses, and runs as fast as the slave allows; I2C shares two lines between many devices, picked by address, at a few hundred kHz; a UART links two devices with no clock. Off the board, single-ended lines give out quickly: RS-232 swings ±5 to ±15 V for about 15 to 20 m. A differential pair cancels the noise it picks up, so RS-485 reaches 1200 m and CAN 40 m at 1 Mbit/s; both need 120 Ω across the pair at each end to stop reflections. 1-Wire trades speed for a single line, with power from the line itself. Tap a bus in the table to see it wired."
+        "A bus is chosen by distance, speed, the number of devices and the pins it costs. On a board, SPI needs a chip-select line per device but no addresses, and runs as fast as the slave allows; I2C shares two lines between many devices, picked by address, at a few hundred kHz; a UART links two devices with no clock. Off the board, single-ended lines give out quickly: RS-232 swings ±5 to ±15 V for about 10 to 40 m, depending on the cable's capacitance. A differential pair cancels the noise it picks up, so RS-485 reaches 1200 m and CAN 40 m at 1 Mbit/s; both need 120 Ω across the pair at each end to stop reflections. 1-Wire trades speed for a single line, with power from the line itself. Tap a bus in the table to see it wired."
       )}
       ${calcFooter("")}
     `;
