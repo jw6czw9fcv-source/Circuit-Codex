@@ -32535,15 +32535,17 @@ function renderRcSnubber(domain, tool, favId) {
     let o;
     if (mos) {
       // the load resistor and the wiring inductance on the top wire, the two MOSFETs back to back (sources joined) where the TRIAC would be
-      o = `<path d="M28 ${yT} H60 M100 ${yT} H116 M158 ${yT} H${xs} M28 ${yB} H${xs} M28 ${yT} V62 M28 88 V${yB}" stroke="${WIRE}" stroke-width="1.5"/>`;
+      o = `<path d="M28 ${yT} H56 M164 ${yT} H${xs} M28 ${yB} H${xs} M28 ${yT} V62 M28 88 V${yB}" stroke="${WIRE}" stroke-width="1.5"/>`;
       o += `<circle cx="28" cy="75" r="13" stroke="${BLUE}" stroke-width="1.5"/><path d="M20 75 q4 -8 8 0 t8 0" stroke="${BLUE}" stroke-width="1.5"/>`;
       o += lbl("dv", 48, 72, ok ? `${n3(state.V)} V` : "line", BLUE, "start") + lbl("df", 48, 86, ok ? `${n3(state.f)} Hz` : "", BLUE, "start");
       const humps = (x0, n) => { let h = `M${x0} ${yT}`; for (let i = 0; i < n; i++) h += ` a7 7 0 0 1 14 0`; return `<path d="${h}" stroke="${BLUE}" stroke-width="1.5"/>`; };
-      if (state.load === "stat") o += zigH(60, 100, yT, BLUE);
-      else if (state.load === "cur") o += `<path d="M60 ${yT} H65 M93 ${yT} H100" stroke="${WIRE}" stroke-width="1.5"/>` + humps(65, 2);
-      else o += zigH(56, 78, yT, BLUE) + humps(79, 1) + `<path d="M93 ${yT} H100" stroke="${WIRE}" stroke-width="1.5"/>`;
-      o += lbl("dr", 80, 10, !ok ? "load" : state.load === "stat" ? si(state.Rload, "Ω") : state.load === "cur" ? `L ${si(k.Lload, "H")}` : `${si(state.RL, "Ω")}, ${si(k.Lload, "H")}`, BLUE);
-      o += humps(116, 3) + lbl("dl", 137, 38, ok ? `wiring ${si(state.Lw * 1e-6, "H")}` : "wiring L", BLUE);
+      // the load between 56 and 122, each part with its own span: a resistor, an inductor, or a resistor then an inductor with a gap
+      const w = (d) => `<path d="${d}" stroke="${WIRE}" stroke-width="1.5"/>`;
+      if (state.load === "stat") o += w(`M56 ${yT} H60 M100 ${yT} H122`) + zigH(60, 100, yT, BLUE);
+      else if (state.load === "cur") o += w(`M56 ${yT} H68 M110 ${yT} H122`) + humps(68, 3);
+      else o += zigH(56, 86, yT, BLUE) + w(`M86 ${yT} H92 M120 ${yT} H122`) + humps(92, 2);
+      o += lbl("dr", 84, 10, !ok ? "load" : state.load === "stat" ? si(state.Rload, "Ω") : state.load === "cur" ? `L ${si(k.Lload, "H")}` : `${si(state.RL, "Ω")}, ${si(k.Lload, "H")}`, BLUE);
+      o += humps(122, 3) + lbl("dl", 143, 38, ok ? `wiring ${si(state.Lw * 1e-6, "H")}` : "wiring L", BLUE);
       const xm = xt + 6, fet = (y0, up) => {
         const d = up ? y0 : y0 + 30, s = up ? y0 + 30 : y0;
         return `<path d="M${xt - 6} ${y0 + 4} V${y0 + 26}" stroke="${BLUE}" stroke-width="1.8"/>`
