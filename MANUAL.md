@@ -12551,15 +12551,18 @@ opens the RC snubber's MOSFET case, with the cut-off angle and the load.
 
 The series resistor Rs and capacitor Cs to put across a TRIAC so that the
 voltage it sees when it turns off rises no faster than its dV/dt rating, or
-across a MOSFET pair so that its turn-off spike is damped. One case per pill:
-- **Inductive** — only the load's RMS current is known: the load is taken as
-  a pure inductance, the conservative case;
-- **L & R** — the load's inductance and resistance are known: its phase
-  angle sets the voltage step;
+or an SCR, or across a MOSFET pair so that its turn-off spike is damped.
+The pills choose the switch, **TRIAC**, **SCR** or **MOSFET pair**; for the
+thyristors, three **Load** buttons choose how the load is described:
+- **From current** — only the inductive load's RMS current is known: it is
+  taken as a pure inductance, the conservative case;
+- **From L & R** — its inductance and resistance are known: its phase angle
+  sets the voltage step;
 - **Resistive** — the static case: the line's own inductance, or an
   inductor added in series, against a fast transient.
 
-- **MOSFET** — a trailing-edge pair that cuts the current at the angle β:
+
+The **MOSFET pair** is a trailing-edge pair that cuts the current at the angle β:
   the load resistance, the wiring inductance of the loop, the MOSFETs'
   output capacitance Coss and their VDS rating (see *The MOSFET case*).
 
@@ -12579,7 +12582,16 @@ it, for those standard parts:
   flows through the snubber while the TRIAC is off, and table 1's minimum
   resistor, in red when Rs is under it.
 
-The mode, the tolerance, the line voltage and the frequency are remembered.
+The switch, the thyristor's load, the tolerance, the line voltage and the
+frequency are remembered.
+
+**The SCR.** AN1048, page 12: anti-parallel SCRs "are free from the charge
+storage behaviors that reduce the turn-off capability of TRIACs"; each has
+the next half-cycle to recover, and the turn-off dV/dt of the conducting one
+"becomes a static forward blocking dV/dt for the other device. Use the SCR
+data sheet (dV/dt)s rating in the snubber design." So for an SCR the tool
+uses the static rating and its 0–63 % definition whatever the load, and
+starts at 50 V/µs. Table 1 is for TRIACs, so the SCR shows no minimum Rs.
 The dV/dt rating starts at 10 V/µs for the commutating cases and 50 V/µs for
 the static one, and follows the mode until you type your own.
 

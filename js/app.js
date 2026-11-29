@@ -32374,11 +32374,13 @@ function renderSerialBuses(domain, tool, favId) {
 // SiC MOSFET Snubber circuit design methods (April 2020): eq. 2, C > L I^2 / (Vsurge^2 - Vbus^2), all the inductance's energy into the capacitor,
 // so the peak is at most sqrt(Vbus^2 + L I^2 / C); eq. 4, P = L I^2 fsw / 2 + C V^2 fsw / 2. Here the bus is the line at the cut-off angle and fsw
 // is two turn-offs per mains cycle.
-const SNUB_MODES = { cur: "Inductive", lr: "L & R", stat: "Resistive", mos: "MOSFET" };
+const SNUB_DEVICES = { triac: "TRIAC", scr: "SCR", mos: "MOSFET pair" };
+const SNUB_LOADS = { cur: "From current", lr: "From L & R", stat: "Resistive" };
 const SNUB_RMIN = [[200, 3.3], [300, 6.8], [400, 11], [600, 39], [800, 51]];
 // Set by the AC phase control tool just before it opens this one: its mains, its firing (or cut-off) angle and its load. Read once.
 let SNUB_HANDOFF = null;
 const SNUB_NOTE_MOS = "A MOSFET pair in a trailing-edge dimmer switches off in the middle of the half-cycle, with the load current still flowing. The inductance of the wiring (and of the load, if any) keeps that current going for a moment: it charges the MOSFETs' own output capacitance Coss and rings with it, and the voltage spike can pass the MOSFETs' rating. An RC snubber across the pair gives the current a larger capacitor to charge, three times Coss, and a resistor equal to the circuit's characteristic impedance, which damps the ringing near Q = 1. The wiring inductance is the hard figure to know: Todd measures it on a scope, adding capacitance across the switch until the ringing frequency halves.";
+const SNUB_NOTE_SCR = "An SCR conducts one way and turns off when its current falls to zero. In an anti-parallel pair each SCR has the next half-cycle to recover, so it has none of the TRIAC's commutating limit: when one turns off, the voltage it hands back is a static forward dV/dt for the other. AN1048 therefore designs the snubber to the SCR data sheet's static (dV/dt)s rating. A series R and C across it slows that rise: the load's inductance and the capacitor ring, and the resistor damps the ringing; a low damping factor rho means a smaller capacitor but a higher voltage peak.";
 const SNUB_NOTE = "A TRIAC turns off when its current crosses zero. With an inductive load the line voltage is not zero then, so the voltage across the TRIAC jumps back up; if it rises faster than the TRIAC's commutating dV/dt rating, the TRIAC turns on again by itself. A series R and C across it slows that rise: the load's inductance and the capacitor ring, and the resistor damps the ringing. The damping factor rho trades the two effects: a low rho means a smaller capacitor but a higher voltage peak on the TRIAC. With a resistive load the risk is the static dV/dt of a fast transient on the line, slowed by the line's own inductance or an added series inductor.";
 
 // AN1048 appendix C, normalised to E = 1 and w0 = 1: the thyristor voltage, the time of its peak, and the time it crosses a level.
@@ -32412,15 +32414,22 @@ function snubNorm(rho, kind) {
 function renderRcSnubber(domain, tool, favId) {
   const C = "rc-snubber";
   const state = {
-    mode: pref(C, "mode", "cur", Object.keys(SNUB_MODES)), tol: pref(C, "tol", 10, STD_TOLS),
+    load: pref(C, "load", "cur", Object.keys(SNUB_LOADS)), tol: pref(C, "tol", 10, STD_TOLS),
     V: 230, f: 50, I: 2, Lmh: 200, RL: 20, Luh: 100, rho: 0.6, dv: 10, dvTyped: false, alpha: 90,
     Rload: 529, Lw: 2, Coss: 330, Vds: 600,
   };
+  state.device = pref(C, "device", "triac", Object.keys(SNUB_DEVICES));
+  state.mode = state.device === "mos" ? "mos" : state.load;
   { const v = pref(C, "V", 230); if (typeof v === "number" && v > 0) state.V = v; }
   { const v = pref(C, "f", 50); if (typeof v === "number" && v > 0) state.f = v; }
-  const dvDefault = (m) => (m === "stat" ? 50 : 10);
+  const dvDefault = (m) => (m === "stat" || state.device === "scr" ? 50 : 10);
   state.dv = dvDefault(state.mode);
-  if (SNUB_HANDOFF) { Object.assign(state, SNUB_HANDOFF); state.dv = dvDefault(state.mode); SNUB_HANDOFF = null; }
+  if (SNUB_HANDOFF) {
+    Object.assign(state, SNUB_HANDOFF);
+    if (!SNUB_HANDOFF.device) state.device = state.mode === "mos" ? "mos" : "triac";
+    if (state.mode !== "mos") state.load = state.mode;
+    state.dv = dvDefault(state.mode); SNUB_HANDOFF = null;
+  }
   const n3 = (v) => {
     let s = String(Number(v.toPrecision(3)));
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
@@ -32453,7 +32462,7 @@ function renderRcSnubber(domain, tool, favId) {
       if (!(alpha >= 0 && alpha <= 180)) return "Enter the cut-off angle, 0 to 180°: 90° is the worst case.";
       return "";
     }
-    if (!(dv > 0)) return "Enter the TRIAC's dV/dt rating, from its data sheet.";
+    if (!(dv > 0)) return "Enter the dV/dt rating, from the data sheet.";
     if (!(rho >= 0.1 && rho <= 2)) return "Enter a damping factor from 0.1 to 2.";
     if (!(alpha >= 0 && alpha <= 180)) return "Enter the firing angle, 0 to 180°: 90° is the worst case.";
     return "";
@@ -32472,7 +32481,7 @@ function renderRcSnubber(domain, tool, favId) {
     if (mode === "cur") { L = V / (w * I); E = Math.SQRT2 * V; }
     else if (mode === "lr") { L = Lmh * 1e-3; phi = Math.atan2(w * L, RL); E = Math.SQRT2 * V * Math.sin(phi); }
     else { L = Luh * 1e-6; E = Math.SQRT2 * V; }
-    const kind = mode === "stat" ? "s" : "c", n = snubNorm(rho, kind);
+    const kind = mode === "stat" || state.device === "scr" ? "s" : "c", n = snubNorm(rho, kind);
     const w0 = (dv * 1e6) / (n.s * E), Cx = 1 / (w0 * w0 * L), Rx = 2 * rho * Math.sqrt(L / Cx);
     // the standard C at or above the exact one, and the standard R nearest the damping it then needs; rounding R moves rho, so step C up
     // through the series until the pair really meets the rating
@@ -32485,7 +32494,7 @@ function renderRcSnubber(domain, tool, favId) {
       Cs = nextUp(Cs * (1 + 1e-6), series);
     }
     const vpk2 = n2.vpk * E;
-    const row = SNUB_RMIN.find(([v]) => v >= vpk2 * (1 - 1e-9));
+    const row = state.device === "scr" ? null : SNUB_RMIN.find(([v]) => v >= vpk2 * (1 - 1e-9));
     return {
       L, E, phi, kind, n, w0, Cx, Rx, series, Cs, Rs, rho2, w02, n2, dv2, vpk2, row,
       // the capacitor holds the line's instantaneous voltage, sqrt2 V sin alpha, when the TRIAC fires, twice a cycle
@@ -32542,10 +32551,16 @@ function renderRcSnubber(domain, tool, favId) {
     if (lr) o += zigH(130, 162, yT, BLUE) + lbl("dr", 146, 10, ok ? `${si(state.RL, "Ω")}` : "", BLUE);
     // the TRIAC: two opposite triangles between two bars, the gate from the lower bar
     o += `<path d="M${xt} ${yT} V62 M${xt} 88 V${yB}" stroke="${WIRE}" stroke-width="1.5"/>`;
+    if (state.device === "scr") {
+      // an SCR: a diode pointing down, anode on the top wire, the gate from the cathode bar
+      o += `<path d="M${xt - 10} 62 L${xt + 10} 62 L${xt} 86 Z" stroke="${BLUE}" stroke-width="1.5" stroke-linejoin="round"/><path d="M${xt - 12} 88 H${xt + 12}" stroke="${BLUE}" stroke-width="1.5"/>`;
+      o += `<path d="M${xt - 6} 88 L${xt - 18} 102" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", xt - 22, 114, "G", GREY);
+    } else {
     o += `<path d="M${xt - 14} 62 H${xt + 14} M${xt - 14} 88 H${xt + 14}" stroke="${BLUE}" stroke-width="1.5"/>`;
     o += `<path d="M${xt - 13} 62 L${xt - 1} 62 L${xt - 7} 88 Z M${xt + 1} 88 L${xt + 13} 88 L${xt + 7} 62 Z" stroke="${BLUE}" stroke-width="1.5" stroke-linejoin="round"/>`;
     o += `<path d="M${xt - 14} 88 L${xt - 26} 102" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", xt - 30, 114, "G", GREY);
-    o += lbl("", xt + 18, 79, "TRIAC", BLUE, "start");
+    }
+    o += lbl("", xt + 18, 79, SNUB_DEVICES[state.device], BLUE, "start");
     o += lbl("dp", xt + 18, 112, k ? `peak ${si(k.vpk2, "V")}` : "", GREY, "start");
     // the snubber: R then C, from the top wire to the bottom one
     o += `<path d="M${xs} ${yT} V34 M${xs} 62 V84 M${xs} 90 V${yB}" stroke="${WIRE}" stroke-width="1.5"/>` + zigV(xs, 34, 62, sc);
@@ -32590,21 +32605,21 @@ function renderRcSnubber(domain, tool, favId) {
     rows += row("Natural frequency", si(k.w02 / (2 * Math.PI), "Hz"), "f0");
     rows += row(`Resistor power at ${n3(state.alpha)}°`, si(k.P, "W"), "P");
     rows += row("Current while off", si(k.Ioff, "A"), "Ioff");
-    rows += row("Table 1 minimum Rs", k.row ? `${k.row[1]} Ω up to ${k.row[0]} V` : "over 800 V: beyond it", "rmin", k.lowR ? RED : "");
+    if (state.device !== "scr") rows += row("Table 1 minimum Rs", k.row ? `${k.row[1]} Ω up to ${k.row[0]} V` : "over 800 V: beyond it", "rmin", k.lowR ? RED : "");
     return `<div class="result-field">
-          <div class="result-head"><span class="label">Snubber across the TRIAC (${k.series})</span></div>
+          <div class="result-head"><span class="label">Snubber across the ${SNUB_DEVICES[state.device]} (${k.series})</span></div>
           <div class="result-value"><span class="num" data-res="big"${k.fast || k.lowR ? ` style="color:${RED}"` : ""}>${si(k.Rs, "Ω")} + ${si(k.Cs, "F")}</span></div>
           <div class="result-sub" data-res="sub">${sub}</div>
         </div>
         <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${cell("Peak on it", si(k.vpk2, "V"), "c1")}${cell(`dV/dt, ${def}`, vus(k.dv2), "c2", k.fast ? RED : "")}${cell("Damping ρ", n3(k.rho2), "c3")}</div>
-        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${SNUB_NOTE}</div></div>`;
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${state.device === "scr" ? SNUB_NOTE_SCR : SNUB_NOTE}</div></div>`;
   }
   function show() {
     app.querySelector(".diagram-box").innerHTML = diagram();
     app.querySelector('[data-res="result"]').innerHTML = resultHTML();
   }
 
-  const example = (st) => () => { Object.assign(state, st, { dvTyped: true }); paint(); };
+  const example = (st) => () => { Object.assign(state, { device: st.mode === "mos" ? "mos" : "triac" }, st, { dvTyped: true }); if (state.mode !== "mos") state.load = state.mode; paint(); };
   useExamples([
     { title: "onsemi's 120 V, 8 A example", note: "5 V/µs at ρ 0.6: 25.7 nF and 1.49 kΩ exactly; AN1048 read its graph for 0.029 µF and 1400 Ω.",
       apply: example({ mode: "cur", V: 120, f: 60, I: 8, rho: 0.6, dv: 5, tol: 10 }) },
@@ -32620,7 +32635,7 @@ function renderRcSnubber(domain, tool, favId) {
     const box = (name, key, v, unit) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${unit}</div></div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
     const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
-    const dvBox = box(state.mode === "stat" ? "TRIAC (dV/dt)s" : "TRIAC (dV/dt)c", "dv", state.dv, fixed("V/µs"));
+    const dvBox = box(`${SNUB_DEVICES[state.device]} (dV/dt)${state.mode === "stat" || state.device === "scr" ? "s" : "c"}`, "dv", state.dv, fixed("V/µs"));
     const rhoBox = box("Damping ρ", "rho", state.rho, "");
     const aBox = box("Firing angle α", "alpha", state.alpha, fixed("°"));
     const mosIn = pair(box("Load resistance", "Rload", state.Rload, fixed("Ω")), box("Cut-off angle β", "alpha", state.alpha, fixed("°")))
@@ -32629,13 +32644,14 @@ function renderRcSnubber(domain, tool, favId) {
       : state.mode === "lr" ? pair(box("Load inductance", "Lmh", state.Lmh, fixed("mH")), box("Load resistance", "RL", state.RL, fixed("Ω"))) + pair(dvBox, rhoBox) + pair(aBox, "")
       : pair(box("Series inductance", "Luh", state.Luh, fixed("µH")), rhoBox) + pair(dvBox, aBox);
     app.innerHTML = `
-      ${calcHeader(tool, favId, "The R and C that tame a TRIAC or MOSFET at turn-off")}
+      ${calcHeader(tool, favId, "The R and C that tame a thyristor or MOSFET at turn-off")}
 
-      ${pillRow(Object.entries(SNUB_MODES), state.mode, domain.bg)}
+      ${pillRow(Object.entries(SNUB_DEVICES), state.device, domain.bg)}
 
       <div class="diagram-box">${diagram()}</div>
 
       ${tolHeading("snub-tol", state.tol)}
+      ${state.mode === "mos" ? "" : `<div class="section-label" style="margin-top:2px">Load</div>${pillRow(Object.entries(SNUB_LOADS), state.load, domain.bg)}`}
       ${pair(box("Line voltage", "V", state.V, fixed("V")), box("Frequency", "f", state.f, fixed("Hz")))}${load}
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
@@ -32653,7 +32669,14 @@ function renderRcSnubber(domain, tool, favId) {
     wireCalc(favId, () => paint());
     wireTol("snub-tol", state, C, () => paint());
     app.querySelectorAll(".pill").forEach((btn) => {
-      btn.onclick = () => { state.mode = btn.dataset.pill; setPref(C, "mode", state.mode); if (!state.dvTyped) state.dv = dvDefault(state.mode); paint(); };
+      // one handler for both rows: a switch key or a load key
+      btn.onclick = () => {
+        const v = btn.dataset.pill;
+        if (SNUB_LOADS[v]) { state.load = v; setPref(C, "load", v); } else { state.device = v; setPref(C, "device", v); }
+        state.mode = state.device === "mos" ? "mos" : state.load;
+        if (!state.dvTyped) state.dv = dvDefault(state.mode);
+        paint();
+      };
     });
     app.querySelectorAll("input[data-key]").forEach((el) => {
       const key = el.dataset.key;
@@ -37039,7 +37062,7 @@ function renderThyristorFiring(domain, tool, favId) {
     const snub = app.querySelector("[data-snub]");
     if (snub) snub.onclick = () => {
       SNUB_HANDOFF = state.device === "mosfet" ? { mode: "mos", V: state.vac, f: state.freq, alpha: state.alpha, Rload: si("rload") }
-        : { mode: "stat", V: state.vac, f: state.freq, alpha: state.alpha };
+        : { mode: "stat", device: state.device === "scr" ? "scr" : "triac", V: state.vac, f: state.freq, alpha: state.alpha };
       location.hash = toolRoute(findByCalc("rc-snubber"));
     };
   }

@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=e4fc1405f0" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=bf837f944c" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -14911,22 +14911,22 @@ opens the RC snubber's MOSFET case, with the cut-off angle and the load.</p>
 <section class="tool" id="rc-snubber" style="--accent:#EF9F27">
   <div class="crumb">Power electronics › Switching &amp; control</div>
   <h2>RC snubber</h2>
-  <figure class="shot"><img src="manual/img/rc-snubber.jpg?h=3731c0556c" loading="lazy" alt="RC snubber as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/rc-snubber.jpg?h=c2626aa5c4" loading="lazy" alt="RC snubber as it appears in the app" width="430" height="932"></figure>
   <h3>What it computes</h3>
 <p>The series resistor Rs and capacitor Cs to put across a TRIAC so that the
 voltage it sees when it turns off rises no faster than its dV/dt rating, or
-across a MOSFET pair so that its turn-off spike is damped. One case per pill:
-- <strong>Inductive</strong> — only the load's RMS current is known: the load is taken as
-  a pure inductance, the conservative case;
-- <strong>L &amp; R</strong> — the load's inductance and resistance are known: its phase
-  angle sets the voltage step;
+or an SCR, or across a MOSFET pair so that its turn-off spike is damped.
+The pills choose the switch, <strong>TRIAC</strong>, <strong>SCR</strong> or <strong>MOSFET pair</strong>; for the
+thyristors, three <strong>Load</strong> buttons choose how the load is described:
+- <strong>From current</strong> — only the inductive load's RMS current is known: it is
+  taken as a pure inductance, the conservative case;
+- <strong>From L &amp; R</strong> — its inductance and resistance are known: its phase angle
+  sets the voltage step;
 - <strong>Resistive</strong> — the static case: the line's own inductance, or an
   inductor added in series, against a fast transient.</p>
-<ul>
-<li><strong>MOSFET</strong> — a trailing-edge pair that cuts the current at the angle β:
+<p>The <strong>MOSFET pair</strong> is a trailing-edge pair that cuts the current at the angle β:
   the load resistance, the wiring inductance of the loop, the MOSFETs'
-  output capacitance Coss and their VDS rating (see <em>The MOSFET case</em>).</li>
-</ul>
+  output capacitance Coss and their VDS rating (see <em>The MOSFET case</em>).</p>
 <p>A <strong>firing angle α</strong> (90° by default, the worst case) sets the voltage the
 capacitor holds when the TRIAC fires, for the resistor's power.</p>
 <p>The result is a pair of standard values from the series the tolerance
@@ -14941,7 +14941,15 @@ it, for those standard parts:
   the natural frequency, the resistor's worst-case power, the current that
   flows through the snubber while the TRIAC is off, and table 1's minimum
   resistor, in red when Rs is under it.</p>
-<p>The mode, the tolerance, the line voltage and the frequency are remembered.
+<p>The switch, the thyristor's load, the tolerance, the line voltage and the
+frequency are remembered.</p>
+<p><strong>The SCR.</strong> AN1048, page 12: anti-parallel SCRs "are free from the charge
+storage behaviors that reduce the turn-off capability of TRIACs"; each has
+the next half-cycle to recover, and the turn-off dV/dt of the conducting one
+"becomes a static forward blocking dV/dt for the other device. Use the SCR
+data sheet (dV/dt)s rating in the snubber design." So for an SCR the tool
+uses the static rating and its 0–63 % definition whatever the load, and
+starts at 50 V/µs. Table 1 is for TRIACs, so the SCR shows no minimum Rs.
 The dV/dt rating starts at 10 V/µs for the commutating cases and 50 V/µs for
 the static one, and follows the mode until you type your own.</p>
 <p><strong>From AC phase control.</strong> Its button "Size the RC snubber across it" opens
