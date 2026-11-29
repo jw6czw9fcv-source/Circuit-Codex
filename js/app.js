@@ -32187,8 +32187,12 @@ function renderI2cTiming(domain, tool, favId) {
 // 2500 pF or about 15 to 20 m, 20 kbit/s, 30 V/us); TI SLOA101B, Introduction to the CAN (rev. May 2016: ISO 11898 high speed, 1 Mbps at 40 m, 30 nodes,
 // 0.3 m stubs, 120 Ohm pair and ends, recessive about 2.5 V, dominant CANH about 3.5 V and CANL about 1.5 V, 11- or 29-bit identifiers, the lower wins);
 // Dallas DS18B20 data sheet (050400, a distributor copy: one master, open drain, about 5 kOhm pull-up, 4.7 kOhm in its figures, reset at least 480 us,
-// time slots 60 to 120 us with 1 us recovery, a 64-bit ROM code, parasite power); SPI from the driver code of the SPI tool; UART from the UART tool.
-// SPI and UART have no standard: the table says so instead of a number. 1-Wire's 16 kbit/s is derived: one bit per 60 us slot plus 1 us.
+// time slots 60 to 120 us with 1 us recovery, a 64-bit ROM code, parasite power); Maxim MAX32665-MAX32668 data sheet (19-100411, Mouser copy, saved by
+// the user: its 1-Wire master runs standard 15.6 kbps and overdrive 110 kbps, with a long line mode; neither gives a cable length); Maxim AN3925,
+// 1-Wire Extended Network Standard (Oct 26, 2006, saved by the user: a front end for long, noisy lines, recovery 5 us instead of 1 us at standard
+// speed, its line-length guide being AN148, not read); Maxim AN155, 1-Wire Software Resource Guide (Jul 08, 2008, saved by the user: its API sets
+// "Normal (16kb) or Overdrive (142kb)", so overdrive depends on the master); SPI from the
+// driver code of the SPI tool; UART from the UART tool. SPI and UART have no standard: the table says so instead of a number.
 const BUSES = [
   { id: "spi", name: "SPI", wires: "3 + CS", speed: "no spec", reach: "no spec", duplex: "full",
     rows: [["Lines", "SCK, MOSI, MISO, a CS each"], ["Signals", "logic levels, one way each"], ["Clock", "made by the master"], ["Topology", "one master, many slaves"],
@@ -32214,10 +32218,10 @@ const BUSES = [
     rows: [["Lines", "CANH and CANL, a pair"], ["Recessive (1)", "both near 2.5 V"], ["Dominant (0)", "CANH 3.5 V, CANL 1.5 V"], ["Nodes", "up to 30"],
       ["Picks", "messages: 11- or 29-bit ID"], ["Speed", "1 Mbit/s at 40 m"], ["Ends", "120 Ω at each end"], ["Standard", "ISO 11898 (high speed)"]],
     note: "A twisted pair of 120 Ω, terminated with 120 Ω at both ends and never on a node, which would leave the bus unterminated once that node is unplugged. Messages are labelled, not nodes: every node hears every message, and when two start together the lower identifier wins, bit by bit, because a dominant 0 overwrites a recessive 1. 1 Mbit/s reaches 40 m with stubs of 0.3 m at most. Source: TI SLOA101B, Introduction to the Controller Area Network." },
-  { id: "onewire", name: "1-Wire", wires: "1", speed: "16 kbit/s", reach: "no spec", duplex: "half",
+  { id: "onewire", name: "1-Wire", wires: "1", speed: "110 kbit/s", reach: "no spec", duplex: "half",
     rows: [["Lines", "DQ and ground"], ["Signals", "open-drain, ≈ 5 kΩ pull-up"], ["Topology", "one master, many slaves"], ["Picks a slave", "its 64-bit ROM code"],
-      ["Reset", "low for ≥ 480 µs"], ["Speed", "a bit per 60–120 µs slot"], ["Power", "can come from DQ itself"], ["Reach", "not in this data sheet"]],
-    note: "One open-drain data line pulled up by about 5 kΩ (4.7 kΩ in the data sheet's figures), plus ground. Every transfer starts with a reset pulse and the slaves' presence pulse; each device has a unique 64-bit ROM code (a family code, a 48-bit serial number and a CRC) that the master uses to pick it. One bit takes a time slot of at least 60 µs plus 1 µs of recovery, so at most about 16 kbit/s. A parasite-powered part draws its supply from DQ while it is high. Source: the Dallas DS18B20 data sheet." },
+      ["Reset", "low for ≥ 480 µs"], ["Speed", "15.6 kbit/s, 110 overdrive"], ["Power", "can come from DQ itself"], ["Reach", "not in these data sheets"]],
+    note: "One open-drain data line pulled up by about 5 kΩ (4.7 kΩ in the data sheet's figures), plus ground. Every transfer starts with a reset pulse and the slaves' presence pulse; each device has a unique 64-bit ROM code (a family code, a 48-bit serial number and a CRC) that the master uses to pick it. Each bit has its own time slot: a 1-Wire master such as the MAX32665's runs standard speed at 15.6 kbit/s and overdrive at 110 kbit/s, for slaves that support it, and offers a long line mode that samples later; Maxim's software guide calls the two speeds 16 kb and 142 kb, so overdrive depends on the master. A parasite-powered part draws its supply from DQ while it is high. For long, noisy lines Maxim's newer parts have an Extended Network front end (a noise filter, hysteresis, and 5 µs of recovery between bits instead of 1 µs); none of these documents gives a cable length, which Maxim covers in its application note 148. Sources: the Dallas DS18B20 and Maxim MAX32665 data sheets, Maxim AN3925 and AN155." },
 ];
 
 function renderSerialBuses(domain, tool, favId) {

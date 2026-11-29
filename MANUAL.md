@@ -11374,12 +11374,29 @@ Each figure comes from one of these, read this session:
   "approximately 5 kΩ" (4.7 kΩ in its figures); a reset pulse of at least
   480 µs; time slots of 60 to 120 µs with 1 µs of recovery; a unique 64-bit
   ROM code; parasite power from the data line.
+- **1-Wire speeds — Maxim MAX32665–MAX32668 data sheet (19-100411):** its
+  1-Wire master "supports both standard (15.6 kbps) and overdrive (110 kbps)
+  speeds", with a long line mode (a later sample, 24 µs instead of 15 µs,
+  and a longer recovery). Neither it nor the DS18B20 sheet gives a cable
+  length, so the reach stays "no spec".
+- **Long 1-Wire lines — Maxim application note 3925, 1-Wire Extended
+  Network Standard (October 26, 2006):** the original 1989 front end "did
+  not anticipate the noise levels and line characteristics (e.g., line
+  length)" of newer uses; extended-network parts add a low-pass filter,
+  hysteresis and a rising-edge hold-off, and need 5 µs of recovery between
+  bits instead of 1 µs at standard speed. It gives no length either and
+  points to application note 148, "Guidelines for Reliable Long Line 1-Wire
+  Networks", which has not been read.
+- **1-Wire software — Maxim application note 155, 1-Wire Software Resource
+  Guide (July 8, 2008):** its API sets the net "to Normal (16kb) or
+  Overdrive (142kb)". The MAX32665 gives 15.6 and 110 kbps: overdrive
+  depends on the master, and the tool shows the MAX32665's figures. No
+  line length here either.
 - **SPI and UART:** no standard; the driver code read for the SPI clock &
   modes and UART baud rate tools.
 
-**Derived:** 1-Wire's 16 kbit/s is one bit per slot of at least 60 µs plus
-1 µs of recovery, 1 / 61 µs. RS-485's 12 m and 1200 m are its 40 ft and
-4000 ft (the guide itself gives 1200 m for a 22 AWG cable).
+**Derived:** RS-485's 12 m and 1200 m are its 40 ft and 4000 ft (the guide
+itself gives 1200 m for a 22 AWG cable).
 
 ### What it means
 
