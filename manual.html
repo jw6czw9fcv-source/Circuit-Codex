@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=8ffe897114" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=c71b3f1edb" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -20265,7 +20265,7 @@ volts, amperes and ohms.</p>
 <section class="tool" id="serial-buses" style="--accent:#9AA0A8">
   <div class="crumb">Tools › Reference</div>
   <h2>Serial buses</h2>
-  <figure class="shot"><img src="manual/img/serial-buses.jpg?h=b592e9235f" loading="lazy" alt="Serial buses as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/serial-buses.jpg?h=c9fc5fbcfd" loading="lazy" alt="Serial buses as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
 <p>A table of the seven serial buses a board meets, in two groups:
 - <strong>chip buses</strong>, one master and many chips on a board: SPI, I²C and
@@ -20282,8 +20282,8 @@ sends both ways at once. Tap a bus to see:
 - <strong>a paragraph</strong> explaining how it works, with its source.</p>
 <p>The bus shown is remembered. The examples pick a bus for a job.</p>
 <p>"No spec" means no source read gives the figure: UART has no standards
-document at all, and none of the 1-Wire documents read gives a cable
-length. The table says so rather than quote a figure nobody published.
+document at all. The table says so rather than quote a figure nobody
+published.
 Where speed and reach trade off (RS-485, CAN), the ranges pair up: the
 fastest rate goes with the shortest cable.</p>
 <h3>Sources</h3>
@@ -20322,7 +20322,7 @@ fastest rate goes with the shortest cable.</p>
   1-Wire master "supports both standard (15.6 kbps) and overdrive (110 kbps)
   speeds", with a long line mode (a later sample, 24 µs instead of 15 µs,
   and a longer recovery). Neither it nor the DS18B20 sheet gives a cable
-  length, so the reach stays "no spec".
+  length.
 - <strong>Long 1-Wire lines — Maxim application note 3925, 1-Wire Extended
   Network Standard (October 26, 2006):</strong> the original 1989 front end "did
   not anticipate the noise levels and line characteristics (e.g., line
@@ -20330,7 +20330,7 @@ fastest rate goes with the shortest cable.</p>
   hysteresis and a rising-edge hold-off, and need 5 µs of recovery between
   bits instead of 1 µs at standard speed. It gives no length either and
   points to application note 148, "Guidelines for Reliable Long Line 1-Wire
-  Networks", which has not been read.
+  Networks", read below.
 - <strong>1-Wire software — Maxim application note 155, 1-Wire Software Resource
   Guide (July 8, 2008):</strong> its API sets the net "to Normal (16kb) or
   Overdrive (142kb)". The MAX32665 gives 15.6 and 110 kbps: overdrive
@@ -20339,8 +20339,19 @@ fastest rate goes with the shortest cable.</p>
 - <strong>1-Wire speeds again — Maxim application note 74, Reading and Writing
   1-Wire Devices Through Serial Interfaces (June 26, 2009):</strong> early devices
   ran "at a speed of up to 16.3kbps, which is now called standard speed";
-  overdrive was added later and almost all recent devices support it. No
-  line length either: application note 148 remains unread.
+  overdrive was added later and almost all recent devices support it.
+- <strong>1-Wire reach — Maxim application note 148, Guidelines for Reliable Long
+  Line 1-Wire Networks (September 22, 2008):</strong> for networks on Category 5
+  twisted pair, two measures:
+  - the <strong>radius</strong>, "the wire distance from the master end to the most
+    distant slave", which the timing of reflections and delays limits;
+  - the <strong>weight</strong>, the total wire in the network, which limits the rise
+    time; each soldered slave adds about 0.5 m (an iButton about 1 m), and
+    about 24 pF of traces or ESD parts also adds 0.5 m.
+  A simple resistor pull-up has "a weight limitation of about 200m"; active
+  pull-ups extend it "to over 500m", and the recommended advanced driver
+  runs radius and weight up to 500 m. Unswitched star topologies are not
+  recommended. Hence the table's 200–500 m.
 - <strong>CAN lengths — TI SLLA270, Controller Area Network Physical Layer
   Requirements (January 2008), table 1:</strong> 40 m at 1 Mbps, 100 m at 0.5,
   200 m at 0.25, 500 m at 0.10 and 1000 m at 0.05; for buses over 100 m, a

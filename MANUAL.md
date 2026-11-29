@@ -11343,8 +11343,8 @@ sends both ways at once. Tap a bus to see:
 The bus shown is remembered. The examples pick a bus for a job.
 
 "No spec" means no source read gives the figure: UART has no standards
-document at all, and none of the 1-Wire documents read gives a cable
-length. The table says so rather than quote a figure nobody published.
+document at all. The table says so rather than quote a figure nobody
+published.
 Where speed and reach trade off (RS-485, CAN), the ranges pair up: the
 fastest rate goes with the shortest cable.
 
@@ -11385,7 +11385,7 @@ Each figure comes from one of these, read this session:
   1-Wire master "supports both standard (15.6 kbps) and overdrive (110 kbps)
   speeds", with a long line mode (a later sample, 24 µs instead of 15 µs,
   and a longer recovery). Neither it nor the DS18B20 sheet gives a cable
-  length, so the reach stays "no spec".
+  length.
 - **Long 1-Wire lines — Maxim application note 3925, 1-Wire Extended
   Network Standard (October 26, 2006):** the original 1989 front end "did
   not anticipate the noise levels and line characteristics (e.g., line
@@ -11393,7 +11393,7 @@ Each figure comes from one of these, read this session:
   hysteresis and a rising-edge hold-off, and need 5 µs of recovery between
   bits instead of 1 µs at standard speed. It gives no length either and
   points to application note 148, "Guidelines for Reliable Long Line 1-Wire
-  Networks", which has not been read.
+  Networks", read below.
 - **1-Wire software — Maxim application note 155, 1-Wire Software Resource
   Guide (July 8, 2008):** its API sets the net "to Normal (16kb) or
   Overdrive (142kb)". The MAX32665 gives 15.6 and 110 kbps: overdrive
@@ -11402,8 +11402,19 @@ Each figure comes from one of these, read this session:
 - **1-Wire speeds again — Maxim application note 74, Reading and Writing
   1-Wire Devices Through Serial Interfaces (June 26, 2009):** early devices
   ran "at a speed of up to 16.3kbps, which is now called standard speed";
-  overdrive was added later and almost all recent devices support it. No
-  line length either: application note 148 remains unread.
+  overdrive was added later and almost all recent devices support it.
+- **1-Wire reach — Maxim application note 148, Guidelines for Reliable Long
+  Line 1-Wire Networks (September 22, 2008):** for networks on Category 5
+  twisted pair, two measures:
+  - the **radius**, "the wire distance from the master end to the most
+    distant slave", which the timing of reflections and delays limits;
+  - the **weight**, the total wire in the network, which limits the rise
+    time; each soldered slave adds about 0.5 m (an iButton about 1 m), and
+    about 24 pF of traces or ESD parts also adds 0.5 m.
+  A simple resistor pull-up has "a weight limitation of about 200m"; active
+  pull-ups extend it "to over 500m", and the recommended advanced driver
+  runs radius and weight up to 500 m. Unswitched star topologies are not
+  recommended. Hence the table's 200–500 m.
 - **CAN lengths — TI SLLA270, Controller Area Network Physical Layer
   Requirements (January 2008), table 1:** 40 m at 1 Mbps, 100 m at 0.5,
   200 m at 0.25, 500 m at 0.10 and 1000 m at 0.05; for buses over 100 m, a
