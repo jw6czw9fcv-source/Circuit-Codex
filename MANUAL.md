@@ -11399,6 +11399,11 @@ Each figure comes from one of these, read this session:
   Overdrive (142kb)". The MAX32665 gives 15.6 and 110 kbps: overdrive
   depends on the master, and the tool shows the MAX32665's figures. No
   line length here either.
+- **1-Wire speeds again — Maxim application note 74, Reading and Writing
+  1-Wire Devices Through Serial Interfaces (June 26, 2009):** early devices
+  ran "at a speed of up to 16.3kbps, which is now called standard speed";
+  overdrive was added later and almost all recent devices support it. No
+  line length either: application note 148 remains unread.
 - **CAN lengths — TI SLLA270, Controller Area Network Physical Layer
   Requirements (January 2008), table 1:** 40 m at 1 Mbps, 100 m at 0.5,
   200 m at 0.25, 500 m at 0.10 and 1000 m at 0.05; for buses over 100 m, a
