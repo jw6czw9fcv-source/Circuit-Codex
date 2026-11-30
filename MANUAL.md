@@ -150,6 +150,7 @@ will key on, since that is the id the app already holds for each tool.
 - Motors → [Starting current estimation](#starting-current)
 - Switching & control → [AC phase control](#ac-phase-control)
 - Switching & control → [RC snubber](#rc-snubber)
+- Switching & control → [Relay driver](#relay-driver)
 
 ### PCB & interconnect
 
@@ -12761,6 +12762,127 @@ until the ringing frequency halves.
   contact are a different design, not covered here.
 - The MOSFET case takes the load as a resistor with a wiring inductance in
   series; an inductive load on a trailing-edge dimmer stores far more energy.
+
+[↑ Index](#index)
+
+---
+
+<a id="relay-driver"></a>
+## Relay driver
+
+`calc: relay-driver` · Power electronics › Switching & control
+
+### What it computes
+
+A relay coil switched by an onsemi 2N3904 NPN transistor from a
+microcontroller pin, with a flyback diode (pill **Diode**) or a diode and a
+zener (pill **Diode + zener**) across the coil. From the relay, the coil
+supply and the pin's high voltage it gives:
+- **the base resistor Rb**, shown large: the standard value, in the series
+  the tolerance select names (±5 % · E24 by default), at or below the one that
+  saturates the transistor;
+- **the coil current**, **the current from the pin** and **the diode**;
+- the coil voltage as a share of its rating, in red under the 70 % the relay
+  needs to operate or over its 130 % maximum;
+- the base current, the transistor's loss, the diode and zener to order, the
+  collector's peak at turn-off (red over the 2N3904's 40 V) and the release
+  time.
+
+The relay is an **Omron G5RL-1-E 12 VDC** or **24 VDC**, or **another relay**
+whose rated coil voltage and resistance you enter (its must-operate and
+maximum voltages are then not checked: they are on its own data sheet). The
+coil supply follows the relay's rating until you type your own. The
+suppression, the relay, the tolerance and the pin voltage are remembered.
+
+### Sources
+
+- **Omron G5RL datasheet** (an RS copy), the DC coils: 12 VDC, 33.3 mA,
+  360 Ω and 24 VDC, 16.7 mA, 1,440 Ω, rated current ±10 % at 23 °C; must
+  operate 70 % of rated (max.), must release 10 % (min.), maximum 130 %;
+  about 400 mW; operate time 15 ms max., release time 5 ms max.
+- **onsemi 2N3903/D, Rev. 9 (August 2021)**, the 2N3904: VCEO 40 V, IC
+  200 mA; VCE(sat) at most 0.2 V at 10 mA / 1 mA and 0.3 V at 50 mA / 5 mA;
+  VBE(sat) at most 0.85 V and 0.95 V at the same; ordering codes 2N3904G
+  (bulk) and 2N3904RLRAG (tape and reel).
+- **Panasonic, relay "Cautions for use"** (industry.panasonic.com): a diode
+  across an inductive load "further delays the release time ... (2 to 5 times
+  the release time listed in the catalog)"; in electronic circuits its reverse
+  breakdown "of about 2 to 3 times the power supply voltage", its forward
+  current at least the load current; a diode and zener circuit is "effective
+  when the release time in the diode circuit is too long", with a zener
+  voltage "about the same as the power supply voltage". Its application
+  circuits page: drive the relay from the collector, so it always gets its
+  full voltage, and a diode is "absolutely necessary" against the coil's
+  surge.
+- **Vishay 1N4148, Rev. 1.6 (7 November 2024):** VR 75 V, IF(AV) 150 mA,
+  VF at most 1 V at 10 mA; 1N4148-TAP.
+- **Vishay 1N4001 to 1N4007 (29 April 2020):** VRRM 50 to 1000 V, IF(AV)
+  1 A, VF at most 1.1 V at 1 A; for example 1N4001-E3/54.
+- **Vishay 1N4728A to 1N4761A, Rev. 2.7 (7 November 2024):** 1.3 W zeners,
+  3.3 to 75 V; ordering with -TAP or -TR.
+
+### What it means
+
+- **A relay** is an electromagnet that moves a contact. Current in its coil
+  pulls the armature in; below its must-release voltage the spring lets it
+  go.
+- **The transistor as a switch.** A microcontroller pin cannot supply a coil's
+  tens of milliamps, so it drives the base of an NPN transistor that switches
+  the coil. Driven hard enough, the transistor **saturates**: it drops only
+  VCE(sat) and the coil gets nearly the whole supply.
+- **Forced gain.** The datasheet gives the saturation figures with the base
+  current a tenth of the collector current, IC / IB = 10. That is the design
+  rule here: far more base current than the transistor's gain would need, so
+  it stays saturated whatever its own gain.
+- **The flyback diode.** A coil is an inductor. When the transistor turns
+  off, the coil keeps its current flowing and the collector voltage jumps far
+  above the supply, enough to destroy the transistor. A diode across the coil,
+  cathode to the supply, gives the current a path and holds the collector one
+  diode drop above the supply.
+- **Release time.** With the diode the coil's current dies slowly, so the
+  relay lets go later: Panasonic gives 2 to 5 times the catalog's release
+  time. A zener in series with the diode lets the collector rise to the
+  supply plus the zener voltage while the current dies, and the relay releases
+  faster.
+
+### Why the formulas are these
+
+    Ic   = (Vs − VCE(sat)) / Rcoil
+    Ib   = Ic / 10
+    Rb  ≤ (Vpin − VBE(sat)) / Ib       (the standard value at or below)
+    Diode: VR ≥ 3 Vs,  IF ≥ Ic
+    Zener: Vz ≤ Vs, and Vs + VF + Vz below 40 V
+    Peak VCE = Vs + VF (+ Vz)
+
+- **The saturation figures** are taken from the datasheet's two rows: 0.2 V
+  and 0.85 V when the coil current is up to 10 mA, 0.3 V and 0.95 V above,
+  up to 50 mA. Beyond 50 mA the datasheet gives no saturation figure, and the
+  tool refuses currents over the 2N3904's 200 mA.
+- **The base resistor** is rounded down, never up: a little more base current
+  keeps the transistor saturated, a little less might not.
+- **The diode** is the 1N4148 when three times the supply is within its 75 V
+  and the coil current within its 150 mA; otherwise the first 1N400x whose
+  VRRM is three times the supply. Panasonic's "2 to 3 times" is taken at its
+  top.
+- **The zener** is the largest of the 1N4728A to 1N4761A series at or below
+  the supply, as Panasonic advises, and low enough that the collector stays
+  below the 2N3904's 40 V at turn-off.
+- **Example, a G5RL 12 VDC from a 3.3 V pin:** 33.3 mA would flow at the full
+  supply, over 10 mA, so VCE(sat) = 0.3 V and VBE(sat) = 0.95 V; Ic = 11.7 V /
+  360 Ω = 32.5 mA, Ib = 3.25 mA, Rb ≤ 2.35 V / 3.25 mA = 723 Ω: 680 Ω in
+  E24, so the pin gives 3.46 mA. The coil gets 11.7 V, 97.5 % of its rating.
+- **With a 24 V relay and a zener:** 24 V plus 1 V of diode leaves 15 V
+  under 40 V; the largest zener below that is 13 V (1N4743A), a 38 V peak.
+
+### Limits
+
+- The transistor is the 2N3904 only; a MOSFET or a larger transistor has its
+  own ratings.
+- The coil's resistance rises as it warms, which lowers its current; the
+  datasheet figures are at 23 °C.
+- The release times are Panasonic's general ratio applied to the G5RL's
+  catalog figure, not measurements; with a zener Panasonic gives no figure.
+- The pin's own current limit is the microcontroller's: check its datasheet.
 
 [↑ Index](#index)
 

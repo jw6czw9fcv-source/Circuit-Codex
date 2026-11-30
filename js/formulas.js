@@ -740,6 +740,12 @@ const FORMULAS = [
     note: "The smallest Bourns MF-R polymer PTC that holds a load at the hottest ambient (the data sheet's thermal derating table), with its order code, and the checks: a fault trips it at the coldest ambient, the supply is within its voltage, the fault within its interrupt current.",
   },
   {
+    tool: "Relay driver",
+    domain: "power",
+    formulas: ["Ic = (Vs \u2212 VCE(sat)) / Rcoil", "Rb \u2264 (Vpin \u2212 VBE(sat)) / (Ic / 10)", "Peak VCE = Vs + VF (+ Vz)"],
+    note: "A relay coil switched by an onsemi 2N3904 from a microcontroller pin: the base resistor that saturates it, the coil voltage against the relay's must-operate and maximum, the flyback diode (or diode and zener) by Panasonic's guidance, and the collector's peak at turn-off.",
+  },
+  {
     tool: "RC snubber",
     domain: "power",
     formulas: ["\u03c90 = (dV/dt) / ((dV/dt)n \u00b7 E)", "C = 1 / (\u03c90\u00b2 L)", "Rs = 2 \u03c1 \u221a(L / C)"],
