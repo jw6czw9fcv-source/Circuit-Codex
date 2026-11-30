@@ -753,6 +753,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "serial-buses") return renderSerialBuses(domain, tool, favId);
   if (calcId === "rc-snubber") return renderRcSnubber(domain, tool, favId);
   if (calcId === "relay-driver") return renderRelayDriver(domain, tool, favId);
+  if (calcId === "loop-4-20") return renderLoop420(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -32991,6 +32992,187 @@ function renderRelayDriver(domain, tool, favId) {
         if (key === "vs") state.vsTyped = true;
         if (key === "vpin" && state.vpin > 0) setPref(C, "vpin", state.vpin);
         if ((key === "cv") && !state.vsTyped) { state.vs = state.cv; const f = app.querySelector('input[data-key="vs"]'); if (f) f.value = fmt(state.vs); }
+        show();
+      };
+    });
+  }
+
+  paint();
+}
+
+// ---------- 4-20 mA loop ----------
+// A measurement carried as a 4 to 20 mA loop current: value <-> current, the receiver's voltage across its sense resistor, the loop supply budget and the
+// NAMUR NE 43 bands. Sources, read this session: TI XTR115/XTR116 (SBOS124C, revised January 2026): V+ 7.5 V min., 24 V typ., 36 V max. (40 V abs.),
+// output linear 0.25 to 25 mA, over-scale limit 32 mA, under-scale limit 0.2 to 0.25 mA; a reverse-polarity diode bridge costs about 1.4 V, a series
+// diode 0.7 V; orderable XTR115UA/2K5 (active, RoHS); TI DAC161S997 (SNAS621A, revised December 2014): default LOW ERROR current 3.375 mA, HIGH ERROR
+// 21.75 mA, a loop error when the loop supply drops or the load impedance rises; order code DAC161S997RGHR; TI SLYT847 (Noeman): loop compliance voltage
+// "is the range of the loop voltage at which the transmitter is functioning", typically 12 V to 36 V; Beckhoff I/O Analog Manual, NAMUR basic
+// information: NE 43 (version 03/02/2003) failure 0 to 3.6 mA, measurement 3.8 < I < 20.5 mA, failure from 21.0 mA; TI AFE882H1 (SLASF43A): NE 43
+// sensor-fault levels under 3.6 mA and over 21 mA. The supply budget is Kirchhoff's voltage law around the loop (derived).
+const LOOP_NOTE = "A 4-20 mA loop carries a measurement as a current, the same all along the wire whatever its resistance: 4 mA at the bottom of the range, 20 mA at the top. The 4 mA live zero lets a two-wire transmitter run on the loop current itself, and tells a broken wire (0 mA) from a reading of zero. The receiver reads the current as the voltage across its sense resistor, 1 to 5 V across 250 Ω. The loop supply must cover the transmitter's minimum voltage, its compliance, plus the drop across the sense resistor and the wires at full current. NAMUR NE 43 keeps the currents up to 3.6 mA and from 21 mA for failure signals.";
+
+function renderLoop420(domain, tool, favId) {
+  const C = "loop-4-20";
+  const state = {
+    dir: pref(C, "dir", "v2i", ["v2i", "i2v"]), dev: pref(C, "dev", "xtr", ["xtr", "oth"]),
+    lo: 0, hi: 100, x: 50, ma: 12, rs: 250, vs: 24, vt: 12, rw: 10, vd: 0,
+  };
+  for (const k of ["rs", "vs"]) { const v = pref(C, k, state[k]); if (typeof v === "number" && v > 0) state[k] = v; }
+  const n3 = (v) => {
+    let s = String(Number(v.toPrecision(3)));
+    if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
+    return s.replace("-", "−");
+  };
+  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
+  const sm = (v, u) => si(v, u).replace("-", "−");
+
+  // ---------------- the numbers ----------------
+  function problem() {
+    const { lo, hi, x, ma, rs, vs, vt, rw, vd } = state;
+    if (!isFinite(lo) || !isFinite(hi)) return "Enter the values at 4 mA and at 20 mA.";
+    if (lo === hi) return "The values at 4 mA and at 20 mA must differ.";
+    if (state.dir === "v2i") {
+      if (!isFinite(x)) return "Enter the value to convert.";
+      const i = 4 + (16 * (x - lo)) / (hi - lo);
+      if (i < 0) return `That value would need ${sm(i * 1e-3, "A")}: a loop current cannot be negative.`;
+    } else if (!(ma >= 0)) return "Enter a loop current of 0 mA or more.";
+    if (!(rs > 0)) return "Enter the receiver's sense resistor.";
+    if (!(vs > 0)) return "Enter the loop supply voltage.";
+    if (state.dev === "oth" && !(vt >= 0)) return "Enter the transmitter's minimum voltage.";
+    if (!(rw >= 0)) return "Enter the wire resistance, 0 Ω or more.";
+    if (!(vd >= 0)) return "Enter the protection drop, 0 V or more.";
+    return "";
+  }
+  // NE 43 (Beckhoff's text): failure 0 to 3.6 mA, measurement 3.8 < I < 20.5 mA, failure from 21.0 mA
+  function band(i) {
+    if (i <= 3.6 + 1e-9) return { s: "failure, low", long: "a failure signal under NE 43 (3.6 mA or less)", red: true };
+    if (i >= 21 - 1e-9) return { s: "failure, high", long: "a failure signal under NE 43 (21 mA or more)", red: true };
+    if (i <= 3.8 + 1e-9 || i >= 20.5 - 1e-9) return { s: "between bands", long: "between NE 43's measurement and failure bands", red: true };
+    if (i < 4 - 1e-9) return { s: "under range", long: "under range, still a measurement under NE 43", red: false };
+    if (i > 20 + 1e-9) return { s: "over range", long: "over range, still a measurement under NE 43", red: false };
+    return { s: "measurement", long: "", red: false };
+  }
+  function calc() {
+    const { lo, hi, rs, vs, rw, vd } = state;
+    const i = state.dir === "v2i" ? 4 + (16 * (state.x - lo)) / (hi - lo) : state.ma;
+    const x = state.dir === "v2i" ? state.x : lo + ((i - 4) / 16) * (hi - lo);
+    const pct = ((i - 4) / 16) * 100, vr = i * 1e-3 * rs, vt = state.dev === "xtr" ? 7.5 : state.vt, rt = rs + rw;
+    const need20 = vt + vd + 0.02 * rt, h20 = vs - need20, h21 = vs - (vt + vd + 0.021 * rt), rmax = (vs - vt - vd) / 0.02;
+    const hi36 = state.dev === "xtr" && vs > 36 * (1 + 1e-9);
+    return { i, x, pct, vr, vt, rt, need20, h20, h21, rmax, hi36, b: band(i), short: h20 < -1e-9 };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const zig = (x0, y, c) => {
+    let z = `M${x0} ${y}`;
+    for (let i = 0; i < 6; i++) z += ` L${x0 + 2 + i * 4} ${y + (i % 2 ? 5 : -5)}`;
+    return `<path d="${z} L${x0 + 26} ${y}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  };
+  // The loop: the supply on the left, the two-wire transmitter on the right, the wires' resistance on the top run and the receiver's sense resistor on the bottom.
+  function diagram() {
+    const ok = !problem(), k = ok ? calc() : null, bad = k && (k.short || k.hi36);
+    const xs = 50, xt = 290, yt = 26, yb = 104;
+    let o = `<path d="M${xs} ${yt} H137 M163 ${yt} H${xt} V44 M${xt} 92 V${yb} H178 M152 ${yb} H${xs} V${74} M${xs} ${yt} V${62}" stroke="${WIRE}" stroke-width="1.5"/>`;
+    // the supply: long plate (+) above the short one
+    o += `<path d="M${xs - 12} 62 H${xs + 12}" stroke="${BLUE}" stroke-width="1.5"/><path d="M${xs - 6} 70 H${xs + 6}" stroke="${BLUE}" stroke-width="3"/><path d="M${xs} 70 V74" stroke="${WIRE}" stroke-width="1.5"/>`;
+    o += lbl("", xs + 18, 60, "+", GREY, "start") + lbl("dvs", xs - 16, 70, ok ? `${n3(state.vs)} V` : "V", BLUE, "end");
+    // the current, clockwise out of the supply's + terminal
+    o += `<path d="M86 ${yt} l-7 -4 v8 z" fill="${state.dir === "v2i" ? (bad ? RED : GREEN) : BLUE}"/>`;
+    o += lbl("di", 82, yt - 10, k ? si(k.i * 1e-3, "A") : "I", state.dir === "v2i" ? (bad ? RED : GREEN) : BLUE);
+    // the wires' resistance and the sense resistor
+    o += zig(137, yt, BLUE) + lbl("dw", 150, yt - 10, ok ? `wire ${si(state.rw, "Ω")}` : "wire", BLUE);
+    o += zig(152, yb, BLUE) + lbl("drs", 165, yb - 12, ok ? si(state.rs, "Ω") : "Rs", BLUE);
+    o += lbl("dvr", 165, yb + 20, k ? `${si(k.vr, "V")} to the receiver` : "receiver", GREEN);
+    // the two-wire transmitter
+    o += `<rect x="252" y="44" width="76" height="48" rx="4" stroke="${bad ? RED : BLUE}" stroke-width="1.5"/>`;
+    o += lbl("dtx", xt, 72, state.dev === "xtr" ? "XTR115" : "transmitter", bad ? RED : BLUE) + lbl("", xt + 8, 58, "+", GREY, "start");
+    return `<svg width="330" height="130" viewBox="0 0 330 130" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div class="eseries-cell"><div style="font-weight:600;color:${domain.color};">${label}</div><div data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), bad = k.short || k.hi36;
+    const sub = k.short ? `but the loop needs ${si(k.need20, "V")} at 20 mA: ${si(-k.h20, "V")} short`
+      : k.hi36 ? "but the XTR115 takes 36 V at most"
+      : k.b.long ? `${n3(k.pct)} % of span: ${k.b.long}`
+      : `${n3(k.pct)} % of span; ${si(k.vr, "V")} across ${si(state.rs, "Ω")}`;
+    let rows = row("Receiver, 4 to 20 mA", `${si(0.004 * state.rs, "V")} to ${si(0.02 * state.rs, "V")}`, "vr");
+    rows += row("Sense resistor at 20 mA", si(0.0004 * state.rs, "W"), "ps");
+    rows += row("Supply needed at 20 mA", si(k.need20, "V"), "need", k.short ? RED : "");
+    rows += row("Most loop resistance", k.rmax > 0 ? `${si(k.rmax, "Ω")} at 20 mA` : "none", "rmax", k.rmax > 0 ? "" : RED);
+    rows += row("At 21 mA (NE 43 high)", k.h21 >= -1e-9 ? `${si(Math.max(k.h21, 0), "V")} to spare` : `${si(-k.h21, "V")} short`, "h21", k.h21 >= -1e-9 ? "" : RED);
+    if (state.dev === "xtr") rows += row("Transmitter", "TI XTR115UA/2K5, 7.5 to 36 V", "tx", k.hi36 ? RED : "");
+    const big = state.dir === "v2i" ? si(k.i * 1e-3, "A") : n3(k.x);
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">${state.dir === "v2i" ? "Loop current" : "Value"}</span></div>
+          <div class="result-value"><span class="num" data-res="big"${bad ? ` style="color:${RED}"` : ""}>${big}</span></div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${cell("Receiver", si(k.vr, "V"), "c1")}${cell("Headroom", sm(k.h20, "V"), "c2", k.short ? RED : "")}${cell("NAMUR NE 43", k.b.s, "c3", k.b.red ? RED : "")}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${LOOP_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => { Object.assign(state, { dir: "v2i", dev: "xtr", lo: 0, hi: 100, rs: 250, vs: 24, rw: 10, vd: 0 }, st); paint(); };
+  useExamples([
+    { title: "A 0 to 100 °C sensor at 25 °C", note: "8 mA in the loop, 2 V across the 250 Ω receiver: a quarter of the span.",
+      apply: example({ x: 25 }) },
+    { title: "Reading 12 mA from 0 to 10 bar", note: "12 mA is the middle of the span: 5 bar, 3 V across 250 Ω.",
+      apply: example({ dir: "i2v", hi: 10, ma: 12 }) },
+    { title: "A long line starves the loop", note: "With 900 Ω of wire the loop needs 30.5 V at 20 mA: 6.5 V more than its 24 V.",
+      apply: example({ x: 100, rw: 900 }) },
+    { title: "A failure signal at 3.375 mA", note: "The low error current of a TI DAC161S997RGHR: under NE 43's 3.6 mA.",
+      apply: example({ dir: "i2v", ma: 3.375 }) },
+    { title: "A 12 V loop with a diode bridge", note: "The bridge's 1.4 V and the XTR115's 7.5 V leave room for 155 Ω, not the 260 Ω here.",
+      apply: example({ x: 100, vs: 12, vd: 1.4 }) },
+  ]);
+
+  function paint() {
+    const box = (name, key, v, unit) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${unit}</div></div>`;
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "A value as a loop current, and the loop's supply")}
+
+      ${pillRow([["v2i", "Value → current"], ["i2v", "Current → value"]], state.dir, domain.bg)}
+      ${pillRow([["xtr", "TI XTR115"], ["oth", "Other transmitter"]], state.dev, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs</div>
+      ${pair(box("Value at 4 mA", "lo", state.lo, ""), box("Value at 20 mA", "hi", state.hi, ""))}
+      ${pair(state.dir === "v2i" ? box("Value", "x", state.x, "") : box("Loop current", "ma", state.ma, fixed("mA")), box("Sense resistor", "rs", state.rs, fixed("Ω")))}
+      ${pair(box("Loop supply", "vs", state.vs, fixed("V")), box("Wire, both ways", "rw", state.rw, fixed("Ω")))}
+      ${state.dev === "oth" ? pair(box("Transmitter minimum", "vt", state.vt, fixed("V")), box("Protection drop", "vd", state.vd, fixed("V"))) : box("Protection drop", "vd", state.vd, fixed("V"))}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["I = 4 mA + 16 mA × (x − x4) / (x20 − x4)", "x = x4 + (I − 4 mA) / 16 mA × (x20 − x4)", "Vr = I × Rs", "Vsupply ≥ Vmin + Vdrop + 20 mA × (Rs + Rwire)", "NE 43: I ≤ 3.6 mA or I ≥ 21 mA is a failure"],
+        "The loop maps the range straight onto 4 to 20 mA: x4 is the value at 4 mA, x20 the value at 20 mA, and 16 mA spans the whole range, so a reading halfway is 12 mA. The receiver turns the current into a voltage across its sense resistor Rs, by Ohm's law. Around the loop the supply's voltage is shared (Kirchhoff's voltage law): the transmitter needs its own minimum, its compliance, 7.5 V for the TI XTR115; a protection diode bridge takes about 1.4 V more (XTR115 datasheet); the sense resistor and the wires take the current times their resistance. At 20 mA, the top of the range, that drop is largest, so the supply must cover it there; NE 43's high failure signal, 21 mA, needs a little more. Beckhoff's summary of NAMUR NE 43 (version of 3 February 2003): a current of 3.6 mA or less, or 21 mA or more, signals a failure; above 3.8 mA and below 20.5 mA is a measurement, slightly under or over range outside 4 to 20 mA."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => {
+      if (v === "v2i" || v === "i2v") { state.dir = v; setPref(C, "dir", v); } else { state.dev = v; setPref(C, "dev", v); }
+      paint();
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        state[key] = el.value.trim() === "" ? NaN : parseFloat(el.value);
+        if ((key === "rs" || key === "vs") && state[key] > 0) setPref(C, key, state[key]);
         show();
       };
     });

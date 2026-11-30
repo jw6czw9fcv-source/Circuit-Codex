@@ -740,6 +740,12 @@ const FORMULAS = [
     note: "The smallest Bourns MF-R polymer PTC that holds a load at the hottest ambient (the data sheet's thermal derating table), with its order code, and the checks: a fault trips it at the coldest ambient, the supply is within its voltage, the fault within its interrupt current.",
   },
   {
+    tool: "4-20 mA loop",
+    domain: "tools",
+    formulas: ["I = 4 mA + 16 mA \u00d7 (x \u2212 x4) / (x20 \u2212 x4)", "Vr = I \u00d7 Rs", "Vsupply \u2265 Vmin + Vdrop + 20 mA \u00d7 (Rs + Rwire)"],
+    note: "A measurement carried as a 4 to 20 mA loop current: the current for a value and back, the receiver's voltage across its sense resistor, the loop supply the transmitter needs (TI XTR115: 7.5 V) and the NAMUR NE 43 failure bands (3.6 mA or less, 21 mA or more).",
+  },
+  {
     tool: "Relay driver",
     domain: "power",
     formulas: ["Ic = (Vs \u2212 VCE(sat)) / Rcoil", "Rb \u2264 (Vpin \u2212 VBE(sat)) / (Ic / 10)", "Peak VCE = Vs + VF (+ Vz)"],

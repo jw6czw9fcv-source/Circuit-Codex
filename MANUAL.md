@@ -198,6 +198,7 @@ will key on, since that is the id the app already holds for each tool.
 - Reference → [Formula search](#formula-search)
 - Reference → [Physical constants](#physical-constants)
 - Reference → [SI units](#si-units)
+- Reference → [4-20 mA loop](#loop-4-20)
 - Reference → [Serial buses](#serial-buses)
 
 Tools finished before this file existed get their section when they are next
@@ -11168,6 +11169,125 @@ The review made these changes:
   rad/s.
 - **Search:** also by note and by unit expression.
 - **The rest:** keywords, the first cases and this section.
+
+[↑ Index](#index)
+
+---
+
+<a id="loop-4-20"></a>
+## 4-20 mA loop
+
+`calc: loop-4-20` · Tools › Reference
+
+### What it computes
+
+A measurement carried on a 4 to 20 mA current loop. The first row of pills
+chooses the direction: **Value → current** gives the loop current for a
+reading, **Current → value** the reading for a measured current. The second
+row chooses the transmitter: the TI **XTR115**, whose minimum voltage is
+7.5 V, or **another transmitter** whose minimum voltage you enter. From the
+range (the values at 4 mA and at 20 mA), the receiver's sense resistor, the
+loop supply, the wire resistance and any protection drop it gives:
+- **the loop current** or **the value**, shown large, with its share of the
+  span;
+- **the receiver's voltage** across its sense resistor, and its 4 mA and
+  20 mA ends (1 to 5 V across 250 Ω);
+- **the headroom**: what the loop supply has to spare at 20 mA, in red when
+  it falls short, with the supply the loop needs, the most loop resistance it
+  can drive and whether it can still reach NE 43's 21 mA failure signal;
+- **the NAMUR NE 43 band** of the current: measurement, under or over range,
+  between bands, or a failure signal.
+
+The direction, the transmitter, the sense resistor and the loop supply are
+remembered.
+
+### Sources
+
+- **TI XTR115, XTR116 (SBOS124C, January 2000, revised January 2026):** loop
+  supply V+ 7.5 V min., 24 V typ., 36 V max. (40 V absolute maximum); output
+  current linear from 0.25 to 25 mA, over-scale limit 32 mA, under-scale limit
+  0.2 to 0.25 mA. Its "low compliance voltage rating (7.5V)" leaves room for
+  protection: a reverse-polarity diode bridge costs "approximately 1.4V", a
+  series diode 0.7 V. Orderable: XTR115UA/2K5 (active, SOIC-8, RoHS).
+- **TI DAC161S997 (SNAS621A, June 2013, revised December 2014):** default low
+  error current 3.375 mA (3.36 to 3.39), high error current 21.75 mA (21.70
+  to 21.82); a loop error happens when the device cannot sustain its output
+  current, "typically caused by a drop in loop supply, or an increase in load
+  impedance". Orderable: DAC161S997RGHR.
+- **TI SLYT847, "Designing 4mA to 20mA loop-powered transmitters"
+  (Noeman):** loop compliance voltage "is the range of the loop voltage at
+  which the transmitter is functioning"; "the typical loop compliance voltage
+  range is 12V to 36V". That 12 V is the default for another transmitter.
+- **Beckhoff I/O Analog Manual, "NAMUR basic information":** the NE 43
+  boundaries, version of 3 February 2003: failure 0 to 3.6 mA, measurement
+  above 3.8 mA and below 20.5 mA, failure from 21.0 mA. NE 43 itself was not
+  read; this is a maker's summary of it.
+- **TI AFE882H1 (SLASF43A):** its design example asks for output currents
+  "less than 3.6mA and greater than 21mA for NAMUR NE43 sensor-fault signal
+  levels", the same bands.
+
+### What it means
+
+- **A current loop** sends a measurement as a current, not a voltage. The
+  current is the same everywhere around a series loop, so the wire's
+  resistance and the distance do not change the reading, as long as the
+  supply can push the current through.
+- **The live zero.** The bottom of the range is 4 mA, not 0. A two-wire
+  transmitter runs on that minimum current, taken from the loop itself, and
+  a broken wire (0 mA) is told apart from a reading of zero.
+- **The sense resistor** (or burden, or shunt) is where the receiver reads
+  the loop: the current through it makes a voltage, by Ohm's law, which an
+  ADC or a PLC input measures. 250 Ω turns 4 to 20 mA into 1 to 5 V.
+- **Compliance voltage** is the least voltage the transmitter needs across
+  its own terminals to keep regulating the current: 7.5 V for the XTR115.
+- **NAMUR NE 43** is a recommendation of NAMUR, an association of the
+  process industries' automation users. It reserves the currents up to
+  3.6 mA and from 21 mA for failure signals, so a receiver can tell a sensor
+  fault from a reading. Between 3.8 and 4 mA, and between 20 and 20.5 mA, the
+  signal is under or over range but still a measurement.
+
+### Why the formulas are these
+
+    I = 4 mA + 16 mA × (x − x4) / (x20 − x4)
+    x = x4 + (I − 4 mA) / 16 mA × (x20 − x4)
+    Vr = I × Rs
+    Vsupply ≥ Vmin + Vdrop + 20 mA × (Rs + Rwire)      (derived)
+    Rmax = (Vsupply − Vmin − Vdrop) / 20 mA
+
+- **The scaling** is a straight line: 16 mA spans the range from x4, the
+  value at 4 mA, to x20, the value at 20 mA. A range may fall (x20 below x4)
+  for a reverse-acting transmitter.
+- **The supply budget** is Kirchhoff's voltage law around the loop: the
+  supply equals the transmitter's voltage plus the protection drop plus the
+  current times the sense and wire resistances. The transmitter must keep at
+  least its minimum, and the drop is largest at the largest current, so the
+  budget is checked at 20 mA, and again at 21 mA, the lowest NE 43 high
+  failure current. This is derived, not quoted from a source.
+- **The wire resistance** is both conductors, out and back; the Wire sizing
+  tool gives it from the gauge and the length.
+- **Example, a 0 to 100 °C sensor at 25 °C:** 4 + 16 × 25 / 100 = 8 mA,
+  25 % of the span; 8 mA × 250 Ω = 2 V at the receiver. On 24 V with 10 Ω of
+  wire the XTR115 has 24 − 7.5 − 0.02 × 260 = 11.3 V to spare at 20 mA, and the
+  loop could take up to (24 − 7.5) / 0.02 = 825 Ω.
+- **A long line:** 900 Ω of wire and the 250 Ω receiver need 7.5 + 0.02 ×
+  1,150 = 30.5 V at 20 mA, 6.5 V more than a 24 V supply: the transmitter
+  could not reach full scale.
+- **A failure signal:** 3.375 mA, the DAC161S997's default low error
+  current, is under NE 43's 3.6 mA; read as a value it would be −3.91 % of
+  the span, which is why a receiver must check the band before it trusts the
+  reading.
+
+### Limits
+
+- The XTR115's 7.5 V is its minimum on V+; the external transistor and the
+  input circuit around it are as its datasheet shows. Another transmitter's
+  minimum is on its own datasheet.
+- The tool does not model HART signalling, which rides on the loop current.
+- A real transmitter clamps its output (the XTR115 between about 0.2 and
+  32 mA), so a value far outside the range does not give the current the
+  straight line predicts.
+- The NE 43 bands are taken from Beckhoff's summary and TI's AFE882H1; the
+  NE 43 document itself was not read.
 
 [↑ Index](#index)
 
