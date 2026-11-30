@@ -74,6 +74,7 @@ will key on, since that is the id the app already holds for each tool.
 - Optoelectronics → [Photocell / LDR](#photocell--ldr)
 - Optoelectronics → [Optocoupler](#optocoupler)
 - Optoelectronics → [Wavelength ↔ color](#wavelength--color)
+- Optoelectronics → [RGB LED mixing](#rgb-led-mix)
 
 ### Digital
 
@@ -5432,6 +5433,116 @@ The review made these changes:
 ---
 
 # Digital
+
+<a id="rgb-led-mix"></a>
+## RGB LED mixing
+
+`calc: rgb-led-mix` · Active & semiconductor devices › Optoelectronics
+
+### What it computes
+
+A colour made by an RGB LED, the Broadcom **ASMB-UTF0-0D20B**. Pick the
+colour on the wheel (the angle is the hue, the distance from the centre the
+saturation) or type it as **#RRGGBB** (or #RGB). From the colour and the
+supply it gives:
+- **the PWM duty of each die**, red, green and blue, shown large: the
+  strongest die at 100 %, the others in proportion;
+- the colour's **chromaticity** x, y, and a red flag when the colour lies
+  outside what the three dies can make, with the closest point they reach;
+- **each die's series resistor**, the standard value at or above what sets
+  20 mA, in the series the tolerance select names (±5 % · E24 by default);
+- each die's current with its typical VF, and its spread from the VF's
+  minimum to its maximum, in red when the die could stay dark or exceed its
+  rating; the resistors' power.
+
+The colour, the supply and the tolerance are remembered.
+
+### Sources
+
+- **Broadcom ASMB-UTF0-0D20B data sheet (ASMB-UTF0-0D20B-DS101, May 18,
+  2026):** a 2828 tricolour PLCC-6 LED, each die with its own anode and
+  cathode. At TJ = 25 °C and IF = 20 mA, minimum / typical / maximum:
+  luminous intensity red 650 / 760 / 1,100 mcd, green 1,430 / 1,710 /
+  2,410 mcd, blue 360 / 425 / 605 mcd; dominant wavelength red 618 / 620 /
+  628 nm, green 519 / 524 / 529 nm, blue 464 / 471 / 474 nm; VF red 1.80 /
+  2.00 / 2.40 V, green 2.60 / 3.10 / 3.80 V, blue 2.60 / 3.10 / 3.60 V. DC
+  forward current 30 mA red, 25 mA green and blue. Its colour bins give the
+  chromaticity corners of each dominant-wavelength range "for reference".
+- **W3C CSS Color 4 (Candidate Recommendation Draft, 23 November 2026):** the
+  sRGB transfer function, the matrix from linear sRGB to CIE XYZ with the D65
+  white, and D65 = (0.3127, 0.3290). The sRGB standard itself, IEC 61966-2-1,
+  was not read.
+
+### What it means
+
+- **An RGB LED** holds three dies, red, green and blue, in one package. Each
+  is driven on its own; their light adds.
+- **Chromaticity** is a colour's place on the CIE diagram, its x and y,
+  whatever its brightness. Every colour the three dies can make lies inside
+  the triangle their own chromaticities draw on that diagram.
+- **The dominant wavelength** is the single wavelength whose colour a die
+  looks like: the data sheet sorts dies by it into colour bins, and gives each
+  bin's corners on the CIE diagram.
+- **PWM dimming.** Each die is switched fully on, at 20 mA, and off, many
+  times a second; the eye sees the average, so its light follows the duty.
+  Dimming by current instead would shift each die's colour (the data sheet's
+  figure 5), which is why the duties are worked out at the data sheet's 20 mA.
+- **The mix.** Light from the dies adds on the CIE diagram like weights on a
+  lever: the mix sits inside the triangle, nearest the die that gives most.
+
+### Why the formulas are these
+
+    linear c = c / 12.92                    (c ≤ 0.04045)
+    linear c = ((c + 0.055) / 1.055)^2.4    (c > 0.04045)
+    (X, Y, Z) = M × (linear R, G, B)        (the sRGB matrix)
+    x = X / (X + Y + Z),  y = Y / (X + Y + Z)
+    x, y = Σ wᵢ (xᵢ, yᵢ),  Σ wᵢ = 1         (the dies' weights)
+    Iᵥᵢ needed ∝ wᵢ × yᵢ;   Duty ∝ wᵢ × yᵢ / Iᵥᵢ(20 mA)
+    R = (Vs − VF) / 20 mA                   (the next standard value up)
+
+- **The colour's chromaticity** follows CSS Color 4: each 8-bit component,
+  divided by 255, is made linear, and the sRGB matrix turns the three into
+  X, Y and Z.
+- **Each die's chromaticity** is derived from the colour bins at its typical
+  dominant wavelength: the midpoint of that wavelength's edge of its bin,
+  green at 524 nm (0.1401, 0.7548), blue at 471 nm (0.1257, 0.0680); the red
+  die has a single bin from 618 to 628 nm, and its 620 nm point is taken a
+  fifth of the way between the two edges' midpoints, (0.6891, 0.3092).
+- **The weights.** Mixed light lands at the dies' chromaticities averaged by
+  each die's X + Y + Z, which is its Y divided by its y. So a weight wᵢ
+  needs a luminous intensity proportional to wᵢ × yᵢ, and a die that gives
+  Iᵥᵢ at full duty runs at a duty proportional to wᵢ × yᵢ / Iᵥᵢ. The
+  duties are scaled so the strongest is 100 %.
+- **Outside the triangle** a weight would be negative: no light can be
+  taken away. The tool then moves the colour to the nearest point on the
+  triangle's edge and mixes the two dies at its ends. sRGB's own blue,
+  #0000FF, lies just under this LED's red to blue edge.
+- **The resistor** is rounded up, so the typical current stays at or below
+  20 mA; with the VF's minimum and maximum the current spreads, and it is
+  flagged when the die could stay dark or pass its DC rating.
+- **Example, white #FFFFFF at 5 V:** D65, x 0.313, y 0.329; red 100 %,
+  green 88.7 %, blue 49.5 %. Red (5 − 2) / 20 mA = 150 Ω; green and blue
+  (5 − 3.1) / 20 mA = 95 Ω, 100 Ω in E24, so 19 mA, and 12 to 24 mA over
+  their VF's spread.
+- **Example, a 3.3 V supply:** only 0.2 V is left over the green and blue
+  dies' typical 3.1 V; at their 3.8 V and 3.6 V maximum they would not light.
+
+### Limits
+
+- The LED is the ASMB-UTF0-0D20B only; another RGB LED has its own
+  chromaticities and intensities.
+- The intensities are the data sheet's typical figures: a real die lies
+  anywhere in its bin (red 650 to 1,100 mcd), so a colour that must be exact
+  needs a measurement and a correction of the duties.
+- The green and blue dies run at 19 mA with a 100 Ω resistor at 5 V, not the
+  20 mA at which their intensity is given; the duties do not correct for it.
+- Only the hue and the saturation of a colour count: its brightness is set by
+  scaling all three duties together. The colour on a screen and the LED's
+  light also differ in how they are seen; the match is in chromaticity.
+
+[↑ Index](#index)
+
+---
 
 <a id="logic-gates"></a>
 ## Logic gates

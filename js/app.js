@@ -754,6 +754,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "rc-snubber") return renderRcSnubber(domain, tool, favId);
   if (calcId === "relay-driver") return renderRelayDriver(domain, tool, favId);
   if (calcId === "loop-4-20") return renderLoop420(domain, tool, favId);
+  if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -33173,6 +33174,242 @@ function renderLoop420(domain, tool, favId) {
       el.oninput = () => {
         state[key] = el.value.trim() === "" ? NaN : parseFloat(el.value);
         if ((key === "rs" || key === "vs") && state[key] > 0) setPref(C, key, state[key]);
+        show();
+      };
+    });
+  }
+
+  paint();
+}
+
+// ---------- RGB LED mixing ----------
+// A colour picked on a wheel (or typed as #RRGGBB) made by an RGB LED: each die's PWM duty and series resistor. Sources, read this session: Broadcom
+// ASMB-UTF0-0D20B data sheet (ASMB-UTF0-0D20B-DS101, May 18, 2026), 2828 tricolor PLCC-6, separate anode and cathode per die; at TJ = 25 C and IF = 20 mA:
+// luminous intensity min/typ/max red 650/760/1100, green 1430/1710/2410, blue 360/425/605 mcd; dominant wavelength red 618/620/628, green 519/524/529,
+// blue 464/471/474 nm; VF red 1.80/2.00/2.40, green 2.60/3.10/3.80, blue 2.60/3.10/3.60 V; DC forward current red 30, green 25, blue 25 mA; colour bins
+// with chromaticity corners "for reference": red 618-628 nm (0.6873, 0.3126) (0.6837, 0.3128) (0.7014, 0.2952) (0.7052, 0.2948); green bin L 524-527 nm
+// from (0.1060, 0.8292) (0.1742, 0.6804); blue bin Y 471-474 nm from (0.1215, 0.0626) (0.1299, 0.0734). Each die's x, y at its typical dominant
+// wavelength is derived: the midpoint of that wavelength's edge of the bin (green 524, blue 471 nm), and for red the same midpoint interpolated from
+// 618 to 628 nm at 620. W3C CSS Color 4 (Candidate Recommendation Draft, 23 November 2026): the sRGB transfer function (linear below 0.04045, else
+// ((c + 0.055) / 1.055)^2.4), the linear sRGB to XYZ matrix (D65 white) and D65 = (0.3127, 0.3290).
+const RGB_MID = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const RGB_RED618 = RGB_MID([0.6873, 0.3126], [0.6837, 0.3128]);
+const RGB_RED628 = RGB_MID([0.7052, 0.2948], [0.7014, 0.2952]);
+const RGB_DIES = [
+  { k: "r", name: "Red", x: RGB_RED618[0] + 0.2 * (RGB_RED628[0] - RGB_RED618[0]), y: RGB_RED618[1] + 0.2 * (RGB_RED628[1] - RGB_RED618[1]), iv: 760, vf: 2, vfMin: 1.8, vfMax: 2.4, imax: 0.03 },
+  { k: "g", name: "Green", x: RGB_MID([0.106, 0.8292], [0.1742, 0.6804])[0], y: RGB_MID([0.106, 0.8292], [0.1742, 0.6804])[1], iv: 1710, vf: 3.1, vfMin: 2.6, vfMax: 3.8, imax: 0.025 },
+  { k: "b", name: "Blue", x: RGB_MID([0.1215, 0.0626], [0.1299, 0.0734])[0], y: RGB_MID([0.1215, 0.0626], [0.1299, 0.0734])[1], iv: 425, vf: 3.1, vfMin: 2.6, vfMax: 3.6, imax: 0.025 },
+];
+const RGB_M = [[506752 / 1228815, 87881 / 245763, 12673 / 70218], [87098 / 409605, 175762 / 245763, 12673 / 175545], [7918 / 409605, 87881 / 737289, 1001167 / 1053270]];
+const RGB_NOTE = "An RGB LED holds three dies, red, green and blue, and any colour inside the triangle their own colours make is a mix of the three. Each die is switched on and off fast by PWM, at its full 20 mA, and its light is proportional to its duty: dimming by PWM rather than by current keeps each die's colour, which shifts with current. The duties come from the colour's chromaticity, the point x, y it occupies on the CIE diagram: the mix that lands on that point, with the dies' typical intensities, the strongest die set to 100 %. Only the hue and saturation of a colour count; its brightness is set by scaling all three duties together. Real dies spread in intensity by bins, so a precise colour needs a calibration.";
+
+function renderRgbLedMix(domain, tool, favId) {
+  const C = "rgb-led-mix";
+  const state = { hex: "#FF8000", vs: 5, tol: pref(C, "tol", 5, STD_TOLS) };
+  { const v = pref(C, "hex", "#FF8000"); if (typeof v === "string" && /^#[0-9A-F]{6}$/.test(v)) state.hex = v; }
+  { const v = pref(C, "vs", 5); if (typeof v === "number" && v > 0) state.vs = v; }
+  const n3 = (v) => {
+    let s = String(Number(v.toPrecision(3)));
+    if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
+    return s.replace("-", "−");
+  };
+  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
+  const nextUp = (v, name) => {
+    const vals = eSeriesValues(name), places = vals[0] >= 100 ? 3 : 2;
+    const scale = Math.pow(10, Math.floor(Math.log10(v)) - (places - 1)), m = v / scale;
+    const hit = vals.find((x) => x >= m * (1 - 1e-9));
+    return hit === undefined ? vals[0] * scale * 10 : hit * scale;
+  };
+  // "#RGB", "RGB", "#RRGGBB" or "RRGGBB"; null when it is none of these
+  const parseHex = (s) => {
+    let h = String(s).trim().replace(/^#/, "").toUpperCase();
+    if (/^[0-9A-F]{3}$/.test(h)) h = h.split("").map((c) => c + c).join("");
+    return /^[0-9A-F]{6}$/.test(h) ? "#" + h : null;
+  };
+  const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  // hue (degrees, clockwise from red at the top) and saturation of a colour, its brightness set aside
+  const hueSat = (hex) => {
+    const [r, g, b] = rgbOf(hex).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d > 0) h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return { h: h * 60, s: mx > 0 ? d / mx : 0 };
+  };
+  const hsvHex = (h, s) => {
+    const f = (n) => { const k = (n + h / 60) % 6; return 1 - s * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return "#" + [f(5), f(3), f(1)].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+  };
+
+  // ---------------- the numbers ----------------
+  function problem() {
+    const hex = parseHex(state.hex);
+    if (!hex) return "Enter a colour as #RRGGBB, or pick one on the wheel.";
+    if (rgbOf(hex).every((v) => v === 0)) return "Black is all three dies off: pick a colour.";
+    if (!(state.vs > 0)) return "Enter the supply voltage.";
+    if (!(state.vs > 3.1)) return "The supply must be above the green and blue dies' 3.1 V.";
+    return "";
+  }
+  function calc() {
+    const hex = parseHex(state.hex), lin = rgbOf(hex).map((c) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    const [X, Y, Z] = RGB_M.map((row) => row[0] * lin[0] + row[1] * lin[1] + row[2] * lin[2]);
+    const xt = X / (X + Y + Z), yt = Y / (X + Y + Z);
+    const [R, G, B] = RGB_DIES;
+    // the target's weights in the dies' triangle; outside it, the nearest point on its edge
+    const den = (G.y - B.y) * (R.x - B.x) + (B.x - G.x) * (R.y - B.y);
+    let w = [((G.y - B.y) * (xt - B.x) + (B.x - G.x) * (yt - B.y)) / den, ((B.y - R.y) * (xt - B.x) + (R.x - B.x) * (yt - B.y)) / den];
+    w.push(1 - w[0] - w[1]);
+    let out = false, xm = xt, ym = yt;
+    if (w.some((v) => v < -1e-9)) {
+      out = true;
+      let best = null;
+      for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) {
+        const P = RGB_DIES[i], Q = RGB_DIES[j], dx = Q.x - P.x, dy = Q.y - P.y;
+        const t = Math.max(0, Math.min(1, ((xt - P.x) * dx + (yt - P.y) * dy) / (dx * dx + dy * dy)));
+        const px = P.x + t * dx, py = P.y + t * dy, d2 = (px - xt) * (px - xt) + (py - yt) * (py - yt);
+        if (!best || d2 < best.d2) { best = { d2, px, py, w: [0, 0, 0] }; best.w[i] = 1 - t; best.w[j] = t; }
+      }
+      w = best.w; xm = best.px; ym = best.py;
+    }
+    const raw = RGB_DIES.map((d, i) => (Math.max(0, w[i]) * d.y) / d.iv), top = Math.max(...raw);
+    const duty = raw.map((v) => (100 * v) / top);
+    const series = eSeriesForTolerance(state.tol);
+    const dies = RGB_DIES.map((d) => {
+      const r = nextUp((state.vs - d.vf) / 0.02, series), i = (state.vs - d.vf) / r;
+      const lo = (state.vs - d.vfMax) / r, hi = (state.vs - d.vfMin) / r;
+      return { r, i, lo, hi, p: i * i * r, bad: lo <= 0 || hi > d.imax * (1 + 1e-9) };
+    });
+    return { hex, xt, yt, xm, ym, out, duty, dies, series };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  // The supply rail, then for each die its resistor and the die, its cathode to the PWM switches.
+  function diagram() {
+    const ok = !problem(), k = ok ? calc() : null, X = [50, 108, 166];
+    let o = `<path d="M${X[0]} 12 H${X[2]}" stroke="${WIRE}" stroke-width="1.5"/>` + lbl("dvs", X[0] - 6, 16, ok ? `+${n3(state.vs)} V` : "+V", BLUE, "end");
+    RGB_DIES.forEach((d, n) => {
+      const x = X[n], c = k && k.dies[n].bad ? RED : GREEN;
+      let z = `M${x} 12 V18`;
+      for (let i = 0; i < 6; i++) z += ` L${x + (i % 2 ? -5 : 5)} ${20 + i * 4}`;
+      o += `<path d="${z} L${x} 42 V50" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`;
+      o += lbl(`dr${d.k}`, x + 9, 34, k ? si(k.dies[n].r, "Ω") : "R", c, "start");
+      o += `<path d="M${x - 7} 50 H${x + 7} L${x} 62 Z M${x - 7} 62 H${x + 7}" stroke="${BLUE}" stroke-width="1.5" stroke-linejoin="round"/><path d="M${x} 62 V84" stroke="${WIRE}" stroke-width="1.5"/>`;
+      // the light, two arrows out of the die
+      o += `<path d="M${x + 8} 55 L${x + 14} 49 M${x + 11} 49 H${x + 14} V52 M${x + 8} 61 L${x + 14} 55 M${x + 11} 55 H${x + 14} V58" stroke="${BLUE}" stroke-width="1.2"/>`;
+      o += lbl("", x - 10, 60, d.name[0], BLUE, "end") + lbl(`dd${d.k}`, x + 9, 76, k ? `${n3(k.duty[n])} %` : "%", GREEN, "start");
+    });
+    o += `<rect x="${X[0] - 18}" y="84" width="${X[2] - X[0] + 36}" height="22" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", X[1], 99, "PWM switches", BLUE);
+    return `<svg width="216" height="110" viewBox="0 0 216 110" fill="none">${o}</svg>`;
+  }
+  // the marker sits at the colour's hue (angle) and saturation (radius)
+  const WR = 52;
+  function marker() {
+    const hex = parseHex(state.hex), hs = hex ? hueSat(hex) : { h: 0, s: 0 }, a = (hs.h * Math.PI) / 180;
+    return { left: WR + hs.s * (WR - 6) * Math.sin(a) - 6, top: WR - hs.s * (WR - 6) * Math.cos(a) - 6, bg: hex || "transparent" };
+  }
+  function wheel() {
+    const R = WR, m = marker();
+    return `<div data-wheel style="position:relative;width:${2 * R}px;height:${2 * R}px;border-radius:50%;flex:none;touch-action:none;cursor:pointer;
+      background:radial-gradient(circle closest-side,#fff,rgba(255,255,255,0)),conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);">
+      <div data-marker style="position:absolute;left:${m.left}px;top:${m.top}px;width:12px;height:12px;border-radius:50%;border:2px solid #000;box-shadow:0 0 0 1.5px #fff;background:${m.bg};"></div></div>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div class="eseries-cell"><div style="font-weight:600;color:${domain.color};">${label}</div><div data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), badN = k.dies.findIndex((d) => d.bad), bad = badN >= 0;
+    const sub = bad ? (k.dies[badN].lo <= 0 ? `but at its ${n3(RGB_DIES[badN].vfMax)} V maximum VF the ${RGB_DIES[badN].name.toLowerCase()} die would not light`
+        : `but the ${RGB_DIES[badN].name.toLowerCase()} die could draw ${si(k.dies[badN].hi, "A")}, over its ${si(RGB_DIES[badN].imax, "A")}`)
+      : k.out ? `but it is outside the LED's colours: the closest is x ${n3(k.xm)}, y ${n3(k.ym)}`
+      : `chromaticity x ${n3(k.xt)}, y ${n3(k.yt)}, at full brightness`;
+    let rows = "";
+    RGB_DIES.forEach((d, n) => {
+      const e = k.dies[n];
+      rows += row(`${d.name} current`, `${si(e.i, "A")}, ${e.lo > 0 ? si(e.lo, "A") : "0"} to ${si(e.hi, "A")}`, `i${d.k}`, e.bad ? RED : "");
+    });
+    rows += row("Resistor power", k.dies.map((e) => si(e.p, "W")).join(", "), "pw");
+    rows += row("LED", "Broadcom ASMB-UTF0-0D20B", "led");
+    const trio = RGB_DIES.map((d, n) => `<div><div class="trio-label">${d.name}</div><div class="result-value"><span class="num" data-res="d${d.k}"${bad || k.out ? ` style="color:${RED}"` : ""}>${n3(k.duty[n])} %</span></div></div>`).join("");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">PWM duty, ${k.hex}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${RGB_DIES.map((d, n) => cell(`${d.name} R (${k.series})`, si(k.dies[n].r, "Ω"), `c${d.k}`, k.dies[n].bad ? RED : "")).join("")}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${RGB_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector("[data-circuit]").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const sw = app.querySelector("[data-swatch]"), hex = parseHex(state.hex);
+    if (sw) sw.style.background = hex || "transparent";
+    const mk = app.querySelector("[data-marker]"), m = marker();
+    if (mk) Object.assign(mk.style, { left: `${m.left}px`, top: `${m.top}px`, background: m.bg });
+  }
+
+  const example = (st) => () => { Object.assign(state, { vs: 5, tol: 5 }, st); paint(); };
+  useExamples([
+    { title: "White", note: "D65 white, x 0.313, y 0.329: red 100 %, green 88.7 %, blue 49.5 %.",
+      apply: example({ hex: "#FFFFFF" }) },
+    { title: "Orange", note: "#FF8000: red 100 %, green 34.8 %, blue 1.59 %.",
+      apply: example({ hex: "#FF8000" }) },
+    { title: "Hot pink", note: "#FF69B4: red 100 %, green 22.7 %, blue 33.6 %.",
+      apply: example({ hex: "#FF69B4" }) },
+    { title: "sRGB blue is just outside", note: "#0000FF lies under the dies' red to blue edge: blue 100 % and red 8.22 % make the closest.",
+      apply: example({ hex: "#0000FF" }) },
+    { title: "White from a 3.3 V supply", note: "Only 0.2 V over the green and blue dies' 3.1 V: at their 3.8 V and 3.6 V maximum VF they stay dark.",
+      apply: example({ hex: "#FFFFFF", vs: 3.3 }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const hexOk = parseHex(state.hex);
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "A colour as the PWM duties of an RGB LED")}
+
+      <div class="diagram-box" style="display:flex;align-items:center;justify-content:center;gap:10px;">${wheel()}<div data-circuit>${diagram()}</div></div>
+
+      ${tolHeading("rgb-tol", state.tol)}
+      <div class="field-pair">
+        <div class="field"><label><span class="field-name">Colour</span></label><div class="field-row"><input type="text" autocapitalize="characters" spellcheck="false" data-key="hex" value="${state.hex}" /><span data-swatch style="flex:none;width:22px;height:22px;border-radius:5px;border:1px solid ${GREY};background:${hexOk || "transparent"};"></span></div></div>
+        <div class="field"><label><span class="field-name">Supply</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="vs" value="${fmt(state.vs)}" />${fixed("V")}</div></div>
+      </div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["linear c = ((c + 0.055) / 1.055)^2.4   (c > 0.04045)", "x = X / (X + Y + Z),  y = Y / (X + Y + Z)", "Duty ∝ wᵢ × yᵢ / Iᵥᵢ", "R = (Vs − VF) / 20 mA   (next standard value up)"],
+        "A colour on the screen is an sRGB colour: its three components, made linear by the sRGB transfer function and multiplied by the sRGB matrix (W3C CSS Color 4), give its CIE XYZ values, and from them its chromaticity x, y, where it sits on the CIE diagram whatever its brightness. Each die of the LED has its own chromaticity, from the Broadcom data sheet's colour bins at its typical dominant wavelength. Light from the three dies adds: the mix lands at the point inside their triangle weighted by each die's share wᵢ, and to give a share wᵢ a die must give a luminous intensity proportional to wᵢ × yᵢ. Dividing by the die's intensity at full current, Iᵥᵢ, gives its duty, scaled so the strongest die runs at 100 %. A colour outside the triangle cannot be made: the tool takes the closest point on its edge. Each die's resistor sets its 20 mA from the supply less its typical VF; with the VF's minimum and maximum the current spreads, and must stay under the die's rating."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint());
+    wireTol("rgb-tol", state, C, () => paint());
+    const wh = app.querySelector("[data-wheel]");
+    wh.onclick = (e) => {
+      const b = wh.getBoundingClientRect(), R = b.width / 2, dx = e.clientX - b.left - R, dy = e.clientY - b.top - R, r = Math.hypot(dx, dy);
+      if (r > R * 1.02) return;
+      const h = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
+      state.hex = hsvHex(h, Math.min(1, r / (R - 6)));
+      setPref(C, "hex", state.hex);
+      paint();
+    };
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        if (key === "hex") {
+          state.hex = el.value;
+          const h = parseHex(el.value);
+          if (h) setPref(C, "hex", h);
+        } else {
+          state.vs = el.value.trim() === "" ? NaN : parseFloat(el.value);
+          if (state.vs > 0) setPref(C, "vs", state.vs);
+        }
         show();
       };
     });

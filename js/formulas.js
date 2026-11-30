@@ -740,6 +740,12 @@ const FORMULAS = [
     note: "The smallest Bourns MF-R polymer PTC that holds a load at the hottest ambient (the data sheet's thermal derating table), with its order code, and the checks: a fault trips it at the coldest ambient, the supply is within its voltage, the fault within its interrupt current.",
   },
   {
+    tool: "RGB LED mixing",
+    domain: "active",
+    formulas: ["x = X / (X + Y + Z),  y = Y / (X + Y + Z)", "Duty \u221d w\u1d62 \u00d7 y\u1d62 / I\u1d65\u1d62", "R = (Vs \u2212 VF) / 20 mA"],
+    note: "A colour picked on a wheel or typed as #RRGGBB, made by an RGB LED (Broadcom ASMB-UTF0-0D20B): its chromaticity from the sRGB definition (W3C CSS Color 4), each die's PWM duty for that mix, and each die's series resistor.",
+  },
+  {
     tool: "4-20 mA loop",
     domain: "tools",
     formulas: ["I = 4 mA + 16 mA \u00d7 (x \u2212 x4) / (x20 \u2212 x4)", "Vr = I \u00d7 Rs", "Vsupply \u2265 Vmin + Vdrop + 20 mA \u00d7 (Rs + Rwire)"],
