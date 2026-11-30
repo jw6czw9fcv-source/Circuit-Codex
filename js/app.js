@@ -32732,7 +32732,9 @@ function renderRcSnubber(domain, tool, favId) {
 // time in the diode circuit is too long", zener voltage "about the same as the power supply voltage"; its application circuits: drive the coil from the
 // collector, and a diode is "absolutely necessary" against the coil's surge; Vishay 1N4148 (Rev. 1.6, 07-Nov-2024): VR 75 V, IF(AV) 150 mA, VF 1 V at
 // 10 mA, 1N4148-TAP; Vishay 1N4001 to 1N4007 (29-Apr-2020): VRRM 50 to 1000 V, IF(AV) 1 A, VF 1.1 V at 1 A, -E3/54; Vishay 1N4728A to 1N4761A (Rev. 2.7,
-// 07-Nov-2024): 1.3 W zeners, 3.3 to 75 V, -TAP.
+// 07-Nov-2024): 1.3 W zeners, 3.3 to 75 V, -TAP. The MOSFET option: Vishay SQ2364EES (S22-0167-Rev. B, 14-Feb-2022): VDS 60 V, VGS +/-8 V, VGS(th)
+// 0.46 to 1 V, RDS(on) max. 0.240 ohm at VGS 4.5 V and 0.245 ohm at VGS 1.5 V (ID 2 A), 0.460 ohm at 4.5 V and 125 C, ID 2 A, IGSS +/-100 nA at
+// +/-3 V; Vishay 79771 (Rev. A, 09-Nov-2020): SOT-23 order codes are the part number + -T1_GE3 or -T1_BE3.
 const RELAY_COILS = {
   g12: { label: "Omron G5RL-1-E 12 VDC", v: 12, r: 360, i: 33.3e-3 },
   g24: { label: "Omron G5RL-1-E 24 VDC", v: 24, r: 1440, i: 16.7e-3 },
@@ -32743,12 +32745,13 @@ const RELAY_1N400X = [["1N4001", 50], ["1N4002", 100], ["1N4003", 200], ["1N4004
 const RELAY_ZENERS = [[3.3, 28], [3.6, 29], [3.9, 30], [4.3, 31], [4.7, 32], [5.1, 33], [5.6, 34], [6.2, 35], [6.8, 36], [7.5, 37], [8.2, 38], [9.1, 39], [10, 40], [11, 41],
   [12, 42], [13, 43], [15, 44], [16, 45], [18, 46], [20, 47], [22, 48], [24, 49], [27, 50], [30, 51], [33, 52], [36, 53], [39, 54], [43, 55], [47, 56], [51, 57], [56, 58],
   [62, 59], [68, 60], [75, 61]];
+const RELAY_NOTE_MOS = "A logic-level MOSFET is the switch many designs now use: its gate draws no current once charged, so the pin drives it directly, with no base resistor, and its on-resistance leaves only millivolts across it. It must be specified fully on at the pin's voltage: the SQ2364EES has its on-resistance given from a gate voltage of 1.5 V, so a 1.8, 3.3 or 5 V pin turns it fully on, and its gate takes up to 8 V. The flyback diode is as necessary as with a transistor: the coil's turn-off surge would otherwise exceed its 60 V.";
 const RELAY_NOTE = "A relay is an electromagnet that moves a contact: current in its coil pulls the armature in. A microcontroller pin cannot supply that current, so a transistor switches the coil and the pin only drives its base. The coil is an inductor: when the transistor turns it off, the coil keeps its current flowing and the voltage on the collector jumps far above the supply, enough to destroy the transistor. A diode across the coil gives that current a path, at the cost of a slower release, since the coil's current then dies away slowly; a zener in series with the diode lets the voltage rise to the zener's and releases faster.";
 
 function renderRelayDriver(domain, tool, favId) {
   const C = "relay-driver";
   const state = {
-    sup: pref(C, "sup", "d", ["d", "z"]), relay: pref(C, "relay", "g12", Object.keys(RELAY_COILS)), tol: pref(C, "tol", 5, STD_TOLS),
+    dev: pref(C, "dev", "bjt", ["bjt", "mos"]), sup: pref(C, "sup", "d", ["d", "z"]), relay: pref(C, "relay", "g12", Object.keys(RELAY_COILS)), tol: pref(C, "tol", 5, STD_TOLS),
     cv: 5, cr: 70, vs: 12, vsTyped: false, vpin: 3.3,
   };
   { const v = pref(C, "vpin", 3.3); if (typeof v === "number" && v > 0) state.vpin = v; }
@@ -32776,10 +32779,28 @@ function renderRelayDriver(domain, tool, favId) {
     if (!(vs > 0)) return "Enter the coil supply voltage.";
     if (!(vpin > 0)) return "Enter the microcontroller pin's high voltage.";
     const ic0 = vs / coil().r;
+    if (state.dev === "mos") {
+      if (ic0 > 2) return `The coil would draw ${si(ic0, "A")}: over the SQ2364EES's 2 A.`;
+      if (vs >= 60) return "The SQ2364EES blocks 60 V at most: a supply this high needs another MOSFET.";
+      if (!(vpin >= 1.5)) return "The SQ2364EES is specified fully on from 1.5 V on its gate: the pin must reach it.";
+      if (vpin > 8) return "The SQ2364EES's gate takes 8 V at most.";
+      return "";
+    }
     if (ic0 > 0.2) return `The coil would draw ${si(ic0, "A")}: over the 2N3904's 200 mA.`;
     if (vs >= 40) return "The 2N3904 blocks 40 V at most: a supply this high needs another transistor.";
     if (!(vpin > 0.95)) return "The pin must be above the transistor's 0.95 V base drop.";
     return "";
+  }
+  function calcMos() {
+    const k = coil(), { vs, vpin } = state, rds = vpin >= 4.5 ? 0.24 : 0.245;
+    const ic = vs / (k.r + rds), vds = ic * rds, vcoil = vs - vds, pct = (100 * vcoil) / k.v;
+    const d = 3 * vs <= 75 && ic <= 0.15 ? { name: "1N4148", code: "Vishay 1N4148-TAP", vr: 75, vf: 1 }
+      : (() => { const r = RELAY_1N400X.find(([, v]) => v >= 3 * vs); return { name: r[0], code: `Vishay ${r[0]}-E3/54`, vr: r[1], vf: 1.1 }; })();
+    const room = 60 - vs - d.vf, z = [...RELAY_ZENERS].reverse().find(([v]) => v <= vs * (1 + 1e-9) && v < room * (1 - 1e-9));
+    const zen = state.sup === "z", peak = vs + d.vf + (zen && z ? z[0] : 0);
+    return { k, rds, ic, vds, vcoil, pct, d, z, zen, peak, pt: ic * ic * rds,
+      weak: state.relay !== "custom" && vcoil < 0.7 * k.v * (1 - 1e-9), high: state.relay !== "custom" && vcoil > 1.3 * k.v * (1 + 1e-9),
+      noZ: zen && !z, over: peak > 60 * (1 + 1e-9) };
   }
   function calc() {
     const k = coil(), { vs, vpin } = state;
@@ -32807,7 +32828,7 @@ function renderRelayDriver(domain, tool, favId) {
   const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
   // The supply rail, the coil with the diode (and zener) across it, the NPN, its base resistor from the MCU pin, and the contacts the coil moves.
   function diagram() {
-    const ok = !problem(), k = ok ? calc() : null, g = k && (k.weak || k.high || k.over || k.noZ) ? RED : GREEN, xc = 196, xd = 156;
+    const ok = !problem(), k = ok ? (state.dev === "mos" ? calcMos() : calc()) : null, g = k && (k.weak || k.high || k.over || k.noZ) ? RED : GREEN, xc = 196, xd = 156;
     let o = `<path d="M${xd} 14 H${xc} M${xc} 14 V22 M${xc} 66 V82 M${xd} 66 H${xc} M${xd} 14 V22" stroke="${WIRE}" stroke-width="1.5"/>`;
     o += lbl("dvs", xd - 6, 18, ok ? `+${n3(state.vs)} V` : "+V", BLUE, "end");
     // the coil: four humps down the right branch
@@ -32827,6 +32848,17 @@ function renderRelayDriver(domain, tool, favId) {
       o += lbl("dd", xd - 12, 47, k ? k.d.name : "diode", g, "end");
     }
     o += `<circle cx="${xc}" cy="14" r="2.5" fill="${WIRE}"/><circle cx="${xc}" cy="66" r="2.5" fill="${WIRE}"/>`;
+    if (state.dev === "mos") {
+      // the N-MOSFET: gate plate, three channel dashes, drain up to the coil, source down to ground with the body arrow; the gate straight from the pin
+      const xg = 178, xm = 186;
+      o += `<path d="M${xg} 86 V110" stroke="${BLUE}" stroke-width="2"/>`;
+      o += `<path d="M${xm} 85 V91 M${xm} 95 V101 M${xm} 105 V111" stroke="${BLUE}" stroke-width="2"/>`;
+      o += `<path d="M${xm} 88 H${xc} V82 M${xm} 108 H${xc} V124 M${xm} 98 H${xc}" stroke="${BLUE}" stroke-width="1.5"/><path d="M${xm} 98 l6 -3 v6 z" fill="${BLUE}"/>`;
+      o += `<path d="M${xc - 10} 124 H${xc + 10} M${xc - 6} 128 H${xc + 6} M${xc - 2} 132 H${xc + 2}" stroke="${WIRE}" stroke-width="1.5"/>`;
+      o += lbl("", xc + 12, 104, "SQ2364EES", BLUE, "start");
+      o += `<rect x="20" y="84" width="54" height="28" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", 47, 102, "MCU", BLUE) + `<path d="M74 98 H${xg}" stroke="${WIRE}" stroke-width="1.5"/>`;
+      o += lbl("", xg - 8, 92, "G", GREY, "end") + lbl("dvp", 47, 126, ok ? `pin ${n3(state.vpin)} V` : "pin", GREY);
+    } else {
     // the NPN: base bar, collector up to the coil, emitter with its arrow down to ground
     const xb = 184;
     o += `<path d="M${xb} 86 V110" stroke="${BLUE}" stroke-width="2"/><path d="M${xb} 92 L${xc} 82 M${xb} 104 L${xc} 114 V124" stroke="${BLUE}" stroke-width="1.5"/>`;
@@ -32839,6 +32871,7 @@ function renderRelayDriver(domain, tool, favId) {
     o += `<path d="${z} L130 98 H${xb}" stroke="${g}" stroke-width="1.5" stroke-linejoin="round"/>`;
     o += `<rect x="20" y="84" width="54" height="28" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", 47, 102, "MCU", BLUE) + `<path d="M74 98 H86" stroke="${WIRE}" stroke-width="1.5"/>`;
     o += lbl("drb", 118, 86, k ? si(k.rb, "Ω") : "Rb", g) + lbl("dvp", 47, 126, ok ? `pin ${n3(state.vpin)} V` : "pin", GREY);
+    }
     // the contacts, moved by the coil (dashed)
     o += `<path d="M${xc + 8} 46 H269" stroke="${GREY}" stroke-width="1" stroke-dasharray="3 3"/>`;
     o += `<circle cx="244" cy="56" r="2.5" stroke="${BLUE}" stroke-width="1.5"/><circle cx="296" cy="56" r="2.5" stroke="${BLUE}" stroke-width="1.5"/>`;
@@ -32852,6 +32885,28 @@ function renderRelayDriver(domain, tool, favId) {
   function resultHTML() {
     const err = problem();
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    if (state.dev === "mos") {
+      const k = calcMos(), custom = state.relay === "custom", bad = k.weak || k.high || k.over || k.noZ;
+      const sub = k.weak ? `but the coil gets ${n3(k.pct)} % of its rating, under the 70 % it needs to operate`
+        : k.high ? `but the coil gets ${n3(k.pct)} % of its rating, over its 130 % maximum`
+        : k.noZ ? "but no zener fits: the supply leaves too little room under the SQ2364EES's 60 V"
+        : k.over ? `but the drain reaches ${si(k.peak, "V")} at turn-off, over the SQ2364EES's 60 V`
+        : `fully on from ${n3(state.vpin)} V: RDS(on) ≤ ${n3(k.rds)} Ω, ${si(k.vds, "V")} across it`;
+      let rows = row("Coil voltage", `${si(k.vcoil, "V")}, ${n3(k.pct)} % of rated`, "vc", k.weak || k.high ? RED : "");
+      rows += row("MOSFET loss", si(k.pt, "W"), "pt");
+      rows += row("RDS(on) hot", "0.46 Ω at 125 °C", "rh");
+      rows += row("Flyback diode", k.d.code, "dc");
+      if (k.zen) rows += row("Zener", k.z ? `Vishay 1N47${k.z[1]}A-TAP, ${n3(k.z[0])} V` : "none fits", "zc", k.noZ ? RED : "");
+      rows += row("Drain at turn-off", si(k.peak, "V"), "pk", k.over ? RED : "");
+      rows += row("Release time", k.zen ? "shorter than with the diode alone" : custom ? "2 to 5 × the catalog's" : "10–25 ms (catalog 5 ms)", "rt");
+      return `<div class="result-field">
+          <div class="result-head"><span class="label">Coil current, Vishay SQ2364EES-T1_GE3</span></div>
+          <div class="result-value"><span class="num" data-res="big"${bad ? ` style="color:${RED}"` : ""}>${si(k.ic, "A")}</span></div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${cell("Across it", si(k.vds, "V"), "c1")}${cell("Pin current", "gate leakage", "c2")}${cell("Diode", k.d.name, "c3")}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${RELAY_NOTE_MOS}</div></div>`;
+    }
     const k = calc(), custom = state.relay === "custom";
     const sub = k.weak ? `but the coil gets ${n3(k.pct)} % of its rating, under the 70 % it needs to operate`
       : k.high ? `but the coil gets ${n3(k.pct)} % of its rating, over its 130 % maximum`
@@ -32879,7 +32934,7 @@ function renderRelayDriver(domain, tool, favId) {
     app.querySelector('[data-res="result"]').innerHTML = resultHTML();
   }
 
-  const example = (st) => () => { Object.assign(state, st, { vsTyped: true }); paint(); };
+  const example = (st) => () => { Object.assign(state, { dev: "bjt" }, st, { vsTyped: true }); paint(); };
   useExamples([
     { title: "A 12 V relay from a 3.3 V pin", note: "Omron G5RL 12 VDC: 32.5 mA of coil, 680 Ω of base, 3.46 mA from the pin and a 1N4148.",
       apply: example({ sup: "d", relay: "g12", vs: 12, vpin: 3.3, tol: 5 }) },
@@ -32887,6 +32942,8 @@ function renderRelayDriver(domain, tool, favId) {
       apply: example({ sup: "z", relay: "g12", vs: 12, vpin: 3.3, tol: 5 }) },
     { title: "A 24 V relay, the zener capped", note: "24 V leaves room for 13 V of zener below the 2N3904's 40 V: 1N4743A, a 38 V peak.",
       apply: example({ sup: "z", relay: "g24", vs: 24, vpin: 3.3, tol: 5 }) },
+    { title: "The same relay on a MOSFET", note: "An SQ2364EES straight from the 3.3 V pin: no base resistor, 8.16 mV across it.",
+      apply: example({ dev: "mos", sup: "d", relay: "g12", vs: 12, vpin: 3.3, tol: 5 }) },
     { title: "A 12 V relay on 7.5 V", note: "The coil gets 60 % of its 12 V, under the 70 % it needs to pull in.",
       apply: example({ sup: "d", relay: "g12", vs: 7.5, vpin: 3.3, tol: 5 }) },
   ]);
@@ -32897,8 +32954,9 @@ function renderRelayDriver(domain, tool, favId) {
     const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
     const relaySel = `<div class="field"><label><span class="field-name">Relay</span></label><select data-relay>${Object.entries(RELAY_COILS).map(([k, v]) => `<option value="${k}" ${k === state.relay ? "selected" : ""}>${v.label}</option>`).join("")}</select></div>`;
     app.innerHTML = `
-      ${calcHeader(tool, favId, "The transistor, base resistor and diode for a relay coil")}
+      ${calcHeader(tool, favId, "The switch, its drive and the diode for a relay coil")}
 
+      ${pillRow([["bjt", "2N3904 (BJT)"], ["mos", "SQ2364EES (MOSFET)"]], state.dev, domain.bg)}
       ${pillRow([["d", "Diode"], ["z", "Diode + zener"]], state.sup, domain.bg)}
 
       <div class="diagram-box">${diagram()}</div>
@@ -32911,13 +32969,19 @@ function renderRelayDriver(domain, tool, favId) {
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
 
-      ${formulaSection(
+      ${state.dev === "mos" ? formulaSection(
+        ["Ic = Vs / (Rcoil + RDS(on))", "VDS = Ic × RDS(on)", "Gate: RDS(on) given from VGS = 1.5 V, VGS ≤ 8 V", "Diode: VR ≥ 3 Vs, IF ≥ Ic", "Peak VDS = Vs + VF (+ Vz) < 60 V"],
+        "A MOSFET switches by its gate voltage, not a current: once its gate is charged it draws only leakage (at most 100 nA at 3 V for the SQ2364EES), so the pin drives it directly. Its datasheet gives its on-resistance RDS(on), 0.245 Ω at most from a gate voltage of 1.5 V and 0.240 Ω at 4.5 V, so the coil sees the supply less a few millivolts; hot, at 125 °C, RDS(on) nearly doubles, still negligible beside a coil of hundreds of ohms. The coil voltage is checked as for the transistor: 70 % to operate, 130 % at most (Omron G5RL). At turn-off the diode holds the drain one diode drop above the supply; with a zener, the drain rises to the supply plus the zener, which must stay below the MOSFET's 60 V, so a 24 V coil can take a 24 V zener here. Diode and zener follow Panasonic's guidance, as with the transistor."
+      ) : formulaSection(
         ["Ic = (Vs − VCE(sat)) / Rcoil", "Ib = Ic / 10   (forced gain)", "Rb ≤ (Vpin − VBE(sat)) / Ib", "Diode: VR ≥ 3 Vs, IF ≥ Ic", "Peak VCE = Vs + VF (+ Vz)"],
         "The transistor works as a switch: driven hard enough, it saturates and drops only VCE(sat), so the coil gets nearly the whole supply. The 2N3904's datasheet gives its saturation figures at a forced gain of ten, the base current a tenth of the collector's: 0.2 V across it and 0.85 V on its base up to 10 mA, 0.3 V and 0.95 V up to 50 mA. The base resistor is the standard value at or below what passes that base current from the pin, so the transistor stays saturated. A relay coil pulls in at 70 % of its rated voltage and must not see more than 130 % (Omron G5RL); it releases below 10 %. At turn-off the diode across the coil holds the collector one diode drop above the supply; Panasonic's guidance is a diode rated at two to three times the supply, here three, and at least the coil current, and it warns that the diode makes the relay release two to five times slower than the catalog figure. A zener in series with the diode, about as high as the supply, lets the collector rise to the supply plus the zener and the coil's energy die faster; it must keep the collector below the transistor's 40 V."
       )}
       ${calcFooter("")}
     `;
-    wireCalc(favId, () => paint(), (v) => { state.sup = v; setPref(C, "sup", v); paint(); });
+    wireCalc(favId, () => paint(), (v) => {
+      if (v === "bjt" || v === "mos") { state.dev = v; setPref(C, "dev", v); } else { state.sup = v; setPref(C, "sup", v); }
+      paint();
+    });
     wireTol("relay-tol", state, C, () => paint());
     app.querySelector("select[data-relay]").onchange = (e) => { state.relay = e.target.value; setPref(C, "relay", state.relay); if (!state.vsTyped) state.vs = coil().v; paint(); };
     app.querySelectorAll("input[data-key]").forEach((el) => {

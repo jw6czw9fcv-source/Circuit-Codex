@@ -12774,10 +12774,12 @@ until the ringing frequency halves.
 
 ### What it computes
 
-A relay coil switched by an onsemi 2N3904 NPN transistor from a
-microcontroller pin, with a flyback diode (pill **Diode**) or a diode and a
-zener (pill **Diode + zener**) across the coil. From the relay, the coil
-supply and the pin's high voltage it gives:
+A relay coil switched from a microcontroller pin. The first row of pills
+chooses the switch: an onsemi **2N3904** NPN transistor, or a Vishay
+**SQ2364EES** logic-level N-MOSFET (see *The MOSFET option*). The second row
+chooses the suppression across the coil: a flyback **Diode**, or a
+**Diode + zener**. For the transistor, from the relay, the coil supply and the
+pin's high voltage it gives:
 - **the base resistor Rb**, shown large: the standard value, in the series
   the tolerance select names (±5 % · E24 by default), at or below the one that
   saturates the transistor;
@@ -12792,7 +12794,8 @@ The relay is an **Omron G5RL-1-E 12 VDC** or **24 VDC**, or **another relay**
 whose rated coil voltage and resistance you enter (its must-operate and
 maximum voltages are then not checked: they are on its own data sheet). The
 coil supply follows the relay's rating until you type your own. The
-suppression, the relay, the tolerance and the pin voltage are remembered.
+switch, the suppression, the relay, the tolerance and the pin voltage are
+remembered.
 
 ### Sources
 
@@ -12820,6 +12823,12 @@ suppression, the relay, the tolerance and the pin voltage are remembered.
   1 A, VF at most 1.1 V at 1 A; for example 1N4001-E3/54.
 - **Vishay 1N4728A to 1N4761A, Rev. 2.7 (7 November 2024):** 1.3 W zeners,
   3.3 to 75 V; ordering with -TAP or -TR.
+- **Vishay SQ2364EES, S22-0167-Rev. B (14 February 2022):** VDS 60 V, VGS
+  ±8 V, VGS(th) 0.46 to 1 V; RDS(on) at most 0.240 Ω at VGS = 4.5 V and
+  0.245 Ω at VGS = 1.5 V (ID = 2 A), 0.460 Ω at 4.5 V and 125 °C; ID 2 A;
+  gate leakage at most ±100 nA at ±3 V. **Vishay 79771 (Rev. A,
+  9 November 2020):** a SOT-23 part is ordered as its number plus -T1_GE3
+  or -T1_BE3, so SQ2364EES-T1_GE3.
 
 ### What it means
 
@@ -12874,9 +12883,32 @@ suppression, the relay, the tolerance and the pin voltage are remembered.
 - **With a 24 V relay and a zener:** 24 V plus 1 V of diode leaves 15 V
   under 40 V; the largest zener below that is 13 V (1N4743A), a 38 V peak.
 
+### The MOSFET option
+
+Many current designs switch a relay with a logic-level N-MOSFET instead of
+a transistor. Its gate draws no current once charged, only leakage, so the
+pin drives it directly: no base resistor, and almost no load on the pin. It
+has to be specified fully on at the pin's voltage, which is what the
+SQ2364EES offers: its on-resistance is given from a gate voltage of 1.5 V,
+so a 1.8, 3.3 or 5 V pin drives it fully, and its gate takes up to 8 V.
+
+    Ic  = Vs / (Rcoil + RDS(on))      (0.245 Ω under 4.5 V of gate, 0.240 Ω from it)
+    VDS = Ic × RDS(on)
+    Zener: Vz ≤ Vs, and Vs + VF + Vz below 60 V
+
+- **Example, the G5RL 12 VDC from a 3.3 V pin:** 12 V / (360 + 0.245) Ω =
+  33.3 mA, and 8.16 mV across the MOSFET: the coil gets 99.9 % of its
+  rating, against 97.5 % with the 2N3904's 0.3 V.
+- **The zener** has more room: below 60 V rather than 40 V, so a 24 V coil
+  can take a 24 V zener (1N4749A), a 49 V peak.
+- **Hot,** at 125 °C, RDS(on) nearly doubles to 0.46 Ω at most, still
+  negligible beside a coil of hundreds of ohms.
+- The flyback diode is as necessary as with the transistor: the coil's
+  surge would otherwise exceed the MOSFET's 60 V.
+
 ### Limits
 
-- The transistor is the 2N3904 only; a MOSFET or a larger transistor has its
+- The switches are the 2N3904 and the SQ2364EES only; other parts have their
   own ratings.
 - The coil's resistance rises as it warms, which lowers its current; the
   datasheet figures are at 23 °C.
