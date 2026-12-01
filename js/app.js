@@ -756,6 +756,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "loop-4-20") return renderLoop420(domain, tool, favId);
   if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
+  if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -33611,6 +33612,117 @@ function renderPllLoopFilter(domain, tool, favId) {
     });
   }
 
+  paint();
+}
+
+// ---------- Schematic symbols ----------
+// The common parts in the US symbols (IEEE Std 315-1975, reaffirmed 1993; the logic gates from MIL-STD-806B, 26 February 1962, which IEEE 315 refers
+// out to IEEE 91 for) beside the IEC 60617 symbols, each drawn from the official IEC 60617 database's own image of it (products.iec.ch, searched by
+// symbol number). IEEE 315 clauses read as printed: 2.1.1, 2.1.3, 2.1.4 resistor; 2.2.1, 2.2.2 capacitor (Style 1 two straight plates, IEC; Style 2 one
+// curved); 2.5.2, 2.5.3 cell and battery (long line positive); 2.10 crystal; 3.9.1 ground; 4.5 relay coil (rectangle, IEC; circle with designation);
+// 4.6.1 switch; 4.7.1 pushbutton; 6.2.1 inductor (humps; the looped form "should not be used on new schematics"); 6.4.1 transformer (two circles "the
+// preferred symbol from IEC Publication 117"); 8.5.1 diode; 8.5.4.2 photoemissive (LED); 8.5.6.1 breakdown diode, Style 2; 8.6.1, 8.6.2 PNP, NPN;
+// 8.6.10.5 N-channel enhancement IGFET; 9.1.1 fuse (rectangle, IEC; S-curve); 11.1.1 lamp; 16.2.1 amplifier; A4.11.3 the envelope circle "may be
+// omitted ... where confusion would not result". MIL-STD-806B 5.1 AND, 5.2 OR, 5.3 the small circle, 5.4 and 5.5 with it at the output, 5.6 EXCLUSIVE
+// OR, 5.14 amplifier (inverters). TI SDYZ001A (IEEE 91-1984): & AND, >=1 OR, =1 exclusive OR. IEC 60617 has no plain NPN entry: S00664 is the NPN with
+// its collector on the envelope, and the NPN here is S00663's PNP drawn with the emitter arrow out (derived).
+const SYM_GROUPS = [["passive", "Passive"], ["active", "Active"], ["power", "Power & I/O"], ["logic", "Logic"]];
+const SYM_NOTE = "Two symbol systems are in use. The US one, IEEE Std 315 (ANSI Y32.2), draws a resistor as a zigzag; the international one, IEC 60617, which European and most Asian schematics follow, draws it as a rectangle. Many symbols are the same in both: the diode, the inductor's humps, the crystal, the ground. Logic gates differ most: US schematics use distinctive shapes (a D for AND, a shield for OR), IEC uses rectangles marked with what the gate does: & for AND, ≥1 for OR (at least one input), =1 for exclusive OR (exactly one), 1 for a buffer. A small circle on an input or output means it is inverted, active low. This app draws the US symbols.";
+const SYM_ROWS = (() => {
+  const BLUE = "#8FC1F5", WIRE = "#5A6169";
+  const L = (x1, y1, x2, y2) => `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${WIRE}" stroke-width="1.5"/>`;
+  const P = (d, w = 1.5) => `<path d="${d}" stroke="${BLUE}" stroke-width="${w}" fill="none" stroke-linejoin="round"/>`;
+  const F = (d) => `<path d="${d}" fill="${BLUE}"/>`;
+  const T = (x, y, t) => `<text x="${x}" y="${y}" fill="${BLUE}" font-size="11" font-weight="600" text-anchor="middle">${t}</text>`;
+  const leads = (a, b, y = 20) => L(4, y, a, y) + L(b, y, 96, y);
+  const zig = (x0, x1) => { const s = (x1 - x0) / 6; let d = `M${x0} 20`; for (let k = 0; k < 6; k++) d += ` L${x0 + (k + 0.5) * s} ${k % 2 ? 26 : 14}`; return P(`${d} L${x1} 20`); };
+  // a line with an arrowhead at its end
+  const arrow = (x1, y1, x2, y2, line = true) => {
+    const a = Math.atan2(y2 - y1, x2 - x1), h = 6, w = 3, bx = x2 - h * Math.cos(a), by = y2 - h * Math.sin(a);
+    const p = (v) => Math.round(v * 10) / 10;
+    return (line ? P(`M${x1} ${y1} L${p(bx)} ${p(by)}`) : "") + F(`M${x2} ${y2} L${p(bx - w * Math.sin(a))} ${p(by + w * Math.cos(a))} L${p(bx + w * Math.sin(a))} ${p(by - w * Math.cos(a))} Z`);
+  };
+  const rect = (x, y, w, h) => P(`M${x} ${y} H${x + w} V${y + h} H${x} Z`);
+  const humps = (y, up) => P(`M30 ${y}` + ` a5 5 0 0 ${up ? 1 : 0} 10 0`.repeat(4));
+  const diode = P("M42 11 L56 20 L42 29 Z");
+  const orShape = P("M36 8 Q44 20 36 32 Q56 32 66 20 Q56 8 36 8 Z");
+  const andShape = P("M38 8 H50 A12 12 0 0 1 50 32 H38 Z");
+  const gateIn = (x) => L(10, 14, x, 14) + L(10, 26, x, 26);
+  const bubble = (cx) => `<circle cx="${cx}" cy="20" r="3" stroke="${BLUE}" stroke-width="1.5" fill="none"/>`;
+  const iecGate = (t, neg, one) => (one ? L(10, 20, 38, 20) : gateIn(38)) + rect(38, 6, 26, 28) + T(51, 24, t) + (neg ? bubble(67) + L(70, 20, 92, 20) : L(64, 20, 92, 20));
+  const npn = (out) => P("M46 9 V31", 2) + L(4, 20, 46, 20) + P("M46 15 L62 6") + P("M46 25 L62 34") + L(62, 6, 96, 6) + L(62, 34, 96, 34) + (out ? arrow(46, 25, 61, 33.4, false) : arrow(62, 34, 48.5, 26.4, false));
+  const mosfet = P("M40 10 V30") + L(4, 30, 40, 30) + P("M46 8 V14 M46 17 V23 M46 26 V32", 2) + P("M46 11 H62 M46 29 H62 M62 20 V29") + P("M50 20 H62") + arrow(56, 20, 47, 20, false) + L(62, 11, 96, 11) + L(62, 29, 96, 29);
+  const cell = (thick) => L(4, 20, 46, 20) + P("M46 8 V32") + P("M54 14 V26", thick ? 3 : 1.5) + L(54, 20, 96, 20);
+  const ground = L(50, 2, 50, 18) + P("M38 18 H62 M42 24 H58 M46 30 H54");
+  const blade = (y) => L(4, y, 36, y) + P(`M36 ${y} L62 ${y - 11}`) + L(64, y, 96, y);
+  const leds = arrow(52, 11, 58, 5) + arrow(56, 15, 62, 9);
+  const R = (g, id, name, us, iec, same, dUS, dIEC) => ({ g, id, name, us, iec, same, dUS, dIEC });
+  return [
+    R("passive", "res", "Resistor", "IEEE 2.1.1", "S00555", false, leads(32, 68) + zig(32, 68), leads(32, 68) + rect(32, 14, 36, 12)),
+    R("passive", "var", "Variable resistor", "IEEE 2.1.4", "S00557", false, leads(32, 68) + zig(32, 68) + arrow(34, 33, 66, 7), leads(32, 68) + rect(32, 14, 36, 12) + arrow(34, 33, 66, 7)),
+    R("passive", "pot", "Potentiometer", "IEEE 2.1.3", "S00559", false, leads(32, 68) + zig(32, 68) + arrow(50, 38, 50, 27), leads(32, 68) + rect(32, 14, 36, 12) + P("M74 4 H50 V8") + arrow(50, 4, 50, 14, false)),
+    R("passive", "cap", "Capacitor", "IEEE 2.2.1", "S00567", false, L(4, 20, 46, 20) + P("M46 10 V30") + P("M58 10 Q50 20 58 30") + L(54, 20, 96, 20), L(4, 20, 46, 20) + P("M46 10 V30 M54 10 V30") + L(54, 20, 96, 20)),
+    R("passive", "pcap", "Polarized capacitor", "IEEE 2.2.2", "S00571", false, L(4, 20, 46, 20) + P("M46 10 V30") + P("M58 10 Q50 20 58 30") + L(54, 20, 96, 20) + T(38, 13, "+"), L(4, 20, 46, 20) + P("M46 10 V30 M54 10 V30") + L(54, 20, 96, 20) + T(38, 13, "+")),
+    R("passive", "ind", "Inductor", "IEEE 6.2.1", "S00583", true, leads(30, 70) + humps(20, true), leads(30, 70) + humps(20, true)),
+    R("passive", "xfm", "Transformer", "IEEE 6.4.1", "S00841", false, humps(13, false) + humps(27, true) + L(10, 13, 30, 13) + L(70, 13, 90, 13) + L(10, 27, 30, 27) + L(70, 27, 90, 27),
+      leads(31, 69) + `<circle cx="43" cy="20" r="12" stroke="${BLUE}" stroke-width="1.5" fill="none"/><circle cx="57" cy="20" r="12" stroke="${BLUE}" stroke-width="1.5" fill="none"/>`),
+    R("passive", "xtal", "Crystal", "IEEE 2.10", "S00600", true, leads(40, 60) + P("M40 10 V30 M60 10 V30") + rect(44, 13, 12, 14), leads(40, 60) + P("M40 10 V30 M60 10 V30") + rect(44, 13, 12, 14)),
+    R("passive", "fuse", "Fuse", "IEEE 9.1.1", "S00362", false, leads(30, 70) + P("M30 20 Q40 6 50 20 T70 20"), L(4, 20, 96, 20) + rect(32, 15, 36, 10)),
+    R("active", "dio", "Diode", "IEEE 8.5.1", "S00641", true, leads(42, 56) + diode + P("M56 11 V29"), leads(42, 56) + diode + P("M56 11 V29")),
+    R("active", "zen", "Zener diode", "IEEE 8.5.6.1", "S00646", false, leads(42, 56) + diode + P("M52 9 L56 11 V29 L60 31"), leads(42, 56) + diode + P("M52 29 H56 V11")),
+    R("active", "led", "LED", "IEEE 8.5.4.2", "S01919", true, leads(42, 56) + diode + P("M56 11 V29") + leds, leads(42, 56) + diode + P("M56 11 V29") + leds),
+    R("active", "npn", "NPN transistor", "IEEE 8.6.2", "S00664 (derived)", true, npn(true), npn(true)),
+    R("active", "pnp", "PNP transistor", "IEEE 8.6.1", "S00663", true, npn(false), npn(false)),
+    R("active", "nmos", "N-channel MOSFET", "IEEE 8.6.10.5", "S00674", true, mosfet, mosfet),
+    R("power", "cell", "Cell", "IEEE 2.5.2", "S00898", false, cell(true), cell(false)),
+    R("power", "bat", "Battery", "IEEE 2.5.3", "S01342", false, L(4, 20, 40, 20) + P("M40 8 V32 M54 8 V32") + P("M46 14 V26 M60 14 V26", 3) + L(60, 20, 96, 20), cell(false)),
+    R("power", "gnd", "Ground (earth)", "IEEE 3.9.1", "S00200", true, ground, ground),
+    R("power", "sw", "Switch", "IEEE 4.6.1", "S00227", true, blade(20), blade(20)),
+    R("power", "pb", "Push-button", "IEEE 4.7.1", "S00254", false, L(4, 27, 35.5, 27) + L(64.5, 27, 96, 27) + `<circle cx="38" cy="27" r="2.5" stroke="${BLUE}" stroke-width="1.5" fill="none"/><circle cx="62" cy="27" r="2.5" stroke="${BLUE}" stroke-width="1.5" fill="none"/>` + P("M34 19 H66 M50 19 V6"),
+      blade(27) + `<path d="M49 21.5 V8" stroke="${BLUE}" stroke-width="1.5" stroke-dasharray="2 2"/>` + P("M43 3 V7 H55 V3")),
+    R("power", "coil", "Relay coil", "IEEE 4.5", "S00307", false, leads(40, 60) + `<circle cx="50" cy="20" r="10" stroke="${BLUE}" stroke-width="1.5" fill="none"/>` + T(50, 24, "K"), leads(36, 64) + rect(36, 12, 28, 16)),
+    R("power", "lamp", "Lamp", "IEEE 11.1.1", "S00965", false, L(4, 20, 40, 20) + P("M40 15 H45 V25 H40 Z M45 13 A8 7 0 0 1 45 27") + arrow(53, 12, 59, 6) + arrow(56, 16, 62, 10),
+      leads(41, 59) + `<circle cx="50" cy="20" r="9" stroke="${BLUE}" stroke-width="1.5" fill="none"/>` + P("M43.6 13.6 L56.4 26.4 M56.4 13.6 L43.6 26.4")),
+    R("logic", "amp", "Op-amp", "IEEE 16.2.1", "S01782", false, L(10, 13, 36, 13) + L(10, 27, 36, 27) + P("M36 6 L68 20 L36 34 Z") + T(42, 17, "−") + T(42, 31, "+") + L(68, 20, 92, 20),
+      L(10, 13, 36, 13) + L(10, 28, 36, 28) + rect(36, 3, 30, 34) + T(57, 13, "▷∞") + T(41, 19, "−") + T(41, 32, "+") + L(66, 20, 92, 20)),
+    R("logic", "and", "AND", "MIL-STD-806B 5.1", "S01567", false, gateIn(38) + andShape + L(62, 20, 92, 20), iecGate("&")),
+    R("logic", "or", "OR", "MIL-STD-806B 5.2", "S01566", false, gateIn(39) + orShape + L(66, 20, 92, 20), iecGate("≥1")),
+    R("logic", "not", "NOT (inverter)", "MIL-STD-806B 5.14", "S01576", false, L(10, 20, 38, 20) + P("M38 10 L58 20 L38 30 Z") + bubble(61) + L(64, 20, 92, 20), iecGate("1", true, true)),
+    R("logic", "nand", "NAND", "MIL-STD-806B 5.4", "S01579", false, gateIn(38) + andShape + bubble(65) + L(68, 20, 92, 20), iecGate("&", true)),
+    R("logic", "nor", "NOR", "MIL-STD-806B 5.5", "S01580", false, gateIn(39) + orShape + bubble(69) + L(72, 20, 92, 20), iecGate("≥1", true)),
+    R("logic", "xor", "XOR", "MIL-STD-806B 5.6", "S01574", false, gateIn(34) + P("M31 8 Q39 20 31 32") + orShape + L(66, 20, 92, 20), iecGate("=1")),
+  ];
+})();
+
+function renderSchematicSymbols(domain, tool, favId) {
+  const C = "schematic-symbols";
+  const state = { grp: pref(C, "grp", "passive", SYM_GROUPS.map(([k]) => k)) };
+  const svg = (d) => `<svg width="110" height="44" viewBox="0 0 100 40" fill="none">${d}</svg>`;
+  function table() {
+    const rows = SYM_ROWS.filter((r) => r.g === state.grp).map((r) => `
+      <div style="display:grid;grid-template-columns:1fr 114px 114px;align-items:center;gap:4px;padding:6px 0;border-top:1px solid var(--card-border);">
+        <div><div style="font-weight:600;" data-res="n-${r.id}">${r.name}</div>${r.same ? `<div style="font-size:12px;color:var(--text-muted);" data-res="s-${r.id}">same in both</div>` : ""}</div>
+        <div style="text-align:center;">${svg(r.dUS)}<div style="font-size:11px;color:var(--text-muted);" data-res="u-${r.id}">${r.us}</div></div>
+        <div style="text-align:center;">${svg(r.dIEC)}<div style="font-size:11px;color:var(--text-muted);" data-res="i-${r.id}">${r.iec}</div></div>
+      </div>`).join("");
+    return `<div class="field notation-box">
+        <div style="display:grid;grid-template-columns:1fr 114px 114px;gap:4px;font-size:12px;font-weight:600;color:${domain.color};padding-bottom:4px;"><div>Part</div><div style="text-align:center;">US · IEEE 315</div><div style="text-align:center;">IEC 60617</div></div>
+        ${rows}
+        <div class="cx-note" data-res="note">${SYM_NOTE}</div>
+      </div>`;
+  }
+  function paint() {
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "US and IEC symbols side by side")}
+
+      ${pillRow(SYM_GROUPS, state.grp, domain.bg)}
+
+      <div data-res="symbols">${table()}</div>
+
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => { state.grp = v; setPref(C, "grp", v); paint(); });
+  }
   paint();
 }
 

@@ -202,6 +202,7 @@ will key on, since that is the id the app already holds for each tool.
 - Reference → [SI units](#si-units)
 - Reference → [4-20 mA loop](#loop-4-20)
 - Reference → [Serial buses](#serial-buses)
+- Reference → [Schematic symbols](#schematic-symbols)
 
 Tools finished before this file existed get their section when they are next
 touched. The completeness pass under **Before release** in `TODO.md` catches
@@ -11697,6 +11698,95 @@ itself gives 1200 m for a 22 AWG cable).
   RS-485's 10 Mbit/s and 1200 m do not happen together.
 - The newer variants (CAN FD, RS-485 parts faster than the standard,
   I²C Hs-mode and UFm timing) are named but not detailed.
+
+[↑ Index](#index)
+
+---
+
+<a id="schematic-symbols"></a>
+## Schematic symbols
+
+`calc: schematic-symbols` · Tools › Reference
+
+### What it shows
+
+The common parts in the two symbol systems in use, side by side: the US
+symbols of **IEEE Std 315**, which this app draws everywhere, and the
+international symbols of **IEC 60617**, which European and most Asian
+schematics follow. The pills choose a group:
+- **Passive:** resistor, variable resistor, potentiometer, capacitor,
+  polarized capacitor, inductor, transformer, crystal, fuse;
+- **Active:** diode, zener diode, LED, NPN and PNP transistors, N-channel
+  MOSFET;
+- **Power & I/O:** cell, battery, ground, switch, push-button, relay coil,
+  lamp;
+- **Logic:** op-amp, AND, OR, NOT, NAND, NOR, XOR.
+
+Under each drawing is where it comes from: the IEEE 315 clause (or the
+MIL-STD-806B paragraph for the US logic gates) and the IEC 60617 symbol
+number. "Same in both" marks the parts both systems draw alike. The group
+is remembered.
+
+### Sources
+
+- **IEEE Std 315-1975 (reaffirmed 1993), ANSI Y32.2-1975, "Graphic Symbols
+  for Electrical and Electronics Diagrams".** The clauses named in the tool
+  were read as printed: resistor 2.1.1, 2.1.3, 2.1.4; capacitor 2.2.1 (Style
+  1, two straight plates; Style 2, one curved), polarized 2.2.2; cell 2.5.2
+  and battery 2.5.3 ("the long line is always positive"); crystal 2.10;
+  ground 3.9.1; relay coil 4.5; switch 4.6.1; pushbutton 4.7.1; inductor
+  6.2.1 (its looped form "is deprecated and should not be used on new
+  schematics"); transformer 6.4.1; diode 8.5.1; LED 8.5.4.2 (photoemissive);
+  breakdown diode 8.5.6.1, Style 2; PNP 8.6.1, NPN 8.6.2; N-channel
+  enhancement MOSFET 8.6.10.5; fuse 9.1.1; lamp 11.1.1; amplifier 16.2.1.
+  Its paragraph A4.11.3: the envelope circle around a semiconductor "may be
+  omitted ... where confusion would not result", as it is here.
+- **MIL-STD-806B, "Graphic Symbols for Logic Diagrams" (26 February 1962)**,
+  a US government standard: AND 5.1, OR 5.2, the small circle 5.3, AND and
+  OR with it at the output 5.4 and 5.5, EXCLUSIVE OR 5.6, amplifier 5.14
+  (inverters among its examples). IEEE 315 itself refers logic symbols out to
+  IEEE Std 91, which was not read.
+- **The IEC 60617 database** (IEC's official portal, products.iec.ch): each
+  IEC drawing follows the database's own image of the symbol, found by its
+  number: S00555, S00557, S00559, S00567, S00571, S00583, S00841, S00600,
+  S00362, S00641, S00646, S01919, S00663, S00664, S00674, S00898, S01342,
+  S00200, S00227, S00254, S00307, S00965, S01782, S01567, S01566, S01576,
+  S01579, S01580, S01574. Only the names, numbers and images that the
+  portal shows without a subscription were used.
+- **TI SDYZ001A, "Overview of IEEE Standard 91-1984"**: the qualifying
+  symbols & (AND), ≥1 (OR), =1 (exclusive OR).
+- A French table of IEC 60617 symbols (Techniques de l'Ingénieur, D 45)
+  confirmed the make contact's number, S00227 (07-02-01).
+
+### What it means
+
+- **Two systems.** IEEE 315 grew from US practice; IEC 60617 is the
+  international database that replaced IEC Publication 117. They agree on
+  most semiconductor and connection symbols and differ most on the resistor,
+  the fuse, the lamp, the relay coil and the logic gates.
+- **Distinctive and rectangular gates.** US schematics show what a gate does
+  by its outline (a D for AND, a shield for OR). IEC draws every gate as a
+  rectangle with a qualifying symbol inside: & when all inputs must be
+  active, ≥1 when at least one must, =1 when exactly one must, 1 for a
+  single-input buffer.
+- **The small circle** on an input or output means negation, active low:
+  an inverter is a buffer with a circle at its output, a NAND an AND with
+  one.
+- **Polarity.** A cell's long line is its positive pole, in both systems; a
+  polarized capacitor marks its positive plate with +.
+
+### Limits
+
+- **Derived:** IEC 60617 has no entry for a plain NPN transistor. S00664 is
+  the NPN with its collector connected to the envelope; the NPN shown is the
+  PNP of S00663 with the emitter arrow pointing out, as IEEE 315 draws it.
+- The MOSFET is drawn with its substrate tied to the source, as it is in
+  three-terminal parts; IEEE 315's 8.6.10.5 shows the substrate as a fourth
+  terminal.
+- The US op-amp is IEEE 315's general amplifier, a triangle, with − and +
+  inputs marked; its own "operational amplifier" (17.1) is a shape from
+  analog computing that schematics no longer use.
+- Only the common parts are shown; both standards hold many more symbols.
 
 [↑ Index](#index)
 
