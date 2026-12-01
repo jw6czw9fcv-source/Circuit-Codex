@@ -90,6 +90,7 @@ will key on, since that is the id the app already holds for each tool.
 - Clocks & timing → [PLL settings](#pll-settings)
 - Clocks & timing → [PWM (duty cycle)](#pwm-duty-cycle)
 - Clocks & timing → [Switch debounce](#switch-debounce)
+- Clocks & timing → [PLL loop filter](#pll-loop-filter)
 - Serial interfaces → [UART baud rate](#uart-baud-rate)
 - Serial interfaces → [SPI clock & modes](#spi-clock)
 - Serial interfaces → [I2C bus timing](#i2c-timing)
@@ -7316,6 +7317,146 @@ The review made these changes:
 - It put the result first and large, added examples, and remembers the
   input's thresholds.
 - The tool was renamed Switch debounce, on Pierre's choice.
+
+[↑ Index](#index)
+
+---
+
+<a id="pll-loop-filter"></a>
+## PLL loop filter
+
+`calc: pll-loop-filter` · Digital & logic circuits › Clocks & timing
+
+### What it computes
+
+The passive loop filter between the charge pump and the VCO of a PLL
+frequency synthesizer. The pills choose a **2nd order** filter (C1, and R2 in
+series with C2) or a **3rd order** one (R3 and C3 added before the VCO).
+From the charge pump current KPD, the VCO gain KVCO, the output and phase
+detector frequencies (their ratio is the divider N), the loop bandwidth, the
+phase margin, gamma and, in third order, the pole ratio T31, it gives:
+- **the filter's parts**, shown large, rounded to the series the tolerance
+  select names (±5 % · E24 by default);
+- **the bandwidth and phase margin those rounded parts really give**,
+  recomputed from them, beside the ones asked for;
+- the exact values, N, the time constants T1, T2 (and T3) and the total
+  capacitance A0; in third order, the largest VCO input capacitance C3 allows.
+
+The drawing shows the whole loop: the reference into the phase detector and
+charge pump (PFD·CP), the filter with its rounded parts, the VCO and its
+output, fed back through the divider ÷N. The order and the tolerance are
+remembered.
+
+### Sources
+
+- **TI SNAA106C, Dean Banerjee, "PLL Performance, Simulation, and Design",
+  5th edition (May 2017).** Chapter 38, the passive second-order filter, with
+  its worked example (10 kHz, 49.2°, γ 1.024, KPD 1 mA, KVCO 60 MHz/V, 1,960
+  MHz, 50 kHz: C1 0.145 nF, C2 0.906 nF, R2 47.776 kΩ); chapter 39, the passive
+  third-order filter, with its example (2 kHz, 47.1°, γ 1.136, T31 0.6, KPD
+  4 mA, KVCO 30 MHz/V, 1,392 MHz, 60 kHz: C1 6.5817 nF, C2 85.5896 nF, C3
+  0.4660 nF, R2 2.5835 kΩ, R3 33.8818 kΩ). Chapter 35: the phase margin must be
+  between 0 and 90°, 80° is "as high as one would want to go", and "48
+  degrees is typically close to what is optimal for the fastest lock time".
+  Chapter 36: gamma, often taken as 1, can be tuned to cut lock time.
+  Chapter 37: "a pole ratio of 51% gets one within 1 dB of the maximum
+  achievable benefit and a pole ratio of 62% gets one within 0.5 dB"; 100 %
+  would mean zero capacitors. Chapter 39: C3 "should be at least four times
+  the VCO input capacitance".
+- Pages 346, 349, 351, 352 and 353 were rendered and read as printed; the
+  rest was read as text. **Three misprints**, all checked against the book's
+  own worked results:
+  - eq. 38.19 prints C1 = A0·T2/T1; the example's 0.145 nF needs A0·T1/T2,
+    as eq. 38.9 gives;
+  - eq. 38.11's second form, KPD·KVCO / (N·ωc²), has the units of a
+    capacitance, not of R2; R2 = T2/C2 gives the example's 47.776 kΩ;
+  - eq. 39.12 prints T2 = γ / (ωc·(T1 + T3)); eq. 39.6 and the appendix's
+    39.38 have ωc², which the units need.
+- The third-order example reproduces to 0.01 % with φ = 47.158° and γ =
+  1.13598, the values its time constants imply; with the 47.1° and 1.136 the
+  book prints, rounded, the parts come within 0.2 %.
+
+### What it means
+
+- **A PLL** (phase-locked loop) makes a stable high frequency from a
+  reference: a divider N brings the VCO's output down to the phase
+  detector's frequency, fPD = fVCO / N, and the loop moves the VCO until the
+  two match in phase.
+- **The charge pump** pushes current pulses of KPD into or out of the loop
+  filter whenever the divided VCO and the reference disagree.
+- **The VCO** (voltage-controlled oscillator) changes its frequency by KVCO
+  for each volt of its control voltage.
+- **The loop filter** turns the charge pump's pulses into that voltage. Its
+  parts set how the loop behaves.
+- **The loop bandwidth** is the frequency where the open-loop gain falls to
+  one: below it the loop follows the reference, above it the VCO runs on its
+  own. Wide is fast to lock; narrow lets less reference spur and noise
+  through.
+- **The phase margin** is how far the loop's phase is from −180° at that
+  frequency: too little and the loop rings or oscillates.
+- **Gamma** places the filter's zero T2 against its pole T1 around the
+  bandwidth; 1 is the plain choice.
+- **The pole ratio T31** is the third-order pole T3 as a share of T1: higher
+  cuts spurs more, at the cost of smaller C3 and larger R3.
+- **Second or third order.** Both are designed to the same bandwidth and
+  phase margin, so the loop locks and follows alike; the order changes what
+  happens beyond the bandwidth. The second order is "the most rudimentary",
+  with "the smallest resistor thermal noise and largest capacitor next to the
+  VCO" and "the most tolerance to variations in VCO gain and charge pump
+  gain" (ch. 38). The third order adds R3 and C3, one more pole, "useful in
+  filtering spurs or noise ... at an offset frequency of ten times the loop
+  bandwidth or greater" (ch. 39), the more as T31 rises; the price is R3's
+  thermal noise, which adds to the phase noise outside the loop bandwidth,
+  and a smaller C3, which must stay at least four times the VCO's input
+  capacitance. When the first spur to filter is under ten times the
+  bandwidth, orders above the third bring little (ch. 38).
+
+### Why the formulas are these
+
+    N = fVCO / fPD,   ωc = 2π × bandwidth
+    Second order:
+    T1 = (√((1 + γ)²·tan²φ + 4γ) − (1 + γ)·tan φ) / (2ωc)
+    T2 = γ / (ωc²·T1)
+    A0 = KPD·KVCO / (N·ωc²) · √((1 + ωc²T2²) / (1 + ωc²T1²))
+    C1 = A0·T1/T2,   C2 = A0 − C1,   R2 = T2/C2
+    Third order:
+    φ = tan⁻¹(γ / (ωc·T1·(1 + T31))) − tan⁻¹(ωc·T1) − tan⁻¹(ωc·T31·T1)
+    T3 = T31·T1,   T2 = γ / (ωc²·(T1 + T3))
+    A0 = KPD·KVCO / (N·ωc²) · √((1 + ωc²T2²) / ((1 + ωc²T1²)(1 + ωc²T3²)))
+    A1 = A0·(T1 + T3),   A2 = A0·T1·T3
+    C1 = A2/T2² · (1 + √(1 + T2/A2 · (T2·A0 − A1)))
+    C3 = (−T2²·C1² + T2·A1·C1 − A2·A0) / (T2²·C1 − A2)
+    C2 = A0 − C1 − C3,   R2 = T2/C2,   R3 = A2 / (C1·C3·T2)
+
+- **The two conditions** are that the open-loop gain is one at ωc and that
+  the phase margin there is φ; in second order that solves in closed form.
+  In third order the phase margin equation has T1 as its only unknown, found
+  numerically (the tool bisects it); the book's approximation is not used.
+- **KPD in mA and KVCO in MHz/V** as the handbook writes them: their 2π
+  factors cancel, so A0 comes out in farads directly.
+- **The third-order parts:** five parts for four equations leave one choice,
+  and the handbook takes the C1 that makes C3 as large as possible, which
+  keeps the VCO's input capacitance, in parallel with C3, from mattering.
+- **The rounded parts** change the loop a little. The tool rebuilds the
+  open-loop gain from them, KPD·KVCO·(1 + jωT2) / (N·(jω)²·(A0 + A1·jω +
+  A2·(jω)²)), finds where it crosses one, and reports that bandwidth and its
+  phase margin.
+- **Example, the handbook's second order:** N = 1,960 MHz / 50 kHz =
+  39,200, ωc = 62,832 rad/s; T1 = 5.99 µs, T2 = 43.3 µs, A0 = 1.05 nF; C1 =
+  145 pF, C2 = 906 pF, R2 = 47.8 kΩ. In E24, 150 pF, 910 pF and 47 kΩ give
+  9.84 kHz and 48.8°.
+
+### Limits
+
+- Passive filters only; an active filter (an op-amp after the charge pump,
+  for a VCO that needs more voltage than the charge pump gives) has its own
+  equations (handbook ch. 41).
+- The VCO's input capacitance is not included: it adds to C3 (or to C2 in
+  second order).
+- Lock time, spurs and phase noise are not computed; the handbook's later
+  chapters treat them.
+- Gamma and the pole ratio are inputs: the handbook's optimisation of them
+  (ch. 36 and 37) is not done here.
 
 [↑ Index](#index)
 

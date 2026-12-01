@@ -740,6 +740,12 @@ const FORMULAS = [
     note: "The smallest Bourns MF-R polymer PTC that holds a load at the hottest ambient (the data sheet's thermal derating table), with its order code, and the checks: a fault trips it at the coldest ambient, the supply is within its voltage, the fault within its interrupt current.",
   },
   {
+    tool: "PLL loop filter",
+    domain: "digital",
+    formulas: ["T2 = \u03b3 / (\u03c9c\u00b2\u00b7T1)", "C1 = A0\u00b7T1/T2,  C2 = A0 \u2212 C1", "R2 = T2/C2,  N = fVCO / fPD"],
+    note: "The passive loop filter of a charge-pump PLL, second or third order, from its loop bandwidth, phase margin, gamma and pole ratio (TI, Banerjee, PLL Performance, Simulation, and Design, ch. 38 and 39), rounded to standard parts with the real bandwidth and phase margin they give.",
+  },
+  {
     tool: "RGB LED mixing",
     domain: "active",
     formulas: ["x = X / (X + Y + Z),  y = Y / (X + Y + Z)", "Duty \u221d w\u1d62 \u00d7 y\u1d62 / I\u1d65\u1d62", "R = (Vs \u2212 VF) / 20 mA"],

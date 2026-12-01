@@ -755,6 +755,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "relay-driver") return renderRelayDriver(domain, tool, favId);
   if (calcId === "loop-4-20") return renderLoop420(domain, tool, favId);
   if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
+  if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -33412,6 +33413,201 @@ function renderRgbLedMix(domain, tool, favId) {
         }
         show();
       };
+    });
+  }
+
+  paint();
+}
+
+// ---------- PLL loop filter ----------
+// The passive loop filter of a charge-pump PLL, second or third order. Source, read this session: TI SNAA106C, Dean Banerjee, "PLL Performance,
+// Simulation, and Design" (5th ed., May 2017). Ch. 38 (second order): T1 = (sqrt((1 + g)^2 tan^2(phi) + 4g) - (1 + g) tan(phi)) / (2 wc),
+// T2 = g / (wc^2 T1), A0 = KPD KVCO / (N wc^2) sqrt((1 + wc^2 T2^2) / (1 + wc^2 T1^2)), C1 = A0 T1 / T2, C2 = A0 - C1, R2 = T2 / C2; its Appendix A
+// example (10 kHz, 49.2 deg, g 1.024, KPD 1 mA, KVCO 60 MHz/V, 1960 MHz, 50 kHz) gives C1 0.145 nF, C2 0.906 nF, R2 47.776 kOhm. Its eq. 38.19 is printed
+// C1 = A0 T2 / T1, a misprint: its own 0.145 nF needs A0 T1 / T2 (eq. 38.9). Ch. 39 (third order): phi = atan(g / (wc T1 (1 + T31))) - atan(wc T1)
+// - atan(wc T31 T1), solved for T1 numerically; T3 = T31 T1, T2 = g / (wc^2 (T1 + T3)) (eq. 39.6; 39.12 is printed with wc, a misprint);
+// A0 = KPD KVCO / (wc^2 N) sqrt((1 + wc^2 T2^2) / ((1 + wc^2 T1^2)(1 + wc^2 T3^2))), A1 = A0 (T1 + T3), A2 = A0 T1 T3; C1 = A2 / T2^2 (1 + sqrt(1 + T2 / A2
+// (T2 A0 - A1))), C3 = (-T2^2 C1^2 + T2 A1 C1 - A2 A0) / (T2^2 C1 - A2), C2 = A0 - C1 - C3, R2 = T2 / C2, R3 = A2 / (C1 C3 T2). Ch. 35: phase margin
+// between 0 and 90 degrees, 80 as high as one would want, about 48 for the fastest lock; ch. 36: gamma, often 1; ch. 37: a pole ratio of 51 % is within
+// 1 dB of the best spur attenuation, 62 % within 0.5 dB, 100 % gives zero capacitors. KPD in mA and KVCO in MHz/V, as the handbook writes them.
+const PLL_NOTE = "A PLL locks a VCO to a reference: the divider N brings the VCO's frequency down to the phase detector's, the charge pump pushes current pulses of KPD in or out of the loop filter whenever the two disagree, and the filter turns them into the VCO's control voltage, which moves its frequency by KVCO per volt. The loop bandwidth is the frequency up to which the loop follows the reference: wide for fast lock, narrow for low spurs and noise from the reference. The phase margin is how far the loop is from oscillating at that frequency; about 48° gives the fastest lock. Gamma places the filter's zero and pole around the bandwidth. The order does not change the bandwidth or the phase margin, which are designed in; it changes what lies beyond them. The second order is the simplest, the most tolerant of KVCO and KPD varying, with the least resistor noise and the largest capacitor at the VCO. The third adds R3 and C3, one more pole, which cuts the reference spurs and noise ten times the bandwidth and further out, the more as the pole ratio T31 rises; the price is R3's own noise and a smaller C3, which the VCO's input capacitance must not swamp.";
+
+function renderPllLoopFilter(domain, tool, favId) {
+  const C = "pll-loop-filter";
+  const state = { ord: pref(C, "ord", "2", ["2", "3"]), tol: pref(C, "tol", 5, STD_TOLS), kpd: 1, kvco: 60, fvco: 1960, fpd: 50, bw: 10, pm: 48, gam: 1, t31: 60 };
+  const n3 = (v) => {
+    let s = String(Number(v.toPrecision(3)));
+    if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
+    return s.replace("-", "−");
+  };
+  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
+  const deg = Math.PI / 180;
+
+  // ---------------- the numbers ----------------
+  function problem() {
+    const { kpd, kvco, fvco, fpd, bw, pm, gam, t31 } = state;
+    if (!(kpd > 0)) return "Enter the charge pump current KPD.";
+    if (!(kvco > 0)) return "Enter the VCO gain KVCO.";
+    if (!(fvco > 0) || !(fpd > 0)) return "Enter the output and phase detector frequencies.";
+    if (!(fvco * 1e6 > fpd * 1e3)) return "The output must be above the phase detector's frequency.";
+    if (!(bw > 0)) return "Enter the loop bandwidth.";
+    if (!(pm > 0 && pm < 90)) return "The phase margin must be between 0° and 90°.";
+    if (!(gam > 0)) return "Enter gamma, above 0 (1 is the usual start).";
+    if (state.ord === "3" && !(t31 > 0 && t31 < 100)) return "The pole ratio T31 must be between 0 and 100 %.";
+    return "";
+  }
+  // the open-loop gain of the filter's coefficients at w: its magnitude and the phase margin it leaves
+  const loop = (K, f, w) => {
+    const re = f.A0 - f.A2 * w * w, im = f.A1 * w;
+    return { mag: (K * Math.sqrt(1 + w * w * f.T2 * f.T2)) / (w * w * Math.sqrt(re * re + im * im)), pm: (Math.atan(w * f.T2) - Math.atan2(im, re)) / deg };
+  };
+  const coeffs = (c1, c2, r2, c3, r3) => ({ A0: c1 + c2 + c3, A1: c2 * c3 * r2 + c1 * c2 * r2 + c1 * c3 * r3 + c2 * c3 * r3, A2: c1 * c2 * c3 * r2 * r3, T2: r2 * c2 });
+  function crossing(K, f, wc) {
+    let lo = wc / 100, hi = wc * 100;
+    for (let i = 0; i < 100; i++) { const m = Math.sqrt(lo * hi); if (loop(K, f, m).mag > 1) lo = m; else hi = m; }
+    const w = Math.sqrt(lo * hi);
+    return { f: w / (2 * Math.PI), pm: loop(K, f, w).pm };
+  }
+  function calc() {
+    const third = state.ord === "3", N = (state.fvco * 1e6) / (state.fpd * 1e3), wc = 2 * Math.PI * state.bw * 1e3, phi = state.pm * deg;
+    const g = state.gam, r31 = third ? state.t31 / 100 : 0, K = (state.kpd * 1e-3 * state.kvco * 1e6) / N;
+    let T1;
+    if (!third) T1 = (Math.sqrt((1 + g) * (1 + g) * Math.tan(phi) * Math.tan(phi) + 4 * g) - (1 + g) * Math.tan(phi)) / (2 * wc);
+    else {
+      const fn = (t) => Math.atan(g / (wc * t * (1 + r31))) - Math.atan(wc * t) - Math.atan(wc * t * r31) - phi;
+      let lo = 1e-6 / wc, hi = 1e3 / wc;
+      for (let i = 0; i < 200; i++) { const m = Math.sqrt(lo * hi); if (fn(m) > 0) lo = m; else hi = m; }
+      T1 = Math.sqrt(lo * hi);
+    }
+    const T3 = T1 * r31, T2 = g / (wc * wc * (T1 + T3));
+    const A0 = (K / (wc * wc)) * Math.sqrt((1 + wc * wc * T2 * T2) / ((1 + wc * wc * T1 * T1) * (1 + wc * wc * T3 * T3)));
+    let c1, c2, c3 = 0, r2, r3 = 0;
+    if (!third) { c1 = (A0 * T1) / T2; c2 = A0 - c1; r2 = T2 / c2; }
+    else {
+      const A1 = A0 * (T1 + T3), A2 = A0 * T1 * T3;
+      c1 = (A2 / (T2 * T2)) * (1 + Math.sqrt(1 + (T2 / A2) * (T2 * A0 - A1)));
+      c3 = (-T2 * T2 * c1 * c1 + T2 * A1 * c1 - A2 * A0) / (T2 * T2 * c1 - A2);
+      c2 = A0 - c1 - c3; r2 = T2 / c2; r3 = A2 / (c1 * c3 * T2);
+    }
+    const parts = third ? [c1, c2, c3, r2, r3] : [c1, c2, r2];
+    if (!parts.every((v) => isFinite(v) && v > 0)) return { N, T1, T2, T3, A0, bad: true };
+    const ser = eSeriesForTolerance(state.tol), rd = (v) => nearestESeries(v, ser).value;
+    const s1 = rd(c1), s2 = rd(c2), s3 = third ? rd(c3) : 0, sr2 = rd(r2), sr3 = third ? rd(r3) : 0;
+    const real = crossing(K, coeffs(s1, s2, sr2, s3, sr3), wc);
+    return { N, T1, T2, T3, A0, c1, c2, c3, r2, r3, s1, s2, s3, sr2, sr3, ser, real, third, bad: false };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const cap = (x, y) => `<path d="M${x - 10} ${y} H${x + 10} M${x - 10} ${y + 6} H${x + 10}" stroke="${GREEN}" stroke-width="2"/>`;
+  // The whole loop: the reference into the phase detector and charge pump, C1 to ground, R2 and C2 in series to ground, in third order R3 along the
+  // line and C3 to ground, the VCO, and its output fed back through the divider N.
+  function diagram() {
+    const ok = !problem(), k = ok ? calc() : null, v = k && !k.bad, third = state.ord === "3", yw = 24, yr = 88;
+    let o = `<rect x="20" y="10" width="56" height="28" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", 48, 28, "PFD·CP", BLUE);
+    o += `<rect x="256" y="12" width="52" height="24" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", 282, 28, "VCO", BLUE);
+    o += third ? `<path d="M76 ${yw} H196 M222 ${yw} H256" stroke="${WIRE}" stroke-width="1.5"/>` : `<path d="M76 ${yw} H256" stroke="${WIRE}" stroke-width="1.5"/>`;
+    // the reference in, the output out, and the output divided by N back into the phase detector
+    o += `<path d="M0 18 H20 M308 ${yw} H330 M318 ${yw} V120 H210 M130 120 H10 V32 H20" stroke="${WIRE}" stroke-width="1.5"/>`;
+    o += `<path d="M20 18 l-6 -3 v6 z M20 32 l-6 -3 v6 z M330 ${yw} l-6 -3 v6 z M210 120 l6 -3 v6 z" fill="${WIRE}"/><circle cx="318" cy="${yw}" r="2.5" fill="${WIRE}"/>`;
+    o += `<rect x="130" y="108" width="80" height="24" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("dn", 170, 124, k ? `÷ ${String(+k.N.toPrecision(6))}` : "÷ N", BLUE);
+    o += lbl("", 2, 12, "ref", GREY, "start") + lbl("dfo", 312, 78, ok ? si(state.fvco * 1e6, "Hz") : "out", BLUE, "end");
+    // C1
+    o += `<path d="M96 ${yw} V50 M96 56 V${yr}" stroke="${WIRE}" stroke-width="1.5"/>` + cap(96, 50) + lbl("dc1", 108, 57, v ? si(k.s1, "F") : "C1", GREEN, "start");
+    // R2 then C2
+    let z = `M158 ${yw} V30`;
+    for (let i = 0; i < 6; i++) z += ` L${158 + (i % 2 ? -5 : 5)} ${32 + i * 4}`;
+    o += `<path d="${z} L158 56 V62" stroke="${GREEN}" stroke-width="1.5" stroke-linejoin="round"/><path d="M158 68 V${yr}" stroke="${WIRE}" stroke-width="1.5"/>` + cap(158, 62);
+    o += lbl("dr2", 168, 46, v ? si(k.sr2, "Ω") : "R2", GREEN, "start") + lbl("dc2", 170, 72, v ? si(k.s2, "F") : "C2", GREEN, "start");
+    if (third) {
+      let h = `M196 ${yw}`;
+      for (let i = 0; i < 6; i++) h += ` L${198 + i * 4} ${yw + (i % 2 ? 5 : -5)}`;
+      o += `<path d="${h} L222 ${yw}" stroke="${GREEN}" stroke-width="1.5" stroke-linejoin="round"/>` + lbl("dr3", 209, 13, v ? si(k.sr3, "Ω") : "R3", GREEN);
+      o += `<path d="M242 ${yw} V50 M242 56 V${yr}" stroke="${WIRE}" stroke-width="1.5"/>` + cap(242, 50) + lbl("dc3", 254, 57, v ? si(k.s3, "F") : "C3", GREEN, "start");
+    }
+    o += `<path d="M96 ${yr} H${third ? 242 : 158} M158 ${yr} V92 M148 92 H168 M152 96 H164 M156 100 H160" stroke="${WIRE}" stroke-width="1.5"/>`;
+    o += `<circle cx="96" cy="${yw}" r="2.5" fill="${WIRE}"/><circle cx="158" cy="${yw}" r="2.5" fill="${WIRE}"/>` + (third ? `<circle cx="242" cy="${yw}" r="2.5" fill="${WIRE}"/>` : "");
+    return `<svg width="330" height="136" viewBox="0 0 330 136" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const trioCell = (label, value, key) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}">${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc();
+    if (k.bad) return `<div class="error-text" data-res="err">No filter with positive parts for this phase margin and gamma${state.ord === "3" ? " and pole ratio" : ""}: raise gamma or lower the phase margin.</div>`;
+    let trio = `<div class="result-trio">${trioCell("C1", si(k.s1, "F"), "t1")}${trioCell("C2", si(k.s2, "F"), "t2")}${k.third ? trioCell("C3", si(k.s3, "F"), "t3") : trioCell("R2", si(k.sr2, "Ω"), "t3")}</div>`;
+    if (k.third) trio += `<div class="result-trio" style="margin-top:6px;">${trioCell("R2", si(k.sr2, "Ω"), "t4")}${trioCell("R3", si(k.sr3, "Ω"), "t5")}${trioCell("N", n3(k.N), "t6")}</div>`;
+    const sub = `with these: ${si(k.real.f, "Hz")}, ${n3(k.real.pm)}° (designed ${si(state.bw * 1e3, "Hz")}, ${n3(state.pm)}°)`;
+    let rows = row(k.third ? "C1, C2, C3 exact" : "C1, C2 exact", [k.c1, k.c2].concat(k.third ? [k.c3] : []).map((x) => si(x, "F")).join(", "), "xc");
+    rows += row(k.third ? "R2, R3 exact" : "R2 exact", [k.r2].concat(k.third ? [k.r3] : []).map((x) => si(x, "Ω")).join(", "), "xr");
+    if (!k.third) rows += row("N", n3(k.N), "n");
+    rows += row(k.third ? "T1, T2, T3" : "T1, T2", [k.T1, k.T2].concat(k.third ? [k.T3] : []).map((x) => si(x, "s")).join(", "), "tc");
+    rows += row("Total capacitance A0", si(k.A0, "F"), "a0");
+    // ch. 39: the VCO's input capacitance adds to C3, which should be at least four times it
+    if (k.third) rows += row("VCO input capacitance", `under ${si(k.s3 / 4, "F")} (C3 / 4)`, "cv");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Loop filter, ${k.ser}</span></div>
+          ${trio}
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${PLL_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => { Object.assign(state, { tol: 5 }, st); paint(); };
+  useExamples([
+    { title: "Banerjee's second-order example", note: "Exact 145 pF, 906 pF and 47.8 kΩ, as the handbook gives; E24 parts give 9.84 kHz, 48.8°.",
+      apply: example({ ord: "2", kpd: 1, kvco: 60, fvco: 1960, fpd: 50, bw: 10, pm: 49.2, gam: 1.024 }) },
+    { title: "Banerjee's third-order example", note: "C1 6.59 nF, R3 33.9 kΩ: within 0.2 % of the book, whose 47.1° is 47.16° rounded.",
+      apply: example({ ord: "3", kpd: 4, kvco: 30, fvco: 1392, fpd: 60, bw: 2, pm: 47.1, gam: 1.136, t31: 60 }) },
+    { title: "A wider loop for faster lock", note: "The same PLL at 50 kHz: the parts shrink to C1 5.95 pF and C2 34.4 pF, R2 241 kΩ.",
+      apply: example({ ord: "2", kpd: 1, kvco: 60, fvco: 1960, fpd: 50, bw: 50, pm: 48, gam: 1 }) },
+    { title: "A higher phase margin", note: "70° instead of 48°: a flatter response; C1 falls to 68.4 pF beside C2's 2.13 nF.",
+      apply: example({ ord: "2", kpd: 1, kvco: 60, fvco: 1960, fpd: 50, bw: 10, pm: 70, gam: 1 }) },
+  ]);
+
+  function paint() {
+    const box = (name, key, v, unit) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${unit}</div></div>`;
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "The passive filter of a charge-pump PLL")}
+
+      ${pillRow([["2", "2nd order"], ["3", "3rd order"]], state.ord, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      ${tolHeading("pll-tol", state.tol)}
+      ${pair(box("Charge pump KPD", "kpd", state.kpd, fixed("mA")), box("VCO gain KVCO", "kvco", state.kvco, fixed("MHz/V")))}
+      ${pair(box("Output fVCO", "fvco", state.fvco, fixed("MHz")), box("Phase detector", "fpd", state.fpd, fixed("kHz")))}
+      ${pair(box("Loop bandwidth", "bw", state.bw, fixed("kHz")), box("Phase margin", "pm", state.pm, fixed("°")))}
+      ${state.ord === "3" ? pair(box("Gamma γ", "gam", state.gam, ""), box("Pole ratio T31", "t31", state.t31, fixed("%"))) : pair(box("Gamma γ", "gam", state.gam, ""), "<div></div>")}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${state.ord === "3" ? formulaSection(
+        ["φ = tan⁻¹(γ / (ωc·T1·(1 + T31))) − tan⁻¹(ωc·T1) − tan⁻¹(ωc·T31·T1)", "T3 = T31·T1,  T2 = γ / (ωc²·(T1 + T3))", "A0 = KPD·KVCO / (N·ωc²) · √((1 + ωc²T2²) / ((1 + ωc²T1²)(1 + ωc²T3²)))", "C1 = A2/T2² · (1 + √(1 + T2/A2 · (T2·A0 − A1)))", "C2 = A0 − C1 − C3,  R2 = T2/C2,  R3 = A2 / (C1·C3·T2)"],
+        "Banerjee's third-order filter (TI, PLL Performance, Simulation, and Design, ch. 39). The phase margin at the loop bandwidth ωc = 2π × bandwidth fixes the pole T1, found numerically; the pole ratio T31 places the second pole T3, and gamma the zero T2. A0, A1 = A0(T1 + T3) and A2 = A0·T1·T3 are the filter's coefficients; five parts for four equations leave one choice, and C1 is the one that makes C3 as large as possible, which keeps the VCO's input capacitance, in parallel with C3, from mattering (C3 = (−T2²C1² + T2·A1·C1 − A2·A0) / (T2²C1 − A2)). The parts are then rounded to the series the tolerance names, and the loop's real bandwidth and phase margin recomputed from them."
+      ) : formulaSection(
+        ["T1 = (√((1 + γ)²·tan²φ + 4γ) − (1 + γ)·tan φ) / (2ωc)", "T2 = γ / (ωc²·T1)", "A0 = KPD·KVCO / (N·ωc²) · √((1 + ωc²T2²) / (1 + ωc²T1²))", "C1 = A0·T1/T2,  C2 = A0 − C1,  R2 = T2/C2", "N = fVCO / fPD"],
+        "Banerjee's second-order filter (TI, PLL Performance, Simulation, and Design, ch. 38), the simplest and most tolerant one. The loop's open-loop gain must fall to one at the loop bandwidth ωc = 2π × bandwidth, with the phase margin φ left there: that fixes the filter's pole T1 and, through gamma, its zero T2. The total capacitance A0 then follows from the loop gain KPD × KVCO / N, with KPD in mA and KVCO in MHz/V as the handbook writes them, and C1, C2 and R2 from the time constants. The parts are then rounded to the series the tolerance names, and the loop's real bandwidth and phase margin recomputed from them."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => { state.ord = v; setPref(C, "ord", v); paint(); });
+    wireTol("pll-tol", state, C, () => paint());
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => { state[key] = el.value.trim() === "" ? NaN : parseFloat(el.value); show(); };
     });
   }
 

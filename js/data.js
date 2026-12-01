@@ -103,7 +103,7 @@ const DOMAINS = [
         title: "Clocks & timing",
         tools: [
           { name: "Crystal load", was: "Crystal load capacitance", wasSection: "Timing & interfaces", calc: "crystal-load" }, { name: "Oscillator stability", was: "Oscillator stability (ppm → Hz)", wasSection: "Timing & interfaces", calc: "osc-stability" },
-          { name: "PLL settings", was: "PLL multiplication factor", wasSection: "Timing & interfaces", calc: "pll" }, { name: "PWM (duty cycle)", wasSection: "Timing & interfaces", calc: "pwm-duty" }, { name: "Switch debounce", was: "Debounce / RC timing", wasSection: "Timing & interfaces", calc: "debounce-rc" }, { name: "PLL loop filter" },
+          { name: "PLL settings", was: "PLL multiplication factor", wasSection: "Timing & interfaces", calc: "pll" }, { name: "PWM (duty cycle)", wasSection: "Timing & interfaces", calc: "pwm-duty" }, { name: "Switch debounce", was: "Debounce / RC timing", wasSection: "Timing & interfaces", calc: "debounce-rc" }, { name: "PLL loop filter", calc: "pll-loop-filter" },
         ],
       },
       {
@@ -375,6 +375,7 @@ const TOOL_KEYWORDS = {
   "tvs-selection": "tvs transient voltage suppressor transzorb smbj surge protection esd surge stand-off voltage vwm vrwm breakdown voltage vbr clamping voltage vc peak pulse current ippm 600 w 10/1000 unidirectional bidirectional vishay line protection",
   "ptc-sizing": "ptc resettable fuse polyfuse polyswitch multifuse polymer ptc hold current trip current ihold itrip thermal derating bourns mf-r overcurrent protection short circuit fault current interrupt current resettable fuse sizing",
   "rc-snubber": "rc snubber snubber network triac thyristor scr dv/dt commutating dv/dt static dv/dt dvdt critical rate of rise inductive load motor relay contact suppression damping factor rho natural frequency an1048 onsemi snubber resistor snubber capacitor x2 230 v 120 v ac mains phase control",
+  "pll-loop-filter": "pll loop filter phase locked loop phase-locked loop charge pump kpd kphi vco gain kvco loop bandwidth phase margin gamma pole ratio t31 second order third order passive filter c1 c2 c3 r2 r3 synthesizer frequency synthesizer n divider phase detector frequency pfd banerjee lmx adf4351 lock time spurs",
   "rgb-led-mix": "rgb led mixing colour color wheel colour mixing color mixing pwm duty cycle tricolor tri-colour rgb led full colour full color hex colour code hex color #rrggbb chromaticity cie xy srgb gamut dominant wavelength luminous intensity mcd series resistor broadcom asmb-utf0 plcc-6 lighting",
   "loop-4-20": "4-20 ma 4-20ma 4 to 20 ma current loop loop current process control transmitter two-wire 2-wire receiver sense resistor shunt 250 ohm 1-5 v 1 to 5 v scaling span live zero loop supply compliance voltage loop resistance burden namur ne43 ne 43 failure current alarm 3.6 ma 21 ma xtr115 dac161s997 plc analog input sensor",
   "relay-driver": "relay driver relay coil transistor npn 2n3904 base resistor flyback diode freewheeling diode suppression diode zener coil suppression 1n4148 1n4001 back emf turn-off spike release time must operate voltage omron g5rl microcontroller gpio pin arduino esp32 coil current saturation",
@@ -521,6 +522,8 @@ const RELATED = {
   "tvs-selection": ["ptc-sizing", "zener-regulation", "power-derating"],
   "ptc-sizing": ["power-derating", "thermistor", "inrush-limiter", "wire-gauge"],
   "rc-snubber": ["thyristor-firing", "tvs-selection", "rl-filter"],
+  "pll-loop-filter": ["pll", "crystal-load", "osc-stability"],
+  "pll": ["pll-loop-filter"],
   "rgb-led-mix": ["led-series-resistor", "pwm-duty", "spectrum-chart"],
   "loop-4-20": ["ohms-law", "kirchhoff", "wire-gauge"],
   "relay-driver": ["transistor-switch", "rc-snubber", "zener-regulation"],
