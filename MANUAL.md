@@ -98,6 +98,7 @@ will key on, since that is the id the app already holds for each tool.
 - Data conversion → [ADC resolution](#adc-resolution)
 - Data conversion → [DAC resolution](#dac-resolution)
 - Data conversion → [SNR estimation](#snr-estimation)
+- Boards & MCUs → [Microcontroller reference](#mcu-reference)
 
 ### RF & microwave
 
@@ -8533,6 +8534,120 @@ The review made these changes:
   rate's unit was cut to "MS…".
 - The diagram's labels went from 8–9 px to 11 px, with values to one decimal.
 - It added the six examples, the first cases (12) and a formula-search card.
+
+[↑ Index](#index)
+
+---
+
+<a id="mcu-reference"></a>
+## Microcontroller reference
+
+`calc: mcu-reference` · Digital & logic circuits › Boards & MCUs
+
+### What it shows
+
+The pin levels and limits of a microcontroller, from its maker's datasheet,
+at the supply you give it. The pills choose the chip: the Microchip
+**ATmega328P** (the Arduino Uno's), the Espressif **ESP32** or the Raspberry
+Pi **RP2040** (the Pico's). From the supply and the current one pin drives it
+gives:
+- **the input and output levels**, shown large: input high (VIH), input low
+  (VIL) and output high (VOH), drawn on a chart from 0 V to the supply, with
+  output low (VOL) below;
+- **the pin current** against the datasheet's limit, and how many pins may
+  carry it at once within the chip's total; for the RP2040, the drive setting
+  it needs;
+- **the voltage a pin takes**, and whether 5 V is allowed;
+- the top clock at this supply, the memory, the ADC, the supply range and the
+  order codes.
+
+**Relay driver from this pin** opens the Relay driver with the supply as the
+pin's high voltage; **ADC resolution** opens that tool with the chip's ADC
+bits and its reference (the supply, AVCC or ADC_AVDD). The chip is
+remembered.
+
+### Sources
+
+- **Microchip ATmega48A/PA/88A/PA/168A/PA/328/P datasheet (DS40002061B,
+  2020).** Chapter 30 (TA −40 to 105 °C): any pin except RESET −0.5 V to
+  VCC + 0.5 V; maximum operating voltage 6.0 V; 40 mA DC per I/O pin; 200 mA
+  per VCC and GND pin; VIL at most 0.2 VCC (VCC 1.8 to 2.4 V) or 0.3 VCC (2.4
+  to 5.5 V); VIH at least 0.7 VCC or 0.6 VCC; VOL at most 0.9 V at 20 mA and
+  VCC = 5 V, 0.6 V at 10 mA and 3 V; VOH at least 4.2 V at −20 mA and 5 V,
+  2.3 V at −10 mA and 3 V (85 °C). The sum of the currents sourced by each
+  group of ports should stay under 150 mA, sunk under 100 mA; "pins are not
+  ensured to source current greater than the listed test condition". Speed
+  grades: 0 to 4 MHz at 1.8 to 5.5 V, 0 to 10 MHz at 2.7 to 5.5 V, 0 to
+  20 MHz at 4.5 to 5.5 V, "linear between 1.8V < VCC < 2.7V and between 2.7V
+  < VCC < 4.5V" (29.3). 32 KB flash, 1 KB EEPROM, 2 KB SRAM; a 10-bit ADC (6
+  channels in SPDIP, 8 in TQFP and VQFN) with AVCC or the internal 1.1 V
+  (1.0 to 1.2 V) as reference. Ordering (38.8, page rendered): ATmega328P-PU
+  (28-lead SPDIP), ATmega328P-AU (32-lead TQFP), ATmega328P-MU (32-pad VQFN),
+  20 MHz, 1.8 to 5.5 V.
+- **Espressif ESP32 Series datasheet, version 5.3.** VDD 2.3 V to 3.6 V for
+  chips with no in-package flash or PSRAM, such as the ESP32-D0WD-V3 (3.0 V
+  minimum with 3.3 V flash or PSRAM in the package); 3.6 V absolute maximum.
+  DC characteristics at 3.3 V and 25 °C: VIH 0.75 VDD to VDD + 0.3 V, VIL
+  −0.3 V to 0.25 VDD, VOH at least 0.8 VDD, VOL at most 0.1 VDD; IOH 40 mA at
+  VOH ≥ 2.64 V with the strongest drive, falling to about 29 mA as more pins
+  source; IOL 28 mA at VOL 0.495 V; cumulative IO output current 1,200 mA.
+  240 MHz dual core, 520 KB SRAM; two 12-bit SAR ADCs on 18 channels,
+  effective range to 2,450 mV at attenuation 3 (total error ±60 mV).
+- **Raspberry Pi RP2040 datasheet.** IOVDD 1.62 V to 3.63 V (nominal 1.8 or
+  3.3 V), absolute maximum 3.63 V; a pin −0.5 V to IOVDD + 0.5 V. The "fault
+  tolerant" pins draw "very little current" while below 3.63 V with IOVDD at
+  0 V: they are not 5 V tolerant. VIH at least 0.65 IOVDD, 1.7 V and 2.0 V,
+  VIL at most 0.35 IOVDD, 0.7 V and 0.8 V, at IOVDD 1.8, 2.5 and 3.3 V; VOH
+  at least 1.24, 1.78 and 2.62 V, VOL at most 0.3, 0.4 and 0.5 V, at the
+  selected 2, 4, 8 or 12 mA drive. All GPIO and QSPI pins together: 50 mA
+  sourced and 50 mA sunk. Dual Cortex-M0+ to 133 MHz, 264 kB SRAM; a 12-bit
+  ADC (8.7 effective bits), 0 to ADC_AVDD. Order code SC0914(7), a reel of
+  500.
+
+### What it means
+
+- **VIH and VIL.** An input reads high above VIH and low below VIL. Between
+  the two the reading is not guaranteed: a signal must not sit there.
+- **VOH and VOL.** An output drives at least VOH when high and at most VOL
+  when low, at the current the datasheet tests. When one chip drives
+  another, the driver's VOH must be above the receiver's VIH, and its VOL
+  below the receiver's VIL.
+- **5 V tolerance.** A pin may see 5 V only when its absolute limit, the
+  supply plus 0.5 V (0.3 V for the ESP32), reaches 5 V. Of these three, only
+  the ATmega328P run from 4.5 V or more allows it; a 5 V signal into a 3.3 V
+  ESP32 or RP2040 needs a level shifter or a divider.
+- **Pin and total current.** Each pin has its own limit, and the chip a total
+  for all its pins together: the RP2040's 50 mA is shared by every pin, so
+  ten pins at 5 mA already reach it.
+- **Drive strength.** The ESP32 and RP2040 let the program choose how hard a
+  pin drives; the RP2040's settings are 2, 4, 8 and 12 mA, and its VOH is
+  guaranteed only at the current of the setting chosen.
+
+### Why the values are these
+
+- **The levels at the supply.** The ATmega328P and the ESP32 give their input
+  levels as fractions of the supply, so they follow it. The ATmega328P gives
+  its output levels at 5 V and at 3 V only: from 4 V up the tool shows the
+  5 V row, below it the 3 V row, and says which. The RP2040 gives its levels
+  at IOVDD 1.8, 2.5 and 3.3 V: the tool uses the nearest.
+- **The ATmega328P's top clock** follows its speed-grade figure: 4 MHz at
+  1.8 V, 10 MHz at 2.7 V, 20 MHz from 4.5 V, linear between. At 3.3 V:
+  10 + (3.3 − 2.7) × 10/1.8 = 13.3 MHz.
+- **Pins at once.** The total divided by the current per pin, rounded down:
+  50 mA / 10 mA = 5 pins for the RP2040; 150 mA / 20 mA = 7 pins per port
+  group for the ATmega328P.
+- **The ESP32's ADC** reads 0 to about 2.45 V at its widest attenuation, with
+  no fixed full-scale reference; ADC resolution, which assumes one, is not
+  offered for it.
+
+### Limits
+
+- Three chips so far; other microcontrollers and the boards built on them
+  follow.
+- The ESP32's levels are given at 3.3 V and 25 °C; the ATmega328P's at 85 °C.
+- The current limits are the datasheets' per pin and in total; a pin's own
+  resistance makes its output level fall as it sources more, beyond what the
+  tables give.
 
 [↑ Index](#index)
 

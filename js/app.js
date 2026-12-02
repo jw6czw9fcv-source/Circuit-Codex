@@ -743,6 +743,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
+  if (calcId === "mcu-reference") return renderMcuReference(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -33712,6 +33713,200 @@ function renderSchematicSymbols(domain, tool, favId) {
   paint();
 }
 
+// ---------- Microcontroller reference ----------
+// Three microcontrollers from their makers' datasheets, read this session. Microchip ATmega48A/PA/88A/PA/168A/PA/328/P (DS40002061B, 2020), ch. 30:
+// any pin -0.5 V to VCC + 0.5 V, maximum operating voltage 6.0 V, 40 mA DC per I/O pin, 200 mA per VCC and GND pin; VIL 0.2 VCC (1.8-2.4 V) or 0.3 VCC
+// (2.4-5.5 V), VIH 0.7 VCC or 0.6 VCC; VOL 0.9 V at IOL 20 mA, VCC 5 V and 0.6 V at 10 mA, 3 V; VOH 4.2 V at IOH -20 mA, 5 V and 2.3 V at -10 mA, 3 V
+// (85 C); sums of IOH per port group 150 mA, of IOL 100 mA; pins "not ensured to source current greater than the listed test condition"; speed
+// grades 0-4 MHz at 1.8-5.5 V, 0-10 MHz at 2.7-5.5 V, 0-20 MHz at 4.5-5.5 V, "linear between 1.8V < VCC < 2.7V and between 2.7V < VCC < 4.5V"
+// (29.3); 32 KB flash, 1 KB EEPROM, 2 KB SRAM; 10-bit ADC (6 channels SPDIP, 8 TQFP/VQFN), reference AVCC or internal 1.1 V (1.0-1.2 V); order codes
+// ATmega328P-PU (28P3 SPDIP), -AU (32A TQFP), -MU (32M1-A VQFN), 20 MHz, 1.8-5.5 V (38.8). Espressif ESP32 Series datasheet v5.3: VDD 2.3 V (no
+// in-package flash/PSRAM, as the ESP32-D0WD-V3) or 3.0 V to 3.6 V, absolute maximum 3.6 V; DC characteristics (3.3 V, 25 C): VIH 0.75 VDD to VDD + 0.3,
+// VIL 0.25 VDD, VOH 0.8 VDD, VOL 0.1 VDD, IOH 40 mA at VOH >= 2.64 V with the strongest drive (falling to about 29 mA as more pins source), IOL 28 mA
+// at VOL 0.495 V; cumulative IO output current 1200 mA; 240 MHz dual core, 520 KB SRAM; two 12-bit SAR ADCs, 18 channels, effective range to 2450 mV
+// at attenuation 3 (total error 60 mV). Raspberry Pi RP2040 datasheet: IOVDD 1.62-3.63 V (1.8 / 3.3 nominal), absolute maximum 3.63 V, pin -0.5 V to
+// IOVDD + 0.5 V; "FT" pins take up to 3.63 V only while IOVDD is 0 V; VIH 0.65 IOVDD / 1.7 / 2.0 V and VIL 0.35 IOVDD / 0.7 / 0.8 V at IOVDD 1.8 /
+// 2.5 / 3.3 V; VOH 1.24 / 1.78 / 2.62 V and VOL 0.3 / 0.4 / 0.5 V at the selected 2, 4, 8 or 12 mA drive; 50 mA total sourced and 50 mA total sunk by
+// all GPIO and QSPI pins; dual Cortex-M0+ to 133 MHz, 264 kB SRAM; 12-bit ADC, ENOB 8.7, 0 to ADC_AVDD, 4 inputs; order code SC0914(7) (reel of 500).
+let MCU_ADC_HANDOFF = null;
+const MCU_NOTE = "A logic input reads high above VIH and low below VIL; between the two its reading is not guaranteed. An output drives at least VOH when high and at most VOL when low, at the current the datasheet tests, so a pin that drives a second chip must give its VOH above that chip's VIH, and its VOL below its VIL. A pin is 5 V tolerant when it may see 5 V while the chip runs from less: none of these three is, beyond the ATmega328P run from 4.5 V or more. Each pin also has a current limit, and the chip a total for all its pins together.";
+const MCU_CHIPS = {
+  atmega: { label: "ATmega328P", maker: "Microchip", vmin: 1.8, vmax: 5.5, vdef: 5, supplyName: "VCC" },
+  esp32: { label: "ESP32", maker: "Espressif", vmin: 2.3, vmax: 3.6, vdef: 3.3, supplyName: "VDD" },
+  rp2040: { label: "RP2040", maker: "Raspberry Pi", vmin: 1.62, vmax: 3.63, vdef: 3.3, supplyName: "IOVDD" },
+};
+
+function renderMcuReference(domain, tool, favId) {
+  const C = "mcu-reference";
+  const state = { chip: pref(C, "chip", "atmega", Object.keys(MCU_CHIPS)), v: 5, i: 10 };
+  state.v = MCU_CHIPS[state.chip].vdef;
+  const n3 = (v) => {
+    let s = String(Number(v.toPrecision(3)));
+    if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
+    return s.replace("-", "−");
+  };
+  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const V = (v) => `${n3(v)} V`;
+
+  // ---------------- the numbers ----------------
+  function problem() {
+    const k = MCU_CHIPS[state.chip];
+    if (!(state.v > 0)) return `Enter the supply, ${k.supplyName}.`;
+    if (state.v < k.vmin - 1e-9 || state.v > k.vmax + 1e-9) return `The ${k.label} runs from ${n3(k.vmin)} V to ${n3(k.vmax)} V on ${k.supplyName}.`;
+    if (!(state.i >= 0)) return "Enter the current one pin drives, 0 mA or more.";
+    return "";
+  }
+  function calc() {
+    const v = state.v, i = state.i;
+    if (state.chip === "atmega") {
+      const hi = v >= 2.4 - 1e-9, at5 = v >= 4 - 1e-9;
+      const fmax = v >= 4.5 - 1e-9 ? 20 : v >= 2.7 - 1e-9 ? 10 + ((v - 2.7) * 10) / 1.8 : 4 + ((v - 1.8) * 6) / 0.9;
+      const itest = at5 ? 20 : 10;
+      return {
+        vih: (hi ? 0.6 : 0.7) * v, vil: (hi ? 0.3 : 0.2) * v, voh: at5 ? 4.2 : 2.3, vol: at5 ? 0.9 : 0.6, ohAt: `${itest} mA and VCC = ${at5 ? 5 : 3} V`,
+        vpin: v + 0.5, fmax, bad: i > 40 + 1e-9, warn: i > itest + 1e-9,
+        drive: i > 40 + 1e-9 ? `over the 40 mA absolute maximum per pin` : i > itest + 1e-9 ? `over the ${itest} mA at which VOH is ensured` : `within the ${itest} mA test current`,
+        total: i > 0 ? `${Math.floor(150 / i + 1e-9)} pins per port group at this current (150 mA)` : "150 mA per port group sourced, 100 mA sunk",
+        clock: `${n3(fmax)} MHz at ${V(v)}`, mem: "32 KB flash, 2 KB SRAM, 1 KB EEPROM",
+        adc: "10 bits; AVCC or internal 1.1 V", adcBits: 10, adcRef: v,
+        order: "Microchip ATmega328P-PU, -AU, -MU",
+      };
+    }
+    if (state.chip === "esp32") {
+      return {
+        vih: 0.75 * v, vil: 0.25 * v, voh: 0.8 * v, vol: 0.1 * v, ohAt: "VDD = 3.3 V and 25 °C", pmin: -0.3,
+        vpin: v + 0.3, fmax: 240, bad: i > 40 + 1e-9, warn: false,
+        drive: i > 40 + 1e-9 ? "over the 40 mA the strongest drive gives" : "within the 40 mA of the strongest drive",
+        total: "1200 mA for all pins together", clock: "240 MHz, dual core", mem: "520 KB SRAM, flash external",
+        adc: "12 bits, to 2.45 V (attenuation 3)", adcBits: 0, adcRef: 0,
+        order: "Espressif ESP32-D0WD-V3 (QFN 5×5)",
+      };
+    }
+    const row = v < 2.15 ? 1.8 : v < 2.9 ? 2.5 : 3.3;
+    const lv = { 1.8: [0.65 * v, 0.35 * v, 1.24, 0.3], 2.5: [1.7, 0.7, 1.78, 0.4], 3.3: [2, 0.8, 2.62, 0.5] }[row];
+    const step = [2, 4, 8, 12].find((s) => s >= i - 1e-9);
+    return {
+      vih: lv[0], vil: lv[1], voh: lv[2], vol: lv[3], ohAt: `IOVDD = ${row} V`, vpin: v + 0.5, fmax: 133, bad: i > 12 + 1e-9, warn: false,
+      drive: i > 12 + 1e-9 ? "over the strongest 12 mA drive setting" : `drive setting ${step} mA`,
+      total: i > 0 ? `${Math.floor(50 / i + 1e-9)} pins at this current (50 mA in all)` : "50 mA in all, sourced or sunk",
+      clock: "133 MHz, dual Cortex-M0+", mem: "264 kB SRAM, flash external (QSPI)",
+      adc: "12 bits (8.7 effective), 0 to ADC_AVDD", adcBits: 12, adcRef: v,
+      order: "Raspberry Pi RP2040, SC0914(7)", row,
+    };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  // Input and output levels across 0 V to the supply: the bands a reading or a drive is guaranteed in, the gap between them grey.
+  function diagram() {
+    const ok = !problem(), k = ok ? calc() : null, x0 = 44, x1 = 316;
+    const X = (v) => Math.round((x0 + ((x1 - x0) * v) / state.v) * 10) / 10;
+    let o = lbl("", 6, 34, "In", BLUE, "start") + lbl("", 6, 82, "Out", BLUE, "start");
+    if (!k) {
+      o += `<rect x="${x0}" y="22" width="${x1 - x0}" height="16" rx="3" fill="${GREY}" opacity="0.25"/><rect x="${x0}" y="70" width="${x1 - x0}" height="16" rx="3" fill="${GREY}" opacity="0.25"/>`;
+      return `<svg width="330" height="112" viewBox="0 0 330 112" fill="none">${o}</svg>`;
+    }
+    const bar = (y, lo, hi, cLo, cHi) =>
+      `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="16" rx="3" fill="${GREY}" opacity="0.25"/>` +
+      `<rect x="${x0}" y="${y}" width="${X(lo) - x0}" height="16" rx="3" fill="${cLo}" opacity="0.85"/>` +
+      `<rect x="${X(hi)}" y="${y}" width="${x1 - X(hi)}" height="16" rx="3" fill="${cHi}" opacity="0.85"/>`;
+    o += bar(22, k.vil, k.vih, GREEN, GREEN) + bar(70, k.vol, k.voh, GREEN, k.warn || k.bad ? RED : GREEN);
+    o += lbl("dvil", X(k.vil), 52, `≤ ${V(k.vil)}`, GREEN, X(k.vil) < x0 + 40 ? "start" : "end") + lbl("dvih", X(k.vih), 52, `≥ ${V(k.vih)}`, GREEN, "start");
+    o += lbl("dvol", Math.max(X(k.vol), x0), 100, `≤ ${V(k.vol)}`, GREEN, "start") + lbl("dvoh", X(k.voh), 100, `≥ ${V(k.voh)}`, k.warn || k.bad ? RED : GREEN, X(k.voh) > x1 - 50 ? "end" : "start");
+    o += lbl("dv", x1, 14, `${MCU_CHIPS[state.chip].supplyName} ${V(state.v)}`, BLUE, "end") + lbl("", x0, 14, "0 V", GREY, "start");
+    return `<svg width="330" height="112" viewBox="0 0 330 112" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const trioCell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), chip = MCU_CHIPS[state.chip], tol5 = k.vpin >= 5 - 1e-9;
+    const sub = k.bad || k.warn ? `but ${n3(state.i)} mA is ${k.drive}` : `output high at ${k.ohAt}`;
+    let rows = row("Output low ≤", `${V(k.vol)}`, "vol");
+    rows += row("Pin current", `${n3(state.i)} mA: ${k.drive}`, "drv", k.bad || k.warn ? RED : "");
+    rows += row("All pins", k.total, "tot");
+    rows += row("Pins take", `${V(k.pmin === undefined ? -0.5 : k.pmin)} to ${V(k.vpin)}; 5 V ${tol5 ? "allowed" : "not allowed"}`, "vpin", tol5 ? "" : RED);
+    rows += row("Clock", k.clock, "clk");
+    rows += row("Memory", k.mem, "mem");
+    rows += row("ADC", k.adc, "adc");
+    rows += row("Supply", `${chip.supplyName} ${n3(chip.vmin)} to ${n3(chip.vmax)} V`, "rng");
+    rows += row("Order", k.order, "ord");
+    const btn = (key, text) => `<button class="chip-btn" data-go="${key}" style="padding:7px 10px;font-size:13px">${text}</button>`;
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">${chip.maker} ${chip.label} at ${V(state.v)}</span></div>
+          <div class="result-trio">${trioCell("Input high ≥", V(k.vih), "t1")}${trioCell("Input low ≤", V(k.vil), "t2")}${trioCell("Output high ≥", V(k.voh), "t3", k.warn || k.bad ? RED : "")}</div>
+          <div class="result-sub" data-res="sub"${k.bad || k.warn ? ` style="color:${RED}"` : ""}>${sub}</div>
+        </div>
+        <div class="chip-row" style="margin:8px 0 0;gap:6px">${btn("relay", "Relay driver from this pin")}${k.adcBits ? btn("adc", "ADC resolution") : ""}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${MCU_NOTE}</div></div>`;
+  }
+  function wireGo() {
+    app.querySelectorAll("[data-go]").forEach((b) => {
+      b.onclick = () => {
+        const k = calc();
+        if (b.dataset.go === "relay") { setPref("relay-driver", "vpin", state.v); location.hash = toolRoute(findByCalc("relay-driver")); }
+        else { MCU_ADC_HANDOFF = { bits: k.adcBits, ref: k.adcRef }; location.hash = toolRoute(findByCalc("adc")); }
+      };
+    });
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    wireGo();
+  }
+
+  const example = (st) => () => { Object.assign(state, { i: 10 }, st); setPref(C, "chip", state.chip); paint(); };
+  useExamples([
+    { title: "Arduino Uno driving an LED", note: "ATmega328P at 5 V, 20 mA from a pin: output high at least 4.2 V, within the 20 mA test current.",
+      apply: example({ chip: "atmega", v: 5, i: 20 }) },
+    { title: "ATmega328P on 3.3 V", note: "Inputs read low under 0.99 V, high over 1.98 V; the clock is limited to 13.3 MHz.",
+      apply: example({ chip: "atmega", v: 3.3, i: 10 }) },
+    { title: "ESP32 at its strongest drive", note: "40 mA from one pin: still within the strongest drive; 5 V on a pin is not allowed.",
+      apply: example({ chip: "esp32", v: 3.3, i: 40 }) },
+    { title: "RP2040 driving 10 mA", note: "Needs the 12 mA drive setting; only 5 pins can do it at once within the 50 mA total.",
+      apply: example({ chip: "rp2040", v: 3.3, i: 10 }) },
+  ]);
+
+  function paint() {
+    const k = MCU_CHIPS[state.chip];
+    const box = (name, key, v, unit) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${unit}</div></div>`;
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Pin levels and limits from the datasheets")}
+
+      ${pillRow(Object.entries(MCU_CHIPS).map(([key, c]) => [key, c.label]), state.chip, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs</div>
+      <div class="field-pair">${box(`Supply ${k.supplyName}`, "v", state.v, fixed("V"))}${box("Current per pin", "i", state.i, fixed("mA"))}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        state.chip === "atmega" ? ["VIH ≥ 0.6 VCC,  VIL ≤ 0.3 VCC   (2.4 to 5.5 V)", "VOH ≥ 4.2 V at 20 mA (5 V),  2.3 V at 10 mA (3 V)", "fmax = 10 + (VCC − 2.7) × 10/1.8 MHz   (2.7 to 4.5 V)"]
+          : state.chip === "esp32" ? ["VIH ≥ 0.75 VDD,  VIL ≤ 0.25 VDD", "VOH ≥ 0.8 VDD,  VOL ≤ 0.1 VDD", "IOH 40 mA at VOH ≥ 2.64 V (strongest drive)"]
+          : ["VIH ≥ 2 V,  VIL ≤ 0.8 V   (IOVDD 3.3 V)", "VOH ≥ 2.62 V,  VOL ≤ 0.5 V at the drive setting", "Σ IOH ≤ 50 mA,  Σ IOL ≤ 50 mA"],
+        "The levels come from each maker's DC characteristics table, at the supply the table gives them for: the ATmega328P's as fractions of VCC, with its output levels at 5 V and at 3 V only; the ESP32's as fractions of VDD, measured at 3.3 V and 25 °C; the RP2040's at IOVDD of 1.8, 2.5 and 3.3 V, the nearest of which is used. A pin's absolute limit is the supply plus 0.5 V (ATmega328P, RP2040) or plus 0.3 V (ESP32), so 5 V on a pin is allowed only when that sum reaches 5 V. The ATmega328P's top clock depends on VCC: 4 MHz at 1.8 V, 10 MHz at 2.7 V, 20 MHz from 4.5 V, linear between."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => { state.chip = v; setPref(C, "chip", v); state.v = MCU_CHIPS[v].vdef; paint(); });
+    wireGo();
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => { state[key] = el.value.trim() === "" ? NaN : parseFloat(el.value); show(); };
+    });
+  }
+
+  paint();
+}
+
 // ---------- PWM (duty cycle) ----------
 // D = Ton / T. Every box is live in both directions, the same two-way form as
 // the multivibrator and the 555: the pulse (Ton and Toff) is the store of
@@ -44046,6 +44241,8 @@ function renderAdc(domain, tool, favId) {
     kind: kind0, bits: start.bits, ref: start.ref, vin: start.vin, code: 0,
     refUnit: pref(C, "refUnit", "V", units), vinUnit: pref(C, "vinUnit", "V", units),
   };
+  // From the Microcontroller reference: its ADC's bits and reference, single-ended.
+  if (MCU_ADC_HANDOFF) { Object.assign(state, { kind: "single", bits: MCU_ADC_HANDOFF.bits, ref: MCU_ADC_HANDOFF.ref }); MCU_ADC_HANDOFF = null; }
 
   const bipolar = () => state.kind === "bipolar";
   // Single-ended spans 0..VREF in 2^N steps. Bipolar spans -FSR..+FSR, so the
