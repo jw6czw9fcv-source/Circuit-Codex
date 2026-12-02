@@ -99,6 +99,7 @@ will key on, since that is the id the app already holds for each tool.
 - Data conversion → [DAC resolution](#dac-resolution)
 - Data conversion → [SNR estimation](#snr-estimation)
 - Boards & MCUs → [Microcontroller reference](#mcu-reference)
+- Boards & MCUs → [Board reference](#board-reference)
 
 ### RF & microwave
 
@@ -8664,6 +8665,86 @@ remembered.
 - The current limits are the datasheets' per pin and in total; a pin's own
   resistance makes its output level fall as it sources more, beyond what the
   tables give.
+
+[↑ Index](#index)
+
+---
+
+<a id="board-reference"></a>
+## Board reference
+
+`calc: board-reference` · Digital & logic circuits › Boards & MCUs
+
+### What it shows
+
+A development board from its maker's own document. The pills choose the
+board: the **Arduino UNO R3**, the **Espressif ESP32-DevKitC V4** or the
+**Raspberry Pi Pico**. For each it shows:
+- **the power path** as the maker documents it: the inputs, the regulators,
+  the rails and the chip they feed;
+- **the I/O level**, **the digital I/O pins** and **the analog inputs**,
+  shown large;
+- the chip, the power inputs, what the 3.3 V pin may supply, the clock, the
+  memory and the order code.
+
+**Chip details** opens the Microcontroller reference on the board's chip,
+with its pin levels and limits. The board is remembered.
+
+### Sources
+
+- **Arduino UNO R3 user manual (SKU A000066, revision 5, 12 November
+  2026).** ATmega328P, "AVR CPU at up to 16 MHz" (Y1, an
+  ECS-160-20-4X-DU oscillator); 14 digital input/output pins, six of them
+  with PWM; 6 analog inputs; DC barrel jack VIN 7 to 12 V, which "can get
+  up to 20V, but this is its absolute maximum rating"; USB connector 5.5 V
+  at most; IOREF "connected to 5V". Its power tree (page 7, an image,
+  rendered): VIN through an LDO (U1, SPX1117M3-L-5) to +5V, USB through an
+  op-amp switch to +5V, and +5V through a second LDO to +3V3. The manual
+  gives no current for the 3.3 V rail, and prints the board's maximum power
+  consumption as "xx": no figure.
+- **Espressif ESP32-DevKitC V4 user guide (docs.espressif.com).** An
+  ESP32-WROOM-32E module; "three mutually exclusive ways to provide power":
+  the Micro USB port, the 5V and GND pins, or the 3V3 and GND pins, "one
+  and only one" of them; the pins D0 to D3, CMD and CLK "are used internally
+  for communication between ESP32 and SPI flash memory"; ordering
+  ESP32-DevKitC-32E (4 MB of flash). The guide gives no current for its
+  3.3 V pin.
+- **Raspberry Pi Pico datasheet.** RP2040 with 2 MB of flash; 26 GPIO, 23
+  digital-only and 3 that can be ADC inputs; VBUS, the USB's 5 V, "fed
+  through a Schottky diode to generate VSYS"; VSYS 1.8 V to 5.5 V into the
+  RT6150 buck-boost regulator, which makes 3.3 V; on the 3V3 pin, "it is
+  recommended to keep the load on this pin less than 300 mA"; order codes
+  SC0915 (Pico) and SC0917 (Pico H, with headers).
+
+### What it means
+
+- **The I/O level** is the voltage the board's pins work at: 5 V on the UNO,
+  3.3 V on the DevKitC and the Pico. A 3.3 V board must not see 5 V on a
+  pin; see the Microcontroller reference for each chip's limits.
+- **Power inputs.** The UNO takes 7 to 12 V on its barrel jack, or USB. The
+  DevKitC takes USB, or 5 V on its 5V pin, or 3.3 V on its 3V3 pin, never
+  two at once. The Pico takes USB, or 1.8 to 5.5 V on VSYS: a single
+  lithium cell works, since its buck-boost regulator raises or lowers the
+  voltage to 3.3 V.
+- **The 3.3 V pin** can power small circuits outside the board, within what
+  its regulator gives beyond the chip's own needs. Only Raspberry Pi gives a
+  figure: under 300 mA on the Pico.
+
+### Why the values are these
+
+- **The DevKitC's pin counts** were counted from the guide's two header
+  tables (derived): 38 pins, 33 of them inputs or I/Os; without EN (the
+  reset) and the six flash pins, 26 GPIO remain, four of them input only
+  (VP, VN, IO34 and IO35); 16 header pins carry an ADC channel.
+- **The UNO's clock** is its 16 MHz crystal; the ATmega328P itself could run
+  at 20 MHz from 4.5 V.
+
+### Limits
+
+- Three boards so far. The Raspberry Pi 5 and ST's Nucleo-F103RB follow:
+  their documents (Raspberry Pi's hardware documentation, ST's UM1724) could
+  not be downloaded here.
+- Where a maker gives no figure, the tool says "no spec" rather than guess.
 
 [↑ Index](#index)
 

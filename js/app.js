@@ -744,6 +744,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
   if (calcId === "mcu-reference") return renderMcuReference(domain, tool, favId);
+  if (calcId === "board-reference") return renderBoardReference(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -33924,6 +33925,94 @@ function renderMcuReference(domain, tool, favId) {
     });
   }
 
+  paint();
+}
+
+// ---------- Board reference ----------
+// Development boards from their makers' documents, read this session. Arduino UNO R3 user manual (SKU A000066, revision 5, 12/11/2026): ATmega328P,
+// "AVR CPU at up to 16 MHz" (Y1 ECS-160-20-4X-DU), 14 digital I/O pins (6 PWM), 6 analog inputs; VIN barrel jack 7 to 12 V ("can get up to 20V, but
+// this is its absolute maximum rating"), VUSB 5.5 V max; maximum power consumption printed "xx" (no figure); IOREF connected to 5V; power tree: VIN ->
+// LDO (U1 SPX1117M3-L-5) -> +5V, USBVCC -> op-amp switch -> +5V, +5V -> LDO -> +3V3 (no current given). Espressif ESP32-DevKitC V4 user guide
+// (docs.espressif.com): ESP32-WROOM-32E module; three mutually exclusive power inputs (Micro USB, 5V and GND pins, 3V3 and GND pins), "one and only one";
+// header tables J2/J3: 38 pins, 33 typed I or I/O, of which EN is the reset and D0-D3, CMD, CLK reach the module's SPI flash ("Avoid using these pins"),
+// leaving 26 GPIO, 4 of them input only (VP, VN, IO34, IO35), 16 pins with an ADC channel (counted, derived); ordering: ESP32-DevKitC-32E (4 MB flash).
+// Raspberry Pi Pico datasheet: RP2040 with 2 MB flash; 26 GPIO, 23 digital-only and 3 ADC capable; VSYS 1.8 V to 5.5 V into the RT6150 buck-boost
+// SMPS; VBUS (USB 5 V) through a Schottky diode (D1) to VSYS; 3V3 pin: "recommended to keep the load on this pin less than 300 mA"; order codes
+// SC0915 (Pico), SC0917 (Pico H).
+const BOARD_NOTE = "A development board puts a microcontroller on a circuit board with what it needs to run: a regulator that makes its supply, a crystal, a USB port to program it, and headers that bring its pins out. Its I/O level is the chip's: a 3.3 V board must not see 5 V on a pin. The board's own 3.3 V and 5 V pins can power small external circuits, within what its regulator can give beyond the chip's own needs.";
+const BOARDS = {
+  uno: {
+    label: "Uno R3", name: "Arduino UNO R3", chip: "atmega", chipName: "Microchip ATmega328P-PU", io: "5 V", dig: "14", an: "6",
+    sub: "IOREF is tied to 5 V: shields see 5 V logic", power: "VIN 7 to 12 V, or USB", rail3: "no spec", clock: "16 MHz crystal",
+    mem: "32 KB flash, 2 KB SRAM", order: "Arduino A000066",
+    boxes: [[4, 14, 72, "VIN 7–12 V"], [96, 14, 40, "LDO"], [156, 14, 40, "5 V"], [216, 14, 40, "LDO"], [276, 14, 48, "3.3 V"], [4, 56, 72, "USB 5 V"], [96, 56, 48, "op-amp"], [136, 92, 80, "ATmega328P"]],
+    edges: [[[76, 24], [96, 24]], [[136, 24], [156, 24]], [[196, 24], [216, 24]], [[256, 24], [276, 24]], [[76, 66], [96, 66]], [[144, 66], [166, 66], [166, 34]], [[186, 34], [186, 92]]],
+  },
+  devkitc: {
+    label: "DevKitC", name: "Espressif ESP32-DevKitC V4", chip: "esp32", chipName: "Espressif ESP32-WROOM-32E", io: "3.3 V", dig: "26", an: "16",
+    sub: "avoid D0–D3, CMD and CLK: they reach the flash", power: "USB, 5V pin or 3V3 pin: one only", rail3: "no spec", clock: "240 MHz, dual core",
+    mem: "4 MB flash, 520 KB SRAM", order: "Espressif ESP32-DevKitC-32E",
+    boxes: [[4, 14, 56, "USB 5 V"], [120, 14, 36, "5 V"], [176, 14, 62, "regulator"], [258, 14, 48, "3.3 V"], [4, 56, 56, "5V pin"], [196, 56, 52, "3V3 pin"], [212, 92, 114, "ESP32-WROOM-32E"]],
+    edges: [[[60, 24], [120, 24]], [[156, 24], [176, 24]], [[238, 24], [258, 24]], [[60, 66], [138, 66], [138, 34]], [[248, 66], [270, 66], [270, 34]], [[296, 34], [296, 92]]],
+  },
+  pico: {
+    label: "Pico", name: "Raspberry Pi Pico", chip: "rp2040", chipName: "Raspberry Pi RP2040", io: "3.3 V", dig: "26", an: "3",
+    sub: "VBUS feeds VSYS through a Schottky diode", power: "USB, or VSYS 1.8 to 5.5 V", rail3: "keep under 300 mA", clock: "133 MHz, dual Cortex-M0+",
+    mem: "2 MB flash, 264 kB SRAM", order: "Raspberry Pi SC0915",
+    boxes: [[4, 14, 60, "VBUS 5 V"], [80, 14, 40, "diode"], [136, 14, 44, "VSYS"], [196, 14, 52, "RT6150"], [264, 14, 48, "3.3 V"], [4, 56, 104, "VSYS pin 1.8–5.5 V"], [248, 92, 60, "RP2040"]],
+    edges: [[[64, 24], [80, 24]], [[120, 24], [136, 24]], [[180, 24], [196, 24]], [[248, 24], [264, 24]], [[108, 66], [158, 66], [158, 34]], [[288, 34], [288, 92]]],
+  },
+};
+
+function renderBoardReference(domain, tool, favId) {
+  const C = "board-reference";
+  const state = { board: pref(C, "board", "uno", Object.keys(BOARDS)) };
+  const BLUE = "#8FC1F5", WIRE = "#5A6169";
+  // The board's power path as its maker documents it: inputs on the left, regulators, the rails, and the chip they feed.
+  function diagram() {
+    const b = BOARDS[state.board];
+    let o = "";
+    for (const e of b.edges) {
+      o += `<path d="M${e.map((p) => p.join(" ")).join(" L")}" stroke="${WIRE}" stroke-width="1.5"/>`;
+      const [p1, p2] = e.slice(-2), a = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]), hx = p2[0] - 6 * Math.cos(a), hy = p2[1] - 6 * Math.sin(a);
+      const r = (v) => Math.round(v * 10) / 10;
+      o += `<path d="M${p2[0]} ${p2[1]} L${r(hx - 3 * Math.sin(a))} ${r(hy + 3 * Math.cos(a))} L${r(hx + 3 * Math.sin(a))} ${r(hy - 3 * Math.cos(a))} Z" fill="${WIRE}"/>`;
+    }
+    b.boxes.forEach(([x, y, w, t], n) => {
+      o += `<rect x="${x}" y="${y}" width="${w}" height="20" rx="4" stroke="${BLUE}" stroke-width="1.5"/>`;
+      o += `<text data-res="db${n}" x="${x + w / 2}" y="${y + 14}" fill="${BLUE}" font-size="11" font-weight="600" text-anchor="middle">${t}</text>`;
+    });
+    return `<svg width="330" height="114" viewBox="0 0 330 114" fill="none">${o}</svg>`;
+  }
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const trioCell = (label, value, key) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}">${value}</span></div></div>`;
+  function resultHTML() {
+    const b = BOARDS[state.board];
+    let rows = row("Chip", b.chipName, "chip") + row("Power in", b.power, "pwr") + row("3.3 V pin", b.rail3, "r3") + row("Clock", b.clock, "clk") + row("Memory", b.mem, "mem") + row("Order", b.order, "ord");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label" data-res="name">${b.name}</span></div>
+          <div class="result-trio">${trioCell("I/O level", b.io, "t1")}${trioCell("Digital I/O", b.dig, "t2")}${trioCell("Analog in", b.an, "t3")}</div>
+          <div class="result-sub" data-res="sub">${b.sub}</div>
+        </div>
+        <div class="chip-row" style="margin:8px 0 0;gap:6px"><button class="chip-btn" data-go="chip" style="padding:7px 10px;font-size:13px">Chip details</button></div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${BOARD_NOTE}</div></div>`;
+  }
+  function paint() {
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Power, pins and chip of a development board")}
+
+      ${pillRow(Object.entries(BOARDS).map(([k, b]) => [k, b.label]), state.board, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Board</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => { state.board = v; setPref(C, "board", v); paint(); });
+    app.querySelector('[data-go="chip"]').onclick = () => { setPref("mcu-reference", "chip", BOARDS[state.board].chip); location.hash = toolRoute(findByCalc("mcu-reference")); };
+  }
   paint();
 }
 
