@@ -33938,8 +33938,14 @@ function renderMcuReference(domain, tool, favId) {
 // leaving 26 GPIO, 4 of them input only (VP, VN, IO34, IO35), 16 pins with an ADC channel (counted, derived); ordering: ESP32-DevKitC-32E (4 MB flash).
 // Raspberry Pi Pico datasheet: RP2040 with 2 MB flash; 26 GPIO, 23 digital-only and 3 ADC capable; VSYS 1.8 V to 5.5 V into the RT6150 buck-boost
 // SMPS; VBUS (USB 5 V) through a Schottky diode (D1) to VSYS; 3V3 pin: "recommended to keep the load on this pin less than 300 mA"; order codes
-// SC0915 (Pico), SC0917 (Pico H).
-const BOARD_NOTE = "A development board puts a microcontroller on a circuit board with what it needs to run: a regulator that makes its supply, a crystal, a USB port to program it, and headers that bring its pins out. Its I/O level is the chip's: a 3.3 V board must not see 5 V on a pin. The board's own 3.3 V and 5 V pins can power small external circuits, within what its regulator can give beyond the chip's own needs.";
+// SC0915 (Pico), SC0917 (Pico H). Raspberry Pi 5 product brief (November 2026): BCM2712 2.4 GHz quad Cortex-A76, LPDDR4X 1/2/4/8/16 GB, 5V/5A via USB-C
+// with Power Delivery, 40-pin GPIO header (no order code given). Raspberry Pi computer hardware documentation (raspberrypi.com, a saved copy): GPIO
+// "operate at 3.3 V and aren't 5 V tolerant"; a pin "can supply up to 16 mA", all together "a maximum total current of 50 mA"; RP1 GPIO VIL 0.8 V,
+// VIH 2.0 V, VOL 0.4 V, VOH 2.9 V; Pi 5 PSU 5.0 A, USB peripherals 1.6 A (600 mA on a 3 A supply); pin table: 28 GPIO, 4 power, 8 ground.
+// ST UM1724 Rev 17 (September 2025), Nucleo-64: NUCLEO-F103RB with STM32F103RBT6; power from USB (300 mA max, 100 mA with JP1), VIN 7-12 V (800 mA at
+// 7 V, 450 mA to 9 V, 250 mA to 12 V), E5V 4.75-5.25 V (500 mA) or +3.3V 3-3.6 V; +3.3V output "limited by ... the regulator U4 (500 mA max)"; ST morpho
+// headers give "full access to all STM32 I/Os" (DS5319: 51 GPIO and 16 ADC channels on the Rx, 128 KB flash on the xB).
+const BOARD_NOTE = "A development board puts a microcontroller (on the Pi 5, a processor) on a circuit board with what it needs to run: a regulator that makes its supply, a crystal, a USB port to program it, and headers that bring its pins out. Its I/O level is the chip's: a 3.3 V board must not see 5 V on a pin. The board's own 3.3 V and 5 V pins can power small external circuits, within what its regulator can give beyond the chip's own needs.";
 const BOARDS = {
   uno: {
     label: "Uno R3", name: "Arduino UNO R3", chip: "atmega", chipName: "Microchip ATmega328P-PU", io: "5 V", dig: "14", an: "6",
@@ -33954,6 +33960,21 @@ const BOARDS = {
     mem: "4 MB flash, 520 KB SRAM", order: "Espressif ESP32-DevKitC-32E",
     boxes: [[4, 14, 56, "USB 5 V"], [120, 14, 36, "5 V"], [176, 14, 62, "regulator"], [258, 14, 48, "3.3 V"], [4, 56, 56, "5V pin"], [196, 56, 52, "3V3 pin"], [212, 92, 114, "ESP32-WROOM-32E"]],
     edges: [[[60, 24], [120, 24]], [[156, 24], [176, 24]], [[238, 24], [258, 24]], [[60, 66], [138, 66], [138, 34]], [[248, 66], [270, 66], [270, 34]], [[296, 34], [296, 92]]],
+  },
+  pi5: {
+    label: "Pi 5", name: "Raspberry Pi 5", chip: "", chipName: "Broadcom BCM2712, RP1 for I/O", io: "3.3 V", dig: "28", an: "none",
+    sub: "16 mA per GPIO pin, 50 mA for all together", power: "USB-C 5 V, 5 A", rail3: "no spec", clock: "2.4 GHz, 4 × Cortex-A76",
+    mem: "1 to 16 GB LPDDR4X", order: "no code published, by RAM size",
+    boxes: [[4, 14, 92, "USB-C 5 V, 5 A"], [116, 14, 40, "5 V"], [176, 14, 70, "regulators"], [266, 14, 48, "3.3 V"], [100, 56, 72, "5V pins"], [196, 56, 62, "3V3 pins"], [232, 92, 94, "RP1 GPIO"]],
+    edges: [[[96, 24], [116, 24]], [[156, 24], [176, 24]], [[246, 24], [266, 24]], [[136, 34], [136, 56]], [[272, 34], [272, 66], [258, 66]], [[296, 34], [296, 92]]],
+  },
+  nucleo: {
+    label: "Nucleo", name: "ST NUCLEO-F103RB", chip: "stm32", chipName: "ST STM32F103RBT6", io: "3.3 V", dig: "51", an: "16",
+    sub: "the morpho headers reach all 51 STM32 I/Os", power: "USB, VIN 7–12 V, E5V or 3.3 V", rail3: "500 mA max (U4)", clock: "72 MHz, Cortex-M3",
+    mem: "128 KB flash, 20 KB SRAM", order: "ST NUCLEO-F103RB",
+    boxes: [[4, 14, 60, "USB 5 V"], [120, 14, 40, "5 V"], [180, 14, 40, "U4"], [240, 14, 48, "3.3 V"], [4, 52, 72, "VIN 7–12 V"], [92, 52, 52, "5 V reg."], [4, 86, 52, "E5V"], [274, 50, 52, "3V3 pin"], [222, 86, 104, "STM32F103RB"]],
+    edges: [[[64, 24], [120, 24]], [[160, 24], [180, 24]], [[220, 24], [240, 24]], [[76, 62], [92, 62]], [[144, 62], [150, 62], [150, 34]], [[280, 34], [280, 50]], [[256, 34], [256, 86]]],
+    joins: [[[56, 96], [150, 96], [150, 62]]],
   },
   pico: {
     label: "Pico", name: "Raspberry Pi Pico", chip: "rp2040", chipName: "Raspberry Pi RP2040", io: "3.3 V", dig: "26", an: "3",
@@ -33978,6 +33999,11 @@ function renderBoardReference(domain, tool, favId) {
       const r = (v) => Math.round(v * 10) / 10;
       o += `<path d="M${p2[0]} ${p2[1]} L${r(hx - 3 * Math.sin(a))} ${r(hy + 3 * Math.cos(a))} L${r(hx + 3 * Math.sin(a))} ${r(hy - 3 * Math.cos(a))} Z" fill="${WIRE}"/>`;
     }
+    // A line that joins another one: no arrowhead, a dot where they meet.
+    for (const e of b.joins || []) {
+      const p = e[e.length - 1];
+      o += `<path d="M${e.map((q) => q.join(" ")).join(" L")}" stroke="${WIRE}" stroke-width="1.5"/><circle cx="${p[0]}" cy="${p[1]}" r="2.5" fill="${WIRE}"/>`;
+    }
     b.boxes.forEach(([x, y, w, t], n) => {
       o += `<rect x="${x}" y="${y}" width="${w}" height="20" rx="4" stroke="${BLUE}" stroke-width="1.5"/>`;
       o += `<text data-res="db${n}" x="${x + w / 2}" y="${y + 14}" fill="${BLUE}" font-size="11" font-weight="600" text-anchor="middle">${t}</text>`;
@@ -33994,7 +34020,7 @@ function renderBoardReference(domain, tool, favId) {
           <div class="result-trio">${trioCell("I/O level", b.io, "t1")}${trioCell("Digital I/O", b.dig, "t2")}${trioCell("Analog in", b.an, "t3")}</div>
           <div class="result-sub" data-res="sub">${b.sub}</div>
         </div>
-        <div class="chip-row" style="margin:8px 0 0;gap:6px"><button class="chip-btn" data-go="chip" style="padding:7px 10px;font-size:13px">Chip details</button></div>
+        ${b.chip ? `<div class="chip-row" style="margin:8px 0 0;gap:6px"><button class="chip-btn" data-go="chip" style="padding:7px 10px;font-size:13px">Chip details</button></div>` : ""}
         <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${BOARD_NOTE}</div></div>`;
   }
   function paint() {
@@ -34011,7 +34037,8 @@ function renderBoardReference(domain, tool, favId) {
       ${calcFooter("")}
     `;
     wireCalc(favId, () => paint(), (v) => { state.board = v; setPref(C, "board", v); paint(); });
-    app.querySelector('[data-go="chip"]').onclick = () => { setPref("mcu-reference", "chip", BOARDS[state.board].chip); location.hash = toolRoute(findByCalc("mcu-reference")); };
+    const go = app.querySelector('[data-go="chip"]');
+    if (go) go.onclick = () => { setPref("mcu-reference", "chip", BOARDS[state.board].chip); location.hash = toolRoute(findByCalc("mcu-reference")); };
   }
   paint();
 }

@@ -8678,8 +8678,9 @@ remembered.
 ### What it shows
 
 A development board from its maker's own document. The pills choose the
-board: the **Arduino UNO R3**, the **Espressif ESP32-DevKitC V4** or the
-**Raspberry Pi Pico**. For each it shows:
+board: the **Arduino UNO R3**, the **Espressif ESP32-DevKitC V4**, the
+**Raspberry Pi 5**, **ST's NUCLEO-F103RB** or the **Raspberry Pi Pico**. For
+each it shows:
 - **the power path** as the maker documents it: the inputs, the regulators,
   the rails and the chip they feed;
 - **the I/O level**, **the digital I/O pins** and **the analog inputs**,
@@ -8688,7 +8689,8 @@ board: the **Arduino UNO R3**, the **Espressif ESP32-DevKitC V4** or the
   memory and the order code.
 
 **Chip details** opens the Microcontroller reference on the board's chip,
-with its pin levels and limits. The board is remembered.
+with its pin levels and limits. The Pi 5 has none: its processor is not a
+microcontroller. The board is remembered.
 
 ### Sources
 
@@ -8715,20 +8717,40 @@ with its pin levels and limits. The board is remembered.
   RT6150 buck-boost regulator, which makes 3.3 V; on the 3V3 pin, "it is
   recommended to keep the load on this pin less than 300 mA"; order codes
   SC0915 (Pico) and SC0917 (Pico H, with headers).
+- **Raspberry Pi 5 product brief** and **Raspberry Pi's computer hardware
+  documentation (raspberrypi.com).** Broadcom BCM2712, 2.4 GHz quad-core
+  Cortex-A76; LPDDR4X with 1, 2, 4, 8 or 16 GB; "5V/5A DC power via USB-C";
+  a 40-pin GPIO header. The GPIO "operate at 3.3 V" and are not 5 V
+  tolerant; one pin "can supply up to 16 mA", all of them together "a
+  maximum total current of 50 mA". Recommended supply 5.0 A, with 1.6 A
+  for USB devices (600 mA on a 3 A supply). The brief lists prices by
+  memory size but no order code, and neither document gives a current for
+  the 3.3 V pins.
+- **ST UM1724, revision 17 (September 2025), STM32 Nucleo-64 boards.**
+  Table 1: order code NUCLEO-F103RB, with the STM32F103RBT6. Power from
+  USB through the ST-LINK, 300 mA at most (100 mA with JP1 on); VIN 7 to
+  12 V through a 5 V regulator, 800 mA at 7 V, 450 mA up to 9 V, 250 mA up
+  to 12 V; E5V 4.75 to 5.25 V, 500 mA; or 3.0 to 3.6 V on the 3V3 pin.
+  Drawn from the 3V3 pin, the current "is limited by the maximum current
+  capability of the regulator U4 (500 mA max)". The ST morpho headers give
+  "full access to all STM32 I/Os". ST's DS5319 gives the STM32F103RB: 51
+  GPIO, 16 ADC channels, 128 KB of flash, 20 KB of SRAM, 72 MHz.
 
 ### What it means
 
 - **The I/O level** is the voltage the board's pins work at: 5 V on the UNO,
-  3.3 V on the DevKitC and the Pico. A 3.3 V board must not see 5 V on a
+  3.3 V on the others. A 3.3 V board must not see 5 V on a
   pin; see the Microcontroller reference for each chip's limits.
 - **Power inputs.** The UNO takes 7 to 12 V on its barrel jack, or USB. The
   DevKitC takes USB, or 5 V on its 5V pin, or 3.3 V on its 3V3 pin, never
   two at once. The Pico takes USB, or 1.8 to 5.5 V on VSYS: a single
   lithium cell works, since its buck-boost regulator raises or lowers the
-  voltage to 3.3 V.
+  voltage to 3.3 V. The Pi 5 wants a 5 V, 5 A USB-C supply; a 3 A one works
+  but holds its USB ports to 600 mA. The Nucleo takes USB, 7 to 12 V on
+  VIN, 5 V on E5V, or 3.3 V on its 3V3 pin.
 - **The 3.3 V pin** can power small circuits outside the board, within what
-  its regulator gives beyond the chip's own needs. Only Raspberry Pi gives a
-  figure: under 300 mA on the Pico.
+  its regulator gives beyond the chip's own needs. Two makers give a figure:
+  under 300 mA on the Pico, 500 mA at most from the Nucleo's U4.
 
 ### Why the values are these
 
@@ -8736,14 +8758,18 @@ with its pin levels and limits. The board is remembered.
   tables (derived): 38 pins, 33 of them inputs or I/Os; without EN (the
   reset) and the six flash pins, 26 GPIO remain, four of them input only
   (VP, VN, IO34 and IO35); 16 header pins carry an ADC channel.
+- **The Pi 5's 28 GPIO** were counted from the documentation's header
+  table (derived): 40 pins, 4 of them power (two 3V3, two 5V) and 8 ground.
+  It has no analog inputs.
+- **The Nucleo's 51 I/Os** are the STM32F103RB's, all on the morpho headers;
+  fewer reach the Arduino headers.
 - **The UNO's clock** is its 16 MHz crystal; the ATmega328P itself could run
   at 20 MHz from 4.5 V.
 
 ### Limits
 
-- Three boards so far. The Raspberry Pi 5 and ST's Nucleo-F103RB follow:
-  their documents (Raspberry Pi's hardware documentation, ST's UM1724) could
-  not be downloaded here.
+- Five boards. A board's other variants (the Pico W, the other Nucleo-64
+  boards) are not covered.
 - Where a maker gives no figure, the tool says "no spec" rather than guess.
 
 [↑ Index](#index)
