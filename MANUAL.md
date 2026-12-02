@@ -8548,15 +8548,16 @@ The review made these changes:
 
 The pin levels and limits of a microcontroller, from its maker's datasheet,
 at the supply you give it. The pills choose the chip: the Microchip
-**ATmega328P** (the Arduino Uno's), the Espressif **ESP32** or the Raspberry
-Pi **RP2040** (the Pico's). From the supply and the current one pin drives it
-gives:
+**ATmega328P** (the Arduino Uno's), the Espressif **ESP32**, the Raspberry
+Pi **RP2040** (the Pico's) or the ST **STM32F103C8T6** (the "Blue Pill"'s).
+From the supply and the current one I/O pin drives it gives:
 - **the input and output levels**, shown large: input high (VIH), input low
   (VIL) and output high (VOH), drawn on a chart from 0 V to the supply, with
   output low (VOL) below;
-- **the pin current** against the datasheet's limit, and how many pins may
-  carry it at once within the chip's total; for the RP2040, the drive setting
-  it needs;
+- **the I/O pin current** against the datasheet's limit for one I/O (GPIO)
+  pin, and how many I/O pins may carry it at once within the total all of
+  them together may source or sink; for the RP2040, the drive setting it
+  needs;
 - **the voltage a pin takes**, and whether 5 V is allowed;
 - the top clock at this supply, the memory, the ADC, the supply range and the
   order codes.
@@ -8603,6 +8604,18 @@ remembered.
   sourced and 50 mA sunk. Dual Cortex-M0+ to 133 MHz, 264 kB SRAM; a 12-bit
   ADC (8.7 effective bits), 0 to ADC_AVDD. Order code SC0914(7), a reel of
   500.
+- **ST STM32F103x8/xB datasheet (DS5319 Rev 18, March 2022)**, read in a
+  distributor's copy (st.com refuses downloads). VDD 2 to 3.6 V (4.0 V
+  absolute); a 5 V tolerant (FT) pin takes −0.3 V to 5.5 V when 2 V < VDD ≤
+  3.6 V (5.2 V at VDD = 2 V), with its internal pull-up and pull-down
+  disabled above VDD + 0.3 V; other pins to VDD + 0.3 V. 25 mA sourced or
+  sunk by any I/O pin; 150 mA in total each way. VIL at most 0.35 VDD and
+  VIH at least 0.65 VDD (tested in production); VOH at least VDD − 0.4 V and
+  VOL at most 0.4 V at 8 mA, VDD − 1.3 V and 1.3 V at 20 mA (2.7 to 3.6 V),
+  VDD − 0.4 V and 0.4 V at 6 mA (2 to 2.7 V), with 8 pins switching at once.
+  Cortex-M3 at 72 MHz, 64 KB flash and 20 KB SRAM for the C8; a 12-bit ADC
+  on 10 channels (48 pins), VDDA 2.4 to 3.6 V. Ordering: C = 48 pins, 8 =
+  64 KB, T = LQFP, 6 = −40 to 85 °C: STM32F103C8T6.
 
 ### What it means
 
@@ -8613,11 +8626,12 @@ remembered.
   another, the driver's VOH must be above the receiver's VIH, and its VOL
   below the receiver's VIL.
 - **5 V tolerance.** A pin may see 5 V only when its absolute limit, the
-  supply plus 0.5 V (0.3 V for the ESP32), reaches 5 V. Of these three, only
-  the ATmega328P run from 4.5 V or more allows it; a 5 V signal into a 3.3 V
+  supply plus 0.5 V (0.3 V for the ESP32), reaches 5 V; the ATmega328P run
+  from 4.5 V or more allows it. The STM32F103's FT pins are designed for it:
+  they take 5.5 V while the chip runs from 3.3 V. A 5 V signal into a 3.3 V
   ESP32 or RP2040 needs a level shifter or a divider.
-- **Pin and total current.** Each pin has its own limit, and the chip a total
-  for all its pins together: the RP2040's 50 mA is shared by every pin, so
+- **I/O pin and total current.** Each I/O (GPIO) pin has its own limit, and
+  the chip a total for all its I/O pins together: the RP2040's 50 mA is shared by every pin, so
   ten pins at 5 mA already reach it.
 - **Drive strength.** The ESP32 and RP2040 let the program choose how hard a
   pin drives; the RP2040's settings are 2, 4, 8 and 12 mA, and its VOH is
@@ -8625,8 +8639,10 @@ remembered.
 
 ### Why the values are these
 
-- **The levels at the supply.** The ATmega328P and the ESP32 give their input
-  levels as fractions of the supply, so they follow it. The ATmega328P gives
+- **The levels at the supply.** The ATmega328P, the ESP32 and the STM32F103
+  give their input levels as fractions of the supply, so they follow it. The
+  STM32F103 gives its output levels at 8 mA and 20 mA (6 mA below 2.7 V):
+  the tool uses the first that covers the current. The ATmega328P gives
   its output levels at 5 V and at 3 V only: from 4 V up the tool shows the
   5 V row, below it the 3 V row, and says which. The RP2040 gives its levels
   at IOVDD 1.8, 2.5 and 3.3 V: the tool uses the nearest.
@@ -8642,7 +8658,7 @@ remembered.
 
 ### Limits
 
-- Three chips so far; other microcontrollers and the boards built on them
+- Four chips so far; other microcontrollers and the boards built on them
   follow.
 - The ESP32's levels are given at 3.3 V and 25 °C; the ATmega328P's at 85 °C.
 - The current limits are the datasheets' per pin and in total; a pin's own

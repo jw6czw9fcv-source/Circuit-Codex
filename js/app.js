@@ -33728,12 +33728,18 @@ function renderSchematicSymbols(domain, tool, favId) {
 // IOVDD + 0.5 V; "FT" pins take up to 3.63 V only while IOVDD is 0 V; VIH 0.65 IOVDD / 1.7 / 2.0 V and VIL 0.35 IOVDD / 0.7 / 0.8 V at IOVDD 1.8 /
 // 2.5 / 3.3 V; VOH 1.24 / 1.78 / 2.62 V and VOL 0.3 / 0.4 / 0.5 V at the selected 2, 4, 8 or 12 mA drive; 50 mA total sourced and 50 mA total sunk by
 // all GPIO and QSPI pins; dual Cortex-M0+ to 133 MHz, 264 kB SRAM; 12-bit ADC, ENOB 8.7, 0 to ADC_AVDD, 4 inputs; order code SC0914(7) (reel of 500).
+// ST STM32F103x8/xB datasheet DS5319 Rev 18 (March 2022, a distributor's copy): VDD 2 to 3.6 V (4.0 V absolute); FT pins -0.3 to 5.5 V for
+// 2 V < VDD <= 3.6 V (5.2 V at VDD = 2 V), pull-ups and pull-downs off above VDD + 0.3 V; other pins to VDD + 0.3 V; 25 mA sourced or sunk per pin,
+// 150 mA total each way; VIL 0.35 VDD, VIH 0.65 VDD (tested); VOH VDD - 0.4 V and VOL 0.4 V at 8 mA, VDD - 1.3 V and 1.3 V at 20 mA (2.7-3.6 V), VDD - 0.4
+// and 0.4 V at 6 mA (2-2.7 V), 8 pins switching at once; Cortex-M3 72 MHz, 64 KB flash (8), 20 KB SRAM; 12-bit ADC, 10 channels (48 pins), VDDA 2.4
+// to 3.6 V; ordering: C 48 pins, 8 64 KB, T LQFP, 6 -40 to 85 C.
 let MCU_ADC_HANDOFF = null;
-const MCU_NOTE = "A logic input reads high above VIH and low below VIL; between the two its reading is not guaranteed. An output drives at least VOH when high and at most VOL when low, at the current the datasheet tests, so a pin that drives a second chip must give its VOH above that chip's VIH, and its VOL below its VIL. A pin is 5 V tolerant when it may see 5 V while the chip runs from less: none of these three is, beyond the ATmega328P run from 4.5 V or more. Each pin also has a current limit, and the chip a total for all its pins together.";
+const MCU_NOTE = "A logic input reads high above VIH and low below VIL; between the two its reading is not guaranteed. An output drives at least VOH when high and at most VOL when low, at the current the datasheet tests, so a pin that drives a second chip must give its VOH above that chip's VIH, and its VOL below its VIL. A pin is 5 V tolerant when it may see 5 V while the chip runs from less: the STM32F103's FT pins are, up to 5.5 V; the ESP32's and RP2040's are not, and the ATmega328P's only when it runs from 4.5 V or more. Each pin also has a current limit, and the chip a total for all its pins together.";
 const MCU_CHIPS = {
   atmega: { label: "ATmega328P", maker: "Microchip", vmin: 1.8, vmax: 5.5, vdef: 5, supplyName: "VCC" },
   esp32: { label: "ESP32", maker: "Espressif", vmin: 2.3, vmax: 3.6, vdef: 3.3, supplyName: "VDD" },
   rp2040: { label: "RP2040", maker: "Raspberry Pi", vmin: 1.62, vmax: 3.63, vdef: 3.3, supplyName: "IOVDD" },
+  stm32: { label: "STM32F103", maker: "ST", vmin: 2, vmax: 3.6, vdef: 3.3, supplyName: "VDD" },
 };
 
 function renderMcuReference(domain, tool, favId) {
@@ -33782,6 +33788,17 @@ function renderMcuReference(domain, tool, favId) {
         order: "Espressif ESP32-D0WD-V3 (QFN 5×5)",
       };
     }
+    if (state.chip === "stm32") {
+      const low = v < 2.7 - 1e-9, it = low ? 6 : i <= 8 + 1e-9 ? 8 : 20, drop = it === 20 ? 1.3 : 0.4;
+      const bad = i > 25 + 1e-9, warn = !bad && (low ? i > 6 + 1e-9 : i > 20 + 1e-9);
+      return {
+        vih: 0.65 * v, vil: 0.35 * v, voh: v - drop, vol: drop, ohAt: `${it} mA, 8 pins at once`, pmin: -0.3, vpin: v <= 2 + 1e-9 ? 5.2 : 5.5, ft: true, bad, warn,
+        drive: bad ? "over the 25 mA absolute maximum per pin" : warn ? (low ? "over the 6 mA tested below 2.7 V" : "over the 20 mA of the datasheet's table") : `within the ${it} mA test current`,
+        total: i > 0 ? `${Math.floor(150 / i + 1e-9)} pins at this current (150 mA in all)` : "150 mA in all, sourced or sunk",
+        clock: "72 MHz, Cortex-M3", mem: "64 KB flash, 20 KB SRAM", adc: "12 bits, 10 channels, 0 to VREF+", adcBits: 12, adcRef: v,
+        order: "ST STM32F103C8T6 (LQFP48)",
+      };
+    }
     const row = v < 2.15 ? 1.8 : v < 2.9 ? 2.5 : 3.3;
     const lv = { 1.8: [0.65 * v, 0.35 * v, 1.24, 0.3], 2.5: [1.7, 0.7, 1.78, 0.4], 3.3: [2, 0.8, 2.62, 0.5] }[row];
     const step = [2, 4, 8, 12].find((s) => s >= i - 1e-9);
@@ -33827,9 +33844,9 @@ function renderMcuReference(domain, tool, favId) {
     const k = calc(), chip = MCU_CHIPS[state.chip], tol5 = k.vpin >= 5 - 1e-9;
     const sub = k.bad || k.warn ? `but ${n3(state.i)} mA is ${k.drive}` : `output high at ${k.ohAt}`;
     let rows = row("Output low ≤", `${V(k.vol)}`, "vol");
-    rows += row("Pin current", `${n3(state.i)} mA: ${k.drive}`, "drv", k.bad || k.warn ? RED : "");
-    rows += row("All pins", k.total, "tot");
-    rows += row("Pins take", `${V(k.pmin === undefined ? -0.5 : k.pmin)} to ${V(k.vpin)}; 5 V ${tol5 ? "allowed" : "not allowed"}`, "vpin", tol5 ? "" : RED);
+    rows += row("I/O pin current", `${n3(state.i)} mA: ${k.drive}`, "drv", k.bad || k.warn ? RED : "");
+    rows += row("All I/O pins", k.total, "tot");
+    rows += row("Pins take", `${V(k.pmin === undefined ? -0.5 : k.pmin)} to ${V(k.vpin)}${k.ft ? " on FT pins" : ""}; 5 V ${tol5 ? "allowed" : "not allowed"}`, "vpin", tol5 ? "" : RED);
     rows += row("Clock", k.clock, "clk");
     rows += row("Memory", k.mem, "mem");
     rows += row("ADC", k.adc, "adc");
@@ -33869,6 +33886,8 @@ function renderMcuReference(domain, tool, favId) {
       apply: example({ chip: "esp32", v: 3.3, i: 40 }) },
     { title: "RP2040 driving 10 mA", note: "Needs the 12 mA drive setting; only 5 pins can do it at once within the 50 mA total.",
       apply: example({ chip: "rp2040", v: 3.3, i: 10 }) },
+    { title: "STM32F103 Blue Pill at 20 mA", note: "Output high falls to 2 V at 20 mA; its FT pins still take 5 V signals.",
+      apply: example({ chip: "stm32", v: 3.3, i: 20 }) },
   ]);
 
   function paint() {
@@ -33883,7 +33902,7 @@ function renderMcuReference(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="section-label" style="color:${domain.color}">Your inputs</div>
-      <div class="field-pair">${box(`Supply ${k.supplyName}`, "v", state.v, fixed("V"))}${box("Current per pin", "i", state.i, fixed("mA"))}</div>
+      <div class="field-pair">${box(`Supply ${k.supplyName}`, "v", state.v, fixed("V"))}${box("Current per I/O pin", "i", state.i, fixed("mA"))}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -33891,8 +33910,9 @@ function renderMcuReference(domain, tool, favId) {
       ${formulaSection(
         state.chip === "atmega" ? ["VIH ≥ 0.6 VCC,  VIL ≤ 0.3 VCC   (2.4 to 5.5 V)", "VOH ≥ 4.2 V at 20 mA (5 V),  2.3 V at 10 mA (3 V)", "fmax = 10 + (VCC − 2.7) × 10/1.8 MHz   (2.7 to 4.5 V)"]
           : state.chip === "esp32" ? ["VIH ≥ 0.75 VDD,  VIL ≤ 0.25 VDD", "VOH ≥ 0.8 VDD,  VOL ≤ 0.1 VDD", "IOH 40 mA at VOH ≥ 2.64 V (strongest drive)"]
+          : state.chip === "stm32" ? ["VIH ≥ 0.65 VDD,  VIL ≤ 0.35 VDD", "VOH ≥ VDD − 0.4 V at 8 mA,  VDD − 1.3 V at 20 mA", "FT pins: −0.3 V to 5.5 V (pull-ups off)"]
           : ["VIH ≥ 2 V,  VIL ≤ 0.8 V   (IOVDD 3.3 V)", "VOH ≥ 2.62 V,  VOL ≤ 0.5 V at the drive setting", "Σ IOH ≤ 50 mA,  Σ IOL ≤ 50 mA"],
-        "The levels come from each maker's DC characteristics table, at the supply the table gives them for: the ATmega328P's as fractions of VCC, with its output levels at 5 V and at 3 V only; the ESP32's as fractions of VDD, measured at 3.3 V and 25 °C; the RP2040's at IOVDD of 1.8, 2.5 and 3.3 V, the nearest of which is used. A pin's absolute limit is the supply plus 0.5 V (ATmega328P, RP2040) or plus 0.3 V (ESP32), so 5 V on a pin is allowed only when that sum reaches 5 V. The ATmega328P's top clock depends on VCC: 4 MHz at 1.8 V, 10 MHz at 2.7 V, 20 MHz from 4.5 V, linear between."
+        "The levels come from each maker's DC characteristics table, at the supply the table gives them for: the ATmega328P's as fractions of VCC, with its output levels at 5 V and at 3 V only; the ESP32's as fractions of VDD, measured at 3.3 V and 25 °C; the RP2040's at IOVDD of 1.8, 2.5 and 3.3 V, the nearest of which is used; the STM32F103's as fractions of VDD, with its output levels at 8 mA and 20 mA (6 mA below 2.7 V), 8 pins switching at once. A pin's absolute limit is the supply plus 0.5 V (ATmega328P, RP2040) or plus 0.3 V (ESP32, STM32F103's standard pins), so 5 V on a pin is allowed only when that sum reaches 5 V; the STM32F103's FT pins take 5.5 V whatever their supply, with their pull-up and pull-down off. The ATmega328P's top clock depends on VCC: 4 MHz at 1.8 V, 10 MHz at 2.7 V, 20 MHz from 4.5 V, linear between."
       )}
       ${calcFooter("")}
     `;
