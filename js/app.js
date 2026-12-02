@@ -420,9 +420,10 @@ function toolChip(calc) {
   return f ? `<button class="chip-btn" data-route="${toolRoute(f)}">${f.tool.name}</button>` : "";
 }
 
-// Home leads with ways in for someone who knows what they want — search,
-// the most used tools, the last ones opened, tasks — and keeps the domains,
-// the way in for someone browsing, below.
+// Home leads with search and the last tools opened, then the domains, the way
+// in for someone browsing. The "Most used" chips and the "By task" cards were
+// removed on 2026-12-01 (Pierre) so the home fits one screen; the task pages
+// (renderTask) stay reachable by their old links.
 function renderHome() {
   const domains = DOMAINS.filter(d => d.id !== "tools");
   const toolsDomain = DOMAINS.find(d => d.id === "tools");
@@ -436,18 +437,7 @@ function renderHome() {
     <div class="sub">Electronics reference and tools</div>
     <button class="search-box search-launch" onclick="location.hash='/search'">${ICONS.search}<span>Search tools</span></button>
 
-    <div class="section-label">Most used</div>
-    <div class="chip-row">${MOST_USED.map(toolChip).join("")}</div>
     ${recent.length ? `<div class="section-label">Recent</div><div class="chip-row">${recent.map(toolChip).join("")}</div>` : ""}
-
-    <div class="section-label">By task</div>
-    <div class="domain-grid task-grid">
-      ${TASKS.map((t) => `
-        <button class="domain-card task-card" onclick="location.hash='/task/${t.id}'">
-          <div class="card-title">${t.title}</div>
-          <div class="card-sub">${t.subtitle}</div>
-        </button>`).join("")}
-    </div>
 
     <div class="section-label">By domain</div>
     <div class="domain-grid">
