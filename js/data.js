@@ -113,6 +113,7 @@ const DOMAINS = [
         ],
       },
       { title: "Data conversion", tools: [{ name: "ADC resolution", was: "ADC resolution / quantization", calc: "adc" }, { name: "DAC resolution", calc: "dac" }, { name: "SNR estimation", calc: "snr" }] },
+      { title: "Boards & MCUs", tools: [{ name: "Microcontroller reference" }, { name: "Board reference" }] },
     ],
   },
   {
