@@ -843,6 +843,12 @@ const FORMULAS = [
   },
 
   {
+    tool: "Copper weight converter",
+    domain: "pcb",
+    formulas: ["1 oz/ft\u00b2 \u2248 34.3 \u00b5m \u2248 1.35 mil", "1 oz/ft\u00b2 = 305 g/m\u00b2", "outer: t \u2265 foil min. + plating \u2212 processing"],
+    note: "IPC-2221A Tables 10-1 and 10-2: the foil's nominal and minimum thickness for \u215b to 4 oz, and the least copper left after processing (inner layers) or after plating (outer layers, 20 \u00b5m class 1\u20132, 25 \u00b5m class 3).",
+  },
+  {
     tool: "Trace width",
     domain: "pcb",
     formulas: ["ΔT = 215.3 · I² · W^−1.15 · Th^−1 (outer)", "R = ρ · L / (W · Th)"],
