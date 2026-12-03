@@ -849,6 +849,12 @@ const FORMULAS = [
     note: "IPC-2221A Tables 10-1 and 10-2: the foil's nominal and minimum thickness for \u215b to 4 oz, and the least copper left after processing (inner layers) or after plating (outer layers, 20 \u00b5m class 1\u20132, 25 \u00b5m class 3).",
   },
   {
+    tool: "Annular ring calculator",
+    domain: "pcb",
+    formulas: ["land \u2265 a + 2b + c", "ring (worst case) = (land \u2212 a \u2212 c) / 2"],
+    note: "IPC-2221A 9.1.1: a the largest hole (finished outside, drilled inside), b the minimum ring of Table 9-2 (0.025 mm internal, 0.05 mm external, 0.15 mm unplated), c the fabrication allowance of Table 9-1 (0.4, 0.25, 0.2 mm for Level A, B, C; +0.05 mm per oz above 1 oz and above 8 layers).",
+  },
+  {
     tool: "Trace width",
     domain: "pcb",
     formulas: ["ΔT = 215.3 · I² · W^−1.15 · Th^−1 (outer)", "R = ρ · L / (W · Th)"],

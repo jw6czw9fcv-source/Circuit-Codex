@@ -186,6 +186,7 @@ will key on, since that is the id the app already holds for each tool.
 - Electrical safety → [TVS diode selection](#tvs-selection)
 - Electrical safety → [IP ratings](#ip-ratings)
 - Manufacturing & fabrication → [Copper weight converter](#copper-weight)
+- Manufacturing & fabrication → [Annular ring calculator](#annular-ring)
 
 ### Tools
 
@@ -10613,6 +10614,153 @@ by the Python twin, which fails on any difference.
 
 Two random batches of 180 cases mixed layers, units, pills and typed values
 in both boxes. Both passed.
+
+[↑ Index](#index)
+
+---
+
+<a id="annular-ring"></a>
+## Annular ring calculator
+
+`calc: annular-ring` · PCB & interconnect › Manufacturing & fabrication
+
+### What it shows
+
+The smallest land (pad) a hole needs so that, after fabrication, a ring of
+copper still surrounds it. It also checks a land you already have.
+
+- **Hole pills:** external plated (a via or a through-hole pin on an outer
+  layer), internal (the same hole on an inner layer), unplated (a bare
+  hole, such as a mounting hole).
+- **Level pills:** IPC's producibility levels A, B and C (see below).
+- **Boxes:**
+  - the hole: the finished hole's largest size outside, the drilled hole
+    inside;
+  - the land: it proposes the minimum, rounded up to 0.05 mm or 1 mil, and
+    follows the other inputs until you type your own;
+  - the copper weight and the number of layers, which add to the allowance.
+- **Three results:**
+  - *Minimum land* (green): a + 2b + c;
+  - *Your ring*: (land − hole) / 2, the ring with the hole perfectly
+    centred;
+  - *Worst case*: (land − hole − c) / 2, the ring left if the fabrication
+    uses its whole allowance. It turns soft red when it falls under the
+    required ring.
+- **Rows:**
+  - the ring b and the allowance c, with their tables;
+  - what was added to c;
+  - the sum, written out;
+  - whether the land checked is proposed or yours;
+  - the minimum land in the other unit.
+- **A drawing:** the land and the hole seen from above, with the minimum land
+  dashed in green.
+
+Examples: a 0.3 mm via at Level B, a 0.6 mm pad checked at Level B and then
+at Level C, an inner layer with a 0.35 mm drill, a 1 mm unplated hole at
+Level A, and 2 oz copper on 10 layers.
+
+### The terms
+
+- **Annular ring:** the copper between the hole's edge and the land's edge,
+  at the narrowest point. On an outer layer it is measured after the hole is
+  plated; on an inner layer, after drilling.
+- **Breakout:** the hole runs off the edge of its land. The drill never lands
+  exactly in the centre: it wanders, the layers shift when they are pressed
+  together, and etching thins the land.
+- **Supported / unsupported:** a supported hole is plated through; an
+  unsupported hole is bare. A bare hole needs a much wider ring: 0.15 mm
+  against 0.05 mm.
+- **Producibility levels** (IPC-2221A 1.6.3):
+  - A, general design producibility, *preferred*;
+  - B, moderate, *standard*;
+  - C, high, *reduced*.
+
+  A asks least of the fab and so has the largest allowance (0.4 mm). C
+  needs the most precise process (0.2 mm). Like the tables, the levels are
+  "not to be interpreted as a design requirement". They are a way for the
+  designer and the fab to agree on how hard the board is to make.
+
+### How it works
+
+    minimum land = a + 2b + c
+    worst-case ring = (land − a − c) / 2
+
+- **a:** the largest hole.
+  - Outer layers: the finished hole's maximum diameter.
+  - Inner layers: the drilled hole, as 9.1.1's note says.
+- **b:** the minimum ring, Table 9-2. It is the same for classes 1, 2 and 3:
+  - internal, supported: 0.025 mm;
+  - external, supported: 0.050 mm;
+  - external, unsupported: 0.150 mm.
+- **c:** the standard fabrication allowance, Table 9-1. It is 0.4, 0.25 or
+  0.2 mm for Levels A, B and C. The table's notes add 0.05 mm for each
+  ounce of copper above 1 oz, and 0.05 mm for more than 8 layers.
+
+The worst-case ring is derived: it is the same equation solved for b, with
+your land in place of the minimum. A worst case below zero means the hole
+may break out.
+
+**Fractional ounces:** the note says "for each additional oz". The tool
+counts any part of an ounce as a whole one, so 1.5 oz adds 0.05 mm. This is
+the safe reading, and it is the tool's choice, not IPC's.
+
+### Sources, and what was actually read
+
+**IPC-2221A (May 2003), Generic Standard on Printed Board Design.** The
+pages were read as text, split by column from the PDF's text positions:
+
+- **9.1.1, Land Requirements** (p. 73): the worst-case equation
+  "Land size, minimum = a + 2b + c". It defines a, b and c, with the drill
+  hole used on inner layers.
+- **9.1.2, Annular Ring Requirements** (p. 73):
+  - class 3 must have an annular ring at every plated-through hole;
+  - for classes 1 and 2, the performance specifications "may allow partial
+    hole breakouts", but the design should prevent breakout;
+  - the definitions of external and internal ring.
+- **Table 9-1, Minimum Standard Fabrication Allowance for Interconnection
+  Lands** (p. 74), and its three notes.
+- **Table 9-2, Annular Rings (Minimum)** (p. 74).
+- **1.6.3, Producibility Level**, for the levels' names.
+
+The Python twin re-reads these pages from the PDF, by text position. It
+fails if the equation, the six figures or the notes differ from the tool.
+
+**A misprint in Table 9-1's notes:** they give 0.05 mm as "[0.0197 in]".
+0.05 mm is 0.00197 in. The millimetre figure is used.
+
+### Assumptions and limits
+
+- **Round lands only.** IPC-2221A allows other shapes (filleted, keyholed,
+  corner entry) when breakout is allowed; this tool doesn't size them.
+- **Etchback is not included.** When the drawing calls for etchback, the
+  inner ring must be at least the maximum etchback allowed (9.1.2); add it to
+  b yourself.
+- **The sectional standards may add more.** 9.1.1's note to c points to the
+  sectional design standard for further processing allowance. No sectional
+  standard was read.
+- **Your fab's numbers win.** When your fab publishes its own minimum land
+  and hole sizes, use them.
+- **The hole tolerance is yours to add.** a is the largest hole, so a 0.3 mm
+  finished hole with a +0.08 mm tolerance should be entered as 0.38 mm.
+
+### How it was checked
+
+40 cases:
+- the opening screen and the pill labels;
+- every hole type at every level (9 cases);
+- mil, with the proposal rounded up to whole mils, and each unit picker
+  changing both boxes;
+- a 12 mil hole;
+- lands of 0.7, 0.65, 0.6 and 0.5 mm: passing, exactly at the limit, under
+  it, and breaking out;
+- 0.6 mm at Level C;
+- 2, 1.5, 3 and 0.5 oz copper; 8 and 9 layers; both additions in mil;
+- the proposal following the hole, a typed land staying, and clearing it;
+- four input errors, the remembered state, and the six examples.
+
+Two random batches of 180 cases mixed hole types, levels, units, typed holes
+and lands, copper and layers. They included lands that pass, lands under the
+minimum and lands that break out. Both passed.
 
 [↑ Index](#index)
 

@@ -746,6 +746,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "mcu-reference") return renderMcuReference(domain, tool, favId);
   if (calcId === "board-reference") return renderBoardReference(domain, tool, favId);
   if (calcId === "copper-weight") return renderCopperWeight(domain, tool, favId);
+  if (calcId === "annular-ring") return renderAnnularRing(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -34352,6 +34353,170 @@ function renderCopperWeight(domain, tool, favId) {
     const ws = app.querySelector('select[data-wunit]'), ts = app.querySelector('select[data-tunit]');
     ws.onchange = () => { state.wUnit = ws.value; setPref(C, "wUnit", ws.value); paint(); };
     ts.onchange = () => { state.tUnit = ts.value; setPref(C, "tUnit", ts.value); paint(); };
+  }
+
+  paint();
+}
+
+// ---------- Annular ring calculator ----------
+// The smallest land (pad) around a hole that still leaves the required ring of copper after fabrication. Source, read this session: IPC-2221A
+// (May 2003), 9.1.1 Land Requirements: "Land size, minimum = a + 2b + c", a = the maximum diameter of the finished hole (external layers) or the
+// drilled hole (internal layers), b = the minimum annular ring of Table 9-2, c = the standard fabrication allowance of Table 9-1; 9.1.2 Annular Ring
+// Requirements; Table 9-1 "Minimum Standard Fabrication Allowance for Interconnection Lands": Level A 0.4 mm, B 0.25 mm, C 0.2 mm, with its notes
+// 1 (copper over 1 oz/ft²: add 0.05 mm for each additional oz) and 2 (more than 8 layers: add 0.05 mm); Table 9-2 "Annular Rings (Minimum)",
+// classes 1, 2 and 3: internal supported 0.025 mm, external supported 0.050 mm, external unsupported 0.150 mm; 1.6.3 for the levels' names.
+// The worst-case ring of a given land, (land - a - c) / 2, is derived: the same equation solved for b.
+const AR_NOTE = "The annular ring is the copper between the hole's edge and the land's edge, at the narrowest point. The hole is never exactly centred: the drill wanders, layers shift when they are pressed together, and etching thins the land. IPC-2221A sizes the land for the worst case: the largest hole (a), plus the ring that must remain on each side (2b), plus an allowance for those errors (c). Supported means plated through; unsupported means a bare hole.";
+const AR_RING = { ext: 0.05, int: 0.025, npth: 0.15 };                 // Table 9-2, mm
+const AR_ALLOW = { A: 0.4, B: 0.25, C: 0.2 };                          // Table 9-1, mm
+const AR_UNITS = { mm: 1, mil: 0.0254 };
+
+function renderAnnularRing(domain, tool, favId) {
+  const C = "annular-ring";
+  const state = {
+    type: pref(C, "type", "ext", ["ext", "int", "npth"]), level: pref(C, "level", "B", ["A", "B", "C"]),
+    unit: pref(C, "unit", "mm", Object.keys(AR_UNITS)), hole: 0.3, pad: null, oz: 1, layers: 4,
+  };
+  for (const k of ["hole", "pad", "oz", "layers"]) { const v = pref(C, k, null); if (typeof v === "number" && v > 0) state[k] = v; }
+  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const U = () => AR_UNITS[state.unit];
+  const len = (mm) => `${n3(mm / U())} ${state.unit}`;
+  const other = (mm) => (state.unit === "mm" ? `${n3(mm / 0.0254)} mil` : `${n3(mm)} mm`);
+  const TYPE = { ext: "external, plated", int: "internal", npth: "external, unplated" };
+  const LEVEL = { A: "preferred", B: "standard", C: "reduced" };
+
+  function problem() {
+    if (!(state.hole > 0)) return "Enter a hole diameter above 0.";
+    if (!(state.oz > 0)) return "Enter a copper weight above 0.";
+    if (!(state.layers >= 1)) return "Enter the number of layers, 1 or more.";
+    if (state.pad !== null && !(state.pad > state.hole)) return "Enter a land larger than the hole.";
+    return "";
+  }
+  function calc() {
+    const a = state.hole, b = AR_RING[state.type];
+    const addCu = state.oz > 1 ? 0.05 * Math.ceil(state.oz - 1 - 1e-9) : 0, addLayers = state.layers > 8 ? 0.05 : 0;
+    const c = AR_ALLOW[state.level] + addCu + addLayers;
+    const land = a + 2 * b + c;
+    const grid = state.unit === "mm" ? 0.05 : 0.0254;                   // the proposal: the minimum rounded up to 0.05 mm or 1 mil
+    const auto = state.pad === null, pad = auto ? Math.ceil(land / grid - 1e-9) * grid : state.pad;
+    const ring = (pad - a) / 2, worst = (pad - a - c) / 2;
+    return { a, b, c, addCu, addLayers, land, pad, auto, ring, worst, ok: worst >= b - 1e-9 };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5";
+  const lbl = (id, x, y, t, c) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600">${t}</text>`;
+  const disc = (cx, cy, r) => `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+  // The land seen from above: the copper ring around the hole, and the smallest land IPC-2221A allows, dashed.
+  function diagram() {
+    const k = problem() ? null : calc();
+    const cx = 64, cy = 60;
+    let o = "";
+    if (k) {
+      const s = 50 / Math.max(k.pad, k.land), rL = k.pad * s, rH = Math.max(k.a * s, 3), rM = k.land * s;
+      o += `<path d="${disc(cx, cy, rL)} ${disc(cx, cy, rH)}" fill="${BLUE}" fill-opacity="0.3" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
+      o += `<circle cx="${cx}" cy="${cy}" r="${rM.toFixed(2)}" stroke="${GREEN}" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+      o += `<path d="M${(cx + rH).toFixed(2)} ${cy} H${(cx + rL).toFixed(2)} M${(cx + rH).toFixed(2)} ${cy - 4} V${cy + 4} M${(cx + rL).toFixed(2)} ${cy - 4} V${cy + 4}" stroke="${WIRE}" stroke-width="1.2"/>`;
+    } else {
+      o += `<path d="${disc(cx, cy, 50)} ${disc(cx, cy, 22)}" fill="${BLUE}" fill-opacity="0.3" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
+    }
+    o += lbl("dland", 136, 33, k ? `land ${len(k.pad)}` : "land", BLUE);
+    o += lbl("dhole", 136, 51, k ? `hole ${len(k.a)}` : "hole", GREY);
+    o += lbl("dring", 136, 69, k ? `ring ${len(k.ring)}` : "ring", BLUE);
+    o += lbl("dmin", 136, 87, k ? `min. land ${len(k.land)}` : "min. land", GREEN);
+    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const trioCell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc();
+    const sub = k.ok ? `Worst case ${len(k.worst)}, at least the ${len(k.b)} required: OK`
+      : k.worst < 0 ? `The hole may break out of this land: make it ${len(k.land)} or more`
+      : `Worst case ${len(k.worst)}, under the ${len(k.b)} minimum: make the land ${len(k.land)} or more`;
+    const adds = [k.addCu ? `+${len(k.addCu)} copper` : "", k.addLayers ? `+${len(k.addLayers)} layers` : ""].filter(Boolean).join(", ");
+    let rows = row("Ring b (Table 9-2)", `${len(k.b)}, ${TYPE[state.type]}`, "b");
+    rows += row("Allowance c (Table 9-1)", `${len(k.c)}, Level ${state.level}`, "c");
+    if (adds) rows += row("Added to c", adds, "adds");
+    rows += row("a + 2b + c", `${n3(k.a / U())} + ${n3(2 * k.b / U())} + ${n3(k.c / U())} = ${len(k.land)}`, "sum");
+    rows += row("Land checked", `${len(k.pad)}, ${k.auto ? "proposed" : "yours"}`, "pad");
+    rows += row("Minimum land", other(k.land), "other");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Land and ring</span></div>
+          <div class="result-trio">${trioCell("Minimum land", len(k.land), "t1", GREEN)}${trioCell("Your ring", len(k.ring), "t2")}${trioCell("Worst case", len(k.worst), "t3", k.ok ? "" : "#E08585")}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${AR_NOTE}</div></div>`;
+  }
+  const holeLabel = () => (state.type === "int" ? "Drilled hole" : state.type === "ext" ? "Finished hole, max." : "Hole, max.");
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const p = app.querySelector('input[data-key="pad"]');
+    if (p && state.pad === null && document.activeElement !== p) p.value = problem() ? "" : fmt(calc().pad / U());
+  }
+
+  const example = (st) => () => { Object.assign(state, { type: "ext", level: "B", unit: "mm", hole: 0.3, pad: null, oz: 1, layers: 4 }, st); paint(); };
+  useExamples([
+    { title: "0.3 mm via, Level B", note: "0.3 + 2 × 0.05 + 0.25: the land must be 0.65 mm or more.", apply: example({}) },
+    { title: "Is a 0.6 mm pad enough?", note: "Worst case 0.025 mm, half the 0.05 mm minimum: Level B needs 0.65 mm.", apply: example({ pad: 0.6 }) },
+    { title: "The same pad at Level C", note: "A 0.2 mm allowance: 0.3 + 0.1 + 0.2 = 0.6 mm, just enough.", apply: example({ pad: 0.6, level: "C" }) },
+    { title: "Inner layer, 0.35 mm drill", note: "Ring 0.025 mm on each side: 0.35 + 0.05 + 0.25 = 0.65 mm.", apply: example({ type: "int", hole: 0.35 }) },
+    { title: "1 mm unplated hole, Level A", note: "A bare hole needs 0.15 mm of ring: 1 + 0.3 + 0.4 = 1.7 mm.", apply: example({ type: "npth", level: "A", hole: 1 }) },
+    { title: "2 oz copper, 10 layers", note: "0.05 mm more allowance for each: c = 0.35 mm, land 0.75 mm.", apply: example({ oz: 2, layers: 10 }) },
+  ]);
+
+  function paint() {
+    const sel = (attr) => `<select ${attr}>${Object.keys(AR_UNITS).map((u) => `<option ${u === state.unit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const field = (key, label, unitHTML, value) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div></div>`;
+    const k = problem() ? null : calc();
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "The smallest land that keeps its ring of copper")}
+
+      ${pillRow([["ext", "External, plated"], ["int", "Internal"], ["npth", "Unplated"]], state.type, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs · fabrication level</div>
+      ${pillRow([["A", "A · preferred"], ["B", "B · standard"], ["C", "C · reduced"]], state.level, domain.bg)}
+      <div class="field-pair">${field("hole", holeLabel(), sel('data-unit="hole"'), fmt(state.hole / U()))}${field("pad", "Land diameter", sel('data-unit="pad"'), state.pad === null ? (k ? fmt(k.pad / U()) : "") : fmt(state.pad / U()))}</div>
+      <div class="field-pair">${field("oz", "Copper weight", `<span class="unit-fixed">oz/ft²</span>`, fmt(state.oz))}${field("layers", "Layers", "", fmt(state.layers))}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["land ≥ a + 2b + c", "worst-case ring = (land − a − c) / 2", "b: 0.025 internal, 0.05 external, 0.15 unplated (mm)", "c: 0.4, 0.25, 0.2 mm (Level A, B, C)"],
+        "IPC-2221A 9.1.1 sizes a land for the worst case. a is the largest the hole can be: the finished hole's maximum diameter on an outer layer, the drilled hole on an inner layer. b is the least ring of copper that must remain (Table 9-2, the same for classes 1, 2 and 3). c is the fabrication allowance (Table 9-1), which covers the drill's position, layer shift and etching; add 0.05 mm for each ounce of copper above 1 oz and 0.05 mm for more than 8 layers. The levels say how hard the board is to make: A is the easiest to produce (preferred), B standard, C needs the most precise fabrication. Class 3 boards must have a ring at every plated hole; for classes 1 and 2 the performance specification may accept a partial breakout, but IPC-2221A asks the design to prevent it. The worst-case ring is the same equation solved for the ring: what is left if the fabrication uses its whole allowance."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => {
+      if (AR_ALLOW[v] !== undefined) { state.level = v; setPref(C, "level", v); }
+      else { state.type = v; setPref(C, "type", v); }
+      paint();
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const t = el.value.trim(), v = t === "" ? NaN : parseFloat(t);
+        if (key === "pad") {
+          state.pad = t === "" ? null : v * U();
+          setPref(C, "pad", state.pad === null ? 0 : state.pad);
+        } else {
+          state[key] = key === "hole" ? v * U() : v;
+          if (state[key] > 0) setPref(C, key, state[key]);
+        }
+        show();
+      };
+    });
+    app.querySelectorAll("select[data-unit]").forEach((s) => {
+      s.onchange = () => { state.unit = s.value; setPref(C, "unit", s.value); paint(); };
+    });
   }
 
   paint();
