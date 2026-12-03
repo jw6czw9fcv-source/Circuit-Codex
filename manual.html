@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=e829b5302c" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=1aa9c66e44" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -8125,21 +8125,26 @@ remembered.</p>
 <section class="tool" id="board-reference" style="--accent:#5DCAA5">
   <div class="crumb">Digital &amp; logic circuits › Boards &amp; MCUs</div>
   <h2>Board reference</h2>
-  <figure class="shot"><img src="manual/img/board-reference.jpg?h=b631e6bb7d" loading="lazy" alt="Board reference as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/board-reference.jpg?h=89d0c0b97b" loading="lazy" alt="Board reference as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
 <p>A development board from its maker's own document. The pills choose the
 board: the <strong>Arduino UNO R3</strong>, the <strong>Espressif ESP32-DevKitC V4</strong>, the
 <strong>Raspberry Pi 5</strong>, <strong>ST's NUCLEO-F103RB</strong> or the <strong>Raspberry Pi Pico</strong>. For
 each it shows:
-- <strong>the power path</strong> as the maker documents it: the inputs, the regulators,
-  the rails and the chip they feed;
 - <strong>the I/O level</strong>, <strong>the digital I/O pins</strong> and <strong>the analog inputs</strong>,
   shown large;
+- <strong>the pinout</strong>: the board seen from above, with its connectors, its chip
+  and every header pin labelled, coloured by kind (power, ground, analog,
+  digital, not connected). It is our own drawing from the maker's pin
+  tables, schematic and not to scale;
+- <strong>the power path</strong>, one tap away (<strong>Power path</strong>), as the maker documents
+  it: the inputs, the regulators, the rails and the chip they feed;
 - the chip, the power inputs, what the 3.3 V pin may supply, the clock, the
   memory and the order code.</p>
 <p><strong>Chip details</strong> opens the Microcontroller reference on the board's chip,
-with its pin levels and limits. The Pi 5 has none: its processor is not a
-microcontroller. The board is remembered.</p>
+with its pin levels and limits. The view (Pinout or Power path) and the
+board are remembered. The Pi 5 has no Chip details: its processor is not a
+microcontroller.</p>
 <h3>Sources</h3>
 <ul>
 <li><strong>Arduino UNO R3 user manual (SKU A000066, revision 5, 12 November
@@ -8184,6 +8189,24 @@ microcontroller. The board is remembered.</p>
   "full access to all STM32 I/Os". ST's DS5319 gives the STM32F103RB: 51
   GPIO, 16 ADC channels, 128 KB of flash, 20 KB of SRAM, 72 MHz.</li>
 </ul>
+<p><strong>Where the pinouts come from.</strong>
+- UNO R3: the manual's tables 5.1 JANALOG and 5.2 JDIGITAL (page 10); the
+  PWM pins, marked ~, from its pinout figure (page 9). The manual prints
+  the duplicated I2C pins as "A4/SD4" and "A5/SD5"; they are SDA and SCL.
+- DevKitC: the guide's J2 and J3 tables; a pin is shown as ADC when its
+  Function column names an ADC channel (16 of them); D0 to D3, CMD and
+  CLK are dimmed, since the module's flash uses them.
+- Pi 5: the documentation's table of the 40 pins, with each pin's typical
+  function (SDA, TXD, MOSI, PCM...); odd pins on the inner row.
+- Pico: the datasheet's Figure 2 (an image, rendered and read) for where
+  each GPIO sits, and its list of the other pins (VBUS pin 40 ... AGND
+  pin 33, RUN pin 30).
+- NUCLEO-F103RB: UM1724 Table 27 for the two ST morpho headers (CN7 left,
+  CN10 right), Figure 13 for which row is on the outside, and Table 12 for
+  the Arduino name of the pin beside each one (D0 to D15, A0 to A5). The
+  ADC pins are those DS5319 gives an ADC12_IN channel: PA0 to PA7, PB0,
+  PB1 and PC0 to PC5. The twin checks that the morpho headers carry all
+  51 I/Os.</p>
 <h3>What it means</h3>
 <ul>
 <li><strong>The I/O level</strong> is the voltage the board's pins work at: 5 V on the UNO,
@@ -8219,6 +8242,9 @@ microcontroller. The board is remembered.</p>
 <li>Five boards. A board's other variants (the Pico W, the other Nucleo-64
   boards) are not covered.</li>
 <li>Where a maker gives no figure, the tool says "no spec" rather than guess.</li>
+<li>The pinouts are diagrams: pin order and sides follow the makers' tables,
+  but the positions of the parts are only roughly placed. The Pi 5's ports
+  are shown as one box, not port by port.</li>
 </ul>
   <p class="back"><a href="#index">↑ Index</a> · <a href="./#/tool/digital%3A6%3A1/board-reference">Open the tool</a></p>
 </section>

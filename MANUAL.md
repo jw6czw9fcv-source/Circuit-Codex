@@ -8681,16 +8681,21 @@ A development board from its maker's own document. The pills choose the
 board: the **Arduino UNO R3**, the **Espressif ESP32-DevKitC V4**, the
 **Raspberry Pi 5**, **ST's NUCLEO-F103RB** or the **Raspberry Pi Pico**. For
 each it shows:
-- **the power path** as the maker documents it: the inputs, the regulators,
-  the rails and the chip they feed;
 - **the I/O level**, **the digital I/O pins** and **the analog inputs**,
   shown large;
+- **the pinout**: the board seen from above, with its connectors, its chip
+  and every header pin labelled, coloured by kind (power, ground, analog,
+  digital, not connected). It is our own drawing from the maker's pin
+  tables, schematic and not to scale;
+- **the power path**, one tap away (**Power path**), as the maker documents
+  it: the inputs, the regulators, the rails and the chip they feed;
 - the chip, the power inputs, what the 3.3 V pin may supply, the clock, the
   memory and the order code.
 
 **Chip details** opens the Microcontroller reference on the board's chip,
-with its pin levels and limits. The Pi 5 has none: its processor is not a
-microcontroller. The board is remembered.
+with its pin levels and limits. The view (Pinout or Power path) and the
+board are remembered. The Pi 5 has no Chip details: its processor is not a
+microcontroller.
 
 ### Sources
 
@@ -8736,6 +8741,25 @@ microcontroller. The board is remembered.
   "full access to all STM32 I/Os". ST's DS5319 gives the STM32F103RB: 51
   GPIO, 16 ADC channels, 128 KB of flash, 20 KB of SRAM, 72 MHz.
 
+**Where the pinouts come from.**
+- UNO R3: the manual's tables 5.1 JANALOG and 5.2 JDIGITAL (page 10); the
+  PWM pins, marked ~, from its pinout figure (page 9). The manual prints
+  the duplicated I2C pins as "A4/SD4" and "A5/SD5"; they are SDA and SCL.
+- DevKitC: the guide's J2 and J3 tables; a pin is shown as ADC when its
+  Function column names an ADC channel (16 of them); D0 to D3, CMD and
+  CLK are dimmed, since the module's flash uses them.
+- Pi 5: the documentation's table of the 40 pins, with each pin's typical
+  function (SDA, TXD, MOSI, PCM...); odd pins on the inner row.
+- Pico: the datasheet's Figure 2 (an image, rendered and read) for where
+  each GPIO sits, and its list of the other pins (VBUS pin 40 ... AGND
+  pin 33, RUN pin 30).
+- NUCLEO-F103RB: UM1724 Table 27 for the two ST morpho headers (CN7 left,
+  CN10 right), Figure 13 for which row is on the outside, and Table 12 for
+  the Arduino name of the pin beside each one (D0 to D15, A0 to A5). The
+  ADC pins are those DS5319 gives an ADC12_IN channel: PA0 to PA7, PB0,
+  PB1 and PC0 to PC5. The twin checks that the morpho headers carry all
+  51 I/Os.
+
 ### What it means
 
 - **The I/O level** is the voltage the board's pins work at: 5 V on the UNO,
@@ -8771,6 +8795,9 @@ microcontroller. The board is remembered.
 - Five boards. A board's other variants (the Pico W, the other Nucleo-64
   boards) are not covered.
 - Where a maker gives no figure, the tool says "no spec" rather than guess.
+- The pinouts are diagrams: pin order and sides follow the makers' tables,
+  but the positions of the parts are only roughly placed. The Pi 5's ports
+  are shown as one box, not port by port.
 
 [↑ Index](#index)
 

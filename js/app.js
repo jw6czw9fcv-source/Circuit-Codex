@@ -33985,10 +33985,139 @@ const BOARDS = {
   },
 };
 
+// Our own top view of each board with its header pins, drawn from the makers' pin tables (not copied from their pictures). Board coordinates are
+// in px from the board's top-left corner; the drawing is schematic, not to scale. Pins: "label:kind" top to bottom, "_" an empty place, "^" the
+// UNO's half-pitch gap; kinds p power, g ground, a analog (ADC), d digital I/O, n not connected or reserved. Sources:
+// UNO R3 user manual 5.1 JANALOG and 5.2 JDIGITAL (page 10); PWM pins marked ~ as in its pinout figure (page 9).
+// ESP32-DevKitC V4 guide, Header Block J2 and J3; ADC where the Function column names an ADC channel; D0-D3, CMD, CLK go to the SPI flash.
+// Raspberry Pi Pico datasheet, Figure 2 (rendered, an image) for the GPIO places, and section 4 "PIN40 VBUS ... PIN33 AGND", RUN (pin 30).
+// Raspberry Pi hardware documentation, "Pin names, types, and typical functions" (pins 1-40, odd pins on the inner row).
+// ST UM1724 Rev 17, Table 27 (ST morpho CN7, CN10 on NUCLEO-F103RB) and Table 12 (ARDUINO connectors); Figure 13 for which row faces out;
+// ADC pins from DS5319 (ADC12_IN0-15 on PA0-PA7, PB0, PB1, PC0-PC5).
+const BOARD_PINS = {
+  uno: {
+    bx: 90, by: 34, w: 196, h: 366, outline: "uno",
+    parts: [["rect", 20, -14, 40, 54, "DC", "7–12 V"], ["rect", 118, -22, 46, 58, "USB-B"], ["btn", 170, 46], ["dip", 62, 150, 34, 150, "ATmega328P"],
+      ["pins", 118, 328, 3, 2, "ICSP"], ["hole", 14, 70], ["hole", 182, 30], ["hole", 26, 352], ["hole", 156, 352]],
+    headers: [
+      { x: 12, y: 150, side: "L", out: true, pins: "NC:n|IOREF:p|RESET:d|3V3:p|5V:p|GND:g|GND:g|VIN:p|_|A0:a|A1:a|A2:a|A3:a|A4 SDA:a|A5 SCL:a" },
+      { x: 184, y: 92, side: "R", out: true, pins: "SCL:d|SDA:d|AREF:a|GND:g|13 SCK:d|12 MISO:d|~11 MOSI:d|~10 SS:d|~9:d|8:d|^|7:d|~6:d|~5:d|4:d|~3:d|2:d|1 TX:d|0 RX:d" },
+    ],
+    legend: { a: "Analog", d: "Digital", n: "Not connected" },
+    foot: ["~ marks the PWM pins. SCL and SDA repeat A5 and A4."],
+  },
+  devkitc: {
+    bx: 118, by: 40, w: 140, h: 304, outline: "round",
+    parts: [["rect", 22, -18, 96, 150, "ESP32", "WROOM-32E"], ["line", 22, 16, 118, 16], ["text", 70, 8, "antenna"], ["rect", 52, 290, 36, 26, "USB"],
+      ["btn", 26, 262, "EN"], ["btn", 98, 262, "BOOT"]],
+    headers: [
+      { x: 10, y: 24, side: "L", out: true, pins: "3V3:p|EN:d|VP 36:a|VN 39:a|IO34:a|IO35:a|IO32:a|IO33:a|IO25:a|IO26:a|IO27:a|IO14:a|IO12:a|GND:g|IO13:a|D2:n|D3:n|CMD:n|5V:p" },
+      { x: 130, y: 24, side: "R", out: true, pins: "GND:g|IO23:d|IO22:d|TX 1:d|RX 3:d|IO21:d|GND:g|IO19:d|IO18:d|IO5:d|IO17:d|IO16:d|IO4:a|IO0:a|IO2:a|IO15:a|D1:n|D0:n|CLK:n" },
+    ],
+    legend: { a: "ADC", d: "I/O", n: "Flash" },
+    foot: ["Flash pins (dim): used by the module, leave them free.", "VP, VN, IO34 and IO35 are inputs only."],
+  },
+  pi5: {
+    bx: 40, by: 34, w: 230, h: 340, outline: "round",
+    parts: [["vrect", -12, 30, 26, 44, "USB-C"], ["vrect", -12, 90, 26, 40, "HDMI"], ["vrect", -12, 142, 26, 40, "HDMI"], ["chip", 24, 40, 72, 60, "BCM2712"],
+      ["chip", 24, 116, 72, 34, "RAM"], ["chip", 24, 166, 72, 50, "RP1"], ["rect", 14, 302, 180, 30, "4 × USB, Ethernet"], ["text", 206, 12, "1"], ["text", 220, 12, "2"]],
+    headers: [
+      { x: 206, y: 24, side: "L", pins: "3V3:p|GP2 SDA:d|GP3 SCL:d|GP4 GPCLK0:d|GND:g|GP17 CE1:d|GP27:d|GP22:d|3V3:p|GP10 MOSI:d|GP9 MISO:d|GP11 SCLK:d|GND:g|GP0 ID_SD:d|GP5:d|GP6:d|GP13 PWM1:d|GP19 PCM_FS:d|GP26:d|GND:g" },
+      { x: 220, y: 24, side: "R", out: true, pins: "5V:p|5V:p|GND:g|GP14 TXD:d|GP15 RXD:d|GP18 PCM_CLK:d|GND:g|GP23:d|GP24:d|GND:g|GP25:d|GP8 CE0:d|GP7 CE1:d|GP1 ID_SC:d|GND:g|GP12 PWM0:d|GND:g|GP16 CE2:d|GP20 PCM_DIN:d|GP21 PCM_DOUT:d" },
+    ],
+    legend: { d: "GPIO" },
+    foot: ["Pins 1 and 2 at the top: odd pins on the inner row.", "The GPIO work at 3.3 V and are not 5 V tolerant."],
+  },
+  nucleo: {
+    bx: 52, by: 34, w: 272, h: 372, outline: "round",
+    parts: [["rect", 118, -12, 36, 28, "USB"], ["text", 136, 46, "ST-LINK"], ["line", 0, 70, 272, 70], ["btn", 108, 140, "USER"], ["btn", 148, 140, "RESET"],
+      ["chip", 100, 210, 66, 66, "STM32", "F103RB"]],
+    headers: [
+      { x: 10, y: 90, side: "L", out: true, pins: "PC10:d|PC12:d|VDD:p|BOOT0:d|-:n|-:n|PA13:d|PA14:d|PA15:d|GND:g|PB7:d|PC13:d|PC14:d|PC15:d|PD0:d|PD1:d|VBAT:p|PC2:a|PC3:a" },
+      { x: 24, y: 90, side: "R", pins: "PC11:d|PD2:d|E5V:p|GND:g|-:n|IOREF:p|RESET:d|+3.3V:p|+5V:p|GND:g|GND:g|VIN:p|-:n|PA0 A0:a|PA1 A1:a|PA4 A2:a|PB0 A3:a|PC1 A4:a|PC0 A5:a" },
+      { x: 248, y: 90, side: "L", pins: "PC9:d|PB8 D15:d|PB9 D14:d|AVDD:p|GND:g|PA5 D13:a|PA6 D12:a|PA7 D11:a|PB6 D10:d|PC7 D9:d|PA9 D8:d|PA8 D7:d|PB10 D6:d|PB4 D5:d|PB5 D4:d|PB3 D3:d|PA10 D2:d|PA2 D1:a|PA3 D0:a" },
+      { x: 262, y: 90, side: "R", out: true, pins: "PC8:d|PC6:d|PC5:a|U5V:p|-:n|PA12:d|PA11:d|PB12:d|PB11:d|GND:g|PB2:d|PB1:a|PB15:d|PB14:d|PB13:d|AGND:g|PC4:a|-:n|-:n" },
+    ],
+    legend: { a: "ADC", d: "I/O", n: "Not connected" },
+    foot: ["Morpho CN7 left, CN10 right. D and A names: the Arduino", "pin beside it. PA13, PA14 carry SWD to the ST-LINK.", "A4, A5: PC1, PC0, or PB9, PB8 by solder bridge."],
+  },
+  pico: {
+    bx: 133, by: 34, w: 110, h: 316, outline: "round",
+    parts: [["rect", 39, -12, 32, 26, "USB"], ["btn", 30, 34, "BOOTSEL"], ["chip", 31, 130, 48, 48, "RP2040"], ["pins", 41, 300, 3, 1], ["text", 55, 292, "SWD"],
+      ["text", 18, 34, "1", "start"], ["text", 18, 300, "20", "start"], ["text", 92, 34, "40", "end"], ["text", 92, 300, "21", "end"]],
+    headers: [
+      { x: 8, y: 30, side: "L", out: true, pins: "GP0:d|GP1:d|GND:g|GP2:d|GP3:d|GP4:d|GP5:d|GND:g|GP6:d|GP7:d|GP8:d|GP9:d|GND:g|GP10:d|GP11:d|GP12:d|GP13:d|GND:g|GP14:d|GP15:d" },
+      { x: 102, y: 30, side: "R", out: true, pins: "VBUS:p|VSYS:p|GND:g|3V3_EN:d|3V3(OUT):p|ADC_VREF:a|GP28 ADC2:a|AGND:g|GP27 ADC1:a|GP26 ADC0:a|RUN:d|GP22:d|GND:g|GP21:d|GP20:d|GP19:d|GP18:d|GND:g|GP17:d|GP16:d" },
+    ],
+    legend: { a: "ADC", d: "GPIO" },
+    foot: ["Pins 1 to 20 down the left, 21 to 40 up the right.", "SWD at the bottom edge: SWCLK, GND, SWDIO."],
+  },
+};
+
 function renderBoardReference(domain, tool, favId) {
   const C = "board-reference";
-  const state = { board: pref(C, "board", "uno", Object.keys(BOARDS)) };
-  const BLUE = "#8FC1F5", WIRE = "#5A6169";
+  const state = { board: pref(C, "board", "uno", Object.keys(BOARDS)), view: pref(C, "view", "pinout", ["pinout", "power"]) };
+  // Colours the light theme remaps (styles.css): soft red for power, the label greys for ground and "not connected" (dashed).
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREEN = "#5DCAA5", RED = "#E08585", MUTED = "#9AA0A8", DIM = "#8A9099";
+  // The board seen from above with its header pins, labelled and coloured by kind (BOARD_PINS).
+  function pinout() {
+    const p = BOARD_PINS[state.board], P = 14, X0 = p.bx, Y0 = p.by, X1 = X0 + p.w, Y1 = Y0 + p.h;
+    const KC = { p: RED, g: MUTED, a: GREEN, d: BLUE, n: DIM };
+    const T = (x, y, t, c = BLUE, a = "middle", bold = true) => `<text x="${x}" y="${y}" fill="${c}" font-size="11"${bold ? ' font-weight="600"' : ""} text-anchor="${a}">${t}</text>`;
+    let o = p.outline === "uno"
+      ? `<path d="M${X0 + 6} ${Y0} H${X1 - 6} Q${X1} ${Y0} ${X1} ${Y0 + 6} V${Y1 - 12} L${X1 - 12} ${Y1} H${X0 + 6} Q${X0} ${Y1} ${X0} ${Y1 - 6} V${Y0 + 6} Q${X0} ${Y0} ${X0 + 6} ${Y0} Z" stroke="${BLUE}" stroke-width="1.5"/>`
+      : `<rect x="${X0}" y="${Y0}" width="${p.w}" height="${p.h}" rx="6" stroke="${BLUE}" stroke-width="1.5"/>`;
+    for (const q of p.parts) {
+      const [k, x, y] = q, ax = X0 + x, ay = Y0 + y;
+      if (k === "rect" || k === "chip" || k === "vrect") {
+        const [, , , w, h, t, s] = q;
+        o += `<rect x="${ax}" y="${ay}" width="${w}" height="${h}" rx="${k === "chip" ? 2 : 3}" stroke="${BLUE}" stroke-width="1.5"/>`;
+        if (k === "vrect") o += `<text x="${ax + w / 2 + 4}" y="${ay + h / 2}" transform="rotate(-90 ${ax + w / 2 + 4} ${ay + h / 2})" fill="${BLUE}" font-size="11" font-weight="600" text-anchor="middle">${t}</text>`;
+        else o += s ? T(ax + w / 2, ay + h / 2 - 2, t) + T(ax + w / 2, ay + h / 2 + 12, s, BLUE, "middle", false) : T(ax + w / 2, ay + h / 2 + 4, t);
+      } else if (k === "dip") {
+        const [, , , w, h, t] = q;
+        o += `<rect x="${ax}" y="${ay}" width="${w}" height="${h}" rx="3" stroke="${BLUE}" stroke-width="1.5"/><path d="M${ax + w / 2 - 6} ${ay} A6 6 0 0 0 ${ax + w / 2 + 6} ${ay}" stroke="${BLUE}" stroke-width="1.5"/>`;
+        o += `<text x="${ax + w / 2 - 4}" y="${ay + h / 2}" transform="rotate(90 ${ax + w / 2 - 4} ${ay + h / 2})" fill="${BLUE}" font-size="11" font-weight="600" text-anchor="middle">${t}</text>`;
+      } else if (k === "btn") {
+        o += `<rect x="${ax}" y="${ay}" width="16" height="16" rx="2" stroke="${BLUE}" stroke-width="1.5"/><circle cx="${ax + 8}" cy="${ay + 8}" r="4" fill="${BLUE}"/>`;
+        if (q[3]) o += T(ax + 8, ay + 30, q[3], MUTED, "middle", false);
+      } else if (k === "hole") o += `<circle cx="${ax}" cy="${ay}" r="5" stroke="${WIRE}" stroke-width="1.5"/>`;
+      else if (k === "pins") {
+        const [, , , cols, rows, t] = q;
+        o += `<rect x="${ax - 4}" y="${ay - 4}" width="${cols * 12 + 4}" height="${rows * 10 + 6}" rx="2" stroke="${WIRE}" stroke-width="1.2"/>`;
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) o += `<rect x="${ax + c * 12}" y="${ay + r * 10}" width="7" height="7" fill="${WIRE}"/>`;
+        if (t) o += T(ax + cols * 6 - 2, ay - 9, t, MUTED, "middle", false);
+      } else if (k === "text") o += T(ax, ay, q[3], MUTED, q[4] || "middle", false);
+      else if (k === "line") o += `<path d="M${ax} ${ay} H${X0 + q[3]}" stroke="${WIRE}" stroke-width="1" stroke-dasharray="4 3"/>`;
+    }
+    p.headers.forEach((h, hi) => {
+      const px = X0 + h.x, L = h.side === "L", ys = [];
+      let y = Y0 + h.y - P;
+      for (const s of h.pins.split("|")) {
+        if (s === "^") { y += P * 0.6; continue; }
+        y += P;
+        if (s !== "_") { const i = s.lastIndexOf(":"); ys.push([y, s.slice(0, i), s.slice(i + 1)]); }
+      }
+      o += `<rect x="${px - 6}" y="${ys[0][0] - 7}" width="12" height="${ys[ys.length - 1][0] - ys[0][0] + 14}" rx="2" stroke="${WIRE}" stroke-width="1"/>`;
+      ys.forEach(([yy, t, k], n) => {
+        const c = KC[k], tw = Math.round(t.length * 6.6 + 10), edge = h.out ? (L ? X0 - 8 : X1 + 8) : (L ? px - 10 : px + 10), lx = L ? edge - tw : edge;
+        o += `<rect x="${px - 3}" y="${yy - 3}" width="6" height="6" fill="${c}"/>`;
+        if (h.out) o += `<path d="M${edge} ${yy} H${px + (L ? -6 : 6)}" stroke="${c}" stroke-width="1" opacity=".55"/>`;
+        o += `<rect x="${lx}" y="${yy - 6.5}" width="${tw}" height="13" rx="3" fill="${c}" fill-opacity="${k === "n" ? 0 : 0.14}" stroke="${c}" stroke-width="1"${k === "n" ? ' stroke-dasharray="2 2"' : ""}/>`;
+        o += `<text data-res="pin${hi}_${n}" x="${lx + tw / 2}" y="${yy + 4}" fill="${c}" font-size="11" font-weight="600" text-anchor="middle">${t}</text>`;
+      });
+    });
+    let ly = Y1 + 30, lx = 0, leg = "";
+    for (const [k, t] of [["p", "Power"], ["g", "Ground"], ...Object.entries(p.legend)]) {
+      leg += `<rect x="${lx}" y="${ly - 9}" width="10" height="10" rx="2" fill="${KC[k]}"/>` + T(lx + 15, ly, t, MUTED, "start", false);
+      lx += t.length * 6.6 + 30;
+    }
+    o += `<g transform="translate(${Math.round((376 - lx + 15) / 2)} 0)">${leg}</g>`;
+    p.foot.forEach((f, i) => { o += `<text data-res="foot${i}" x="188" y="${ly + 20 + i * 16}" fill="${MUTED}" font-size="11" text-anchor="middle">${f}</text>`; });
+    const vh = ly + 10 + p.foot.length * 16;
+    // 376 wide: the drawing box is about 377 px inside at 430, so 11 px text stays 11 px.
+    return `<svg width="100%" viewBox="0 0 376 ${vh}" fill="none" style="max-width:376px;display:block;margin:0 auto">${o}</svg>`;
+  }
   // The board's power path as its maker documents it: inputs on the left, regulators, the rails, and the chip they feed.
   function diagram() {
     const b = BOARDS[state.board];
@@ -34014,14 +34143,17 @@ function renderBoardReference(domain, tool, favId) {
   const trioCell = (label, value, key) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}">${value}</span></div></div>`;
   function resultHTML() {
     const b = BOARDS[state.board];
-    let rows = row("Chip", b.chipName, "chip") + row("Power in", b.power, "pwr") + row("3.3 V pin", b.rail3, "r3") + row("Clock", b.clock, "clk") + row("Memory", b.mem, "mem") + row("Order", b.order, "ord");
     return `<div class="result-field">
           <div class="result-head"><span class="label" data-res="name">${b.name}</span></div>
           <div class="result-trio">${trioCell("I/O level", b.io, "t1")}${trioCell("Digital I/O", b.dig, "t2")}${trioCell("Analog in", b.an, "t3")}</div>
           <div class="result-sub" data-res="sub">${b.sub}</div>
         </div>
-        ${b.chip ? `<div class="chip-row" style="margin:8px 0 0;gap:6px"><button class="chip-btn" data-go="chip" style="padding:7px 10px;font-size:13px">Chip details</button></div>` : ""}
-        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${BOARD_NOTE}</div></div>`;
+        ${b.chip ? `<div class="chip-row" style="margin:8px 0 0;gap:6px"><button class="chip-btn" data-go="chip" style="padding:7px 10px;font-size:13px">Chip details</button></div>` : ""}`;
+  }
+  function rowsHTML() {
+    const b = BOARDS[state.board];
+    return row("Chip", b.chipName, "chip") + row("Power in", b.power, "pwr") + row("3.3 V pin", b.rail3, "r3") + row("Clock", b.clock, "clk") + row("Memory", b.mem, "mem") +
+      row("Order", b.order, "ord") + `<div class="cx-note" data-res="note">${BOARD_NOTE}</div>`;
   }
   function paint() {
     app.innerHTML = `
@@ -34029,16 +34161,23 @@ function renderBoardReference(domain, tool, favId) {
 
       ${pillRow(Object.entries(BOARDS).map(([k, b]) => [k, b.label]), state.board, domain.bg)}
 
-      <div class="diagram-box">${diagram()}</div>
-
       <div class="section-label" style="color:#5DCAA5">Board</div>
       <div data-res="result">${resultHTML()}</div>
+
+      <div class="diagram-box" style="display:block">
+        <div class="chip-row" style="margin:0 0 10px;gap:6px;justify-content:center">${[["pinout", "Pinout"], ["power", "Power path"]].map(([v, t]) =>
+          `<button class="chip-btn" data-view="${v}" style="padding:6px 12px;font-size:13px;${state.view === v ? `background:${domain.bg};color:#8FC1F5;font-weight:700` : ""}">${t}</button>`).join("")}</div>
+        ${state.view === "pinout" ? pinout() : `<div style="display:flex;justify-content:center">${diagram()}</div>`}
+      </div>
+
+      <div class="field notation-box">${rowsHTML()}</div>
 
       ${calcFooter("")}
     `;
     wireCalc(favId, () => paint(), (v) => { state.board = v; setPref(C, "board", v); paint(); });
     const go = app.querySelector('[data-go="chip"]');
     if (go) go.onclick = () => { setPref("mcu-reference", "chip", BOARDS[state.board].chip); location.hash = toolRoute(findByCalc("mcu-reference")); };
+    app.querySelectorAll("[data-view]").forEach((btn) => { btn.onclick = () => { state.view = btn.dataset.view; setPref(C, "view", state.view); paint(); }; });
   }
   paint();
 }
