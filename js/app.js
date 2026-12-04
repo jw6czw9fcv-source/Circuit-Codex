@@ -747,6 +747,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "board-reference") return renderBoardReference(domain, tool, favId);
   if (calcId === "copper-weight") return renderCopperWeight(domain, tool, favId);
   if (calcId === "annular-ring") return renderAnnularRing(domain, tool, favId);
+  if (calcId === "via-aspect") return renderViaAspect(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -34511,6 +34512,238 @@ function renderAnnularRing(domain, tool, favId) {
           state[key] = key === "hole" ? v * U() : v;
           if (state[key] > 0) setPref(C, key, state[key]);
         }
+        show();
+      };
+    });
+    app.querySelectorAll("select[data-unit]").forEach((s) => {
+      s.onchange = () => { state.unit = s.value; setPref(C, "unit", s.value); paint(); };
+    });
+  }
+
+  paint();
+}
+
+// ---------- Via aspect ratio calculator ----------
+// A hole's aspect ratio (its length over its drilled diameter), from the finished hole a CAD tool asks for (as Altium's pad Hole Size). The drill:
+// Eurocircuits, "Drilled Holes" (its PCB design guidelines) and "What is the Production Hole Diameter?" (pages read this session): "Plated Through Holes
+// (PTH) TOOLSIZE = ENDSIZE + 0.100mm (4mil)", "Non-Plated Through Holes (NPTH) TOOLSIZE = ENDSIZE", drill bits "in increments of 0.05 mm" with sizes
+// rounded "to the nearest 0.05mm", standard ENDSIZE tolerances PTH ±0.10 mm (±0.20 above 4 mm), NPTH ±0.05 mm (±0.10 above 4 mm). The same
+// oversize is applied to blind and buried vias, which are plated too. Through holes are checked against 8:1, the usual design rule (Pierre's own CAD
+// rule; fabricators' guides attribute 8:1 to IPC-2221/2222, but IPC-2221C's Table 9-5 "Through-Hole Diameters Minimum and Maximum and Aspect Ratio"
+// was not read), with 5:1 or less easy for any fab (IPC-2221A Table 5-1 "Ratios ≤ 5:1 are preferred"), 8 to 10:1 to check with the fab and above
+// 10:1 for fabs that state the capability. The rest is IPC-2221A (May 2003), the revision read; IPC-2221C (Dec 2023) has since removed Tables 9-3
+// and 9-4 and split Table 4-3. IPC-2221A, pages rendered and read as printed: Table 9-3 "Minimum Drilled Hole Size for Buried Vias" and Table 9-4
+// "Minimum Drilled Hole Size for Blind Vias", by layer thickness and class (doc p. 76); Table 4-3 copper plating, minimum average and minimum thin
+// area, by class: surface and holes, blind vias, low aspect ratio (controlled-depth) blind vias, buried via cores, buried vias over 2 layers, and its
+// note 3: class 3, drilled hole under 0.35 mm and aspect ratio over 3.5:1, thin area at least 25 µm (doc p. 21). Tables 9-3/9-4's last rows print
+// "0.5 mm" and "0.25 mm" with no sign: read as over 0.5 mm and over 0.25 mm. The finished hole for 8:1 is derived: the smallest 0.05 mm bit at or
+// above thickness / 8, less the oversize (at least 0.05 mm).
+const VA_NOTE = "The aspect ratio is how long a hole is for its width: the board's thickness divided by the drill. The drill is larger than the finished hole you draw, to leave room for the copper plated on its wall. Plating has to reach the middle of the hole, and the deeper and narrower it is, the harder the solution flows through, so the copper thins towards the centre. 5:1 is easy for any fab, 8:1 is the usual design rule, past 10:1 only some fabs can make it.";
+// IPC-2221A Table 4-3, µm, classes 1, 2, 3: [min. average], [min. thin area].
+const VA_PLATE = {
+  through: [[20, 20, 25], [18, 18, 20]], blind: [[20, 20, 25], [18, 18, 20]], laser: [[12, 12, 12], [10, 10, 10]],
+  core: [[13, 15, 15], [11, 13, 13]], buried: [[20, 20, 25], [18, 18, 20]],
+};
+// IPC-2221A Tables 9-3 (buried) and 9-4 (blind): the layer thickness bounds in mm, then the minimum drilled hole in mm for classes 1, 2, 3, per row.
+const VA_MIN = {
+  buried: { lo: 0.25, hi: 0.5, rows: [[0.1, 0.1, 0.15], [0.15, 0.15, 0.2], [0.15, 0.2, 0.25]] },
+  blind: { lo: 0.1, hi: 0.25, rows: [[0.1, 0.1, 0.2], [0.15, 0.2, 0.3], [0.2, 0.3, 0.4]] },
+};
+const VA_UNITS = { mm: 1, mil: 0.0254 };
+
+function renderViaAspect(domain, tool, favId) {
+  const C = "via-aspect";
+  const TYPES = ["pth", "npth", "blind", "buried"];
+  const DEF = { pth: [1.6, 0.3], npth: [1.6, 3.2], blind: [0.15, 0.1], buried: [0.4, 0.1] };
+  const state = { type: pref(C, "type", "pth", TYPES), cls: pref(C, "cls", "2", ["1", "2", "3"]), unit: pref(C, "unit", "mm", Object.keys(VA_UNITS)), t: {}, f: {}, o: {} };
+  for (const k of TYPES) {
+    const t = pref(C, `t-${k}`, null), f = pref(C, `f-${k}`, null), o = pref(C, `o-${k}`, -1);
+    state.t[k] = typeof t === "number" && t > 0 ? t : DEF[k][0];
+    state.f[k] = typeof f === "number" && f > 0 ? f : DEF[k][1];
+    state.o[k] = typeof o === "number" && o >= 0 ? o : null;          // null: the proposed oversize
+  }
+  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const U = () => VA_UNITS[state.unit];
+  const len = (mm) => `${n3(mm / U())} ${state.unit}`;
+  const ratio = (r) => `${n3(r)}:1`;
+  const ci = () => +state.cls - 1;
+  const plated = () => state.type !== "npth";
+  const proposedO = () => (plated() ? 0.1 : 0);
+  const TLABEL = { pth: "Board thickness", npth: "Board thickness", blind: "Via depth", buried: "Via length" };
+
+  function problem() {
+    const k = state.type;
+    if (!(state.t[k] > 0)) return "Enter a thickness above 0.";
+    if (!(state.f[k] > 0)) return "Enter a finished hole above 0.";
+    if (state.o[k] !== null && !(state.o[k] >= 0)) return "Enter a drill oversize of 0 or more.";
+    return "";
+  }
+  function calc() {
+    const type = state.type, t = state.t[type], f = state.f[type], i = ci();
+    const auto = state.o[type] === null, o = auto ? proposedO() : state.o[type];
+    const exact = f + o, d = Math.max(Math.floor(exact / 0.05 + 0.5) * 0.05, 0.05);     // the nearest 0.05 mm drill bit
+    const ar = t / d;
+    const k = { type, t, f, o, auto, exact, d, ar, rounded: Math.abs(d - exact) > 1e-9 };
+    if (type === "pth" || type === "npth") {
+      k.band = ar <= 5 + 1e-9 ? 0 : ar <= 8 + 1e-9 ? 1 : ar <= 10 + 1e-9 ? 2 : 3;
+      k.ok = type === "npth" || k.band <= 1;
+      k.f8 = Math.max(Math.ceil(t / 8 / 0.05 - 1e-9) * 0.05 - o, 0.05);   // the smallest bit keeping 8:1, less the oversize
+      k.tol = type === "pth" ? (f > 4 + 1e-9 ? 0.2 : 0.1) : (f > 4 + 1e-9 ? 0.1 : 0.05);
+      if (type === "pth") { k.avg = VA_PLATE.through[0][i]; k.thin = VA_PLATE.through[1][i]; k.note3 = state.cls === "3" && d < 0.35 && ar > 3.5; }
+    } else {
+      const m = VA_MIN[type], row = t < m.lo ? 0 : t <= m.hi ? 1 : 2;
+      k.row = row; k.limit = m.rows[row][i]; k.ok = d >= k.limit - 1e-9;
+      k.range = row === 0 ? `under ${len(m.lo)}` : row === 1 ? `${len(m.lo)} to ${len(m.hi)}` : `over ${len(m.hi)}`;
+      k.avg = VA_PLATE[type][0][i]; k.thin = VA_PLATE[type][1][i];
+      const alt = type === "blind" ? "laser" : "core";
+      k.altAvg = VA_PLATE[alt][0][i]; k.altThin = VA_PLATE[alt][1][i];
+    }
+    return k;
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", AMBER = "#E0A85E";
+  const lbl = (id, x, y, t, c) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600">${t}</text>`;
+  // A cut through the board: the laminate, its copper layers, and the hole drawn to its aspect ratio (its width clamped to stay visible); a plated
+  // hole has blue copper walls, an unplated one bare grey walls.
+  function diagram() {
+    const k = problem() ? null : calc(), type = state.type;
+    const X = 16, W = 196, Y = 14, H = 92;
+    const span = type === "blind" ? [Y, Y + 46] : type === "buried" ? [Y + 23, Y + 69] : [Y, Y + H];
+    const h = span[1] - span[0], w = Math.min(Math.max(k ? h / k.ar : 18, 4), 120), cx = X + W / 2;
+    let o = `<rect x="${X}" y="${Y}" width="${W}" height="${H}" rx="2" stroke="${WIRE}" stroke-width="1.2"/>`;
+    // Each copper layer, broken where the hole passes through it; whole where the via ends on a pad (a blind via's bottom, a buried via's ends).
+    const l = (cx - w / 2).toFixed(2), r = (cx + w / 2).toFixed(2), through = type === "pth" || type === "npth";
+    for (const y of [Y, Y + 23, Y + 46, Y + 69, Y + H]) {
+      const cut = (y > span[0] && y < span[1]) || (y === span[0] && type !== "buried") || (y === span[1] && through);
+      const d = cut ? `M${X + 6} ${y} H${l} M${r} ${y} H${X + W - 6}` : `M${X + 6} ${y} H${X + W - 6}`;
+      o += `<path d="${d}" stroke="${BLUE}" stroke-width="${y === Y || y === Y + H ? 2 : 1}" stroke-opacity="0.55"/>`;
+    }
+    o += plated()
+      ? `<rect x="${l}" y="${span[0]}" width="${w.toFixed(2)}" height="${h}" fill="${BLUE}" fill-opacity="0.18" stroke="${BLUE}" stroke-width="1.5"/>`
+      : `<rect x="${l}" y="${span[0]}" width="${w.toFixed(2)}" height="${h}" stroke="${GREY}" stroke-width="1.2" stroke-dasharray="3 2"/>`;
+    o += `<path d="M${X + W + 10} ${span[0]} V${span[1]} M${X + W + 6} ${span[0]} H${X + W + 14} M${X + W + 6} ${span[1]} H${X + W + 14}" stroke="${GREEN}" stroke-width="1.2"/>`;
+    const tl = { pth: "board", npth: "board", blind: "depth", buried: "length" }[type];
+    o += lbl("dt", 234, 35, k ? `${tl} ${len(k.t)}` : tl, BLUE);
+    o += lbl("df", 234, 53, k ? `finished ${len(k.f)}` : "finished", BLUE);
+    o += lbl("dd", 234, 71, k ? `drill ${len(k.d)}` : "drill", GREEN);
+    o += lbl("dr", 234, 89, k ? `ratio ${ratio(k.ar)}` : "ratio", GREEN);
+    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const trioCell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  const um = (a, t) => `${a} µm avg., ${t} µm min.`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), cl = `class ${state.cls}`;
+    let sub, rows = row("Finished + oversize", `${n3(k.f / U())} + ${n3(k.o / U())} = ${len(k.exact)}${k.rounded ? `, bit ${len(k.d)}` : ""}`, "sum");
+    let colour = GREEN, subColour = "";
+    if (k.type === "pth") {
+      sub = k.band === 0 ? "At most 5:1: easy for any fab"
+        : k.band === 1 ? "At most 8:1, the usual design rule: OK"
+        : k.band === 2 ? `Over 8:1: check with your fab, or finish at ${len(k.f8)} or more`
+        : `Over 10:1: only some fabs drill this; ${len(k.f8)} finished keeps 8:1`;
+      if (k.band === 2) colour = subColour = AMBER;
+      if (k.band === 3) colour = subColour = "#E08585";
+      rows += row("Design rule", "8:1 or less", "pref");
+      rows += row("Easy, any fab", "5:1 or less", "easy");
+      rows += row("Finished hole for 8:1", `${len(k.f8)} or more`, "f8");
+      rows += row(`Plating, ${cl}`, um(k.avg, k.thin), "plate");
+      if (k.note3) rows += row("Under 0.35 mm, over 3.5:1", "25 µm min. (note 3)", "note3");
+      rows += row("Finished tolerance", `±${len(k.tol)}`, "tol");
+    } else if (k.type === "npth") {
+      sub = "Unplated: no copper to plate, drilled at the finished size";
+      rows += row("Plating", "none", "plate");
+      rows += row("Finished tolerance", `±${len(k.tol)}`, "tol");
+    } else {
+      const tb = k.type === "blind" ? "Table 9-4" : "Table 9-3";
+      sub = k.ok ? `At least the ${len(k.limit)} minimum drill for ${cl}: OK` : `Under the ${len(k.limit)} minimum drill for ${cl}, ${tb}`;
+      if (!k.ok) subColour = "#E08585";
+      rows += row(`${k.type === "blind" ? "Depth" : "Length"} (${tb})`, k.range, "range");
+      rows += row(`${k.type === "blind" ? "Drilled blind" : "Buried, over 2 layers"}`, um(k.avg, k.thin), "plate");
+      rows += row(`${k.type === "blind" ? "Laser blind" : "Buried core"}`, um(k.altAvg, k.altThin), "alt");
+    }
+    const other = state.unit === "mm" ? (mm) => `${n3(mm / 0.0254)} mil` : (mm) => `${n3(mm)} mm`;
+    rows += row("Other unit", `${other(k.f)} finished, drill ${other(k.d)}`, "other");
+    const third = k.type === "npth" ? trioCell("Plating", "none", "t3") : trioCell("Plating, avg.", `${k.avg} µm`, "t3");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Drill and aspect ratio</span></div>
+          <div class="result-trio">${trioCell("Ratio", ratio(k.ar), "t1", colour)}${trioCell("Drill (tool)", len(k.d), "t2")}${third}</div>
+          <div class="result-sub" data-res="sub"${subColour ? ` style="color:${subColour}"` : ""}>${sub}</div>
+        </div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${VA_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const oi = app.querySelector('input[data-key="o"]');
+    if (oi && state.o[state.type] === null && document.activeElement !== oi) oi.value = fmt(proposedO() / U());
+  }
+
+  const example = (st) => () => {
+    Object.assign(state, { type: "pth", cls: "2", unit: "mm" }, st.s || {});
+    for (const k of TYPES) { state.t[k] = DEF[k][0]; state.f[k] = DEF[k][1]; state.o[k] = null; }
+    if (st.t) state.t[state.type] = st.t;
+    if (st.f) state.f[state.type] = st.f;
+    paint();
+  };
+  useExamples([
+    { title: "0.3 mm via in 1.6 mm", note: "Drilled 0.4 mm for the plating: 4:1, easy for any fab.", apply: example({}) },
+    { title: "0.2 mm via in 1.6 mm", note: "Drilled 0.3 mm: 5.33:1, inside the usual 8:1 design rule.", apply: example({ f: 0.2 }) },
+    { title: "0.15 mm via in 2.4 mm", note: "Drilled 0.25 mm: 9.6:1, ask your fab; 0.2 mm finished keeps 8:1.", apply: example({ t: 2.4, f: 0.15 }) },
+    { title: "Class 3, 0.2 mm via", note: "A 0.3 mm drill at 5.33:1: note 3 asks 25 µm of copper at the thinnest.", apply: example({ s: { cls: "3" }, f: 0.2 }) },
+    { title: "M3 mounting hole, NPTH", note: "Unplated, so drilled at 3.2 mm, ±0.05 mm.", apply: example({ s: { type: "npth" } }) },
+    { title: "Blind via, class 3", note: "0.1 mm finished drills 0.2 mm, under the 0.3 mm Table 9-4 asks.", apply: example({ s: { type: "blind", cls: "3" } }) },
+  ]);
+
+  function paint() {
+    const k0 = problem() ? null : calc();
+    const sel = (key) => `<select data-unit="${key}">${Object.keys(VA_UNITS).map((u) => `<option ${u === state.unit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const field = (key, label, value) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${sel(key)}</div></div>`;
+    const ty = state.type, oVal = state.o[ty] === null ? proposedO() : state.o[ty];
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "The drill for a finished hole, and its ratio")}
+
+      ${pillRow([["pth", "PTH"], ["npth", "NPTH"], ["blind", "Blind"], ["buried", "Buried"]], ty, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs · IPC class</div>
+      ${pillRow([["1", "Class 1"], ["2", "Class 2"], ["3", "Class 3"]], state.cls, domain.bg)}
+      <div class="field-pair">${field("t", TLABEL[ty], fmt(state.t[ty] / U()))}${field("f", "Finished hole", fmt(state.f[ty] / U()))}</div>
+      <div class="field-pair">${field("o", "Drill oversize", fmt(oVal / U()))}<div class="field"><label>Drill (tool)</label><div class="field-row"><span class="num" data-res="drill" style="flex:1;font-size:20px;font-weight:500;line-height:1.26;padding:1px 2px;color:${GREEN}">${k0 ? fmt(k0.d / U()) : "–"}</span><span class="unit-fixed">${state.unit}</span></div></div></div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["drill = finished hole + oversize", "PTH: + 0.1 mm · NPTH: + 0", "aspect ratio = thickness / drill", "≤ 5:1 easy, ≤ 8:1 usual rule"],
+        "CAD tools take the finished hole, the size left after plating (Altium's Hole Size). The fab drills it larger so the copper plated on the wall still leaves that size: Eurocircuits adds 0.1 mm (4 mil) for plated holes and nothing for unplated ones, then takes the nearest drill bit, in 0.05 mm steps. The aspect ratio is the hole's length over that drill: the board's thickness for a through hole, the depth for a blind via (from the surface to the layer it stops on), the layers it spans for a buried via. Plating has to flow through the hole, and a deep, narrow one lets it through poorly. 5:1 or less is easy for any fab (IPC-2221A, 2003, preferred it), 8:1 is the usual design rule, from 8 to 10:1 ask your fab, and above 10:1 only fabs that state the capability can make it. An unplated hole has no plating, so the ratio only tells how long the drill must be. For blind and buried vias IPC-2221A gives the smallest drill by the depth and the class (Tables 9-4 and 9-3), and Table 4-3 the least copper plated in the hole, on average and at its thinnest; a class 3 hole drilled under 0.35 mm with a ratio over 3.5:1 needs 25 µm even at its thinnest. Class 1 is general electronics, class 2 dedicated service, class 3 high reliability."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => {
+      if (["1", "2", "3"].includes(v)) { state.cls = v; setPref(C, "cls", v); }
+      else { state.type = v; setPref(C, "type", v); }
+      paint();
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const s = el.value.trim(), v = s === "" ? NaN : parseFloat(s) * U();
+        if (key === "o") {
+          state.o[state.type] = s === "" ? null : v;
+          setPref(C, `o-${state.type}`, s === "" || !(v >= 0) ? -1 : v);
+        } else {
+          state[key][state.type] = v;
+          if (v > 0) setPref(C, `${key}-${state.type}`, v);
+        }
+        const dEl = app.querySelector('[data-res="drill"]'), kk = problem() ? null : calc();
+        if (dEl) dEl.textContent = kk ? fmt(kk.d / U()) : "–";
         show();
       };
     });
