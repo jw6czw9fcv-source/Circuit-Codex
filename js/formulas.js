@@ -851,8 +851,8 @@ const FORMULAS = [
   {
     tool: "Annular ring calculator",
     domain: "pcb",
-    formulas: ["land \u2265 a + 2b + c", "ring (worst case) = (land \u2212 a \u2212 c) / 2"],
-    note: "IPC-2221A 9.1.1: a the largest hole (finished outside, drilled inside), b the minimum ring of Table 9-2 (0.025 mm internal, 0.05 mm external, 0.15 mm unplated), c the fabrication allowance of Table 9-1 (0.4, 0.25, 0.2 mm for Level A, B, C; +0.05 mm per oz above 1 oz and above 8 layers).",
+    formulas: ["ring = (pad \u2212 hole) / 2", "minimum pad = hole + 2 \u00d7 ring"],
+    note: "Eurocircuits measures the ring from the drill (finished + 0.1 mm for plated holes): 0.200 to 0.100 mm by pattern class, 0.30 mm for connected NPTH. JLCPCB: via pad 0.15 mm over the hole (0.1 mm least), pin ring 0.25 mm on 2 layers or 0.20 mm multilayer in 1 oz, NPTH 0.45 mm. PCBWay: usually 0.15 mm.",
   },
   {
     tool: "Via aspect ratio calculator",

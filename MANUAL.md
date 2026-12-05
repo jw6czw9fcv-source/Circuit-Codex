@@ -10627,141 +10627,152 @@ in both boxes. Both passed.
 
 ### What it shows
 
-The smallest land (pad) a hole needs so that, after fabrication, a ring of
-copper still surrounds it. It also checks a land you already have.
+The smallest pad a hole needs so that the ring of copper a fabricator asks
+for is left around it. It also checks a pad you already have. The rings come
+from the fabs' published capabilities, not from a standard: standards lag
+behind what fabs can make.
 
-- **Hole pills:** external plated (a via or a through-hole pin on an outer
-  layer), internal (the same hole on an inner layer), unplated (a bare
-  hole, such as a mounting hole).
-- **Level pills:** IPC's producibility levels A, B and C (see below).
-- **Boxes:**
-  - the hole: the finished hole's largest size outside, the drilled hole
-    inside;
-  - the land: it proposes the minimum, rounded up to 0.05 mm or 1 mil, and
-    follows the other inputs until you type your own;
-  - the copper weight and the number of layers, which add to the allowance.
+- **Fab pills:** Eurocircuits, JLCPCB, PCBWay. Each measures and sets the
+  ring its own way.
+- **The heading's select:** the fab's own option.
+  - Eurocircuits: its pattern class, 3 to 9;
+  - JLCPCB: 2 layers or multilayer, 1 or 2 oz copper;
+  - PCBWay: standard, or its advanced service by copper thickness (18, 35,
+    70, 105 µm).
+
+  Each fab keeps its own choice.
+- **Hole pills:** Via, Pin (PTH, a component's plated hole), NPTH (an
+  unplated hole, such as a mounting hole).
+- **Boxes:** the finished hole, as you draw it, and the pad. The pad box
+  proposes the minimum, rounded up to 0.05 mm or 1 mil, and follows the
+  other inputs until you type your own. Each hole type keeps its own values.
 - **Three results:**
-  - *Minimum land* (green): a + 2b + c;
-  - *Your ring*: (land − hole) / 2, the ring with the hole perfectly
-    centred;
-  - *Worst case*: (land − hole − c) / 2, the ring left if the fabrication
-    uses its whole allowance. It turns soft red when it falls under the
-    required ring.
+  - *Minimum pad* (green);
+  - *Your ring*: amber when it is under what the fab asks but above a lower
+    minimum it also publishes, soft red under that;
+  - *Ring asked*.
 - **Rows:**
-  - the ring b and the allowance c, with their tables;
-  - what was added to c;
-  - the sum, written out;
-  - whether the land checked is proposed or yours;
-  - the minimum land in the other unit.
-- **A drawing:** the land and the hole seen from above, with the minimum land
-  dashed in green.
+  - what the ring is measured from: the drill (Eurocircuits) or the hole
+    (JLCPCB, PCBWay);
+  - the ring asked, and the lower minimum when the fab gives one;
+  - the sum, measured size + 2 rings;
+  - Eurocircuits: the inner-layer ring (IAR) and its pad;
+  - the pad checked, proposed or yours;
+  - the same hole's minimum pad at the two other fabs;
+  - the minimum pad in the other unit.
+- **A drawing:** the pad and the hole seen from above. The minimum pad is
+  dashed in green; at Eurocircuits the drill is dashed in grey.
 
-Examples: a 0.3 mm via at Level B, a 0.6 mm pad checked at Level B and then
-at Level C, an inner layer with a 0.35 mm drill, a 1 mm unplated hole at
-Level A, and 2 oz copper on 10 layers.
+Examples: a 0.3 mm via at Eurocircuits, the same via at JLCPCB, a 1 mm pin at
+JLCPCB, a 1.4 mm pad on that pin, an M3 mounting hole, and a 0.3 mm via in
+PCBWay's advanced service.
 
 ### The terms
 
-- **Annular ring:** the copper between the hole's edge and the land's edge,
-  at the narrowest point. On an outer layer it is measured after the hole is
-  plated; on an inner layer, after drilling.
-- **Breakout:** the hole runs off the edge of its land. The drill never lands
-  exactly in the centre: it wanders, the layers shift when they are pressed
-  together, and etching thins the land.
-- **Supported / unsupported:** a supported hole is plated through; an
-  unsupported hole is bare. A bare hole needs a much wider ring: 0.15 mm
-  against 0.05 mm.
-- **Producibility levels** (IPC-2221A 1.6.3):
-  - A, general design producibility, *preferred*;
-  - B, moderate, *standard*;
-  - C, high, *reduced*.
-
-  A asks least of the fab and so has the largest allowance (0.4 mm). C
-  needs the most precise process (0.2 mm). Like the tables, the levels are
-  "not to be interpreted as a design requirement". They are a way for the
-  designer and the fab to agree on how hard the board is to make.
+- **Annular ring:** the copper between the hole's edge and the pad's edge:
+  half the pad diameter less the hole diameter.
+- **Breakout:** the hole runs off the edge of its pad. The drill is never
+  exactly centred, so the fab asks for a ring wide enough to absorb it.
+- **Finished hole, drill:** the finished hole is what you draw; the drill
+  (TOOLSIZE) is the bit, larger for a plated hole to leave room for the
+  copper. See the Via aspect ratio calculator.
+- **OAR, IAR:** Eurocircuits' outer-layer and inner-layer annular rings.
+- **Pattern class:** Eurocircuits' scale of how fine a board's features are.
+  A higher class allows narrower rings and tracks; the class decides which
+  of its services (pools) can make the board, and affects the price.
 
 ### How it works
 
-    minimum land = a + 2b + c
-    worst-case ring = (land − a − c) / 2
+    ring = (pad − hole) / 2
+    minimum pad = hole + 2 × ring
 
-- **a:** the largest hole.
-  - Outer layers: the finished hole's maximum diameter.
-  - Inner layers: the drilled hole, as 9.1.1's note says.
-- **b:** the minimum ring, Table 9-2. It is the same for classes 1, 2 and 3:
-  - internal, supported: 0.025 mm;
-  - external, supported: 0.050 mm;
-  - external, unsupported: 0.150 mm.
-- **c:** the standard fabrication allowance, Table 9-1. It is 0.4, 0.25 or
-  0.2 mm for Levels A, B and C. The table's notes add 0.05 mm for each
-  ounce of copper above 1 oz, and 0.05 mm for more than 8 layers.
+**Eurocircuits** measures from the drill: the finished hole + 0.1 mm for a
+plated hole, the finished hole for an unplated one, rounded to the nearest
+0.05 mm bit. The ring asked, by pattern class 3 to 9, in mm:
 
-The worst-case ring is derived: it is the same equation solved for b, with
-your land in place of the minimum. A worst case below zero means the hole
-may break out.
+| class | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|
+| OAR | 0.200 | 0.150 | 0.150 | 0.125 | 0.125 | 0.100 | 0.100 |
+| IAR | 0.200 | 0.150 | 0.150 | 0.125 | 0.125 | 0.125 | 0.100 |
 
-**Fractional ounces:** the note says "for each additional oz". The tool
-counts any part of an ounce as a whole one, so 1.5 oz adds 0.05 mm. This is
-the safe reading, and it is the tool's choice, not IPC's.
+Connected unplated holes: 0.30 mm.
+
+**JLCPCB**, from the hole you draw:
+- vias: the pad 0.15 mm larger than the hole (a 0.075 mm ring), 0.1 mm at
+  the least (0.05 mm);
+- pins, 2 layers, 1 oz: 0.25 mm recommended, 0.18 mm absolute minimum;
+- pins, multilayer, 1 oz: 0.20 mm recommended, 0.15 mm absolute minimum;
+- pins, 2 oz: 0.254 mm;
+- unplated holes: 0.45 mm.
+
+**PCBWay**, from the hole you draw:
+- standard: 0.15 mm (6 mil), its usual minimum;
+- advanced, "minimum weld ring (outer layer)", normal process / medium
+  difficulty, in mil:
+
+| copper | 18 µm | 35 µm | 70 µm | 105 µm |
+|---|---|---|---|---|
+| via hole | 5 / 4 | 5 / 4 | 7 / 6 | 8 / 6 |
+| component hole | 8 / 6 | 10 / 8 | 12 / 10 | 14 / 12 |
+
+  The advanced table gives no unplated figure; the usual 0.15 mm is used.
 
 ### Sources, and what was actually read
 
-**IPC-2221A (May 2003), Generic Standard on Printed Board Design.** The
-pages were read as text, split by column from the PDF's text positions:
+All pages were read on 3 and 4 December 2026 and saved; the Python twin
+re-reads them and fails if a figure differs from the tool.
 
-- **9.1.1, Land Requirements** (p. 73): the worst-case equation
-  "Land size, minimum = a + 2b + c". It defines a, b and c, with the drill
-  hole used on inner layers.
-- **9.1.2, Annular Ring Requirements** (p. 73):
-  - class 3 must have an annular ring at every plated-through hole;
-  - for classes 1 and 2, the performance specifications "may allow partial
-    hole breakouts", but the design should prevent breakout;
-  - the definitions of external and internal ring.
-- **Table 9-1, Minimum Standard Fabrication Allowance for Interconnection
-  Lands** (p. 74), and its three notes.
-- **Table 9-2, Annular Rings (Minimum)** (p. 74).
-- **1.6.3, Producibility Level**, for the levels' names.
+- **Eurocircuits, "Classification"**, and its classification table (dated
+  07/05/2024; an image, read rendered: the OAR and IAR rows above, and
+  "OAR: smallest OAR (Outer layer Annular Ring = 1/2 (Outer layer pad
+  diameter − TOOLSIZE))"). The page: OAR and IAR "are for plated holes
+  (PTH)"; connected NPTH holes, a minimum annular ring of 0.30 mm.
+- **Eurocircuits, "Drilled Holes"**: TOOLSIZE = ENDSIZE + 0.100 mm for PTH,
+  = ENDSIZE for NPTH, rounded to the nearest 0.05 mm.
+- **JLCPCB, PCB capabilities**: "Via diameter should be 0.1mm(0.15mm
+  preferred) larger than Via hole size", the PTH annular ring rows, and
+  "NPTH pad annular ring ≧0.45mm".
+- **PCBWay, "PCB Annular rings"**: the ring is half the difference between
+  the pad and the hole; "Typically, the minimum width of the annular ring is
+  0.15mm (6mil)". **PCBWay, PCB capabilities**: the "Minimum weld ring (outer
+  layer)" table.
 
-The Python twin re-reads these pages from the PDF, by text position. It
-fails if the equation, the six figures or the notes differ from the tool.
-
-**A misprint in Table 9-1's notes:** they give 0.05 mm as "[0.0197 in]".
-0.05 mm is 0.00197 in. The millimetre figure is used.
+The Eurocircuits classes sit in an image, so the twin can only check that the
+page still links the same table.
 
 ### Assumptions and limits
 
-- **Round lands only.** IPC-2221A allows other shapes (filleted, keyholed,
-  corner entry) when breakout is allowed; this tool doesn't size them.
-- **Etchback is not included.** When the drawing calls for etchback, the
-  inner ring must be at least the maximum etchback allowed (9.1.2); add it to
-  b yourself.
-- **The sectional standards may add more.** 9.1.1's note to c points to the
-  sectional design standard for further processing allowance. No sectional
-  standard was read.
-- **Your fab's numbers win.** When your fab publishes its own minimum land
-  and hole sizes, use them.
-- **The hole tolerance is yours to add.** a is the largest hole, so a 0.3 mm
-  finished hole with a +0.08 mm tolerance should be entered as 0.38 mm.
+- **JLCPCB doesn't say what its ring is measured from.** The tool measures
+  it from the hole you draw, as JLCPCB's via rule is written (via diameter
+  vs via hole size).
+- **PCBWay's copper thickness** is the figure its table gives; the page
+  doesn't say whether it is base or finished copper.
+- **Round pads only.** Oblong pads have their own rules at Eurocircuits.
+- **Don't design at the limit.** Eurocircuits advises leaving a small margin
+  above any class's limits.
+- **Your fab's numbers win.** When your fab publishes its own rings, use
+  them.
 
 ### How it was checked
 
-40 cases:
+65 cases:
 - the opening screen and the pill labels;
-- every hole type at every level (9 cases);
-- mil, with the proposal rounded up to whole mils, and each unit picker
-  changing both boxes;
-- a 12 mil hole;
-- lands of 0.7, 0.65, 0.6 and 0.5 mm: passing, exactly at the limit, under
-  it, and breaking out;
-- 0.6 mm at Level C;
-- 2, 1.5, 3 and 0.5 oz copper; 8 and 9 layers; both additions in mil;
-- the proposal following the hole, a typed land staying, and clearing it;
-- four input errors, the remembered state, and the six examples.
+- each fab with each hole type (9 cases);
+- every Eurocircuits pattern class, class 8's wider inner ring, holes that
+  land between drill bits, and the smallest bit;
+- every JLCPCB option for pins and vias;
+- every PCBWay advanced copper for vias and pins, and NPTH in the advanced
+  service;
+- pads that pass, sit exactly at the ring, fall under it, and break out;
+  JLCPCB's and PCBWay's lower minimums, at and under them;
+- the proposal following the hole, a typed pad staying, and clearing it;
+- mil, with the proposal in whole mils, and each unit picker changing both
+  boxes;
+- each hole type and each fab keeping its own values;
+- two input errors, the remembered state, and the six examples.
 
-Two random batches of 180 cases mixed hole types, levels, units, typed holes
-and lands, copper and layers. They included lands that pass, lands under the
-minimum and lands that break out. Both passed.
+Two random batches of 180 cases mixed fabs, options, hole types, units,
+holes and pads. Both passed.
 
 [↑ Index](#index)
 
