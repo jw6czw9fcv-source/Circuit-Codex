@@ -10776,42 +10776,43 @@ minimum and lands that break out. Both passed.
 
 You enter the finished hole, as a CAD tool asks for it (Altium's pad *Hole
 Size*). The tool works out the drill the fab will use, and the hole's aspect
-ratio from that drill.
+ratio from that drill. The limits come from fabricators' published
+capabilities, not from a standard: standards lag behind what fabs can make.
 
 - **Type pills:**
   - PTH, a plated through hole (a via or a through-hole pin);
   - NPTH, an unplated hole (a mounting hole);
   - Blind, a via from an outer layer down to an inner one;
   - Buried, a via between inner layers only.
-- **Class pills:** IPC classes 1, 2 and 3 (see below). They change the
-  plating and the blind and buried minimums. NPTH doesn't use them.
-- **Boxes:**
-  - the board thickness (the via's depth for a blind via, the layers it spans
-    for a buried via) and the finished hole;
-  - the drill oversize: it proposes 0.1 mm for plated holes and 0 for NPTH,
-    and follows the hole type until you type your own;
+- **Boxes, PTH and NPTH:**
+  - the board thickness and the finished hole;
+  - the drill oversize: it proposes 0.1 mm for PTH and 0 for NPTH, and
+    follows the hole type until you type your own;
   - the drill (tool), in green: calculated, not typed.
+- **Boxes, blind and buried:** the via's depth (blind) or the layers it
+  spans (buried), and the via drill. These vias are filled, so there is no
+  finished hole to enter.
 - **Three results:**
   - *Ratio*: the thickness over the drill. For PTH it is green up to 8:1,
     amber from 8 to 10:1, soft red above 10:1;
   - *Drill (tool)*;
-  - *Plating, avg.*: the least average copper in the hole for the class
-    ("none" for NPTH).
+  - PTH: *Min. for 8:1*, the smallest finished hole that keeps 8:1;
+    NPTH: *Plating*, none; blind and buried: what the via is *filled*
+    with.
 - **Rows:**
-  - the sum, finished + oversize, and the drill bit it is rounded to when it
-    isn't a 0.05 mm step;
-  - PTH: the 8:1 rule, the easy 5:1, the smallest finished hole that keeps
-    8:1, the plating (average and thinnest), note 3 when it applies, and
-    the finished tolerance;
-  - NPTH: no plating, and the finished tolerance;
-  - blind and buried: the depth row of IPC's table, the drilled plating, and
-    the other way to make the via (laser blind, buried core);
-  - both sizes in the other unit.
+  - PTH and NPTH: the sum, finished + oversize, and the drill bit it is
+    rounded to when it isn't a 0.05 mm step; the finished tolerance; both
+    sizes in the other unit;
+  - PTH: the 8:1 rule, Eurocircuits' and PCBWay's limits, and the hole copper
+    JLCPCB and PCBWay plate;
+  - blind and buried: JLCPCB's drill range, its filling, and for buried vias
+    the smaller drill it allows on short spans and PCBWay's hole copper.
 - **A drawing:** a cut through the board, the hole drawn to its ratio. A
-  plated hole has blue copper walls, an unplated one bare dashed walls.
+  plated hole has blue copper walls, an unplated one bare dashed walls; a
+  blind via is filled with copper, a buried via with epoxy.
 
-Examples: a 0.3 mm via in 1.6 mm, a 0.2 mm via, a 0.15 mm via in 2.4 mm, a
-class 3 0.2 mm via, an M3 mounting hole, and a class 3 blind via.
+Examples: a 0.3 mm via in 1.6 mm, a 0.15 mm via in 2.4 mm, a 0.1 mm via at
+exactly 8:1, an M3 mounting hole, a laser blind via, and a 0.1 mm buried via.
 
 ### The terms
 
@@ -10825,15 +10826,13 @@ class 3 0.2 mm via, an M3 mounting hole, and a class 3 blind via.
 - **Throwing power:** how well the plating solution reaches into the hole.
   In a deep, narrow hole it flows poorly, and the copper thins towards the
   middle. This is why the ratio matters for plated holes.
-- **IPC classes** (IPC-2221A 1.6.2): 1, general electronic products; 2,
-  dedicated service (high performance, extended life, uninterrupted service
-  desired); 3, high reliability (performance on demand, downtime can't be
-  tolerated).
+- **Filled via:** a via whose hole is filled after plating, with copper or
+  with epoxy that is then plated over (capped). Nothing is left open.
 
 ### How it works
 
     drill = finished hole + oversize, to the nearest 0.05 mm bit
-    PTH, blind, buried: oversize 0.1 mm · NPTH: 0
+    PTH: oversize 0.1 mm · NPTH: 0
     aspect ratio = thickness / drill
     finished hole for 8:1 = the smallest bit ≥ thickness / 8, less the oversize
 
@@ -10844,81 +10843,80 @@ class 3 0.2 mm via, an M3 mounting hole, and a class 3 blind via.
   - above 10:1: only fabs that state the capability.
 - **NPTH:** the ratio is shown, but nothing is plated, so it isn't
   judged. It only tells how long the bit must cut.
-- **Blind and buried:** IPC-2221A Tables 9-4 and 9-3 give the smallest drill
-  by the via's depth and the class. The drill is checked against them;
-  under the minimum, the sub turns soft red.
-- **Tolerance:** the standard finished-hole tolerance, ±0.10 mm for PTH and
-  ±0.05 mm for NPTH, doubled above 4 mm.
+- **Blind:** the drill is checked against JLCPCB's laser blind vias, 0.075
+  to 0.15 mm.
+- **Buried:** the drill is checked against JLCPCB's buried vias, 0.15 to
+  0.55 mm. From 0.10 mm up to 0.15 mm is JLCPCB's extreme capability,
+  allowed only when the via spans 1.0 mm or less: it shows amber.
+- **Tolerance:** Eurocircuits' standard finished-hole tolerance, ±0.10 mm
+  for PTH and ±0.05 mm for NPTH, doubled above 4 mm.
 
 ### Sources, and what was actually read
 
-**Eurocircuits, "Drilled Holes"** (its PCB design guidelines) and **"What is
-the Production Hole Diameter?"**, read as fetched pages:
+All pages were read on 3 December 2026 and saved; the Python twin re-reads
+them and fails if a figure differs from the tool.
 
+**Eurocircuits, "Drilled Holes"** (its PCB design guidelines):
 - "Plated Through Holes (PTH) TOOLSIZE = ENDSIZE + 0.100mm (4mil)" and
   "Non-Plated Through Holes (NPTH) TOOLSIZE = ENDSIZE";
 - drill bits in 0.05 mm steps; sizes are rounded to the nearest 0.05 mm;
 - the standard ENDSIZE tolerances (PTH ±0.10 mm up to 4 mm, ±0.20 mm above;
-  NPTH ±0.05 mm, ±0.10 mm above);
-- the difference between the drill and the finished hole is the plating and
-  the applied finish.
+  NPTH ±0.05 mm, ±0.10 mm above).
 
-This is one fab's published rule. Other fabs may use another oversize, so
-the box takes your fab's figure.
+Its **"What is the Production Hole Diameter?"** page says the difference is
+the plating and the applied finish.
 
-**The 8:1 rule** is the usual design practice, and Pierre's own CAD rule.
-Fabricators' guides credit 8:1 to IPC-2221 and IPC-2222. IPC-2221C
-(December 2023) has a Table 9-5, "Through-Hole Diameters Minimum and Maximum
-and Aspect Ratio". It was **not read**, so the app doesn't quote it.
+**Eurocircuits, "Classification"**, its classification table (dated
+07/05/2024, an image, read rendered): "Aspect Ratio is 1:8 (Based on the
+TOOLSIZE)", with the largest board thickness for each drill class.
 
-**IPC-2221A (May 2003), Generic Standard on Printed Board Design.** This
-is the revision read; the pages were read as text from the PDF, split by
-column:
+**PCBWay, PCB capabilities**, the advanced table (normal process, medium
+difficulty, high difficulty):
+- "Thickness to diameter ratio": ≤ 8 normal, 8 medium, 10 high;
+- hole copper: through holes 18–25 µm, buried holes 15–25 µm (normal
+  process).
 
-- **Table 5-1** (p. 27 of the document): "≤ 5:1 are preferred" for board thickness to plated
-  hole diameter;
-- **Table 4-3** (p. 21 of the document): the minimum average and thinnest copper
-  plating by class, for holes, blind vias, low aspect ratio (controlled
-  depth) blind vias, buried via cores and buried vias over 2 layers, and its
-  note 3: class 3, a drilled hole under 0.35 mm with a ratio above 3.5:1
-  needs 25 µm even at its thinnest;
-- **Tables 9-3 and 9-4** (p. 76 of the document): the minimum drilled hole
-  for buried and blind vias, by thickness and class. Their last rows print
-  "0.5 mm" and "0.25 mm" with no sign; they are read as *over* 0.5 mm and
-  *over* 0.25 mm.
+**JLCPCB, PCB capabilities:**
+- "Average Hole Plating Thickness 18μm";
+- blind vias 0.075–0.15 mm, "fabricated by laser drilling and copper-filled
+  electroplating";
+- buried vias 0.15–0.55 mm, mechanically drilled, "Epoxy Filled & Capped";
+  down to 0.10 mm only when the dielectric the via passes through is
+  1.0 mm or less.
 
-IPC-2221C has since removed Tables 9-3 and 9-4 and split the plating table.
-The blind and buried figures are the 2003 ones.
+JLCPCB states no aspect ratio on that page.
 
-The Python twin re-reads the IPC pages from the PDF, and the Eurocircuits
-rules from the fetched pages. It fails if a figure differs from the tool.
+**The 8:1 rule** is also Pierre's own CAD rule, and "5:1 is the easy one" is
+his.
 
 ### Assumptions and limits
 
-- **The oversize for blind and buried vias** is the same 0.1 mm as PTH:
-  they are plated too. Eurocircuits' rule is written for through holes. If
-  your fab drills a via at its finished size, type 0 in the oversize box.
-- **The 0.05 mm bit** is Eurocircuits' step. A fab with finer bits would round
-  differently.
-- **Your fab's numbers win.** Its own aspect-ratio limit, oversize and
-  tolerances replace these.
+- **The 0.1 mm oversize and the 0.05 mm bit** are Eurocircuits' figures.
+  Another fab may use another oversize; the box takes your fab's figure.
+- **Blind and buried vias** follow JLCPCB, which fills them. A fab that
+  leaves them open would need a finished hole and an oversize; enter its
+  drill directly.
+- **Your fab's numbers win.** Its own aspect-ratio limit, drills and
+  tolerances replace these. Eurocircuits also advises against designing to
+  the very limit of any class.
 
 ### How it was checked
 
-67 cases:
-- the opening screen and the pill labels;
-- every type at every class (12 cases);
+62 cases:
+- the opening screen (no class pills) and the pill labels;
+- each type;
 - PTH finished holes that land on and between bits, a half step, exactly 8:1
   and exactly 10:1, a 2.4 mm and a 3.2 mm board, a thin board;
 - typed oversizes, clearing one, and each type keeping its own;
 - tolerances at 4 mm and above, NPTH at 16:1, the smallest bit;
-- note 3 on and off;
-- blind and buried at their table boundaries;
+- blind drills at, under and over JLCPCB's range;
+- buried drills in range, over it, at 0.10–0.15 mm on spans under, at and
+  over 1.0 mm, and under 0.10 mm;
 - mil, each unit picker changing all boxes;
-- three input errors, the remembered state, and the six examples.
+- four input errors, the remembered state, and the six examples.
 
-Two random batches of 180 cases mixed the types, classes, units, thicknesses,
-holes and oversizes. Both passed.
+Two random batches of 180 cases mixed the types, units, thicknesses, holes,
+drills and oversizes. Both passed.
 
 [↑ Index](#index)
 

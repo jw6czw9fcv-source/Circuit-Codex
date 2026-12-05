@@ -858,7 +858,7 @@ const FORMULAS = [
     tool: "Via aspect ratio calculator",
     domain: "pcb",
     formulas: ["drill = finished hole + oversize", "PTH: + 0.1 mm \u00b7 NPTH: + 0", "aspect ratio = thickness / drill", "through hole: \u2264 5:1 easy, \u2264 8:1 usual rule"],
-    note: "CAD tools take the finished hole; the fab drills plated holes 0.1 mm larger for the copper (Eurocircuits), unplated ones at size, to the nearest 0.05 mm bit. Through holes: 5:1 or less is easy for any fab, 8:1 is the usual design rule, 8 to 10:1 ask the fab. IPC-2221A (2003): Table 5-1 preferred 5:1 or less; Tables 9-3 and 9-4 give the smallest drill for buried and blind vias by depth and class; Table 4-3 the least copper plated in the hole.",
+    note: "CAD tools take the finished hole; the fab drills plated holes 0.1 mm larger for the copper (Eurocircuits), unplated ones at size, to the nearest 0.05 mm bit. Through holes: 5:1 or less is easy for any fab, 8:1 is the usual design rule (Eurocircuits' limit on the drill, PCBWay's normal process), 8 to 10:1 ask the fab. JLCPCB fills blind (0.075–0.15 mm, laser) and buried (0.15–0.55 mm) vias.",
   },
   {
     tool: "Trace width",
