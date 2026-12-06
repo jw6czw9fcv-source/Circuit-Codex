@@ -845,20 +845,20 @@ const FORMULAS = [
   {
     tool: "Copper weight converter",
     domain: "pcb",
-    formulas: ["1 oz/ft\u00b2 = 35 \u00b5m (the fabs' figure)", "\u2153 oz = 12 \u00b5m, \u00bd oz = 18 \u00b5m", "1 oz/ft\u00b2 = 305 g/m\u00b2"],
-    note: "The fabs' published capabilities: Eurocircuits and PCBWay name 1 oz 35 \u00b5m; Eurocircuits, JLCPCB and PCBWay each list their own weights by layer, and Eurocircuits gives the finest track and gap each base copper allows.",
+    formulas: ["1 oz/ft\u00b2 \u2248 34.3 \u00b5m \u2248 1.35 mil", "1 oz/ft\u00b2 = 305 g/m\u00b2", "outer: t \u2265 foil min. + plating \u2212 processing"],
+    note: "IPC-2221A Tables 10-1 and 10-2: the foil's nominal and minimum thickness for \u215b to 4 oz, and the least copper left after processing (inner layers) or after plating (outer layers, 20 \u00b5m class 1\u20132, 25 \u00b5m class 3).",
   },
   {
     tool: "Annular ring calculator",
     domain: "pcb",
-    formulas: ["ring = (pad \u2212 hole) / 2", "minimum pad = hole + 2 \u00d7 ring"],
-    note: "Eurocircuits measures the ring from the drill (finished + 0.1 mm for plated holes): 0.200 to 0.100 mm by pattern class, 0.30 mm for connected NPTH. JLCPCB: via pad 0.15 mm over the hole (0.1 mm least), pin ring 0.25 mm on 2 layers or 0.20 mm multilayer in 1 oz, NPTH 0.45 mm. PCBWay: usually 0.15 mm.",
+    formulas: ["land \u2265 a + 2b + c", "ring (worst case) = (land \u2212 a \u2212 c) / 2"],
+    note: "IPC-2221A 9.1.1: a the largest hole (finished outside, drilled inside), b the minimum ring of Table 9-2 (0.025 mm internal, 0.05 mm external, 0.15 mm unplated), c the fabrication allowance of Table 9-1 (0.4, 0.25, 0.2 mm for Level A, B, C; +0.05 mm per oz above 1 oz and above 8 layers).",
   },
   {
     tool: "Via aspect ratio calculator",
     domain: "pcb",
     formulas: ["drill = finished hole + oversize", "PTH: + 0.1 mm \u00b7 NPTH: + 0", "aspect ratio = thickness / drill", "through hole: \u2264 5:1 easy, \u2264 8:1 usual rule"],
-    note: "CAD tools take the finished hole; the fab drills plated holes 0.1 mm larger for the copper (Eurocircuits), unplated ones at size, to the nearest 0.05 mm bit. Through holes: 5:1 or less is easy for any fab, 8:1 is the usual design rule (Eurocircuits' limit on the drill, PCBWay's normal process), 8 to 10:1 ask the fab. JLCPCB fills blind (0.075–0.15 mm, laser) and buried (0.15–0.55 mm) vias.",
+    note: "CAD tools take the finished hole; the fab drills plated holes 0.1 mm larger for the copper (Eurocircuits), unplated ones at size, to the nearest 0.05 mm bit. Through holes: 5:1 or less is easy for any fab, 8:1 is the usual design rule, 8 to 10:1 ask the fab. IPC-2221A (2003): Table 5-1 preferred 5:1 or less; Tables 9-3 and 9-4 give the smallest drill for buried and blind vias by depth and class; Table 4-3 the least copper plated in the hole.",
   },
   {
     tool: "Trace width",

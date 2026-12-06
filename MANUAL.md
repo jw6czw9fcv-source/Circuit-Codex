@@ -10504,136 +10504,114 @@ The review made these changes:
 
 PCB copper is ordered by **weight**: ounces of copper spread over one
 square foot (oz/ft², usually just "oz"). The tool turns a weight into a
-thickness, and a thickness back into a weight. It also shows which of three
-fabs list that weight, and the finest track and gap Eurocircuits allows with
-it. The figures come from the fabs' published capabilities, not from a
-standard: standards lag behind what fabs make.
+thickness, and a thickness back into a weight. It also gives the least
+copper IPC-2221A expects to remain on the finished board.
 
-- **Layer pills:** outer layer, inner layer. The fabs list different
-  weights for each.
-- **Weight pills:** ⅓, ½, 1, 2, 3 and 4 oz.
-- **Two linked boxes:** weight (oz/ft² or g/m²) and thickness (µm, mil or
-  mm). Typing in either one updates the other.
+- **Layer pills:** inner layer, outer layer class 1–2, outer layer class 3.
+- **Weight pills:** ⅛, ¼, ⅜, ½, 1, 2, 3 and 4 oz, the weights the IPC tables
+  list.
+- **Two linked boxes:** weight (oz/ft² or g/m²) and nominal thickness (µm,
+  mil or mm). Typing in either one updates the other.
 - **Three results:**
-  - *Thickness* (green);
-  - *Other unit*: mil when the box is in µm, µm otherwise;
-  - *Mass*: the weight in g/m².
+  - *Nominal*: the foil's nominal thickness;
+  - *Foil, minimum*: the thinnest the foil may be as delivered;
+  - *Finished, min.* (green): the least copper left after processing (inner
+    layers) or after plating (outer layers).
+- **Rows:** the weight in both units, the nominal in µm and mil, and the
+  processing allowance. Outer layers also get the plating added and the foil
+  minimum plus plating.
+- **A drawing:** the foil, the plating on outer layers, and the finished
+  minimum.
 
-  Under them, the fabs that list the weight for the chosen layer.
-- **Rows:**
-  - where the thickness comes from: a fab's own figure, or 35 µm per oz;
-  - Eurocircuits' finest track and gap for that base copper;
-  - Eurocircuits' base copper weights;
-  - JLCPCB's weights (outer: 2 layers and multilayer apart; inner, with its
-    0.5 oz default);
-  - PCBWay's weights.
-- **A drawing:** a cut through the board, the copper on top (outer layer) or
-  between prepreg and core (inner layer), with its weight and thickness.
-
-Examples: 1 oz copper, ½ oz on an inner layer, 2 oz in mils, an 18 µm foil,
-2.5 oz outside, and PCBWay's 1.5 oz inner copper.
+Examples: 1 oz on an inner layer, 1 oz outside at class 3, ½ oz outside at
+class 2, 2 oz in mils, and what weight 70 µm is.
 
 ### The terms
 
 - **oz/ft²:** 1 oz (28.35 g) of copper per square foot (929 cm²), so
-  1 oz/ft² = 305 g/m². With copper at 8.96 g/cm³ that is 34.1 µm (derived);
-  the fabs round it to 35 µm, and the tool uses their figure.
-- **Base (starting) copper:** the foil the board starts with. Outer layers
-  are plated when the holes are plated through, so they end up thicker.
-- **Finished copper:** the copper on the delivered board. JLCPCB's weights
-  are finished weights.
-- **Prepreg, core:** a multilayer board is a stack of cores (laminate with
-  copper on both sides) glued together with prepreg (resin-soaked glass
-  cloth). Inner layers sit between them.
-- **Track, gap:** Eurocircuits' minimum track width (OTW outer, ITW inner)
-  and minimum gap between tracks and pads (OTT-OTP-OPP outer, ITT-ITP-IPP
-  inner). Eurocircuits: "Thicker copper needs a wider isolation for reliable
-  etching."
+  1 oz/ft² = 305 g/m². IPC lists 1 oz as 34.3 µm thick. Plain arithmetic
+  with copper at 8.96 g/cm³ gives 34.1 µm (derived); the table's 34.3 µm is
+  what the tool uses.
+- **Foil, minimum** ("absolute Cu min."): the foil's nominal less 10 %, as the
+  table header says ("IPC-4562 less 10% reduction").
+- **Processing allowance:** what etching, cleaning and other steps may take
+  off the copper. It is 1.5 µm for the thinnest foils and up to 6 µm (inner)
+  or 4 µm (outer) for the heavy ones.
+- **Plating:** the outer layers are plated when the holes are plated through.
+  The table assumes the minimum plating: 20 µm for classes 1 and 2, 25 µm for
+  class 3.
+- **Classes** (IPC-2221A 1.6.2): class 1 general electronic products; class 2
+  dedicated service (extended life, uninterrupted service desired); class 3
+  high reliability (performance on demand is critical). The contract states
+  which class a board is built to.
 
-### How it works
+### How the minimum is worked out
 
-    thickness = the fab's figure for the weight, else 35 µm × oz
-    g/m² = oz/ft² × 28.349523125 / 0.09290304
+    inner:  finished min. = foil min. − processing allowance
+    outer:  finished min. = foil min. + plating (20 or 25 µm) − allowance
 
-The weights a fab names a thickness for:
+So 1 oz inner: 30.9 − 6 = 24.9 µm. 1 oz outer, class 3:
+30.9 + 25 − 3 = 52.9 µm. The tool doesn't compute these: it shows the
+tables' own figures. The Python check confirms that every row of the tables
+follows these two lines.
 
-| oz | ⅓ | ½ | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| µm | 12 | 18 | 35 | 50 | 70 | 105 | 140 | 175 | 210 | 245 | 280 |
+**A typed thickness** is read as a table weight when it falls within 6 % of
+that weight's nominal. That way, the metric foil names land on their ounce
+weights:
+- 18 µm → ½ oz (17.1 µm);
+- 35 µm → 1 oz (34.3 µm);
+- 70 µm → 2 oz (68.6 µm);
+- 105 µm → 3 oz (102.9 µm).
 
-⅓ and ½ oz from Eurocircuits; 1.5 oz (50 µm, a little under 1.5 × 35) and
-4 to 8 oz from PCBWay; 1, 2 and 3 oz from both. Any other weight, such as
-JLCPCB's 2.5 oz, is taken at 35 µm per oz.
-
-**A typed thickness** is read as one of those weights when it falls within
-6 % of its figure, so 18 µm is ½ oz and 70.1 µm (2.76 mil) is 2 oz. Anything
-else is divided by 35 µm. The 6 % is the tool's choice, not a fab's.
-
-**What each fab lists:**
-
-| | outer layer | inner layer |
-|---|---|---|
-| Eurocircuits (base copper) | ⅓, ½, 1, 2, 3 oz | ⅓, ½, 1, 2, 3 oz |
-| JLCPCB (finished) | 2 layers: 1, 2, 2.5, 3.5, 4.5 oz; multilayer: 1, 2 oz | 0.5 (default), 1, 2 oz |
-| PCBWay | 1 to 8 oz | 1, 1.5, 2, 3, 4 oz |
-
-**Eurocircuits' finest track and gap** by base copper, the same on outer
-and inner layers:
-
-| base copper | 12 µm | 18 µm | 35 µm | 70 µm | 105 µm |
-|---|---|---|---|---|---|
-| track, mm (mil) | 0.090 (3.5) | 0.090 (3.5) | 0.125 (5) | 0.200 (8) | 0.250 (10) |
-| gap, mm (mil) | 0.090 (3.5) | 0.100 (4) | 0.125 (5) | 0.200 (8) | 0.250 (10) |
+Anything else is converted at 34.3 µm per oz. The 6 % is the tool's choice,
+not IPC's.
 
 ### Sources, and what was actually read
 
-All pages were read on 3 and 4 December 2026 and saved; the Python twin
-re-reads them and fails if a figure differs from the tool.
+**IPC-2221A (May 2003), Generic Standard on Printed Board Design**, read as
+text with the two tables also rendered as images:
 
-- **Eurocircuits, "Classification"**, and its classification table (dated
-  07/05/2024; an image, read rendered and enlarged): the base copper rows for
-  outer and inner layers (12 µm ⅓ oz to 105 µm 3 oz) with their minimum
-  pattern values. The page: "The thickness of the starting copper foil
-  determines the minimum pattern values that are possible", and not all
-  copper thicknesses are available in all services.
-- **JLCPCB, PCB capabilities**: "Finished Outer Layer Copper" (2-layer and
-  multilayer weights), "Finished Inner Layer Copper", and the inner 0.5 oz
-  default.
-- **PCBWay, PCB capabilities**: "Outer Layer Copper Thickness" 1 to 8 oz with
-  35 to 280 µm, "35μm=1oz", and "Inner Layer Copper Thickness" 1, 1.5, 2, 3,
-  4 oz (35, 50, 70, 105, 140 µm).
+- **Table 10-1, Internal Layer Foil Thickness After Processing** (p. 77):
+  the weight, its nominal, the absolute minimum, the processing allowance
+  and the minimum after processing, for ⅛ to 4 oz.
+- **Table 10-2, External Conductor Thickness After Plating** (p. 78): the
+  same, plus plating for class 1–2 and class 3 and the minimum surface
+  conductor thickness. Its reference line gives the minimum copper plating
+  per class: 20, 20 and 25 µm.
+- **10.1.1, Conductor Width and Thickness:** designers should allow for
+  processing changing the copper's thickness. Circuits sensitive to voltage
+  drop should state a minimum. The clause also says the two tables "are not
+  to be interpreted as a design requirement": they are guidance between
+  design and fabrication.
+- **The tables' footnote:** the processing allowance leaves no room for
+  rework below ½ oz; from ½ oz up, it allows for one rework process.
+- **1.6.2, Performance Classes**, for the class names.
 
-The Eurocircuits figures sit in an image, so the twin can only check that
-the page still links the same table and says the same about copper.
+All 72 table figures in the tool are compared with the text of both pages
+by the Python twin, which fails on any difference.
 
 ### Assumptions and limits
 
-- **Listed is not guaranteed.** Eurocircuits warns that not every copper is
-  available in every service; JLCPCB's outer weights depend on the layer
-  count; for more than 8 oz, PCBWay points to its advanced service or asks
-  to be contacted. Check the order page.
-- **Base or finished.** Eurocircuits names base copper, JLCPCB finished
-  copper; PCBWay's page doesn't say. An outer layer's finished copper is
-  thicker than its base, by the plating.
-- **35 µm per oz** is the fabs' round figure; the exact mass gives 34.1 µm.
-  Neither is the thickness on a delivered board, which varies with the foil
-  and the plating.
-- **Your fab's numbers win.** If your fab publishes its own copper figures,
-  use them; the current, resistance and impedance tools want the finished
-  thickness.
+- **Guidance, not a requirement.** These are IPC-2221A's figures; a fab's
+  own minimums, or the master drawing, take precedence.
+- **⅛ to 4 oz only.** Above 4 oz, Table 10-1 says the minimum is 4 µm below
+  the minimum IPC-4562 lists for that foil. IPC-4562 was not read, so the
+  tool shows "no spec" for any weight outside the table, such as 1.5 or 6 oz.
+- **Minimum plating.** Real outer layers often carry more plating than 20 or
+  25 µm, so the finished copper is usually thicker than the minimum shown.
+- **Nominal thickness ≠ finished thickness.** Current capacity, resistance
+  and impedance tools take the copper thickness: use the finished figure if
+  the design is sensitive to it.
 
 ### How it was checked
 
-62 cases:
+45 cases:
 - the opening screen and the pill labels;
-- every weight pill on both layers (12 cases);
-- thickness in mil and mm, weight in g/m², and a typed g/m² weight;
-- 16 typed thicknesses, named weights and others, in µm, mil and mm;
-- 12 typed weights, including JLCPCB's 2.5, 3.5 and 4.5 oz, PCBWay's
-  1.5 oz on both layers, and weights no fab lists;
-- the weight pills lighting up for a typed weight, or not;
-- empty and zero boxes, and an error clearing on a pill;
-- the remembered state, and the six examples.
+- every weight on every layer (24 cases), against Tables 10-1 and 10-2;
+- thickness in mil and mm, weight in g/m²;
+- typed thicknesses (35, 70, 18, 105, 9 and 5 µm) read as table weights;
+- 50 µm, 1.5 oz and 6 oz, which have no table row;
+- an empty box, the remembered state, and the five examples.
 
 Two random batches of 180 cases mixed layers, units, pills and typed values
 in both boxes. Both passed.
@@ -10649,152 +10627,141 @@ in both boxes. Both passed.
 
 ### What it shows
 
-The smallest pad a hole needs so that the ring of copper a fabricator asks
-for is left around it. It also checks a pad you already have. The rings come
-from the fabs' published capabilities, not from a standard: standards lag
-behind what fabs can make.
+The smallest land (pad) a hole needs so that, after fabrication, a ring of
+copper still surrounds it. It also checks a land you already have.
 
-- **Fab pills:** Eurocircuits, JLCPCB, PCBWay. Each measures and sets the
-  ring its own way.
-- **The heading's select:** the fab's own option.
-  - Eurocircuits: its pattern class, 3 to 9;
-  - JLCPCB: 2 layers or multilayer, 1 or 2 oz copper;
-  - PCBWay: standard, or its advanced service by copper thickness (18, 35,
-    70, 105 µm).
-
-  Each fab keeps its own choice.
-- **Hole pills:** Via, Pin (PTH, a component's plated hole), NPTH (an
-  unplated hole, such as a mounting hole).
-- **Boxes:** the finished hole, as you draw it, and the pad. The pad box
-  proposes the minimum, rounded up to 0.05 mm or 1 mil, and follows the
-  other inputs until you type your own. Each hole type keeps its own values.
+- **Hole pills:** external plated (a via or a through-hole pin on an outer
+  layer), internal (the same hole on an inner layer), unplated (a bare
+  hole, such as a mounting hole).
+- **Level pills:** IPC's producibility levels A, B and C (see below).
+- **Boxes:**
+  - the hole: the finished hole's largest size outside, the drilled hole
+    inside;
+  - the land: it proposes the minimum, rounded up to 0.05 mm or 1 mil, and
+    follows the other inputs until you type your own;
+  - the copper weight and the number of layers, which add to the allowance.
 - **Three results:**
-  - *Minimum pad* (green);
-  - *Your ring*: amber when it is under what the fab asks but above a lower
-    minimum it also publishes, soft red under that;
-  - *Ring asked*.
+  - *Minimum land* (green): a + 2b + c;
+  - *Your ring*: (land − hole) / 2, the ring with the hole perfectly
+    centred;
+  - *Worst case*: (land − hole − c) / 2, the ring left if the fabrication
+    uses its whole allowance. It turns soft red when it falls under the
+    required ring.
 - **Rows:**
-  - what the ring is measured from: the drill (Eurocircuits) or the hole
-    (JLCPCB, PCBWay);
-  - the ring asked, and the lower minimum when the fab gives one;
-  - the sum, measured size + 2 rings;
-  - Eurocircuits: the inner-layer ring (IAR) and its pad;
-  - the pad checked, proposed or yours;
-  - the same hole's minimum pad at the two other fabs;
-  - the minimum pad in the other unit.
-- **A drawing:** the pad and the hole seen from above. The minimum pad is
-  dashed in green; at Eurocircuits the drill is dashed in grey.
+  - the ring b and the allowance c, with their tables;
+  - what was added to c;
+  - the sum, written out;
+  - whether the land checked is proposed or yours;
+  - the minimum land in the other unit.
+- **A drawing:** the land and the hole seen from above, with the minimum land
+  dashed in green.
 
-Examples: a 0.3 mm via at Eurocircuits, the same via at JLCPCB, a 1 mm pin at
-JLCPCB, a 1.4 mm pad on that pin, an M3 mounting hole, and a 0.3 mm via in
-PCBWay's advanced service.
+Examples: a 0.3 mm via at Level B, a 0.6 mm pad checked at Level B and then
+at Level C, an inner layer with a 0.35 mm drill, a 1 mm unplated hole at
+Level A, and 2 oz copper on 10 layers.
 
 ### The terms
 
-- **Annular ring:** the copper between the hole's edge and the pad's edge:
-  half the pad diameter less the hole diameter.
-- **Breakout:** the hole runs off the edge of its pad. The drill is never
-  exactly centred, so the fab asks for a ring wide enough to absorb it.
-- **Finished hole, drill:** the finished hole is what you draw; the drill
-  (TOOLSIZE) is the bit, larger for a plated hole to leave room for the
-  copper. See the Via aspect ratio calculator.
-- **OAR, IAR:** Eurocircuits' outer-layer and inner-layer annular rings.
-- **Pattern class:** Eurocircuits' scale of how fine a board's features are.
-  A higher class allows narrower rings and tracks; the class decides which
-  of its services (pools) can make the board, and affects the price.
+- **Annular ring:** the copper between the hole's edge and the land's edge,
+  at the narrowest point. On an outer layer it is measured after the hole is
+  plated; on an inner layer, after drilling.
+- **Breakout:** the hole runs off the edge of its land. The drill never lands
+  exactly in the centre: it wanders, the layers shift when they are pressed
+  together, and etching thins the land.
+- **Supported / unsupported:** a supported hole is plated through; an
+  unsupported hole is bare. A bare hole needs a much wider ring: 0.15 mm
+  against 0.05 mm.
+- **Producibility levels** (IPC-2221A 1.6.3):
+  - A, general design producibility, *preferred*;
+  - B, moderate, *standard*;
+  - C, high, *reduced*.
+
+  A asks least of the fab and so has the largest allowance (0.4 mm). C
+  needs the most precise process (0.2 mm). Like the tables, the levels are
+  "not to be interpreted as a design requirement". They are a way for the
+  designer and the fab to agree on how hard the board is to make.
 
 ### How it works
 
-    ring = (pad − hole) / 2
-    minimum pad = hole + 2 × ring
+    minimum land = a + 2b + c
+    worst-case ring = (land − a − c) / 2
 
-**Eurocircuits** measures from the drill: the finished hole + 0.1 mm for a
-plated hole, the finished hole for an unplated one, rounded to the nearest
-0.05 mm bit. The ring asked, by pattern class 3 to 9, in mm:
+- **a:** the largest hole.
+  - Outer layers: the finished hole's maximum diameter.
+  - Inner layers: the drilled hole, as 9.1.1's note says.
+- **b:** the minimum ring, Table 9-2. It is the same for classes 1, 2 and 3:
+  - internal, supported: 0.025 mm;
+  - external, supported: 0.050 mm;
+  - external, unsupported: 0.150 mm.
+- **c:** the standard fabrication allowance, Table 9-1. It is 0.4, 0.25 or
+  0.2 mm for Levels A, B and C. The table's notes add 0.05 mm for each
+  ounce of copper above 1 oz, and 0.05 mm for more than 8 layers.
 
-| class | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
-|---|---|---|---|---|---|---|---|
-| OAR | 0.200 | 0.150 | 0.150 | 0.125 | 0.125 | 0.100 | 0.100 |
-| IAR | 0.200 | 0.150 | 0.150 | 0.125 | 0.125 | 0.125 | 0.100 |
+The worst-case ring is derived: it is the same equation solved for b, with
+your land in place of the minimum. A worst case below zero means the hole
+may break out.
 
-Connected unplated holes: 0.30 mm.
-
-**JLCPCB**, from the hole you draw:
-- vias: the pad 0.15 mm larger than the hole (a 0.075 mm ring), 0.1 mm at
-  the least (0.05 mm);
-- pins, 2 layers, 1 oz: 0.25 mm recommended, 0.18 mm absolute minimum;
-- pins, multilayer, 1 oz: 0.20 mm recommended, 0.15 mm absolute minimum;
-- pins, 2 oz: 0.254 mm;
-- unplated holes: 0.45 mm.
-
-**PCBWay**, from the hole you draw:
-- standard: 0.15 mm (6 mil), its usual minimum;
-- advanced, "minimum weld ring (outer layer)", normal process / medium
-  difficulty, in mil:
-
-| copper | 18 µm | 35 µm | 70 µm | 105 µm |
-|---|---|---|---|---|
-| via hole | 5 / 4 | 5 / 4 | 7 / 6 | 8 / 6 |
-| component hole | 8 / 6 | 10 / 8 | 12 / 10 | 14 / 12 |
-
-  The advanced table gives no unplated figure; the usual 0.15 mm is used.
+**Fractional ounces:** the note says "for each additional oz". The tool
+counts any part of an ounce as a whole one, so 1.5 oz adds 0.05 mm. This is
+the safe reading, and it is the tool's choice, not IPC's.
 
 ### Sources, and what was actually read
 
-All pages were read on 3 and 4 December 2026 and saved; the Python twin
-re-reads them and fails if a figure differs from the tool.
+**IPC-2221A (May 2003), Generic Standard on Printed Board Design.** The
+pages were read as text, split by column from the PDF's text positions:
 
-- **Eurocircuits, "Classification"**, and its classification table (dated
-  07/05/2024; an image, read rendered: the OAR and IAR rows above, and
-  "OAR: smallest OAR (Outer layer Annular Ring = 1/2 (Outer layer pad
-  diameter − TOOLSIZE))"). The page: OAR and IAR "are for plated holes
-  (PTH)"; connected NPTH holes, a minimum annular ring of 0.30 mm.
-- **Eurocircuits, "Drilled Holes"**: TOOLSIZE = ENDSIZE + 0.100 mm for PTH,
-  = ENDSIZE for NPTH, rounded to the nearest 0.05 mm.
-- **JLCPCB, PCB capabilities**: "Via diameter should be 0.1mm(0.15mm
-  preferred) larger than Via hole size", the PTH annular ring rows, and
-  "NPTH pad annular ring ≧0.45mm".
-- **PCBWay, "PCB Annular rings"**: the ring is half the difference between
-  the pad and the hole; "Typically, the minimum width of the annular ring is
-  0.15mm (6mil)". **PCBWay, PCB capabilities**: the "Minimum weld ring (outer
-  layer)" table.
+- **9.1.1, Land Requirements** (p. 73): the worst-case equation
+  "Land size, minimum = a + 2b + c". It defines a, b and c, with the drill
+  hole used on inner layers.
+- **9.1.2, Annular Ring Requirements** (p. 73):
+  - class 3 must have an annular ring at every plated-through hole;
+  - for classes 1 and 2, the performance specifications "may allow partial
+    hole breakouts", but the design should prevent breakout;
+  - the definitions of external and internal ring.
+- **Table 9-1, Minimum Standard Fabrication Allowance for Interconnection
+  Lands** (p. 74), and its three notes.
+- **Table 9-2, Annular Rings (Minimum)** (p. 74).
+- **1.6.3, Producibility Level**, for the levels' names.
 
-The Eurocircuits classes sit in an image, so the twin can only check that the
-page still links the same table.
+The Python twin re-reads these pages from the PDF, by text position. It
+fails if the equation, the six figures or the notes differ from the tool.
+
+**A misprint in Table 9-1's notes:** they give 0.05 mm as "[0.0197 in]".
+0.05 mm is 0.00197 in. The millimetre figure is used.
 
 ### Assumptions and limits
 
-- **JLCPCB doesn't say what its ring is measured from.** The tool measures
-  it from the hole you draw, as JLCPCB's via rule is written (via diameter
-  vs via hole size).
-- **PCBWay's copper thickness** is the figure its table gives; the page
-  doesn't say whether it is base or finished copper.
-- **Round pads only.** Oblong pads have their own rules at Eurocircuits.
-- **Don't design at the limit.** Eurocircuits advises leaving a small margin
-  above any class's limits.
-- **Your fab's numbers win.** When your fab publishes its own rings, use
-  them.
+- **Round lands only.** IPC-2221A allows other shapes (filleted, keyholed,
+  corner entry) when breakout is allowed; this tool doesn't size them.
+- **Etchback is not included.** When the drawing calls for etchback, the
+  inner ring must be at least the maximum etchback allowed (9.1.2); add it to
+  b yourself.
+- **The sectional standards may add more.** 9.1.1's note to c points to the
+  sectional design standard for further processing allowance. No sectional
+  standard was read.
+- **Your fab's numbers win.** When your fab publishes its own minimum land
+  and hole sizes, use them.
+- **The hole tolerance is yours to add.** a is the largest hole, so a 0.3 mm
+  finished hole with a +0.08 mm tolerance should be entered as 0.38 mm.
 
 ### How it was checked
 
-65 cases:
+40 cases:
 - the opening screen and the pill labels;
-- each fab with each hole type (9 cases);
-- every Eurocircuits pattern class, class 8's wider inner ring, holes that
-  land between drill bits, and the smallest bit;
-- every JLCPCB option for pins and vias;
-- every PCBWay advanced copper for vias and pins, and NPTH in the advanced
-  service;
-- pads that pass, sit exactly at the ring, fall under it, and break out;
-  JLCPCB's and PCBWay's lower minimums, at and under them;
-- the proposal following the hole, a typed pad staying, and clearing it;
-- mil, with the proposal in whole mils, and each unit picker changing both
-  boxes;
-- each hole type and each fab keeping its own values;
-- two input errors, the remembered state, and the six examples.
+- every hole type at every level (9 cases);
+- mil, with the proposal rounded up to whole mils, and each unit picker
+  changing both boxes;
+- a 12 mil hole;
+- lands of 0.7, 0.65, 0.6 and 0.5 mm: passing, exactly at the limit, under
+  it, and breaking out;
+- 0.6 mm at Level C;
+- 2, 1.5, 3 and 0.5 oz copper; 8 and 9 layers; both additions in mil;
+- the proposal following the hole, a typed land staying, and clearing it;
+- four input errors, the remembered state, and the six examples.
 
-Two random batches of 180 cases mixed fabs, options, hole types, units,
-holes and pads. Both passed.
+Two random batches of 180 cases mixed hole types, levels, units, typed holes
+and lands, copper and layers. They included lands that pass, lands under the
+minimum and lands that break out. Both passed.
 
 [↑ Index](#index)
 
@@ -10809,43 +10776,44 @@ holes and pads. Both passed.
 
 You enter the finished hole, as a CAD tool asks for it (Altium's pad *Hole
 Size*). The tool works out the drill the fab will use, and the hole's aspect
-ratio from that drill. The limits come from fabricators' published
-capabilities, not from a standard: standards lag behind what fabs can make.
+ratio from that drill.
 
 - **Type pills:**
   - PTH, a plated through hole (a via or a through-hole pin);
   - NPTH, an unplated hole (a mounting hole);
   - Blind, a via from an outer layer down to an inner one;
   - Buried, a via between inner layers only.
-- **Boxes, PTH and NPTH:**
-  - the board thickness and the finished hole;
-  - the drill oversize: it proposes 0.1 mm for PTH and 0 for NPTH, and
-    follows the hole type until you type your own;
+- **Class pills:** IPC classes 1, 2 and 3 (see below). They change the
+  plating and the blind and buried minimums. NPTH doesn't use them.
+- **Boxes:**
+  - the board thickness (the via's depth for a blind via, the layers it spans
+    for a buried via) and the finished hole;
+  - the drill oversize: it proposes 0.1 mm for plated holes and 0 for NPTH,
+    and follows the hole type until you type your own;
   - the drill (tool), in green: calculated, not typed.
-- **Boxes, blind and buried:** the via's depth (blind) or the layers it
-  spans (buried), and the via drill. These vias are filled, so there is no
-  finished hole to enter.
 - **Three results:**
   - *Ratio*: the thickness over the drill. For PTH it is green up to 8:1,
     amber from 8 to 10:1, soft red above 10:1;
   - *Drill (tool)*;
-  - PTH: *Min. for 8:1*, the smallest finished hole that keeps 8:1;
-    NPTH: *Plating*, none; blind and buried: what the via is *filled*
-    with.
+  - *Plating, avg.*: the least average copper in the hole for the class
+    ("none" for NPTH).
 - **Rows:**
-  - PTH and NPTH: the sum, finished + oversize, and the drill bit it is
-    rounded to when it isn't a 0.05 mm step; the finished tolerance; both
-    sizes in the other unit;
-  - PTH: the 8:1 rule, Eurocircuits' and PCBWay's limits, and the hole copper
-    JLCPCB and PCBWay plate;
-  - blind and buried: JLCPCB's drill range, its filling, and for buried vias
-    the smaller drill it allows on short spans and PCBWay's hole copper.
+  - the sum, finished + oversize, and the drill bit it is rounded to when it
+    isn't a 0.05 mm step;
+  - the oversize proposed for the hole type, named as Eurocircuits'
+    practice: IPC-2221A gives no oversize;
+  - PTH: the 8:1 rule, the easy 5:1, the smallest finished hole that keeps
+    8:1, the plating (average and thinnest), note 3 when it applies, and
+    Eurocircuits' finished tolerance;
+  - NPTH: no plating, and Eurocircuits' finished tolerance;
+  - blind and buried: the depth row of IPC's table, the drilled plating, and
+    the other way to make the via (laser blind, buried core);
+  - both sizes in the other unit.
 - **A drawing:** a cut through the board, the hole drawn to its ratio. A
-  plated hole has blue copper walls, an unplated one bare dashed walls; a
-  blind via is filled with copper, a buried via with epoxy.
+  plated hole has blue copper walls, an unplated one bare dashed walls.
 
-Examples: a 0.3 mm via in 1.6 mm, a 0.15 mm via in 2.4 mm, a 0.1 mm via at
-exactly 8:1, an M3 mounting hole, a laser blind via, and a 0.1 mm buried via.
+Examples: a 0.3 mm via in 1.6 mm, a 0.2 mm via, a 0.15 mm via in 2.4 mm, a
+class 3 0.2 mm via, an M3 mounting hole, and a class 3 blind via.
 
 ### The terms
 
@@ -10859,13 +10827,15 @@ exactly 8:1, an M3 mounting hole, a laser blind via, and a 0.1 mm buried via.
 - **Throwing power:** how well the plating solution reaches into the hole.
   In a deep, narrow hole it flows poorly, and the copper thins towards the
   middle. This is why the ratio matters for plated holes.
-- **Filled via:** a via whose hole is filled after plating, with copper or
-  with epoxy that is then plated over (capped). Nothing is left open.
+- **IPC classes** (IPC-2221A 1.6.2): 1, general electronic products; 2,
+  dedicated service (high performance, extended life, uninterrupted service
+  desired); 3, high reliability (performance on demand, downtime can't be
+  tolerated).
 
 ### How it works
 
     drill = finished hole + oversize, to the nearest 0.05 mm bit
-    PTH: oversize 0.1 mm · NPTH: 0
+    PTH, blind, buried: oversize 0.1 mm · NPTH: 0 (Eurocircuits)
     aspect ratio = thickness / drill
     finished hole for 8:1 = the smallest bit ≥ thickness / 8, less the oversize
 
@@ -10876,80 +10846,84 @@ exactly 8:1, an M3 mounting hole, a laser blind via, and a 0.1 mm buried via.
   - above 10:1: only fabs that state the capability.
 - **NPTH:** the ratio is shown, but nothing is plated, so it isn't
   judged. It only tells how long the bit must cut.
-- **Blind:** the drill is checked against JLCPCB's laser blind vias, 0.075
-  to 0.15 mm.
-- **Buried:** the drill is checked against JLCPCB's buried vias, 0.15 to
-  0.55 mm. From 0.10 mm up to 0.15 mm is JLCPCB's extreme capability,
-  allowed only when the via spans 1.0 mm or less: it shows amber.
-- **Tolerance:** Eurocircuits' standard finished-hole tolerance, ±0.10 mm
-  for PTH and ±0.05 mm for NPTH, doubled above 4 mm.
+- **Blind and buried:** IPC-2221A Tables 9-4 and 9-3 give the smallest drill
+  by the via's depth and the class. The drill is checked against them;
+  under the minimum, the sub turns soft red.
+- **Tolerance:** Eurocircuits' standard finished-hole tolerance, ±0.10 mm for PTH and
+  ±0.05 mm for NPTH, doubled above 4 mm.
 
 ### Sources, and what was actually read
 
-All pages were read on 3 December 2026 and saved; the Python twin re-reads
-them and fails if a figure differs from the tool.
+**Eurocircuits, "Drilled Holes"** (its PCB design guidelines) and **"What is
+the Production Hole Diameter?"**, read as fetched pages:
 
-**Eurocircuits, "Drilled Holes"** (its PCB design guidelines):
 - "Plated Through Holes (PTH) TOOLSIZE = ENDSIZE + 0.100mm (4mil)" and
   "Non-Plated Through Holes (NPTH) TOOLSIZE = ENDSIZE";
 - drill bits in 0.05 mm steps; sizes are rounded to the nearest 0.05 mm;
 - the standard ENDSIZE tolerances (PTH ±0.10 mm up to 4 mm, ±0.20 mm above;
-  NPTH ±0.05 mm, ±0.10 mm above).
+  NPTH ±0.05 mm, ±0.10 mm above);
+- the difference between the drill and the finished hole is the plating and
+  the applied finish.
 
-Its **"What is the Production Hole Diameter?"** page says the difference is
-the plating and the applied finish.
+This is one fab's published rule, not a standard: IPC-2221A gives no drill
+oversize, so the screen names Eurocircuits beside the figure. Other fabs may
+use another oversize, so the box takes your fab's figure.
 
-**Eurocircuits, "Classification"**, its classification table (dated
-07/05/2024, an image, read rendered): "Aspect Ratio is 1:8 (Based on the
-TOOLSIZE)", with the largest board thickness for each drill class.
+**The 8:1 rule** is the usual design practice, and Pierre's own CAD rule.
+Fabricators' guides credit 8:1 to IPC-2221 and IPC-2222. IPC-2221C
+(December 2023) has a Table 9-5, "Through-Hole Diameters Minimum and Maximum
+and Aspect Ratio". It was **not read**, so the app doesn't quote it.
 
-**PCBWay, PCB capabilities**, the advanced table (normal process, medium
-difficulty, high difficulty):
-- "Thickness to diameter ratio": ≤ 8 normal, 8 medium, 10 high;
-- hole copper: through holes 18–25 µm, buried holes 15–25 µm (normal
-  process).
+**IPC-2221A (May 2003), Generic Standard on Printed Board Design.** This
+is the revision read; the pages were read as text from the PDF, split by
+column:
 
-**JLCPCB, PCB capabilities:**
-- "Average Hole Plating Thickness 18μm";
-- blind vias 0.075–0.15 mm, "fabricated by laser drilling and copper-filled
-  electroplating";
-- buried vias 0.15–0.55 mm, mechanically drilled, "Epoxy Filled & Capped";
-  down to 0.10 mm only when the dielectric the via passes through is
-  1.0 mm or less.
+- **Table 5-1** (p. 27 of the document): "≤ 5:1 are preferred" for board thickness to plated
+  hole diameter;
+- **Table 4-3** (p. 21 of the document): the minimum average and thinnest copper
+  plating by class, for holes, blind vias, low aspect ratio (controlled
+  depth) blind vias, buried via cores and buried vias over 2 layers, and its
+  note 3: class 3, a drilled hole under 0.35 mm with a ratio above 3.5:1
+  needs 25 µm even at its thinnest;
+- **Tables 9-3 and 9-4** (p. 76 of the document): the minimum drilled hole
+  for buried and blind vias, by thickness and class. Their last rows print
+  "0.5 mm" and "0.25 mm" with no sign; they are read as *over* 0.5 mm and
+  *over* 0.25 mm.
 
-JLCPCB states no aspect ratio on that page.
+IPC-2221C has since removed Tables 9-3 and 9-4 and split the plating table.
+The blind and buried figures are the 2003 ones.
 
-**The 8:1 rule** is also Pierre's own CAD rule, and "5:1 is the easy one" is
-his.
+The Python twin re-reads the IPC pages from the PDF, and the Eurocircuits
+rules from the fetched pages. It fails if a figure differs from the tool.
 
 ### Assumptions and limits
 
-- **The 0.1 mm oversize and the 0.05 mm bit** are Eurocircuits' figures.
-  Another fab may use another oversize; the box takes your fab's figure.
-- **Blind and buried vias** follow JLCPCB, which fills them. A fab that
-  leaves them open would need a finished hole and an oversize; enter its
-  drill directly.
-- **Your fab's numbers win.** Its own aspect-ratio limit, drills and
-  tolerances replace these. Eurocircuits also advises against designing to
-  the very limit of any class.
+- **The oversize for blind and buried vias** is the same 0.1 mm as PTH:
+  they are plated too. Eurocircuits' rule is written for through holes. If
+  your fab drills a via at its finished size, type 0 in the oversize box.
+- **The 0.05 mm bit** is Eurocircuits' step. A fab with finer bits would round
+  differently.
+- **Your fab's numbers win.** Its own aspect-ratio limit, oversize and
+  tolerances replace these.
 
 ### How it was checked
 
-62 cases:
-- the opening screen (no class pills) and the pill labels;
-- each type;
+73 cases:
+- the opening screen and the pill labels;
+- every type at every class (12 cases);
 - PTH finished holes that land on and between bits, a half step, exactly 8:1
   and exactly 10:1, a 2.4 mm and a 3.2 mm board, a thin board;
 - typed oversizes, clearing one, and each type keeping its own;
+- the proposed-oversize row for each type, in mil, and beside a typed
+  oversize;
 - tolerances at 4 mm and above, NPTH at 16:1, the smallest bit;
-- blind drills at, under and over JLCPCB's range;
-- buried drills in range, over it, at 0.10–0.15 mm on spans under, at and
-  over 1.0 mm, and under 0.10 mm;
+- note 3 on and off;
+- blind and buried at their table boundaries;
 - mil, each unit picker changing all boxes;
-- four input errors, the remembered state, and the six examples.
+- three input errors, the remembered state, and the six examples.
 
-Two random batches of 180 cases mixed the types, units, thicknesses, holes,
-drills and oversizes. Both passed.
+Two random batches of 180 cases mixed the types, classes, units, thicknesses,
+holes and oversizes. Both passed.
 
 [↑ Index](#index)
 

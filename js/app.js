@@ -34186,83 +34186,80 @@ function renderBoardReference(domain, tool, favId) {
 }
 
 // ---------- Copper weight converter ----------
-// A PCB's copper weight (ounces of copper per square foot) as a thickness, and which fabs offer it, from the fabs' published capabilities (Pierre:
-// standards lag the fabs; no IPC figure is used). Pages read 2026-12-03/04:
-// - Eurocircuits, "Classification", its table image (eC-classification Table, 07/05/2024, read rendered): base copper, outer and inner layers
-//   alike, 12 µm ⅓ oz, 18 µm ½ oz, 35 µm 1 oz, 70 µm 2 oz, 105 µm 3 oz, each with its minimum pattern values: gap (OTT-OTP-OPP, ITT-ITP-IPP) and
-//   track (OTW, ITW). The page: "The thickness of the starting copper foil determines the minimum pattern values that are possible", and
-//   "Not all copper thicknesses are available in all services".
-// - PCBWay, PCB capabilities: outer layer copper "1oz/2oz/3oz/4oz/5oz/6oz/7oz/8oz (35um/70um/105um/140um/175um/210um/245um/280um)", "35μm=1oz";
-//   inner layer "1oz/1.5oz/2oz/3oz/4oz (35μm/50μm/70um/105um/140um)".
-// - JLCPCB, PCB capabilities: "Finished Outer Layer Copper 2-layer: 1 oz / 2 oz / 2.5 oz / 3.5 oz / 4.5oz Multi-layer: 1 oz / 2 oz"; "Finished Inner
-//   Layer Copper 0.5 oz / 1 oz / 2 oz", 0.5 oz by default.
-// A weight the fabs name a thickness for takes that thickness; any other is 35 µm per oz, the fabs' 1 oz. The mass per area is unit arithmetic:
-// 1 oz = 28.349523125 g, 1 ft² = 0.09290304 m².
-const CU_NOTE = "Copper on a PCB is sold by weight: the ounces of copper spread over one square foot. Eurocircuits and PCBWay call 1 oz 35 µm thick and 2 oz 70 µm; Eurocircuits names the thin foils 12 µm (⅓ oz) and 18 µm (½ oz). Each fab lists its own weights, some only on outer layers or only on 2-layer boards. Thicker copper needs wider tracks and gaps to etch cleanly.";
-// Eurocircuits' minimum pattern values by base copper, the same outer and inner: µm → [gap mm, track mm, gap mil, track mil].
-const CU_EC = { 12: [0.09, 0.09, 3.5, 3.5], 18: [0.1, 0.09, 4, 3.5], 35: [0.125, 0.125, 5, 5], 70: [0.2, 0.2, 8, 8], 105: [0.25, 0.25, 10, 10] };
-// The weights a fab names a thickness for: [oz/ft², µm, label].
-const CU_NOM = [[1 / 3, 12, "⅓"], [0.5, 18, "½"], [1, 35, "1"], [1.5, 50, "1.5"], [2, 70, "2"], [3, 105, "3"], [4, 140, "4"], [5, 175, "5"], [6, 210, "6"], [7, 245, "7"], [8, 280, "8"]];
-// The weights each fab offers, oz/ft², by layer.
-const CU_FAB = {
-  out: { ec: [1 / 3, 0.5, 1, 2, 3], jlc2: [1, 2, 2.5, 3.5, 4.5], jlcm: [1, 2], pw: [1, 2, 3, 4, 5, 6, 7, 8] },
-  in: { ec: [1 / 3, 0.5, 1, 2, 3], jlc: [0.5, 1, 2], pw: [1, 1.5, 2, 3, 4] },
-};
+// A PCB's copper weight (ounces of copper per square foot) as a thickness, and what is left after processing. Source, read this session: IPC-2221A
+// (May 2003), 10.1.1, Table 10-1 "Internal Layer Foil Thickness After Processing" and Table 10-2 "External Conductor Thickness After Plating" (both
+// pages rendered and read as printed, page 87 and 88 of the PDF): for 1/8 to 4 oz, the foil's nominal thickness (IPC-4562), its absolute minimum
+// (IPC-4562 less 10 %), the most the processing may remove, and the least that must remain; outer layers add plating, 20 µm for classes 1 and 2,
+// 25 µm for class 3. "Tables 10-1 and 10-2 are intended to provide guidance between design and fabrication facilities and are not to be interpreted
+// as a design requirement." Weights not in the tables scale at 34.3 µm per oz (derived from the 1 oz row); the mass per area is 1 oz / 1 ft² (derived).
+const CU_NOTE = "Copper on a PCB is bought by weight: 1 oz of copper spread over one square foot, about 34 µm thick. Etching, cleaning and plating each take a little off, so the copper left on the finished board is thinner than the foil. The outer layers gain plating, put on when the holes are plated through, so they end thicker. IPC-2221A gives the least that must remain, for designs that depend on the copper's thickness: current capacity, resistance, impedance.";
+// IPC-2221A Tables 10-1 and 10-2, per weight in oz/ft²: nominal foil µm, absolute minimum µm, inner layer: allowance, minimum after processing;
+// outer layer: foil plus plating for classes 1-2 and 3, allowance, minimum after plating for classes 1-2 and 3.
+const CU_TABLE = [
+  [0.125, 5.1, 4.6, 1.5, 3.1, 24.6, 29.6, 1.5, 23.1, 28.1],
+  [0.25, 8.5, 7.7, 1.5, 6.2, 27.7, 32.7, 1.5, 26.2, 31.2],
+  [0.375, 12.0, 10.8, 1.5, 9.3, 30.8, 35.8, 1.5, 29.3, 34.3],
+  [0.5, 17.1, 15.4, 4.0, 11.4, 35.4, 40.4, 2.0, 33.4, 38.4],
+  [1, 34.3, 30.9, 6.0, 24.9, 50.9, 55.9, 3.0, 47.9, 52.9],
+  [2, 68.6, 61.7, 6.0, 55.7, 81.7, 86.7, 3.0, 78.7, 83.7],
+  [3, 102.9, 92.6, 6.0, 86.6, 112.6, 117.6, 3.0, 109.6, 114.6],
+  [4, 137.2, 123.5, 6.0, 117.5, 143.5, 148.5, 4.0, 139.5, 144.5],
+];
 const CU_W_UNITS = { "oz/ft²": 1, "g/m²": 28.349523125 / 0.09290304 };   // 1 oz/ft² = 305.15 g/m²
 const CU_T_UNITS = { "µm": 1, mil: 25.4, mm: 1000 };
 
 function renderCopperWeight(domain, tool, favId) {
   const C = "copper-weight";
   const state = {
-    layer: pref(C, "layer", "out", ["out", "in"]), w: 1,
+    layer: pref(C, "layer", "in", ["in", "out12", "out3"]), w: 1,
     wUnit: pref(C, "wUnit", "oz/ft²", Object.keys(CU_W_UNITS)), tUnit: pref(C, "tUnit", "µm", Object.keys(CU_T_UNITS)),
   };
   { const v = pref(C, "w", 1); if (typeof v === "number" && v > 0) state.w = v; }
   const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
   const n3 = (v) => String(Number(v.toPrecision(3)));
-  const same = (a, b) => Math.abs(a - b) < 1e-9;
-  const nomRow = (w) => CU_NOM.find((r) => same(r[0], w));
-  const nominal = (w) => { const r = nomRow(w); return r ? r[1] : 35 * w; };
-  // A thickness back to a weight: a named one when within 6 % of its thickness (12 and 18 µm are 40 % apart), else 35 µm per oz.
-  const weightOf = (t) => { const r = CU_NOM.find((x) => Math.abs(x[1] - t) <= 0.06 * x[1]); return r ? r[0] : t / 35; };
-  const tShow = (um) => (state.tUnit === "µm" ? `${n3(um)} µm` : `${n3(um / CU_T_UNITS[state.tUnit])} ${state.tUnit}`);
-  const ozName = (w) => `${nomRow(w) ? nomRow(w)[2] : n3(w)} oz`;
-  const list = (ws) => ws.map((w) => (nomRow(w) ? nomRow(w)[2] : String(w))).join(", ") + " oz";
+  const n4 = (v) => String(Number(v.toPrecision(4)));               // the tables' figures, 0.1 µm, as printed
+  const row_ = (w) => CU_TABLE.find((r) => Math.abs(r[0] - w) < 1e-9);
+  const nominal = (w) => { const r = row_(w); return r ? r[1] : 34.3 * w; };
+  // A thickness back to a weight: a table row when it is within 6 % of its nominal (the metric names 9, 18, 35, 70, 105 µm fall within it; the
+  // rows are 40 % or more apart), else 34.3 µm per oz.
+  const weightOf = (t) => { const r = CU_TABLE.find((x) => Math.abs(x[1] - t) <= 0.06 * x[1]); return r ? r[0] : t / 34.3; };
+  const tShow = (um) => (state.tUnit === "µm" ? `${n4(um)} µm` : `${n3(um / CU_T_UNITS[state.tUnit])} ${state.tUnit}`);
+  const FRAC = { 0.125: "⅛", 0.25: "¼", 0.375: "⅜", 0.5: "½" };
+  const ozName = (w) => `${FRAC[w] || n3(w)} oz`;
 
   function problem() {
     if (!(state.w > 0)) return "Enter a copper weight or a thickness above 0.";
     return "";
   }
   function calc() {
-    const w = state.w, F = CU_FAB[state.layer], has = (ws) => ws.some((x) => same(x, w));
-    const who = [];
-    if (has(F.ec)) who.push("Eurocircuits");
-    if (state.layer === "out") { if (has(F.jlc2)) who.push(has(F.jlcm) ? "JLCPCB" : "JLCPCB (2 layers)"); }
-    else if (has(F.jlc)) who.push("JLCPCB");
-    if (has(F.pw)) who.push("PCBWay");
-    return { w, um: nominal(w), named: !!nomRow(w), who };
+    const w = state.w, r = row_(w), out = state.layer !== "in", c3 = state.layer === "out3";
+    if (!r) return { w, r, nom: 34.3 * w };
+    return { w, r, nom: r[1], min: r[2], allow: out ? r[7] : r[3], plated: out ? (c3 ? r[6] : r[5]) : null, fin: out ? (c3 ? r[9] : r[8]) : r[4], plate: out ? (c3 ? 25 : 20) : 0 };
   }
 
   // ---------------- the drawing ----------------
   const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5";
   const lbl = (id, x, y, t, c, a = "start") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
-  const bar = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${BLUE}" fill-opacity="0.3" stroke="${BLUE}" stroke-width="1.5"/>`;
+  const bar = (x, y, w, h, op) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${BLUE}" fill-opacity="${op}" stroke="${BLUE}" stroke-width="1.5"/>`;
   const dim = (x, y1, y2, c) => `<path d="M${x} ${y1} V${y2} M${x - 4} ${y1} H${x + 4} M${x - 4} ${y2} H${x + 4}" stroke="${c}" stroke-width="1.2"/>`;
-  // A cut through the board: the copper on its laminate, on top (outer layer) or inside the stack (inner layer).
+  // A cut through the board: the copper on its laminate, inside the stack (inner layer) or on top with its plating (outer layer).
   function diagram() {
-    const k = problem() ? null : calc();
+    const k = problem() ? null : calc(), out = state.layer !== "in";
     let o = "";
-    if (state.layer === "in") {
+    if (!out) {
       o += `<rect x="16" y="12" width="196" height="30" rx="2" stroke="${WIRE}" stroke-width="1.2"/>` + lbl("", 114, 31, "prepreg", GREY, "middle");
-      o += bar(58, 42, 112, 16);
+      o += bar(58, 42, 112, 16, 0.3);
       o += `<rect x="16" y="58" width="196" height="44" rx="2" stroke="${WIRE}" stroke-width="1.2"/>` + lbl("", 114, 84, "core", GREY, "middle");
       o += dim(224, 42, 58, GREEN);
-      o += lbl("dw", 234, 46, k ? ozName(k.w) : "weight", BLUE) + lbl("dt", 234, 62, k ? tShow(k.um) : "thickness", GREEN);
+      o += lbl("dnom", 234, 48, k ? `foil ${tShow(k.nom)}` : "foil", BLUE);
+      o += lbl("dfin", 234, 62, k && k.r ? `${tShow(k.fin)} min.` : "min.: no spec", GREEN);
     } else {
-      o += bar(58, 30, 112, 16);
-      o += `<rect x="16" y="46" width="196" height="56" rx="2" stroke="${WIRE}" stroke-width="1.2"/>` + lbl("", 114, 78, "core", GREY, "middle");
-      o += dim(224, 30, 46, GREEN);
-      o += lbl("dw", 234, 34, k ? ozName(k.w) : "weight", BLUE) + lbl("dt", 234, 50, k ? tShow(k.um) : "thickness", GREEN);
+      o += bar(58, 30, 112, 14, 0.14) + bar(58, 44, 112, 16, 0.3);
+      o += `<rect x="16" y="60" width="196" height="42" rx="2" stroke="${WIRE}" stroke-width="1.2"/>` + lbl("", 114, 85, "core", GREY, "middle");
+      o += dim(224, 30, 60, GREEN);
+      o += lbl("dplate", 234, 34, k && k.r ? `plating +${tShow(k.plate)}` : "plating", BLUE);
+      o += lbl("dnom", 234, 50, k ? `foil ${tShow(k.nom)}` : "foil", BLUE);
+      o += lbl("dfin", 234, 66, k && k.r ? `${tShow(k.fin)} min.` : "min.: no spec", GREEN);
     }
     return `<svg width="330" height="114" viewBox="0 0 330 114" fill="none">${o}</svg>`;
   }
@@ -34273,25 +34270,19 @@ function renderCopperWeight(domain, tool, favId) {
   function resultHTML() {
     const err = problem();
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
-    const k = calc(), F = CU_FAB[state.layer], where = state.layer === "out" ? "an outer layer" : "an inner layer";
-    const sub = k.who.length ? `Listed for ${where}: ${k.who.join(", ")}` : `None of the three lists ${ozName(k.w)} for ${where}`;
-    const otherT = state.tUnit === "µm" ? `${n3(k.um / 25.4)} mil` : `${n3(k.um)} µm`;
-    const ec = k.named ? CU_EC[k.um] : null;
-    const ecTG = !ec ? "not in its table" : state.tUnit === "mil" ? `track ${ec[3]}, gap ${ec[2]} mil` : `track ${ec[1]}, gap ${ec[0]} mm`;
-    let rows = row("Thickness from", k.named ? "the fabs' figure" : "35 µm per oz", "from");
-    rows += row("Eurocircuits, finest", ecTG, "ectg");
-    rows += row("Eurocircuits, base", list(F.ec), "ec");
-    if (state.layer === "out") {
-      rows += row("JLCPCB, 2 layers", list(F.jlc2), "jlc");
-      rows += row("JLCPCB, multilayer", list(F.jlcm), "jlcm");
-      rows += row("PCBWay", "1 to 8 oz", "pw");
-    } else {
-      rows += row("JLCPCB (0.5 oz default)", list(F.jlc), "jlc");
-      rows += row("PCBWay", list(F.pw), "pw");
+    const k = calc(), out = state.layer !== "in";
+    const where = state.layer === "in" ? "inner layer, after processing (Table 10-1)" : `outer layer, class ${state.layer === "out3" ? "3" : "1 or 2"}, after plating (Table 10-2)`;
+    const sub = k.r ? `${ozName(k.w)}: ${where}` : "IPC-2221A lists ⅛ to 4 oz: no minimum for this weight";
+    let rows = row("Weight", `${n3(k.w)} oz/ft² = ${n3(k.w * CU_W_UNITS["g/m²"])} g/m²`, "mass");
+    rows += row("Nominal, other units", `${n3(k.nom)} µm = ${n3(k.nom / 25.4)} mil`, "nomu");
+    if (k.r) {
+      if (out) rows += row("Plating added, at least", `${tShow(k.plate)}, class ${state.layer === "out3" ? "3" : "1 or 2"}`, "plate");
+      if (out) rows += row("Foil minimum + plating", tShow(k.plated), "plated");
+      rows += row("Processing may remove", tShow(k.allow), "allow");
     }
     return `<div class="result-field">
           <div class="result-head"><span class="label">Thickness</span></div>
-          <div class="result-trio">${trioCell("Thickness", tShow(k.um), "t1", GREEN)}${trioCell("Other unit", otherT, "t2")}${trioCell("Mass", `${n3(k.w * CU_W_UNITS["g/m²"])} g/m²`, "t3")}</div>
+          <div class="result-trio">${trioCell("Nominal", tShow(k.nom), "t1")}${trioCell("Foil, minimum", k.r ? tShow(k.min) : "no spec", "t2")}${trioCell("Finished, min.", k.r ? tShow(k.fin) : "no spec", "t3", k.r ? GREEN : "")}</div>
           <div class="result-sub" data-res="sub">${sub}</div>
         </div>
         <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${CU_NOTE}</div></div>`;
@@ -34300,50 +34291,48 @@ function renderCopperWeight(domain, tool, favId) {
     app.querySelector(".diagram-box").innerHTML = diagram();
     app.querySelector('[data-res="result"]').innerHTML = resultHTML();
     app.querySelectorAll(".pill[data-pill^='w']").forEach((b) => {
-      const on = same(CU_NOM[+b.dataset.pill.slice(1)][0], state.w);
+      const on = Math.abs(parseFloat(b.dataset.pill.slice(1)) - state.w) < 1e-9;
       b.classList.toggle("active", on);
       b.style.cssText = on ? `background:${domain.bg};color:#8FC1F5` : "";
     });
   }
 
-  const example = (st) => () => { Object.assign(state, { layer: "out", w: 1, tUnit: "µm", wUnit: "oz/ft²" }, st); paint(); };
+  const example = (st) => () => { Object.assign(state, { layer: "in", w: 1, tUnit: "µm", wUnit: "oz/ft²" }, st); paint(); };
   useExamples([
-    { title: "1 oz copper", note: "35 µm, the fabs' 1 oz; all three list it; Eurocircuits' finest track 0.125 mm.", apply: example({}) },
-    { title: "½ oz on an inner layer", note: "18 µm: JLCPCB's default inner copper; Eurocircuits lists it too.", apply: example({ layer: "in", w: 0.5 }) },
-    { title: "2 oz in mils", note: "70 µm is 2.76 mil.", apply: example({ w: 2, tUnit: "mil" }) },
-    { title: "An 18 µm foil", note: "The thin foils go by thickness: 18 µm is read as ½ oz.", apply: example({ w: weightOf(18) }) },
-    { title: "2.5 oz outside", note: "87.5 µm at 35 µm per oz; only JLCPCB's 2-layer boards list it.", apply: example({ w: 2.5 }) },
-    { title: "1.5 oz inside, PCBWay", note: "PCBWay names it 50 µm, a little under 1.5 × 35 µm.", apply: example({ layer: "in", w: 1.5 }) },
+    { title: "1 oz on an inner layer", note: "34.3 µm of foil; at least 24.9 µm must remain after processing.", apply: example({}) },
+    { title: "1 oz outside, class 3", note: "25 µm of plating on 34.3 µm of foil: at least 52.9 µm on the finished board.", apply: example({ layer: "out3" }) },
+    { title: "½ oz outside, class 2", note: "17.1 µm of foil plated to at least 33.4 µm: the usual start for fine outer traces.", apply: example({ layer: "out12", w: 0.5 }) },
+    { title: "2 oz in mils", note: "68.6 µm is 2.70 mil of foil; 2.19 mil at least after processing.", apply: example({ w: 2, tUnit: "mil" }) },
+    { title: "What weight is 70 µm?", note: "The metric name for 2 oz: within 6 % of its 68.6 µm nominal, so read as 2 oz.", apply: example({ w: weightOf(70) }) },
   ]);
 
-  const PILLW = [0, 1, 2, 4, 5, 6];                                     // ⅓, ½, 1, 2, 3, 4 oz
   function paint() {
     const sel = (attr, units, cur) => `<select ${attr}>${Object.keys(units).map((u) => `<option ${u === cur ? "selected" : ""}>${u}</option>`).join("")}</select>`;
     const field = (key, label, unitHTML, value) => `<div class="field"><label>${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div></div>`;
-    const wPills = PILLW.map((i) => [`w${i}`, CU_NOM[i][2]]);
-    const on = PILLW.find((i) => same(CU_NOM[i][0], state.w));
+    const wPills = CU_TABLE.map((r) => [`w${r[0]}`, FRAC[r[0]] || String(r[0])]);
+    const activeW = row_(state.w) ? `w${row_(state.w)[0]}` : "";
     app.innerHTML = `
-      ${calcHeader(tool, favId, "A copper weight as a thickness")}
+      ${calcHeader(tool, favId, "A copper weight as a thickness, before and after")}
 
-      ${pillRow([["out", "Outer layer"], ["in", "Inner layer"]], state.layer, domain.bg)}
+      ${pillRow([["in", "Inner layer"], ["out12", "Outer, class 1–2"], ["out3", "Outer, class 3"]], state.layer, domain.bg)}
 
       <div class="diagram-box">${diagram()}</div>
 
       <div class="section-label" style="color:${domain.color}">Your inputs · oz/ft²</div>
-      ${pillRow(wPills, on === undefined ? "" : `w${on}`, domain.bg)}
-      <div class="field-pair">${field("w", "Copper weight", sel('data-wunit="1"', CU_W_UNITS, state.wUnit), fmt(state.w * CU_W_UNITS[state.wUnit]))}${field("t", "Thickness", sel('data-tunit="1"', CU_T_UNITS, state.tUnit), fmt(nominal(state.w) / CU_T_UNITS[state.tUnit]))}</div>
+      ${pillRow(wPills, activeW, domain.bg)}
+      <div class="field-pair">${field("w", "Copper weight", sel('data-wunit="1"', CU_W_UNITS, state.wUnit), fmt(state.w * CU_W_UNITS[state.wUnit]))}${field("t", "Nominal thickness", sel('data-tunit="1"', CU_T_UNITS, state.tUnit), fmt(nominal(state.w) / CU_T_UNITS[state.tUnit]))}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
 
       ${formulaSection(
-        ["1 oz/ft² = 35 µm (the fabs' figure)", "⅓ oz = 12 µm, ½ oz = 18 µm", "1 oz/ft² = 305 g/m²"],
-        "Copper weight is the mass of copper on one square foot. The fabs call 1 oz 35 µm, 2 oz 70 µm, 3 oz 105 µm (Eurocircuits, PCBWay), and name the thin foils by their thickness: 12 µm for ⅓ oz, 18 µm for ½ oz (Eurocircuits); PCBWay names its 1.5 oz inner copper 50 µm. Any other weight is taken at 35 µm per oz. A thickness typed in becomes the weight whose figure it is within 6 % of, so 18 µm reads as ½ oz. The rows list each fab's weights for the layer chosen: Eurocircuits its base (starting) copper, with the finest track and gap that copper allows (not every service takes every copper); JLCPCB its finished copper (outer layers depend on 2 layers or multilayer; inner layers are 0.5 oz unless you ask); PCBWay outer 1 to 8 oz and its inner weights."
+        ["1 oz/ft² ≈ 34.3 µm ≈ 1.35 mil", "1 oz/ft² = 305 g/m²", "inner: t ≥ foil min. − processing", "outer: t ≥ foil min. + plating − processing"],
+        "Copper weight is the mass of copper on one square foot: 1 oz/ft² of copper foil is 34.3 µm thick (IPC-4562's nominal, as IPC-2221A prints it). The foil may be up to 10 % thinner than nominal, its absolute minimum. Processing, the cleaning and etching of the board, then removes a little more, at most the allowance in the tables, so IPC-2221A gives the least copper that must remain on the finished board: Table 10-1 for an inner layer, Table 10-2 for an outer layer, which also gains the plating put on when the holes are plated through, at least 20 µm for classes 1 and 2 and 25 µm for class 3. IPC-2221A calls these figures guidance between design and fabrication, not a design requirement: when a design depends on the copper (current, voltage drop, impedance), state the minimum thickness on the drawing. The tables go from ⅛ to 4 oz; other weights are converted at 34.3 µm per oz, with no minimum."
       )}
       ${calcFooter("")}
     `;
     wireCalc(favId, () => paint(), (v) => {
-      if (v[0] === "w") { state.w = CU_NOM[+v.slice(1)][0]; setPref(C, "w", state.w); }
+      if (v[0] === "w") { state.w = parseFloat(v.slice(1)); setPref(C, "w", state.w); }
       else { state.layer = v; setPref(C, "layer", v); }
       paint();
     });
@@ -34371,110 +34360,72 @@ function renderCopperWeight(domain, tool, favId) {
 }
 
 // ---------- Annular ring calculator ----------
-// The smallest pad around a hole that leaves the copper ring a fabricator asks for, from the fabs' published capabilities (Pierre: standards lag
-// the fabs; no IPC figure is used). Pages read 2026-12-03/04:
-// - Eurocircuits, "Classification": the table image (eC-classification Table, 07/05/2024, read rendered), OAR = 1/2 (outer pad diameter -
-//   TOOLSIZE), IAR the same on inner layers, by pattern class 3 to 9: OAR 0.200, 0.150, 0.150, 0.125, 0.125, 0.100, 0.100 mm; IAR 0.200, 0.150,
-//   0.150, 0.125, 0.125, 0.125, 0.100 mm; the page: "The Annular Ring values OAR and IAR in the Classification table are for plated holes (PTH).
-//   For connected non-plated (NPTH) holes we recommend a minimum annular ring of 0.30mm". "Drilled Holes": TOOLSIZE = ENDSIZE + 0.100 mm (PTH),
-//   = ENDSIZE (NPTH), rounded to the nearest 0.05 mm bit.
-// - JLCPCB, PCB capabilities: "Via diameter should be 0.1mm(0.15mm preferred) larger than Via hole size"; "PTH annular ring ≧0.20mm 2-layer: 1 oz:
-//   Recommended 0.25 mm or above; absolute minimum 0.18 mm 2 oz: 0.254 mm or above Multilayer: 1 oz: Recommended 0.20 mm or above; absolute minimum
-//   0.15 mm 2 oz: 0.254 mm or above"; "NPTH pad annular ring ≧0.45mm". The page doesn't say what the ring is measured from: it is taken here from
-//   the hole you draw, as its via rule is written.
-// - PCBWay, "PCB Annular rings": ring = half of (pad diameter - hole diameter); "Typically, the minimum width of the annular ring is 0.15mm (6mil)".
-//   Its advanced capabilities, "Minimum weld ring (outer layer)", normal process / medium difficulty, in mil, by copper 18/35/70/105 µm: via hole
-//   5/4, 5/4, 7/6, 8/6; component hole 8/6, 10/8, 12/10, 14/12. No NPTH figure: the general 0.15 mm is used.
-// The minimum pad = the hole measured from + 2 rings; the proposal rounds it up to 0.05 mm or 1 mil.
-const AR_NOTE = "The annular ring is the copper left between the hole's edge and the pad's edge. The drill is never exactly centred, so the fab asks for enough ring that the hole can't break out of the pad. Each fab measures it its own way: Eurocircuits from the drill, which is 0.1 mm larger than a plated hole's finished size; JLCPCB and PCBWay from the hole you draw. An unplated hole has no copper barrel to hold its pad down, so it needs a wider ring.";
-const AR_EC = { OAR: { 3: 0.2, 4: 0.15, 5: 0.15, 6: 0.125, 7: 0.125, 8: 0.1, 9: 0.1 }, IAR: { 3: 0.2, 4: 0.15, 5: 0.15, 6: 0.125, 7: 0.125, 8: 0.125, 9: 0.1 }, npth: 0.3 };
-// JLCPCB, mm: vias [preferred, minimum]; PTH pins by option [recommended, absolute minimum]; NPTH.
-const AR_JLC = { via: [0.075, 0.05], pin: { "2-1": [0.25, 0.18], "2-2": [0.254, 0.254], "m-1": [0.2, 0.15], "m-2": [0.254, 0.254] }, npth: 0.45 };
-// PCBWay advanced, mil: [normal process, medium difficulty] by copper µm.
-const AR_PW = { via: { 18: [5, 4], 35: [5, 4], 70: [7, 6], 105: [8, 6] }, pin: { 18: [8, 6], 35: [10, 8], 70: [12, 10], 105: [14, 12] }, std: 0.15 };
+// The smallest land (pad) around a hole that still leaves the required ring of copper after fabrication. Source, read this session: IPC-2221A
+// (May 2003), 9.1.1 Land Requirements: "Land size, minimum = a + 2b + c", a = the maximum diameter of the finished hole (external layers) or the
+// drilled hole (internal layers), b = the minimum annular ring of Table 9-2, c = the standard fabrication allowance of Table 9-1; 9.1.2 Annular Ring
+// Requirements; Table 9-1 "Minimum Standard Fabrication Allowance for Interconnection Lands": Level A 0.4 mm, B 0.25 mm, C 0.2 mm, with its notes
+// 1 (copper over 1 oz/ft²: add 0.05 mm for each additional oz) and 2 (more than 8 layers: add 0.05 mm); Table 9-2 "Annular Rings (Minimum)",
+// classes 1, 2 and 3: internal supported 0.025 mm, external supported 0.050 mm, external unsupported 0.150 mm; 1.6.3 for the levels' names.
+// The worst-case ring of a given land, (land - a - c) / 2, is derived: the same equation solved for b.
+const AR_NOTE = "The annular ring is the copper between the hole's edge and the land's edge, at the narrowest point. The hole is never exactly centred: the drill wanders, layers shift when they are pressed together, and etching thins the land. IPC-2221A sizes the land for the worst case: the largest hole (a), plus the ring that must remain on each side (2b), plus an allowance for those errors (c). Supported means plated through; unsupported means a bare hole.";
+const AR_RING = { ext: 0.05, int: 0.025, npth: 0.15 };                 // Table 9-2, mm
+const AR_ALLOW = { A: 0.4, B: 0.25, C: 0.2 };                          // Table 9-1, mm
 const AR_UNITS = { mm: 1, mil: 0.0254 };
 
 function renderAnnularRing(domain, tool, favId) {
   const C = "annular-ring";
-  const FABS = ["ec", "jlc", "pw"], TYPES = ["via", "pin", "npth"];
-  const FAB = { ec: "Eurocircuits", jlc: "JLCPCB", pw: "PCBWay" };
-  const OPTS = {
-    ec: ["3", "4", "5", "6", "7", "8", "9"].map((c) => [c, `Pattern class ${c}`]),
-    jlc: [["2-1", "2 layers, 1 oz"], ["2-2", "2 layers, 2 oz"], ["m-1", "Multilayer, 1 oz"], ["m-2", "Multilayer, 2 oz"]],
-    pw: [["std", "Standard"], ["18", "Advanced, 18 µm"], ["35", "Advanced, 35 µm"], ["70", "Advanced, 70 µm"], ["105", "Advanced, 105 µm"]],
+  const state = {
+    type: pref(C, "type", "ext", ["ext", "int", "npth"]), level: pref(C, "level", "B", ["A", "B", "C"]),
+    unit: pref(C, "unit", "mm", Object.keys(AR_UNITS)), hole: 0.3, pad: null, oz: 1, layers: 4,
   };
-  const DEFOPT = { ec: "6", jlc: "2-1", pw: "std" }, DEFHOLE = { via: 0.3, pin: 1, npth: 3.2 };
-  const state = { fab: pref(C, "fab", "ec", FABS), type: pref(C, "type", "via", TYPES), unit: pref(C, "unit", "mm", Object.keys(AR_UNITS)), opt: {}, hole: {}, pad: {} };
-  for (const f of FABS) state.opt[f] = pref(C, `opt-${f}`, DEFOPT[f], OPTS[f].map((o) => o[0]));
-  for (const t of TYPES) {
-    const h = pref(C, `hole-${t}`, null), p = pref(C, `pad-${t}`, 0);
-    state.hole[t] = typeof h === "number" && h > 0 ? h : DEFHOLE[t];
-    state.pad[t] = typeof p === "number" && p > 0 ? p : null;            // null: the proposed pad
-  }
+  for (const k of ["hole", "pad", "oz", "layers"]) { const v = pref(C, k, null); if (typeof v === "number" && v > 0) state[k] = v; }
   const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
   const n3 = (v) => String(Number(v.toPrecision(3)));
   const U = () => AR_UNITS[state.unit];
   const len = (mm) => `${n3(mm / U())} ${state.unit}`;
   const other = (mm) => (state.unit === "mm" ? `${n3(mm / 0.0254)} mil` : `${n3(mm)} mm`);
-  const optLabel = (f) => OPTS[f].find((o) => o[0] === state.opt[f])[1];
+  const TYPE = { ext: "external, plated", int: "internal", npth: "external, unplated" };
+  const LEVEL = { A: "preferred", B: "standard", C: "reduced" };
 
-  // One fab's rule for the current hole: what the ring is measured from, the ring it asks, a lower minimum when it gives one, and what it is.
-  function rule(fab) {
-    const type = state.type, f = state.hole[type], opt = state.opt[fab];
-    if (fab === "ec") {
-      const tool = Math.max(Math.floor((f + (type === "npth" ? 0 : 0.1)) / 0.05 + 0.5) * 0.05, 0.05);
-      const b = type === "npth" ? AR_EC.npth : AR_EC.OAR[opt];
-      return { ref: tool, tool, b, min: null, what: type === "npth" ? "recommended, NPTH" : `OAR, class ${opt}`, iar: type === "npth" ? null : AR_EC.IAR[opt] };
-    }
-    if (fab === "jlc") {
-      if (type === "npth") return { ref: f, b: AR_JLC.npth, min: null, what: "recommended, NPTH" };
-      const [b, m] = type === "via" ? AR_JLC.via : AR_JLC.pin[opt];
-      return { ref: f, b, min: m < b - 1e-9 ? m : null, what: type === "via" ? "preferred, via" : "recommended" };
-    }
-    if (opt === "std" || type === "npth") return { ref: f, b: AR_PW.std, min: null, what: "usual minimum" };
-    const [nm, md] = AR_PW[type][opt];
-    return { ref: f, b: nm * 0.0254, min: md * 0.0254, what: "normal process" };
-  }
   function problem() {
-    const t = state.type;
-    if (!(state.hole[t] > 0)) return "Enter a hole diameter above 0.";
-    if (state.pad[t] !== null && !(state.pad[t] > state.hole[t])) return "Enter a pad larger than the hole.";
+    if (!(state.hole > 0)) return "Enter a hole diameter above 0.";
+    if (!(state.oz > 0)) return "Enter a copper weight above 0.";
+    if (!(state.layers >= 1)) return "Enter the number of layers, 1 or more.";
+    if (state.pad !== null && !(state.pad > state.hole)) return "Enter a land larger than the hole.";
     return "";
   }
   function calc() {
-    const r = rule(state.fab), t = state.type;
-    const minPad = r.ref + 2 * r.b;
-    const grid = state.unit === "mm" ? 0.05 : 0.0254;
-    const auto = state.pad[t] === null, pad = auto ? Math.ceil(minPad / grid - 1e-9) * grid : state.pad[t];
-    const ring = (pad - r.ref) / 2;
-    const lvl = ring >= r.b - 1e-9 ? "ok" : r.min !== null && ring >= r.min - 1e-9 ? "low" : "under";
-    return { ...r, f: state.hole[t], minPad, pad, auto, ring, lvl };
+    const a = state.hole, b = AR_RING[state.type];
+    const addCu = state.oz > 1 ? 0.05 * Math.ceil(state.oz - 1 - 1e-9) : 0, addLayers = state.layers > 8 ? 0.05 : 0;
+    const c = AR_ALLOW[state.level] + addCu + addLayers;
+    const land = a + 2 * b + c;
+    const grid = state.unit === "mm" ? 0.05 : 0.0254;                   // the proposal: the minimum rounded up to 0.05 mm or 1 mil
+    const auto = state.pad === null, pad = auto ? Math.ceil(land / grid - 1e-9) * grid : state.pad;
+    const ring = (pad - a) / 2, worst = (pad - a - c) / 2;
+    return { a, b, c, addCu, addLayers, land, pad, auto, ring, worst, ok: worst >= b - 1e-9 };
   }
 
   // ---------------- the drawing ----------------
-  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", AMBER = "#E0A85E", RED = "#E08585";
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5";
   const lbl = (id, x, y, t, c) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600">${t}</text>`;
   const disc = (cx, cy, r) => `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
-  // The pad seen from above: the copper ring around the hole, the smallest pad the fab allows dashed in green, and, at Eurocircuits, the drill
-  // the ring is measured from, dashed in grey.
+  // The land seen from above: the copper ring around the hole, and the smallest land IPC-2221A allows, dashed.
   function diagram() {
     const k = problem() ? null : calc();
     const cx = 64, cy = 60;
     let o = "";
     if (k) {
-      const s = 50 / Math.max(k.pad, k.minPad), rP = k.pad * s, rH = Math.max(k.f * s, 3), rM = k.minPad * s;
-      o += `<path d="${disc(cx, cy, rP)} ${disc(cx, cy, rH)}" fill="${BLUE}" fill-opacity="0.3" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
-      if (k.tool && Math.abs(k.tool - k.f) > 1e-9) o += `<circle cx="${cx}" cy="${cy}" r="${Math.max(k.tool * s, 3).toFixed(2)}" stroke="${GREY}" stroke-width="1" stroke-dasharray="2 2"/>`;
+      const s = 50 / Math.max(k.pad, k.land), rL = k.pad * s, rH = Math.max(k.a * s, 3), rM = k.land * s;
+      o += `<path d="${disc(cx, cy, rL)} ${disc(cx, cy, rH)}" fill="${BLUE}" fill-opacity="0.3" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
       o += `<circle cx="${cx}" cy="${cy}" r="${rM.toFixed(2)}" stroke="${GREEN}" stroke-width="1.2" stroke-dasharray="4 3"/>`;
-      const rR = Math.max(k.ref * s, 3);
-      o += `<path d="M${(cx + rR).toFixed(2)} ${cy} H${(cx + rP).toFixed(2)} M${(cx + rR).toFixed(2)} ${cy - 4} V${cy + 4} M${(cx + rP).toFixed(2)} ${cy - 4} V${cy + 4}" stroke="${WIRE}" stroke-width="1.2"/>`;
+      o += `<path d="M${(cx + rH).toFixed(2)} ${cy} H${(cx + rL).toFixed(2)} M${(cx + rH).toFixed(2)} ${cy - 4} V${cy + 4} M${(cx + rL).toFixed(2)} ${cy - 4} V${cy + 4}" stroke="${WIRE}" stroke-width="1.2"/>`;
     } else {
       o += `<path d="${disc(cx, cy, 50)} ${disc(cx, cy, 22)}" fill="${BLUE}" fill-opacity="0.3" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
     }
-    o += lbl("dpad", 136, 33, k ? `pad ${len(k.pad)}` : "pad", BLUE);
-    o += lbl("dhole", 136, 51, k ? `hole ${len(k.f)}${k.tool && Math.abs(k.tool - k.f) > 1e-9 ? `, drill ${len(k.tool)}` : ""}` : "hole", GREY);
+    o += lbl("dland", 136, 33, k ? `land ${len(k.pad)}` : "land", BLUE);
+    o += lbl("dhole", 136, 51, k ? `hole ${len(k.a)}` : "hole", GREY);
     o += lbl("dring", 136, 69, k ? `ring ${len(k.ring)}` : "ring", BLUE);
-    o += lbl("dmin", 136, 87, k ? `min. pad ${len(k.minPad)}` : "min. pad", GREEN);
+    o += lbl("dmin", 136, 87, k ? `min. land ${len(k.land)}` : "min. land", GREEN);
     return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
   }
 
@@ -34484,99 +34435,82 @@ function renderAnnularRing(domain, tool, favId) {
   function resultHTML() {
     const err = problem();
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
-    const k = calc(), name = FAB[state.fab];
-    const sub = k.lvl === "ok" ? `Ring ${len(k.ring)}, at least the ${len(k.b)} ${name} asks: OK`
-      : k.lvl === "low" ? `Ring ${len(k.ring)}: above the ${len(k.min)} minimum, under the ${len(k.b)} asked`
-      : k.ring <= 1e-9 ? `The hole breaks out of this pad: make it ${len(k.minPad)} or more`
-      : `Ring ${len(k.ring)}, under the ${len(k.b)} ${name} asks: make the pad ${len(k.minPad)} or more`;
-    const colour = k.lvl === "ok" ? "" : k.lvl === "low" ? AMBER : RED;
-    let rows = row("Measured from", k.tool ? `the drill, ${len(k.tool)}` : `the hole, ${len(k.f)}`, "from");
-    rows += row("Ring asked", `${len(k.b)}, ${k.what}`, "b");
-    if (k.min !== null) rows += row(state.fab === "jlc" ? "Absolute minimum" : "Medium difficulty", len(k.min), "min");
-    rows += row(k.tool ? "Drill + 2 rings" : "Hole + 2 rings", `${n3(k.ref / U())} + ${n3(2 * k.b / U())} = ${len(k.minPad)}`, "sum");
-    if (k.iar) rows += row("Inner layers (IAR)", `${len(k.iar)}, pad ${len(k.ref + 2 * k.iar)}`, "iar");
-    rows += row("Pad checked", `${len(k.pad)}, ${k.auto ? "proposed" : "yours"}`, "pad");
-    for (const f of FABS.filter((x) => x !== state.fab)) {
-      const r = rule(f);
-      const o = state.opt[f];
-      const tag = f === "ec" ? `class ${o}` : f === "jlc" ? optLabel(f).toLowerCase() : o === "std" ? "standard" : `adv. ${o} µm`;
-      rows += row(`${FAB[f]} ${tag}`, `pad ${len(r.ref + 2 * r.b)}`, `cmp-${f}`);
-    }
-    rows += row("Minimum pad", other(k.minPad), "other");
+    const k = calc();
+    const sub = k.ok ? `Worst case ${len(k.worst)}, at least the ${len(k.b)} required: OK`
+      : k.worst < 0 ? `The hole may break out of this land: make it ${len(k.land)} or more`
+      : `Worst case ${len(k.worst)}, under the ${len(k.b)} minimum: make the land ${len(k.land)} or more`;
+    const adds = [k.addCu ? `+${len(k.addCu)} copper` : "", k.addLayers ? `+${len(k.addLayers)} layers` : ""].filter(Boolean).join(", ");
+    let rows = row("Ring b (Table 9-2)", `${len(k.b)}, ${TYPE[state.type]}`, "b");
+    rows += row("Allowance c (Table 9-1)", `${len(k.c)}, Level ${state.level}`, "c");
+    if (adds) rows += row("Added to c", adds, "adds");
+    rows += row("a + 2b + c", `${n3(k.a / U())} + ${n3(2 * k.b / U())} + ${n3(k.c / U())} = ${len(k.land)}`, "sum");
+    rows += row("Land checked", `${len(k.pad)}, ${k.auto ? "proposed" : "yours"}`, "pad");
+    rows += row("Minimum land", other(k.land), "other");
     return `<div class="result-field">
-          <div class="result-head"><span class="label">Pad and ring</span></div>
-          <div class="result-trio">${trioCell("Minimum pad", len(k.minPad), "t1", GREEN)}${trioCell("Your ring", len(k.ring), "t2", colour)}${trioCell("Ring asked", len(k.b), "t3")}</div>
-          <div class="result-sub" data-res="sub"${colour ? ` style="color:${colour}"` : ""}>${sub}</div>
+          <div class="result-head"><span class="label">Land and ring</span></div>
+          <div class="result-trio">${trioCell("Minimum land", len(k.land), "t1", GREEN)}${trioCell("Your ring", len(k.ring), "t2")}${trioCell("Worst case", len(k.worst), "t3", k.ok ? "" : "#E08585")}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
         </div>
         <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${AR_NOTE}</div></div>`;
   }
+  const holeLabel = () => (state.type === "int" ? "Drilled hole" : state.type === "ext" ? "Finished hole, max." : "Hole, max.");
   function show() {
     app.querySelector(".diagram-box").innerHTML = diagram();
     app.querySelector('[data-res="result"]').innerHTML = resultHTML();
     const p = app.querySelector('input[data-key="pad"]');
-    if (p && state.pad[state.type] === null && document.activeElement !== p) p.value = problem() ? "" : fmt(calc().pad / U());
+    if (p && state.pad === null && document.activeElement !== p) p.value = problem() ? "" : fmt(calc().pad / U());
   }
 
-  const example = (st) => () => {
-    Object.assign(state, { fab: "ec", type: "via", unit: "mm" }, st.s || {});
-    for (const f of FABS) state.opt[f] = DEFOPT[f];
-    for (const t of TYPES) { state.hole[t] = DEFHOLE[t]; state.pad[t] = null; }
-    if (st.opt) state.opt[state.fab] = st.opt;
-    if (st.pad) state.pad[state.type] = st.pad;
-    paint();
-  };
+  const example = (st) => () => { Object.assign(state, { type: "ext", level: "B", unit: "mm", hole: 0.3, pad: null, oz: 1, layers: 4 }, st); paint(); };
   useExamples([
-    { title: "0.3 mm via, Eurocircuits", note: "Drilled 0.4 mm, 0.125 mm of ring each side at class 6: pad 0.65 mm.", apply: example({}) },
-    { title: "The same via at JLCPCB", note: "From the 0.3 mm hole, 0.075 mm preferred ring: pad 0.45 mm.", apply: example({ s: { fab: "jlc" } }) },
-    { title: "1 mm pin, JLCPCB 2 layers", note: "0.25 mm recommended ring: pad 1.5 mm; 0.18 mm is the minimum.", apply: example({ s: { fab: "jlc", type: "pin" } }) },
-    { title: "A 1.4 mm pad on that pin", note: "Ring 0.2 mm: above JLCPCB's 0.18 mm minimum, under its 0.25 mm.", apply: example({ s: { fab: "jlc", type: "pin" }, pad: 1.4 }) },
-    { title: "M3 mounting hole, NPTH", note: "Drilled 3.2 mm, 0.3 mm ring for a connected NPTH: pad 3.8 mm.", apply: example({ s: { type: "npth" } }) },
-    { title: "0.3 mm via, PCBWay 35 µm", note: "A 5 mil ring in the normal process: pad 0.554 mm or more.", apply: example({ s: { fab: "pw" }, opt: "35" }) },
+    { title: "0.3 mm via, Level B", note: "0.3 + 2 × 0.05 + 0.25: the land must be 0.65 mm or more.", apply: example({}) },
+    { title: "Is a 0.6 mm pad enough?", note: "Worst case 0.025 mm, half the 0.05 mm minimum: Level B needs 0.65 mm.", apply: example({ pad: 0.6 }) },
+    { title: "The same pad at Level C", note: "A 0.2 mm allowance: 0.3 + 0.1 + 0.2 = 0.6 mm, just enough.", apply: example({ pad: 0.6, level: "C" }) },
+    { title: "Inner layer, 0.35 mm drill", note: "Ring 0.025 mm on each side: 0.35 + 0.05 + 0.25 = 0.65 mm.", apply: example({ type: "int", hole: 0.35 }) },
+    { title: "1 mm unplated hole, Level A", note: "A bare hole needs 0.15 mm of ring: 1 + 0.3 + 0.4 = 1.7 mm.", apply: example({ type: "npth", level: "A", hole: 1 }) },
+    { title: "2 oz copper, 10 layers", note: "0.05 mm more allowance for each: c = 0.35 mm, land 0.75 mm.", apply: example({ oz: 2, layers: 10 }) },
   ]);
 
   function paint() {
     const sel = (attr) => `<select ${attr}>${Object.keys(AR_UNITS).map((u) => `<option ${u === state.unit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
-    const field = (key, label, value) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${sel(`data-unit="${key}"`)}</div></div>`;
-    const k = problem() ? null : calc(), t = state.type;
+    const field = (key, label, unitHTML, value) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div></div>`;
+    const k = problem() ? null : calc();
     app.innerHTML = `
-      ${calcHeader(tool, favId, "The smallest pad that keeps its ring of copper")}
+      ${calcHeader(tool, favId, "The smallest land that keeps its ring of copper")}
 
-      ${pillRow([["ec", "Eurocircuits"], ["jlc", "JLCPCB"], ["pw", "PCBWay"]], state.fab, domain.bg)}
+      ${pillRow([["ext", "External, plated"], ["int", "Internal"], ["npth", "Unplated"]], state.type, domain.bg)}
 
       <div class="diagram-box">${diagram()}</div>
 
-      <div class="section-label" style="color:${domain.color}">Your inputs
-        <select class="label-select" data-opt>${OPTS[state.fab].map(([v, l]) => `<option value="${v}" ${v === state.opt[state.fab] ? "selected" : ""}>${l}</option>`).join("")}</select>
-      </div>
-      ${pillRow([["via", "Via"], ["pin", "Pin (PTH)"], ["npth", "NPTH"]], t, domain.bg)}
-      <div class="field-pair">${field("hole", "Finished hole", fmt(state.hole[t] / U()))}${field("pad", "Pad diameter", state.pad[t] === null ? (k ? fmt(k.pad / U()) : "") : fmt(state.pad[t] / U()))}</div>
+      <div class="section-label" style="color:${domain.color}">Your inputs · fabrication level</div>
+      ${pillRow([["A", "A · preferred"], ["B", "B · standard"], ["C", "C · reduced"]], state.level, domain.bg)}
+      <div class="field-pair">${field("hole", holeLabel(), sel('data-unit="hole"'), fmt(state.hole / U()))}${field("pad", "Land diameter", sel('data-unit="pad"'), state.pad === null ? (k ? fmt(k.pad / U()) : "") : fmt(state.pad / U()))}</div>
+      <div class="field-pair">${field("oz", "Copper weight", `<span class="unit-fixed">oz/ft²</span>`, fmt(state.oz))}${field("layers", "Layers", "", fmt(state.layers))}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
 
       ${formulaSection(
-        ["ring = (pad − hole) / 2", "minimum pad = hole + 2 × ring", "Eurocircuits: hole = the drill (finished + 0.1 mm PTH)"],
-        "The ring is half the difference between the pad and the hole, so the smallest pad is the hole plus a ring on each side. Each fab sets its own ring. Eurocircuits measures it from the drill (its TOOLSIZE: the finished hole + 0.1 mm for a plated hole, the finished hole for an unplated one, to the nearest 0.05 mm bit) and asks for 0.200 down to 0.100 mm on outer layers by pattern class, the higher classes allowing finer features; connected unplated holes 0.30 mm. JLCPCB asks a via pad 0.15 mm larger than its hole (0.1 mm at the least), a pin's ring 0.25 mm on 2 layers or 0.20 mm on multilayer boards in 1 oz copper (0.18 and 0.15 mm at the least), 0.254 mm in 2 oz, and an unplated hole's ring 0.45 mm. PCBWay usually asks 0.15 mm, or in its advanced service a ring by copper thickness, smaller for vias than for component holes. The pad box proposes the minimum, rounded up to 0.05 mm or 1 mil, until you type your own."
+        ["land ≥ a + 2b + c", "worst-case ring = (land − a − c) / 2", "b: 0.025 internal, 0.05 external, 0.15 unplated (mm)", "c: 0.4, 0.25, 0.2 mm (Level A, B, C)"],
+        "IPC-2221A 9.1.1 sizes a land for the worst case. a is the largest the hole can be: the finished hole's maximum diameter on an outer layer, the drilled hole on an inner layer. b is the least ring of copper that must remain (Table 9-2, the same for classes 1, 2 and 3). c is the fabrication allowance (Table 9-1), which covers the drill's position, layer shift and etching; add 0.05 mm for each ounce of copper above 1 oz and 0.05 mm for more than 8 layers. The levels say how hard the board is to make: A is the easiest to produce (preferred), B standard, C needs the most precise fabrication. Class 3 boards must have a ring at every plated hole; for classes 1 and 2 the performance specification may accept a partial breakout, but IPC-2221A asks the design to prevent it. The worst-case ring is the same equation solved for the ring: what is left if the fabrication uses its whole allowance."
       )}
       ${calcFooter("")}
     `;
     wireCalc(favId, () => paint(), (v) => {
-      if (FABS.includes(v)) { state.fab = v; setPref(C, "fab", v); }
+      if (AR_ALLOW[v] !== undefined) { state.level = v; setPref(C, "level", v); }
       else { state.type = v; setPref(C, "type", v); }
       paint();
     });
-    const os = app.querySelector("select[data-opt]");
-    if (os) os.onchange = () => { state.opt[state.fab] = os.value; setPref(C, `opt-${state.fab}`, os.value); paint(); };
     app.querySelectorAll("input[data-key]").forEach((el) => {
       const key = el.dataset.key;
       el.oninput = () => {
-        const s = el.value.trim(), v = s === "" ? NaN : parseFloat(s) * U();
+        const t = el.value.trim(), v = t === "" ? NaN : parseFloat(t);
         if (key === "pad") {
-          state.pad[state.type] = s === "" ? null : v;
-          setPref(C, `pad-${state.type}`, state.pad[state.type] === null || !(v > 0) ? 0 : v);
+          state.pad = t === "" ? null : v * U();
+          setPref(C, "pad", state.pad === null ? 0 : state.pad);
         } else {
-          state.hole[state.type] = v;
-          if (v > 0) setPref(C, `hole-${state.type}`, v);
+          state[key] = key === "hole" ? v * U() : v;
+          if (state[key] > 0) setPref(C, key, state[key]);
         }
         show();
       };
@@ -34590,29 +34524,38 @@ function renderAnnularRing(domain, tool, favId) {
 }
 
 // ---------- Via aspect ratio calculator ----------
-// A hole's aspect ratio (its length over its drill), from fabricators' published capabilities (Pierre: standards lag the fabs; no IPC figure is used).
-// Pages read 2026-12-03:
-// - Eurocircuits, "Drilled Holes" (PCB design guidelines): "Plated Through Holes (PTH) TOOLSIZE = ENDSIZE + 0.100mm (4mil)", "Non-Plated Through
-//   Holes (NPTH) TOOLSIZE = ENDSIZE", drill bits "in increments of 0.05 mm", sizes rounded "to the nearest 0.05mm", standard ENDSIZE tolerances
-//   PTH ±0.10 mm (±0.20 above 4 mm), NPTH ±0.05 mm (±0.10 above 4 mm). Its "Classification" table (eC-classification Table, 07/05/2024): "Aspect
-//   Ratio is 1:8 (Based on the TOOLSIZE)".
-// - PCBWay, PCB capabilities, advanced table: "Thickness to diameter ratio" ≤ 8 normal process, 8 medium difficulty, 10 high difficulty; hole copper
-//   18–25 µm (through hole, normal), 15–25 µm (buried hole, normal).
-// - JLCPCB, PCB capabilities: "Average Hole Plating Thickness 18μm"; HDI blind vias 0.075–0.15 mm, "fabricated by laser drilling and
-//   copper-filled electroplating"; buried vias 0.15–0.55 mm, "mechanical drilling with Epoxy Filled & Capped", down to 0.10 mm only when the
-//   dielectric the via passes through is ≤ 1.0 mm. Filled vias leave no finished hole, so blind and buried vias are entered by their drill.
-// 8:1 is also Pierre's own CAD rule, 5:1 his "easy" one. The finished hole for 8:1 is derived: the smallest 0.05 mm bit at or above thickness / 8,
-// less the oversize (at least 0.05 mm).
+// A hole's aspect ratio (its length over its drilled diameter), from the finished hole a CAD tool asks for (as Altium's pad Hole Size). The drill:
+// Eurocircuits, "Drilled Holes" (its PCB design guidelines) and "What is the Production Hole Diameter?" (pages read this session): "Plated Through Holes
+// (PTH) TOOLSIZE = ENDSIZE + 0.100mm (4mil)", "Non-Plated Through Holes (NPTH) TOOLSIZE = ENDSIZE", drill bits "in increments of 0.05 mm" with sizes
+// rounded "to the nearest 0.05mm", standard ENDSIZE tolerances PTH ±0.10 mm (±0.20 above 4 mm), NPTH ±0.05 mm (±0.10 above 4 mm). The same
+// oversize is applied to blind and buried vias, which are plated too. Through holes are checked against 8:1, the usual design rule (Pierre's own CAD
+// rule; fabricators' guides attribute 8:1 to IPC-2221/2222, but IPC-2221C's Table 9-5 "Through-Hole Diameters Minimum and Maximum and Aspect Ratio"
+// was not read), with 5:1 or less easy for any fab (IPC-2221A Table 5-1 "Ratios ≤ 5:1 are preferred"), 8 to 10:1 to check with the fab and above
+// 10:1 for fabs that state the capability. The rest is IPC-2221A (May 2003), the revision read; IPC-2221C (Dec 2023) has since removed Tables 9-3
+// and 9-4 and split Table 4-3. IPC-2221A, pages rendered and read as printed: Table 9-3 "Minimum Drilled Hole Size for Buried Vias" and Table 9-4
+// "Minimum Drilled Hole Size for Blind Vias", by layer thickness and class (doc p. 76); Table 4-3 copper plating, minimum average and minimum thin
+// area, by class: surface and holes, blind vias, low aspect ratio (controlled-depth) blind vias, buried via cores, buried vias over 2 layers, and its
+// note 3: class 3, drilled hole under 0.35 mm and aspect ratio over 3.5:1, thin area at least 25 µm (doc p. 21). Tables 9-3/9-4's last rows print
+// "0.5 mm" and "0.25 mm" with no sign: read as over 0.5 mm and over 0.25 mm. The finished hole for 8:1 is derived: the smallest 0.05 mm bit at or
+// above thickness / 8, less the oversize (at least 0.05 mm).
 const VA_NOTE = "The aspect ratio is how long a hole is for its width: the board's thickness divided by the drill. The drill is larger than the finished hole you draw, to leave room for the copper plated on its wall. Plating has to reach the middle of the hole, and the deeper and narrower it is, the harder the solution flows through, so the copper thins towards the centre. 5:1 is easy for any fab, 8:1 is the usual design rule, past 10:1 only some fabs can make it.";
-// JLCPCB's drill ranges in mm: laser blind vias; mechanical buried vias, with the smaller drill allowed up to a span.
-const VA_JLC = { blind: { lo: 0.075, hi: 0.15 }, buried: { lo: 0.15, hi: 0.55, ext: 0.1, span: 1 } };
+// IPC-2221A Table 4-3, µm, classes 1, 2, 3: [min. average], [min. thin area].
+const VA_PLATE = {
+  through: [[20, 20, 25], [18, 18, 20]], blind: [[20, 20, 25], [18, 18, 20]], laser: [[12, 12, 12], [10, 10, 10]],
+  core: [[13, 15, 15], [11, 13, 13]], buried: [[20, 20, 25], [18, 18, 20]],
+};
+// IPC-2221A Tables 9-3 (buried) and 9-4 (blind): the layer thickness bounds in mm, then the minimum drilled hole in mm for classes 1, 2, 3, per row.
+const VA_MIN = {
+  buried: { lo: 0.25, hi: 0.5, rows: [[0.1, 0.1, 0.15], [0.15, 0.15, 0.2], [0.15, 0.2, 0.25]] },
+  blind: { lo: 0.1, hi: 0.25, rows: [[0.1, 0.1, 0.2], [0.15, 0.2, 0.3], [0.2, 0.3, 0.4]] },
+};
 const VA_UNITS = { mm: 1, mil: 0.0254 };
 
 function renderViaAspect(domain, tool, favId) {
   const C = "via-aspect";
   const TYPES = ["pth", "npth", "blind", "buried"];
-  const DEF = { pth: [1.6, 0.3], npth: [1.6, 3.2], blind: [0.1, 0.1], buried: [0.4, 0.2] };
-  const state = { type: pref(C, "type", "pth", TYPES), unit: pref(C, "unit", "mm", Object.keys(VA_UNITS)), t: {}, f: {}, o: {} };
+  const DEF = { pth: [1.6, 0.3], npth: [1.6, 3.2], blind: [0.15, 0.1], buried: [0.4, 0.1] };
+  const state = { type: pref(C, "type", "pth", TYPES), cls: pref(C, "cls", "2", ["1", "2", "3"]), unit: pref(C, "unit", "mm", Object.keys(VA_UNITS)), t: {}, f: {}, o: {} };
   for (const k of TYPES) {
     const t = pref(C, `t-${k}`, null), f = pref(C, `f-${k}`, null), o = pref(C, `o-${k}`, -1);
     state.t[k] = typeof t === "number" && t > 0 ? t : DEF[k][0];
@@ -34624,62 +34567,66 @@ function renderViaAspect(domain, tool, favId) {
   const U = () => VA_UNITS[state.unit];
   const len = (mm) => `${n3(mm / U())} ${state.unit}`;
   const ratio = (r) => `${n3(r)}:1`;
-  const through = () => state.type === "pth" || state.type === "npth";
-  const proposedO = () => (state.type === "pth" ? 0.1 : 0);
+  const ci = () => +state.cls - 1;
+  const plated = () => state.type !== "npth";
+  const proposedO = () => (plated() ? 0.1 : 0);
   const TLABEL = { pth: "Board thickness", npth: "Board thickness", blind: "Via depth", buried: "Via length" };
-  const FLABEL = { pth: "Finished hole", npth: "Finished hole", blind: "Via drill", buried: "Via drill" };
 
   function problem() {
     const k = state.type;
     if (!(state.t[k] > 0)) return "Enter a thickness above 0.";
-    if (!(state.f[k] > 0)) return through() ? "Enter a finished hole above 0." : "Enter a via drill above 0.";
-    if (through() && state.o[k] !== null && !(state.o[k] >= 0)) return "Enter a drill oversize of 0 or more.";
+    if (!(state.f[k] > 0)) return "Enter a finished hole above 0.";
+    if (state.o[k] !== null && !(state.o[k] >= 0)) return "Enter a drill oversize of 0 or more.";
     return "";
   }
   function calc() {
-    const type = state.type, t = state.t[type], f = state.f[type];
-    if (type === "blind" || type === "buried") {
-      const d = f, j = VA_JLC[type], k = { type, t, f, d, ar: t / d };
-      if (type === "blind") k.lvl = d < j.lo - 1e-9 ? "under" : d > j.hi + 1e-9 ? "over" : "ok";
-      else k.lvl = d > j.hi + 1e-9 ? "over" : d >= j.lo - 1e-9 ? "ok" : d < j.ext - 1e-9 ? "under" : t <= j.span + 1e-9 ? "ext" : "long";
-      return k;
-    }
+    const type = state.type, t = state.t[type], f = state.f[type], i = ci();
     const auto = state.o[type] === null, o = auto ? proposedO() : state.o[type];
     const exact = f + o, d = Math.max(Math.floor(exact / 0.05 + 0.5) * 0.05, 0.05);     // the nearest 0.05 mm drill bit
     const ar = t / d;
     const k = { type, t, f, o, auto, exact, d, ar, rounded: Math.abs(d - exact) > 1e-9 };
-    k.band = ar <= 5 + 1e-9 ? 0 : ar <= 8 + 1e-9 ? 1 : ar <= 10 + 1e-9 ? 2 : 3;
-    k.f8 = Math.max(Math.ceil(t / 8 / 0.05 - 1e-9) * 0.05 - o, 0.05);   // the smallest bit keeping 8:1, less the oversize
-    k.tol = type === "pth" ? (f > 4 + 1e-9 ? 0.2 : 0.1) : (f > 4 + 1e-9 ? 0.1 : 0.05);
+    if (type === "pth" || type === "npth") {
+      k.band = ar <= 5 + 1e-9 ? 0 : ar <= 8 + 1e-9 ? 1 : ar <= 10 + 1e-9 ? 2 : 3;
+      k.ok = type === "npth" || k.band <= 1;
+      k.f8 = Math.max(Math.ceil(t / 8 / 0.05 - 1e-9) * 0.05 - o, 0.05);   // the smallest bit keeping 8:1, less the oversize
+      k.tol = type === "pth" ? (f > 4 + 1e-9 ? 0.2 : 0.1) : (f > 4 + 1e-9 ? 0.1 : 0.05);
+      if (type === "pth") { k.avg = VA_PLATE.through[0][i]; k.thin = VA_PLATE.through[1][i]; k.note3 = state.cls === "3" && d < 0.35 && ar > 3.5; }
+    } else {
+      const m = VA_MIN[type], row = t < m.lo ? 0 : t <= m.hi ? 1 : 2;
+      k.row = row; k.limit = m.rows[row][i]; k.ok = d >= k.limit - 1e-9;
+      k.range = row === 0 ? `under ${len(m.lo)}` : row === 1 ? `${len(m.lo)} to ${len(m.hi)}` : `over ${len(m.hi)}`;
+      k.avg = VA_PLATE[type][0][i]; k.thin = VA_PLATE[type][1][i];
+      const alt = type === "blind" ? "laser" : "core";
+      k.altAvg = VA_PLATE[alt][0][i]; k.altThin = VA_PLATE[alt][1][i];
+    }
     return k;
   }
 
   // ---------------- the drawing ----------------
-  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", AMBER = "#E0A85E", RED = "#E08585";
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", AMBER = "#E0A85E";
   const lbl = (id, x, y, t, c) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600">${t}</text>`;
-  // A cut through the board: the laminate, its copper layers, and the hole drawn to its aspect ratio (its width clamped to stay visible). A plated
-  // hole has blue copper walls, an unplated one bare dashed walls; a blind via is filled with copper, a buried via with epoxy.
+  // A cut through the board: the laminate, its copper layers, and the hole drawn to its aspect ratio (its width clamped to stay visible); a plated
+  // hole has blue copper walls, an unplated one bare grey walls.
   function diagram() {
     const k = problem() ? null : calc(), type = state.type;
     const X = 16, W = 196, Y = 14, H = 92;
-    const span = type === "blind" ? [Y, Y + 23] : type === "buried" ? [Y + 23, Y + 69] : [Y, Y + H];
+    const span = type === "blind" ? [Y, Y + 46] : type === "buried" ? [Y + 23, Y + 69] : [Y, Y + H];
     const h = span[1] - span[0], w = Math.min(Math.max(k ? h / k.ar : 18, 4), 120), cx = X + W / 2;
     let o = `<rect x="${X}" y="${Y}" width="${W}" height="${H}" rx="2" stroke="${WIRE}" stroke-width="1.2"/>`;
     // Each copper layer, broken where the hole passes through it; whole where the via ends on a pad (a blind via's bottom, a buried via's ends).
-    const l = (cx - w / 2).toFixed(2), r = (cx + w / 2).toFixed(2);
+    const l = (cx - w / 2).toFixed(2), r = (cx + w / 2).toFixed(2), through = type === "pth" || type === "npth";
     for (const y of [Y, Y + 23, Y + 46, Y + 69, Y + H]) {
-      const cut = (y > span[0] && y < span[1]) || (y === span[0] && type !== "buried") || (y === span[1] && through());
+      const cut = (y > span[0] && y < span[1]) || (y === span[0] && type !== "buried") || (y === span[1] && through);
       const d = cut ? `M${X + 6} ${y} H${l} M${r} ${y} H${X + W - 6}` : `M${X + 6} ${y} H${X + W - 6}`;
       o += `<path d="${d}" stroke="${BLUE}" stroke-width="${y === Y || y === Y + H ? 2 : 1}" stroke-opacity="0.55"/>`;
     }
-    const box = `x="${l}" y="${span[0]}" width="${w.toFixed(2)}" height="${h}"`;
-    o += type === "npth" ? `<rect ${box} stroke="${GREY}" stroke-width="1.2" stroke-dasharray="3 2"/>`
-      : type === "pth" ? `<rect ${box} fill="${BLUE}" fill-opacity="0.18" stroke="${BLUE}" stroke-width="1.5"/>`
-      : `<rect ${box} fill="${type === "blind" ? BLUE : GREY}" fill-opacity="0.6" stroke="${BLUE}" stroke-width="1.5"/>`;
+    o += plated()
+      ? `<rect x="${l}" y="${span[0]}" width="${w.toFixed(2)}" height="${h}" fill="${BLUE}" fill-opacity="0.18" stroke="${BLUE}" stroke-width="1.5"/>`
+      : `<rect x="${l}" y="${span[0]}" width="${w.toFixed(2)}" height="${h}" stroke="${GREY}" stroke-width="1.2" stroke-dasharray="3 2"/>`;
     o += `<path d="M${X + W + 10} ${span[0]} V${span[1]} M${X + W + 6} ${span[0]} H${X + W + 14} M${X + W + 6} ${span[1]} H${X + W + 14}" stroke="${GREEN}" stroke-width="1.2"/>`;
     const tl = { pth: "board", npth: "board", blind: "depth", buried: "length" }[type];
     o += lbl("dt", 234, 35, k ? `${tl} ${len(k.t)}` : tl, BLUE);
-    o += lbl("df", 234, 53, type === "blind" ? "copper filled" : type === "buried" ? "epoxy filled" : k ? `finished ${len(k.f)}` : "finished", BLUE);
+    o += lbl("df", 234, 53, k ? `finished ${len(k.f)}` : "finished", BLUE);
     o += lbl("dd", 234, 71, k ? `drill ${len(k.d)}` : "drill", GREEN);
     o += lbl("dr", 234, 89, k ? `ratio ${ratio(k.ar)}` : "ratio", GREEN);
     return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
@@ -34688,57 +34635,42 @@ function renderViaAspect(domain, tool, favId) {
   // ---------------- the answers ----------------
   const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
   const trioCell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  const um = (a, t) => `${a} µm avg., ${t} µm min.`;
   function resultHTML() {
     const err = problem();
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
-    const k = calc();
-    const other = state.unit === "mm" ? (mm) => `${n3(mm / 0.0254)} mil` : (mm) => `${n3(mm)} mm`;
-    let sub, rows = "", colour = GREEN, subColour = "", third;
-    if (k.type === "pth" || k.type === "npth") {
-      rows += row("Finished + oversize", `${n3(k.f / U())} + ${n3(k.o / U())} = ${len(k.exact)}${k.rounded ? `, bit ${len(k.d)}` : ""}`, "sum");
-      if (k.type === "pth") {
-        sub = k.band === 0 ? "At most 5:1: easy for any fab"
-          : k.band === 1 ? "At most 8:1, the usual design rule: OK"
-          : k.band === 2 ? `Over 8:1: check with your fab, or finish at ${len(k.f8)} or more`
-          : `Over 10:1: only some fabs drill this; ${len(k.f8)} finished keeps 8:1`;
-        if (k.band === 2) colour = subColour = AMBER;
-        if (k.band === 3) colour = subColour = RED;
-        rows += row("Design rule", "8:1 or less", "pref");
-        rows += row("Eurocircuits", "8:1 max., on the drill", "ec");
-        rows += row("PCBWay", "8:1 normal, 10:1 high difficulty", "pw");
-        rows += row("Hole copper, JLCPCB", "18 µm average", "cu-jlc");
-        rows += row("Hole copper, PCBWay", "18 to 25 µm", "cu-pw");
-        third = trioCell("Min. for 8:1", len(k.f8), "t3");
-      } else {
-        sub = "Unplated: no copper to plate, drilled at the finished size";
-        rows += row("Plating", "none", "plate");
-        third = trioCell("Plating", "none", "t3");
-      }
+    const k = calc(), cl = `class ${state.cls}`;
+    let sub, rows = row("Finished + oversize", `${n3(k.f / U())} + ${n3(k.o / U())} = ${len(k.exact)}${k.rounded ? `, bit ${len(k.d)}` : ""}`, "sum");
+    rows += row("Proposed oversize", `${len(proposedO())}, Eurocircuits`, "osrc");   // a fab's practice: IPC-2221A gives no oversize
+    let colour = GREEN, subColour = "";
+    if (k.type === "pth") {
+      sub = k.band === 0 ? "At most 5:1: easy for any fab"
+        : k.band === 1 ? "At most 8:1, the usual design rule: OK"
+        : k.band === 2 ? `Over 8:1: check with your fab, or finish at ${len(k.f8)} or more`
+        : `Over 10:1: only some fabs drill this; ${len(k.f8)} finished keeps 8:1`;
+      if (k.band === 2) colour = subColour = AMBER;
+      if (k.band === 3) colour = subColour = "#E08585";
+      rows += row("Design rule", "8:1 or less", "pref");
+      rows += row("Easy, any fab", "5:1 or less", "easy");
+      rows += row("Finished hole for 8:1", `${len(k.f8)} or more`, "f8");
+      rows += row(`Plating, ${cl}`, um(k.avg, k.thin), "plate");
+      if (k.note3) rows += row("Under 0.35 mm, over 3.5:1", "25 µm min. (note 3)", "note3");
       rows += row("Tolerance, Eurocircuits", `±${len(k.tol)}`, "tol");
-      rows += row("Other unit", `${other(k.f)} finished, drill ${other(k.d)}`, "other");
+    } else if (k.type === "npth") {
+      sub = "Unplated: no copper to plate, drilled at the finished size";
+      rows += row("Plating", "none", "plate");
+      rows += row("Tolerance, Eurocircuits", `±${len(k.tol)}`, "tol");
     } else {
-      const j = VA_JLC[k.type], range = `${len(j.lo)} to ${len(j.hi)}`;
-      if (k.type === "blind") {
-        sub = k.lvl === "ok" ? `Inside JLCPCB's ${range} laser blind vias: OK`
-          : k.lvl === "under" ? `Under JLCPCB's ${len(j.lo)} smallest laser blind via` : `Over JLCPCB's ${len(j.hi)} largest laser blind via`;
-        rows += row("JLCPCB laser blind", range, "range");
-        rows += row("Filling", "copper (JLCPCB)", "fill");
-        third = trioCell("Filled", "copper", "t3");
-      } else {
-        sub = k.lvl === "ok" ? `Inside JLCPCB's ${range} buried vias: OK`
-          : k.lvl === "ext" ? `JLCPCB's extreme capability: ${len(j.ext)}, spans up to ${len(j.span)}`
-          : k.lvl === "long" ? `Under ${len(j.lo)}: JLCPCB allows it only up to ${len(j.span)} spans`
-          : k.lvl === "under" ? `Under JLCPCB's ${len(j.ext)} smallest buried via` : `Over JLCPCB's ${len(j.hi)} largest buried via`;
-        rows += row("JLCPCB buried", range, "range");
-        rows += row(`Down to ${len(j.ext)}`, `spans up to ${len(j.span)}`, "ext");
-        rows += row("Filling", "epoxy, capped (JLCPCB)", "fill");
-        rows += row("Hole copper, PCBWay", "15 to 25 µm", "cu-pw");
-        third = trioCell("Filled", "epoxy", "t3");
-      }
-      if (k.lvl === "ext") subColour = AMBER;
-      else if (k.lvl !== "ok") subColour = RED;
-      rows += row("Other unit", `drill ${other(k.d)}`, "other");
+      const tb = k.type === "blind" ? "Table 9-4" : "Table 9-3";
+      sub = k.ok ? `At least the ${len(k.limit)} minimum drill for ${cl}: OK` : `Under the ${len(k.limit)} minimum drill for ${cl}, ${tb}`;
+      if (!k.ok) subColour = "#E08585";
+      rows += row(`${k.type === "blind" ? "Depth" : "Length"} (${tb})`, k.range, "range");
+      rows += row(`${k.type === "blind" ? "Drilled blind" : "Buried, over 2 layers"}`, um(k.avg, k.thin), "plate");
+      rows += row(`${k.type === "blind" ? "Laser blind" : "Buried core"}`, um(k.altAvg, k.altThin), "alt");
     }
+    const other = state.unit === "mm" ? (mm) => `${n3(mm / 0.0254)} mil` : (mm) => `${n3(mm)} mm`;
+    rows += row("Other unit", `${other(k.f)} finished, drill ${other(k.d)}`, "other");
+    const third = k.type === "npth" ? trioCell("Plating", "none", "t3") : trioCell("Plating, avg.", `${k.avg} µm`, "t3");
     return `<div class="result-field">
           <div class="result-head"><span class="label">Drill and aspect ratio</span></div>
           <div class="result-trio">${trioCell("Ratio", ratio(k.ar), "t1", colour)}${trioCell("Drill (tool)", len(k.d), "t2")}${third}</div>
@@ -34754,7 +34686,7 @@ function renderViaAspect(domain, tool, favId) {
   }
 
   const example = (st) => () => {
-    Object.assign(state, { type: "pth", unit: "mm" }, st.s || {});
+    Object.assign(state, { type: "pth", cls: "2", unit: "mm" }, st.s || {});
     for (const k of TYPES) { state.t[k] = DEF[k][0]; state.f[k] = DEF[k][1]; state.o[k] = null; }
     if (st.t) state.t[state.type] = st.t;
     if (st.f) state.f[state.type] = st.f;
@@ -34762,11 +34694,11 @@ function renderViaAspect(domain, tool, favId) {
   };
   useExamples([
     { title: "0.3 mm via in 1.6 mm", note: "Drilled 0.4 mm for the plating: 4:1, easy for any fab.", apply: example({}) },
+    { title: "0.2 mm via in 1.6 mm", note: "Drilled 0.3 mm: 5.33:1, inside the usual 8:1 design rule.", apply: example({ f: 0.2 }) },
     { title: "0.15 mm via in 2.4 mm", note: "Drilled 0.25 mm: 9.6:1, ask your fab; 0.2 mm finished keeps 8:1.", apply: example({ t: 2.4, f: 0.15 }) },
-    { title: "0.1 mm via in 1.6 mm", note: "Drilled 0.2 mm: exactly 8:1, Eurocircuits' limit.", apply: example({ f: 0.1 }) },
+    { title: "Class 3, 0.2 mm via", note: "A 0.3 mm drill at 5.33:1: note 3 asks 25 µm of copper at the thinnest.", apply: example({ s: { cls: "3" }, f: 0.2 }) },
     { title: "M3 mounting hole, NPTH", note: "Unplated, so drilled at 3.2 mm, ±0.05 mm.", apply: example({ s: { type: "npth" } }) },
-    { title: "Laser blind via", note: "0.1 mm drill, 0.1 mm deep: inside JLCPCB's 0.075 to 0.15 mm.", apply: example({ s: { type: "blind" } }) },
-    { title: "0.1 mm buried via", note: "Spanning 0.8 mm: JLCPCB's extreme capability, up to 1 mm.", apply: example({ s: { type: "buried" }, t: 0.8, f: 0.1 }) },
+    { title: "Blind via, class 3", note: "0.1 mm finished drills 0.2 mm, under the 0.3 mm Table 9-4 asks.", apply: example({ s: { type: "blind", cls: "3" } }) },
   ]);
 
   function paint() {
@@ -34774,7 +34706,6 @@ function renderViaAspect(domain, tool, favId) {
     const sel = (key) => `<select data-unit="${key}">${Object.keys(VA_UNITS).map((u) => `<option ${u === state.unit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
     const field = (key, label, value) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${sel(key)}</div></div>`;
     const ty = state.type, oVal = state.o[ty] === null ? proposedO() : state.o[ty];
-    const drillBox = `<div class="field"><label>Drill (tool)</label><div class="field-row"><span class="num" data-res="drill" style="flex:1;font-size:20px;font-weight:500;line-height:1.26;padding:1px 2px;color:${GREEN}">${k0 ? fmt(k0.d / U()) : "–"}</span><span class="unit-fixed">${state.unit}</span></div></div>`;
     app.innerHTML = `
       ${calcHeader(tool, favId, "The drill for a finished hole, and its ratio")}
 
@@ -34782,20 +34713,25 @@ function renderViaAspect(domain, tool, favId) {
 
       <div class="diagram-box">${diagram()}</div>
 
-      <div class="section-label" style="color:${domain.color}">Your inputs</div>
-      <div class="field-pair">${field("t", TLABEL[ty], fmt(state.t[ty] / U()))}${field("f", FLABEL[ty], fmt(state.f[ty] / U()))}</div>
-      ${through() ? `<div class="field-pair">${field("o", "Drill oversize", fmt(oVal / U()))}${drillBox}</div>` : ""}
+      <div class="section-label" style="color:${domain.color}">Your inputs · IPC class</div>
+      ${pillRow([["1", "Class 1"], ["2", "Class 2"], ["3", "Class 3"]], state.cls, domain.bg)}
+      <div class="field-pair">${field("t", TLABEL[ty], fmt(state.t[ty] / U()))}${field("f", "Finished hole", fmt(state.f[ty] / U()))}</div>
+      <div class="field-pair">${field("o", "Drill oversize", fmt(oVal / U()))}<div class="field"><label>Drill (tool)</label><div class="field-row"><span class="num" data-res="drill" style="flex:1;font-size:20px;font-weight:500;line-height:1.26;padding:1px 2px;color:${GREEN}">${k0 ? fmt(k0.d / U()) : "–"}</span><span class="unit-fixed">${state.unit}</span></div></div></div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
 
       ${formulaSection(
-        ["drill = finished hole + oversize", "PTH: + 0.1 mm · NPTH: + 0", "aspect ratio = thickness / drill", "≤ 8:1 usual rule, ≤ 5:1 easy"],
-        "CAD tools take the finished hole, the size left after plating (Altium's Hole Size). The fab drills it larger so the copper plated on the wall still leaves that size: Eurocircuits adds 0.1 mm (4 mil) for plated holes and nothing for unplated ones, then takes the nearest drill bit, in 0.05 mm steps. The aspect ratio is the hole's length over that drill. Plating has to flow through the hole, and a deep, narrow one lets it through poorly. 8:1 is the usual design rule: it is Eurocircuits' limit, measured on the drill, and PCBWay's normal process; PCBWay lists 8:1 as medium and 10:1 as high difficulty. 5:1 or less is easy for any fab. An unplated hole has no plating, so its ratio only tells how long the bit must cut. JLCPCB fills blind and buried vias (laser blind vias with copper, mechanical buried vias with epoxy, then capped), so they have no finished hole: enter the drill, and the tool checks it against JLCPCB's ranges."
+        ["drill = finished hole + oversize", "PTH: + 0.1 mm · NPTH: + 0", "aspect ratio = thickness / drill", "≤ 5:1 easy, ≤ 8:1 usual rule"],
+        "CAD tools take the finished hole, the size left after plating (Altium's Hole Size). The fab drills it larger so the copper plated on the wall still leaves that size: Eurocircuits adds 0.1 mm (4 mil) for plated holes and nothing for unplated ones, then takes the nearest drill bit, in 0.05 mm steps. The aspect ratio is the hole's length over that drill: the board's thickness for a through hole, the depth for a blind via (from the surface to the layer it stops on), the layers it spans for a buried via. Plating has to flow through the hole, and a deep, narrow one lets it through poorly. 5:1 or less is easy for any fab (IPC-2221A, 2003, preferred it), 8:1 is the usual design rule, from 8 to 10:1 ask your fab, and above 10:1 only fabs that state the capability can make it. An unplated hole has no plating, so the ratio only tells how long the drill must be. For blind and buried vias IPC-2221A gives the smallest drill by the depth and the class (Tables 9-4 and 9-3), and Table 4-3 the least copper plated in the hole, on average and at its thinnest; a class 3 hole drilled under 0.35 mm with a ratio over 3.5:1 needs 25 µm even at its thinnest. Class 1 is general electronics, class 2 dedicated service, class 3 high reliability."
       )}
       ${calcFooter("")}
     `;
-    wireCalc(favId, () => paint(), (v) => { state.type = v; setPref(C, "type", v); paint(); });
+    wireCalc(favId, () => paint(), (v) => {
+      if (["1", "2", "3"].includes(v)) { state.cls = v; setPref(C, "cls", v); }
+      else { state.type = v; setPref(C, "type", v); }
+      paint();
+    });
     app.querySelectorAll("input[data-key]").forEach((el) => {
       const key = el.dataset.key;
       el.oninput = () => {
