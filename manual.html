@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=57db490199" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=cc5eeb1136" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -20040,7 +20040,7 @@ minimum and lands that break out. Both passed.</p>
 <section class="tool" id="via-aspect" style="--accent:#5BC4E0">
   <div class="crumb">PCB &amp; interconnect › Manufacturing &amp; fabrication</div>
   <h2>Via aspect ratio calculator</h2>
-  <figure class="shot"><img src="manual/img/via-aspect.jpg?h=80d27d24ac" loading="lazy" alt="Via aspect ratio calculator as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/via-aspect.jpg?h=a1b5853ee0" loading="lazy" alt="Via aspect ratio calculator as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
 <p>You enter the finished hole, as a CAD tool asks for it (Altium's pad <em>Hole
 Size</em>). The tool works out the drill the fab will use, and the hole's aspect
@@ -20072,8 +20072,8 @@ ratio from that drill.</p>
     practice: IPC-2221A gives no oversize;</li>
 <li>PTH: the 8:1 rule, the easy 5:1, the smallest finished hole that keeps
     8:1, the plating (average and thinnest), note 3 when it applies, and
-    Eurocircuits' finished tolerance;</li>
-<li>NPTH: no plating, and Eurocircuits' finished tolerance;</li>
+    the diameter tolerance: min/max on the drawing (IPC-2221A);</li>
+<li>NPTH: no plating, and the same tolerance row;</li>
 <li>blind and buried: the depth row of IPC's table, the drilled plating, and
     the other way to make the via (laser blind, buried core);</li>
 <li>both sizes in the other unit.</li>
@@ -20089,6 +20089,9 @@ class 3 0.2 mm via, an M3 mounting hole, and a class 3 blind via.</p>
 <li><strong>Drill or tool size (TOOLSIZE):</strong> the bit the fab drills with. For a
   plated hole it is larger than the finished hole: the copper plated on the
   wall, and the finish (HASL, ENIG…), close it back up.</li>
+<li><strong>MMC, LMC (maximum and least material condition):</strong> the hole at its
+  smallest (the most material left) and at its largest. A drawing gives a
+  hole's size as these two limits rather than as a ± figure.</li>
 <li><strong>Aspect ratio:</strong> how long the hole is for its width, the thickness over
   the drill. A 1.6 mm board with a 0.4 mm drill is 4:1.</li>
 <li><strong>Throwing power:</strong> how well the plating solution reaches into the hole.
@@ -20116,8 +20119,9 @@ finished hole for 8:1 = the smallest bit ≥ thickness / 8, less the oversize
 <li><strong>Blind and buried:</strong> IPC-2221A Tables 9-4 and 9-3 give the smallest drill
   by the via's depth and the class. The drill is checked against them;
   under the minimum, the sub turns soft red.</li>
-<li><strong>Tolerance:</strong> Eurocircuits' standard finished-hole tolerance, ±0.10 mm for PTH and
-  ±0.05 mm for NPTH, doubled above 4 mm.</li>
+<li><strong>Tolerance:</strong> IPC-2221A gives no ± figure for a hole's size. The fab
+  drawing states the smallest and largest finished hole (MMC and LMC
+  limits); a mounting hole follows the fit of its fastener.</li>
 </ul>
 <h3>Sources, and what was actually read</h3>
 <p><strong>Eurocircuits, "Drilled Holes"</strong> (its PCB design guidelines) and <strong>"What is
@@ -20126,8 +20130,6 @@ the Production Hole Diameter?"</strong>, read as fetched pages:</p>
 <li>"Plated Through Holes (PTH) TOOLSIZE = ENDSIZE + 0.100mm (4mil)" and
   "Non-Plated Through Holes (NPTH) TOOLSIZE = ENDSIZE";</li>
 <li>drill bits in 0.05 mm steps; sizes are rounded to the nearest 0.05 mm;</li>
-<li>the standard ENDSIZE tolerances (PTH ±0.10 mm up to 4 mm, ±0.20 mm above;
-  NPTH ±0.05 mm, ±0.10 mm above);</li>
 <li>the difference between the drill and the finished hole is the plating and
   the applied finish.</li>
 </ul>
@@ -20153,6 +20155,10 @@ column:</p>
   for buried and blind vias, by thickness and class. Their last rows print
   "0.5 mm" and "0.25 mm" with no sign; they are read as <em>over</em> 0.5 mm and
   <em>over</em> 0.25 mm.</li>
+<li><strong>9.2.5.3, Plated-Through Holes</strong> (p. 77 of the document): holes for
+  component leads "should be expressed in terms of MMC and LMC limits";
+  board mounting holes' tolerances "normally follow standard fit and
+  fastener techniques" (IPC-2615, not read). No diameter tolerance figure.</li>
 </ul>
 <p>IPC-2221C has since removed Tables 9-3 and 9-4 and split the plating table.
 The blind and buried figures are the 2003 ones.</p>
@@ -20177,7 +20183,7 @@ rules from the fetched pages. It fails if a figure differs from the tool.</p>
 - typed oversizes, clearing one, and each type keeping its own;
 - the proposed-oversize row for each type, in mil, and beside a typed
   oversize;
-- tolerances at 4 mm and above, NPTH at 16:1, the smallest bit;
+- holes above 4 mm, NPTH at 16:1, the smallest bit;
 - note 3 on and off;
 - blind and buried at their table boundaries;
 - mil, each unit picker changing all boxes;

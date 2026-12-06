@@ -34527,7 +34527,8 @@ function renderAnnularRing(domain, tool, favId) {
 // A hole's aspect ratio (its length over its drilled diameter), from the finished hole a CAD tool asks for (as Altium's pad Hole Size). The drill:
 // Eurocircuits, "Drilled Holes" (its PCB design guidelines) and "What is the Production Hole Diameter?" (pages read this session): "Plated Through Holes
 // (PTH) TOOLSIZE = ENDSIZE + 0.100mm (4mil)", "Non-Plated Through Holes (NPTH) TOOLSIZE = ENDSIZE", drill bits "in increments of 0.05 mm" with sizes
-// rounded "to the nearest 0.05mm", standard ENDSIZE tolerances PTH ±0.10 mm (±0.20 above 4 mm), NPTH ±0.05 mm (±0.10 above 4 mm). The same
+// rounded "to the nearest 0.05mm". No diameter tolerance is given: IPC-2221A 9.2.5.3 A has plated-through holes for leads "expressed in terms of
+// MMC and LMC limits" (the drawing's minimum and maximum hole), and 9.2.5.3 B mounting holes follow "standard fit and fastener techniques". The same
 // oversize is applied to blind and buried vias, which are plated too. Through holes are checked against 8:1, the usual design rule (Pierre's own CAD
 // rule; fabricators' guides attribute 8:1 to IPC-2221/2222, but IPC-2221C's Table 9-5 "Through-Hole Diameters Minimum and Maximum and Aspect Ratio"
 // was not read), with 5:1 or less easy for any fab (IPC-2221A Table 5-1 "Ratios ≤ 5:1 are preferred"), 8 to 10:1 to check with the fab and above
@@ -34589,7 +34590,6 @@ function renderViaAspect(domain, tool, favId) {
       k.band = ar <= 5 + 1e-9 ? 0 : ar <= 8 + 1e-9 ? 1 : ar <= 10 + 1e-9 ? 2 : 3;
       k.ok = type === "npth" || k.band <= 1;
       k.f8 = Math.max(Math.ceil(t / 8 / 0.05 - 1e-9) * 0.05 - o, 0.05);   // the smallest bit keeping 8:1, less the oversize
-      k.tol = type === "pth" ? (f > 4 + 1e-9 ? 0.2 : 0.1) : (f > 4 + 1e-9 ? 0.1 : 0.05);
       if (type === "pth") { k.avg = VA_PLATE.through[0][i]; k.thin = VA_PLATE.through[1][i]; k.note3 = state.cls === "3" && d < 0.35 && ar > 3.5; }
     } else {
       const m = VA_MIN[type], row = t < m.lo ? 0 : t <= m.hi ? 1 : 2;
@@ -34655,11 +34655,11 @@ function renderViaAspect(domain, tool, favId) {
       rows += row("Finished hole for 8:1", `${len(k.f8)} or more`, "f8");
       rows += row(`Plating, ${cl}`, um(k.avg, k.thin), "plate");
       if (k.note3) rows += row("Under 0.35 mm, over 3.5:1", "25 µm min. (note 3)", "note3");
-      rows += row("Tolerance, Eurocircuits", `±${len(k.tol)}`, "tol");
+      rows += row("Diameter tolerance", "min/max on drawing", "tol");   // IPC-2221A 9.2.5.3: MMC and LMC limits, no ± figure
     } else if (k.type === "npth") {
       sub = "Unplated: no copper to plate, drilled at the finished size";
       rows += row("Plating", "none", "plate");
-      rows += row("Tolerance, Eurocircuits", `±${len(k.tol)}`, "tol");
+      rows += row("Diameter tolerance", "min/max on drawing", "tol");   // IPC-2221A 9.2.5.3: MMC and LMC limits, no ± figure
     } else {
       const tb = k.type === "blind" ? "Table 9-4" : "Table 9-3";
       sub = k.ok ? `At least the ${len(k.limit)} minimum drill for ${cl}: OK` : `Under the ${len(k.limit)} minimum drill for ${cl}, ${tb}`;
@@ -34723,7 +34723,7 @@ function renderViaAspect(domain, tool, favId) {
 
       ${formulaSection(
         ["drill = finished hole + oversize", "PTH: + 0.1 mm · NPTH: + 0", "aspect ratio = thickness / drill", "≤ 5:1 easy, ≤ 8:1 usual rule"],
-        "CAD tools take the finished hole, the size left after plating (Altium's Hole Size). The fab drills it larger so the copper plated on the wall still leaves that size: Eurocircuits adds 0.1 mm (4 mil) for plated holes and nothing for unplated ones, then takes the nearest drill bit, in 0.05 mm steps. The aspect ratio is the hole's length over that drill: the board's thickness for a through hole, the depth for a blind via (from the surface to the layer it stops on), the layers it spans for a buried via. Plating has to flow through the hole, and a deep, narrow one lets it through poorly. 5:1 or less is easy for any fab (IPC-2221A, 2003, preferred it), 8:1 is the usual design rule, from 8 to 10:1 ask your fab, and above 10:1 only fabs that state the capability can make it. An unplated hole has no plating, so the ratio only tells how long the drill must be. For blind and buried vias IPC-2221A gives the smallest drill by the depth and the class (Tables 9-4 and 9-3), and Table 4-3 the least copper plated in the hole, on average and at its thinnest; a class 3 hole drilled under 0.35 mm with a ratio over 3.5:1 needs 25 µm even at its thinnest. Class 1 is general electronics, class 2 dedicated service, class 3 high reliability."
+        "CAD tools take the finished hole, the size left after plating (Altium's Hole Size). The fab drills it larger so the copper plated on the wall still leaves that size: Eurocircuits adds 0.1 mm (4 mil) for plated holes and nothing for unplated ones, then takes the nearest drill bit, in 0.05 mm steps. The aspect ratio is the hole's length over that drill: the board's thickness for a through hole, the depth for a blind via (from the surface to the layer it stops on), the layers it spans for a buried via. Plating has to flow through the hole, and a deep, narrow one lets it through poorly. 5:1 or less is easy for any fab (IPC-2221A, 2003, preferred it), 8:1 is the usual design rule, from 8 to 10:1 ask your fab, and above 10:1 only fabs that state the capability can make it. An unplated hole has no plating, so the ratio only tells how long the drill must be. IPC-2221A gives no ± figure for a hole's size: the fab drawing states the smallest and largest finished hole allowed (its MMC and LMC limits, maximum and least material condition), and a mounting hole follows the fit of its fastener. For blind and buried vias IPC-2221A gives the smallest drill by the depth and the class (Tables 9-4 and 9-3), and Table 4-3 the least copper plated in the hole, on average and at its thinnest; a class 3 hole drilled under 0.35 mm with a ratio over 3.5:1 needs 25 µm even at its thinnest. Class 1 is general electronics, class 2 dedicated service, class 3 high reliability."
       )}
       ${calcFooter("")}
     `;
