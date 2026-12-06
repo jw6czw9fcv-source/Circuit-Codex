@@ -942,6 +942,17 @@ function trim(n) {
   return Number(n.toPrecision(4)).toString();
 }
 
+// A number for an input box (or a box-like calculated field). A typed or clean value shows as it is, up to 8 significant digits (433.92,
+// 10.000123); a long figure from a unit conversion or a linked box (1.6 mm is 62.99212598 mil) is rounded to 3 significant digits, as
+// the results are (Pierre: 3.94, 11.8, 126: two decimals, one or none as the size calls for). Display only: the tool keeps computing with
+// the exact value it holds.
+function boxFmt(v) {
+  if (!isFinite(v)) return "";
+  const s = String(+v.toPrecision(10));
+  const digits = s.split("e")[0].replace(/[-.]/g, "").replace(/^0+/, "").replace(/0+$/, "").length;
+  return digits <= 8 ? s : String(+v.toPrecision(3));
+}
+
 // The unit a resistance reads best in, the one formatOhms would print it
 // with: 0.47 Ω is 470 mΩ, 4990 Ω is 4.99 kΩ.
 function naturalOhmUnit(v) {
@@ -14803,7 +14814,7 @@ function renderIntermodulation(domain, tool, favId) {
     frx: 100e6, fi: 100.2e6, iip3: -10, lvl: -40, nfl: -110,
   };
   const num = (v, d = 3) => String(Number(v.toPrecision(d))).replace("-", "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const u = () => IM_F_UNITS[state.fUnit];
   // A frequency in the unit picked, a product below 0 Hz as its mirror image (*).
   // Rounded to 1 Hz, so a repeating decimal does not run on.
@@ -16996,7 +17007,7 @@ function renderIfCalculator(domain, tool, favId) {
     rf: 98e6, rf2: NaN, ifq: 10.7e6, ifq2: NaN, lo: 108.7e6, order: 5,
   };
   const n3 = (v) => String(Number(v.toPrecision(3))).replace("-", "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const u = () => IFC_F_UNITS[state.fUnit];
   // A frequency in the unit picked: nine figures at most (a third of a megahertz does not run on), to 1 Hz, never in exponent form.
   const one = (v) => {
@@ -17338,7 +17349,7 @@ function renderImageFrequency(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const u = () => IMG_F_UNITS[state.fUnit];
   // A frequency in the unit picked: nine figures at most, to 1 Hz, never in exponent form.
   const one = (v) => {
@@ -17823,7 +17834,7 @@ function renderMicrowaveBands(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const KU = { kHz: 1e3, MHz: 1e6, GHz: 1e9, THz: 1e12 };
   const unitOf = (hz) => (hz >= 1e12 ? "THz" : hz >= 1e9 ? "GHz" : hz >= 1e6 ? "MHz" : "kHz");
   const one = (hz, u) => String(Number((hz / KU[u]).toPrecision(4)));
@@ -18366,7 +18377,7 @@ function renderAmateurBands(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const KU = { Hz: 1, kHz: 1e3, MHz: 1e6, GHz: 1e9 };
   const unitOf = (hz) => (hz >= 1e9 ? "GHz" : hz >= 1e6 ? "MHz" : "kHz");
   const one = (hz, u) => String(Number((hz / KU[u]).toPrecision(7)));
@@ -18662,7 +18673,7 @@ function renderBalun(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const KU = { kHz: 1e3, MHz: 1e6, GHz: 1e9 };
   const unitOf = (hz) => (hz >= 1e9 ? "GHz" : hz >= 1e6 ? "MHz" : "kHz");
   const fq = (hz) => { const u = unitOf(hz); return `${String(Number((hz / KU[u]).toPrecision(5)))} ${u}`; };
@@ -19048,7 +19059,7 @@ function renderCmChoke(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const KU = { kHz: 1e3, MHz: 1e6, GHz: 1e9 };
   const unitOf = (hz) => (hz >= 1e9 ? "GHz" : hz >= 1e6 ? "MHz" : "kHz");
   const fq = (hz) => { const u = unitOf(hz); return `${String(Number((hz / KU[u]).toPrecision(4)))} ${u}`; };
@@ -19321,7 +19332,7 @@ function renderSawFilter(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const PI = Math.PI;
   const hz = (f) => (f >= 1e9 ? `${n3(f / 1e9)} GHz` : f >= 1e6 ? `${n3(f / 1e6)} MHz` : f >= 1e3 ? `${n3(f / 1e3)} kHz` : `${n3(f)} Hz`);
   const sh = (f) => (f === 0 ? "0 Hz" : `${f > 0 ? "+" : "−"}${hz(Math.abs(f))}`);
@@ -19688,7 +19699,7 @@ function renderRfDiodes(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const PI = Math.PI;
   const hz = (f) => (f >= 1e9 ? `${n3(f / 1e9)} GHz` : f >= 1e6 ? `${n3(f / 1e6)} MHz` : f >= 1e3 ? `${n3(f / 1e3)} kHz` : `${n3(f)} Hz`);
   const cap = (c) => (c >= 1e-6 ? `${n3(c * 1e6)} µF` : c >= 1e-9 ? `${n3(c * 1e9)} nF` : c >= 1e-12 ? `${n3(c * 1e12)} pF` : `${n3(c * 1e15)} fF`);
@@ -20053,7 +20064,7 @@ function renderAirCoil(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const PI = Math.PI;
   const ind = (l) => (l >= 1e-3 ? `${n3(l * 1e3)} mH` : l >= 1e-6 ? `${n3(l * 1e6)} µH` : `${n3(l * 1e9)} nH`);
   const lenU = (m) => `${n3(m / ACL_U[state.unit])} ${state.unit}`;
@@ -20692,7 +20703,7 @@ function renderToroidWinding(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const PI = Math.PI;
   const ind = (l) => (l >= 1 ? `${n3(l)} H` : l >= 1e-3 ? `${n3(l * 1e3)} mH` : l >= 1e-6 ? `${n3(l * 1e6)} µH` : `${n3(l * 1e9)} nH`);
   const cur = (a) => (a < 1 ? `${n3(a * 1e3)} mA` : `${n3(a)} A`);
@@ -21284,7 +21295,7 @@ function renderTransformer(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const volt = (v) => (v >= 1e3 ? `${n3(v / 1e3)} kV` : v >= 1 ? `${n3(v)} V` : `${n3(v * 1e3)} mV`);
   const amp = (i) => (i >= 1 ? `${n3(i)} A` : i >= 1e-3 ? `${n3(i * 1e3)} mA` : `${n3(i * 1e6)} µA`);
   const ohm = (r) => (r >= 1e6 ? `${n3(r / 1e6)} MΩ` : r >= 1e3 ? `${n3(r / 1e3)} kΩ` : r >= 1 ? `${n3(r)} Ω` : `${n3(r * 1e3)} mΩ`);
@@ -28081,7 +28092,7 @@ function renderLcFilter(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const hz = (v) => si(v, "Hz");
   const db = (v) => (v === -Infinity ? "−∞ dB" : Math.abs(v) < 5e-5 ? "0 dB" : `${n3(v)} dB`);   // under 0.00005 dB is round-off
@@ -28474,7 +28485,7 @@ function renderRlcFilter(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const hz = (v) => si(v, "Hz");
   const db = (v) => (v === -Infinity ? "−∞ dB" : Math.abs(v) < 5e-5 ? "0 dB" : `${v > 0 ? "+" : ""}${n3(v)} dB`);
@@ -28810,7 +28821,7 @@ function renderSallenKey(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const hz = (v) => si(v, "Hz");
   const db = (v) => (v === -Infinity ? "−∞ dB" : Math.abs(v) < 5e-5 ? "0 dB" : `${v > 0 ? "+" : ""}${n3(v)} dB`);
@@ -29251,7 +29262,7 @@ function renderPlanarInductor(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   // a length in the unit of the size boxes
   const dim = (v) => `${n3(v / PI_U.d[state.u.d])} ${state.u.d}`;
@@ -29496,7 +29507,7 @@ function renderViaRlc(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const dim = (v) => `${n3(v / VIA_U.d[state.u.d])} ${state.u.d}`;
   const pct = (v) => (Math.abs(v) < 0.05 ? "0.0 %" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} %`);
@@ -29789,7 +29800,7 @@ function renderTraceInductance(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const dim = (v) => `${n3(v / TI_U.d[state.u.d])} ${state.u.d}`;
   const pct = (v) => (Math.abs(v) < 0.05 ? "0.0 %" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} %`);
@@ -30014,7 +30025,7 @@ function renderPowerFactor(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
 
   // ---------------- the numbers ----------------
@@ -30226,7 +30237,7 @@ function renderPoeClasses(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   // the smallest class whose device power covers P
   const cls = () => { const P = state.P; for (let c = 1; c <= 8; c++) if (P <= POE_CLASSES[c].pd) return c; return 0; };
@@ -30403,7 +30414,7 @@ function renderTorquePower(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const inU = (kind, v, u = state.u[kind]) => `${n3(v / TP_U[kind][u])} ${u}`;
 
@@ -30575,7 +30586,7 @@ function renderRpmFrequency(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const inU = (kind, v, u = state.u[kind]) => `${n3(v / RF_U[kind][u])} ${u}`;
 
@@ -30772,7 +30783,7 @@ function renderBackEmf(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const rpm = (w) => `${n3((w * 60) / (2 * Math.PI))} rpm`;
   const tq = (t, u = state.ut) => `${n3(t / BE_TAU[u])} ${u}`;
@@ -30923,7 +30934,7 @@ function renderStepperTorque(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const tq = (t) => `${n3(t / ST_TAU[state.ut])} ${state.ut}`;
   const deg = (d) => `${n3(d)}°`;
@@ -31093,7 +31104,7 @@ function renderStartingCurrent(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   // a range of currents (or kVA): "up to" for code A (from 0), "over" for code V (no top)
   // the unit written once when both ends share it ("446–502 A"), at each end when they do not ("950 A – 1.05 kA")
@@ -31250,7 +31261,7 @@ function renderPowerDerating(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const degC = (t) => `${n3(t)} °C`;
 
@@ -31456,7 +31467,7 @@ function renderPtcSizing(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const degC = (t) => `${n3(t)} °C`;
   // the table's value at an ambient, linear between its temperatures
@@ -31675,7 +31686,7 @@ function renderTvsSelection(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const degC = (t) => `${n3(t)} °C`;
 
@@ -31827,7 +31838,7 @@ function renderSpiClock(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const cpol = () => state.mode >> 1, cpha = () => state.mode & 1;
   const rising = () => cpol() === cpha();
@@ -32016,7 +32027,7 @@ function renderI2cTiming(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const hex = (v) => "0x" + v.toString(16).toUpperCase().padStart(2, "0");
   const addrOf = () => {
@@ -32431,7 +32442,7 @@ function renderRcSnubber(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const vus = (v) => `${n3(v / 1e6)} V/µs`;
   const nextUp = (v, name) => {
@@ -32757,7 +32768,7 @@ function renderRelayDriver(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const nextDown = (v, name) => {
     const vals = eSeriesValues(name), places = vals[0] >= 100 ? 3 : 2;
@@ -33017,7 +33028,7 @@ function renderLoop420(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const sm = (v, u) => si(v, u).replace("-", "−");
 
@@ -33206,7 +33217,7 @@ function renderRgbLedMix(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const nextUp = (v, name) => {
     const vals = eSeriesValues(name), places = vals[0] >= 100 ? 3 : 2;
@@ -33432,7 +33443,7 @@ function renderPllLoopFilter(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
   const deg = Math.PI / 180;
 
@@ -33755,7 +33766,7 @@ function renderMcuReference(domain, tool, favId) {
     if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
     return s.replace("-", "−");
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const V = (v) => `${n3(v)} V`;
 
   // ---------------- the numbers ----------------
@@ -34215,7 +34226,7 @@ function renderCopperWeight(domain, tool, favId) {
     wUnit: pref(C, "wUnit", "oz/ft²", Object.keys(CU_W_UNITS)), tUnit: pref(C, "tUnit", "µm", Object.keys(CU_T_UNITS)),
   };
   { const v = pref(C, "w", 1); if (typeof v === "number" && v > 0) state.w = v; }
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const n3 = (v) => String(Number(v.toPrecision(3)));
   const n4 = (v) => String(Number(v.toPrecision(4)));               // the tables' figures, 0.1 µm, as printed
   const row_ = (w) => CU_TABLE.find((r) => Math.abs(r[0] - w) < 1e-9);
@@ -34379,7 +34390,7 @@ function renderAnnularRing(domain, tool, favId) {
     unit: pref(C, "unit", "mm", Object.keys(AR_UNITS)), hole: 0.3, pad: null, oz: 1, layers: 4,
   };
   for (const k of ["hole", "pad", "oz", "layers"]) { const v = pref(C, k, null); if (typeof v === "number" && v > 0) state[k] = v; }
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const n3 = (v) => String(Number(v.toPrecision(3)));
   const U = () => AR_UNITS[state.unit];
   const len = (mm) => `${n3(mm / U())} ${state.unit}`;
@@ -34563,7 +34574,7 @@ function renderViaAspect(domain, tool, favId) {
     state.f[k] = typeof f === "number" && f > 0 ? f : DEF[k][1];
     state.o[k] = typeof o === "number" && o >= 0 ? o : null;          // null: the proposed oversize
   }
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
+  const fmt = boxFmt;
   const n3 = (v) => String(Number(v.toPrecision(3)));
   const U = () => VA_UNITS[state.unit];
   const len = (mm) => `${n3(mm / U())} ${state.unit}`;
