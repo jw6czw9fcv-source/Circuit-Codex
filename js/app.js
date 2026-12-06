@@ -34635,7 +34635,9 @@ function renderViaAspect(domain, tool, favId) {
   // ---------------- the answers ----------------
   const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
   const trioCell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
-  const um = (a, t) => `${a} µm avg., ${t} µm min.`;
+  // Plating follows the unit picker: µm with mm (IPC's unit), mil with mil (IPC prints µm [µin]; 1 mil = 1000 µin = 25.4 µm).
+  const pl = (v) => (state.unit === "mil" ? `${n3(v / 25.4)} mil` : `${v} µm`);
+  const um = (a, t) => `${pl(a)} avg., ${pl(t)} min.`;
   function resultHTML() {
     const err = problem();
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
@@ -34654,7 +34656,7 @@ function renderViaAspect(domain, tool, favId) {
       rows += row("Easy, any fab", "5:1 or less", "easy");
       rows += row("Finished hole for 8:1", `${len(k.f8)} or more`, "f8");
       rows += row(`Plating, ${cl}`, um(k.avg, k.thin), "plate");
-      if (k.note3) rows += row("Under 0.35 mm, over 3.5:1", "25 µm min. (note 3)", "note3");
+      if (k.note3) rows += row(`Under ${len(0.35)}, over 3.5:1`, `${pl(25)} min. (note 3)`, "note3");
       rows += row("Diameter tolerance", "min/max on drawing", "tol");   // IPC-2221A 9.2.5.3: MMC and LMC limits, no ± figure
     } else if (k.type === "npth") {
       sub = "Unplated: no copper to plate, drilled at the finished size";
@@ -34670,7 +34672,7 @@ function renderViaAspect(domain, tool, favId) {
     }
     const other = state.unit === "mm" ? (mm) => `${n3(mm / 0.0254)} mil` : (mm) => `${n3(mm)} mm`;
     rows += row("Other unit", `${other(k.f)} finished, drill ${other(k.d)}`, "other");
-    const third = k.type === "npth" ? trioCell("Plating", "none", "t3") : trioCell("Plating, avg.", `${k.avg} µm`, "t3");
+    const third = k.type === "npth" ? trioCell("Plating", "none", "t3") : trioCell("Plating, avg.", pl(k.avg), "t3");
     return `<div class="result-field">
           <div class="result-head"><span class="label">Drill and aspect ratio</span></div>
           <div class="result-trio">${trioCell("Ratio", ratio(k.ar), "t1", colour)}${trioCell("Drill (tool)", len(k.d), "t2")}${third}</div>

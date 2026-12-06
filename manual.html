@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=cc5eeb1136" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=7e834dcfad" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -20064,7 +20064,8 @@ ratio from that drill.</p>
     amber from 8 to 10:1, soft red above 10:1;</li>
 <li><em>Drill (tool)</em>;</li>
 <li><em>Plating, avg.</em>: the least average copper in the hole for the class
-    ("none" for NPTH).</li>
+    ("none" for NPTH). It is in µm, as IPC prints it, or in mil when the
+    boxes are in mil (1 mil = 25.4 µm).</li>
 <li><strong>Rows:</strong></li>
 <li>the sum, finished + oversize, and the drill bit it is rounded to when it
     isn't a 0.05 mm step;</li>
@@ -20175,7 +20176,7 @@ rules from the fetched pages. It fails if a figure differs from the tool.</p>
   tolerances replace these.</li>
 </ul>
 <h3>How it was checked</h3>
-<p>73 cases:
+<p>77 cases:
 - the opening screen and the pill labels;
 - every type at every class (12 cases);
 - PTH finished holes that land on and between bits, a half step, exactly 8:1
@@ -20186,7 +20187,8 @@ rules from the fetched pages. It fails if a figure differs from the tool.</p>
 - holes above 4 mm, NPTH at 16:1, the smallest bit;
 - note 3 on and off;
 - blind and buried at their table boundaries;
-- mil, each unit picker changing all boxes;
+- mil, each unit picker changing all boxes, and the plating in mil (class 3
+  with note 3, laser blind, buried core) and back in µm;
 - three input errors, the remembered state, and the six examples.</p>
 <p>Two random batches of 180 cases mixed the types, classes, units, thicknesses,
 holes and oversizes. Both passed.</p>

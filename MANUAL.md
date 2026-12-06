@@ -10796,7 +10796,8 @@ ratio from that drill.
     amber from 8 to 10:1, soft red above 10:1;
   - *Drill (tool)*;
   - *Plating, avg.*: the least average copper in the hole for the class
-    ("none" for NPTH).
+    ("none" for NPTH). It is in µm, as IPC prints it, or in mil when the
+    boxes are in mil (1 mil = 25.4 µm).
 - **Rows:**
   - the sum, finished + oversize, and the drill bit it is rounded to when it
     isn't a 0.05 mm step;
@@ -10914,7 +10915,7 @@ rules from the fetched pages. It fails if a figure differs from the tool.
 
 ### How it was checked
 
-73 cases:
+77 cases:
 - the opening screen and the pill labels;
 - every type at every class (12 cases);
 - PTH finished holes that land on and between bits, a half step, exactly 8:1
@@ -10925,7 +10926,8 @@ rules from the fetched pages. It fails if a figure differs from the tool.
 - holes above 4 mm, NPTH at 16:1, the smallest bit;
 - note 3 on and off;
 - blind and buried at their table boundaries;
-- mil, each unit picker changing all boxes;
+- mil, each unit picker changing all boxes, and the plating in mil (class 3
+  with note 3, laser blind, buried core) and back in µm;
 - three input errors, the remembered state, and the six examples.
 
 Two random batches of 180 cases mixed the types, classes, units, thicknesses,
