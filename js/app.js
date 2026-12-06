@@ -34186,80 +34186,83 @@ function renderBoardReference(domain, tool, favId) {
 }
 
 // ---------- Copper weight converter ----------
-// A PCB's copper weight (ounces of copper per square foot) as a thickness, and what is left after processing. Source, read this session: IPC-2221A
-// (May 2003), 10.1.1, Table 10-1 "Internal Layer Foil Thickness After Processing" and Table 10-2 "External Conductor Thickness After Plating" (both
-// pages rendered and read as printed, page 87 and 88 of the PDF): for 1/8 to 4 oz, the foil's nominal thickness (IPC-4562), its absolute minimum
-// (IPC-4562 less 10 %), the most the processing may remove, and the least that must remain; outer layers add plating, 20 µm for classes 1 and 2,
-// 25 µm for class 3. "Tables 10-1 and 10-2 are intended to provide guidance between design and fabrication facilities and are not to be interpreted
-// as a design requirement." Weights not in the tables scale at 34.3 µm per oz (derived from the 1 oz row); the mass per area is 1 oz / 1 ft² (derived).
-const CU_NOTE = "Copper on a PCB is bought by weight: 1 oz of copper spread over one square foot, about 34 µm thick. Etching, cleaning and plating each take a little off, so the copper left on the finished board is thinner than the foil. The outer layers gain plating, put on when the holes are plated through, so they end thicker. IPC-2221A gives the least that must remain, for designs that depend on the copper's thickness: current capacity, resistance, impedance.";
-// IPC-2221A Tables 10-1 and 10-2, per weight in oz/ft²: nominal foil µm, absolute minimum µm, inner layer: allowance, minimum after processing;
-// outer layer: foil plus plating for classes 1-2 and 3, allowance, minimum after plating for classes 1-2 and 3.
-const CU_TABLE = [
-  [0.125, 5.1, 4.6, 1.5, 3.1, 24.6, 29.6, 1.5, 23.1, 28.1],
-  [0.25, 8.5, 7.7, 1.5, 6.2, 27.7, 32.7, 1.5, 26.2, 31.2],
-  [0.375, 12.0, 10.8, 1.5, 9.3, 30.8, 35.8, 1.5, 29.3, 34.3],
-  [0.5, 17.1, 15.4, 4.0, 11.4, 35.4, 40.4, 2.0, 33.4, 38.4],
-  [1, 34.3, 30.9, 6.0, 24.9, 50.9, 55.9, 3.0, 47.9, 52.9],
-  [2, 68.6, 61.7, 6.0, 55.7, 81.7, 86.7, 3.0, 78.7, 83.7],
-  [3, 102.9, 92.6, 6.0, 86.6, 112.6, 117.6, 3.0, 109.6, 114.6],
-  [4, 137.2, 123.5, 6.0, 117.5, 143.5, 148.5, 4.0, 139.5, 144.5],
-];
+// A PCB's copper weight (ounces of copper per square foot) as a thickness, and which fabs offer it, from the fabs' published capabilities (Pierre:
+// standards lag the fabs; no IPC figure is used). Pages read 2026-12-03/04:
+// - Eurocircuits, "Classification", its table image (eC-classification Table, 07/05/2024, read rendered): base copper, outer and inner layers
+//   alike, 12 µm ⅓ oz, 18 µm ½ oz, 35 µm 1 oz, 70 µm 2 oz, 105 µm 3 oz, each with its minimum pattern values: gap (OTT-OTP-OPP, ITT-ITP-IPP) and
+//   track (OTW, ITW). The page: "The thickness of the starting copper foil determines the minimum pattern values that are possible", and
+//   "Not all copper thicknesses are available in all services".
+// - PCBWay, PCB capabilities: outer layer copper "1oz/2oz/3oz/4oz/5oz/6oz/7oz/8oz (35um/70um/105um/140um/175um/210um/245um/280um)", "35μm=1oz";
+//   inner layer "1oz/1.5oz/2oz/3oz/4oz (35μm/50μm/70um/105um/140um)".
+// - JLCPCB, PCB capabilities: "Finished Outer Layer Copper 2-layer: 1 oz / 2 oz / 2.5 oz / 3.5 oz / 4.5oz Multi-layer: 1 oz / 2 oz"; "Finished Inner
+//   Layer Copper 0.5 oz / 1 oz / 2 oz", 0.5 oz by default.
+// A weight the fabs name a thickness for takes that thickness; any other is 35 µm per oz, the fabs' 1 oz. The mass per area is unit arithmetic:
+// 1 oz = 28.349523125 g, 1 ft² = 0.09290304 m².
+const CU_NOTE = "Copper on a PCB is sold by weight: the ounces of copper spread over one square foot. Eurocircuits and PCBWay call 1 oz 35 µm thick and 2 oz 70 µm; Eurocircuits names the thin foils 12 µm (⅓ oz) and 18 µm (½ oz). Each fab lists its own weights, some only on outer layers or only on 2-layer boards. Thicker copper needs wider tracks and gaps to etch cleanly.";
+// Eurocircuits' minimum pattern values by base copper, the same outer and inner: µm → [gap mm, track mm, gap mil, track mil].
+const CU_EC = { 12: [0.09, 0.09, 3.5, 3.5], 18: [0.1, 0.09, 4, 3.5], 35: [0.125, 0.125, 5, 5], 70: [0.2, 0.2, 8, 8], 105: [0.25, 0.25, 10, 10] };
+// The weights a fab names a thickness for: [oz/ft², µm, label].
+const CU_NOM = [[1 / 3, 12, "⅓"], [0.5, 18, "½"], [1, 35, "1"], [1.5, 50, "1.5"], [2, 70, "2"], [3, 105, "3"], [4, 140, "4"], [5, 175, "5"], [6, 210, "6"], [7, 245, "7"], [8, 280, "8"]];
+// The weights each fab offers, oz/ft², by layer.
+const CU_FAB = {
+  out: { ec: [1 / 3, 0.5, 1, 2, 3], jlc2: [1, 2, 2.5, 3.5, 4.5], jlcm: [1, 2], pw: [1, 2, 3, 4, 5, 6, 7, 8] },
+  in: { ec: [1 / 3, 0.5, 1, 2, 3], jlc: [0.5, 1, 2], pw: [1, 1.5, 2, 3, 4] },
+};
 const CU_W_UNITS = { "oz/ft²": 1, "g/m²": 28.349523125 / 0.09290304 };   // 1 oz/ft² = 305.15 g/m²
 const CU_T_UNITS = { "µm": 1, mil: 25.4, mm: 1000 };
 
 function renderCopperWeight(domain, tool, favId) {
   const C = "copper-weight";
   const state = {
-    layer: pref(C, "layer", "in", ["in", "out12", "out3"]), w: 1,
+    layer: pref(C, "layer", "out", ["out", "in"]), w: 1,
     wUnit: pref(C, "wUnit", "oz/ft²", Object.keys(CU_W_UNITS)), tUnit: pref(C, "tUnit", "µm", Object.keys(CU_T_UNITS)),
   };
   { const v = pref(C, "w", 1); if (typeof v === "number" && v > 0) state.w = v; }
   const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(10)) : "");
   const n3 = (v) => String(Number(v.toPrecision(3)));
-  const n4 = (v) => String(Number(v.toPrecision(4)));               // the tables' figures, 0.1 µm, as printed
-  const row_ = (w) => CU_TABLE.find((r) => Math.abs(r[0] - w) < 1e-9);
-  const nominal = (w) => { const r = row_(w); return r ? r[1] : 34.3 * w; };
-  // A thickness back to a weight: a table row when it is within 6 % of its nominal (the metric names 9, 18, 35, 70, 105 µm fall within it; the
-  // rows are 40 % or more apart), else 34.3 µm per oz.
-  const weightOf = (t) => { const r = CU_TABLE.find((x) => Math.abs(x[1] - t) <= 0.06 * x[1]); return r ? r[0] : t / 34.3; };
-  const tShow = (um) => (state.tUnit === "µm" ? `${n4(um)} µm` : `${n3(um / CU_T_UNITS[state.tUnit])} ${state.tUnit}`);
-  const FRAC = { 0.125: "⅛", 0.25: "¼", 0.375: "⅜", 0.5: "½" };
-  const ozName = (w) => `${FRAC[w] || n3(w)} oz`;
+  const same = (a, b) => Math.abs(a - b) < 1e-9;
+  const nomRow = (w) => CU_NOM.find((r) => same(r[0], w));
+  const nominal = (w) => { const r = nomRow(w); return r ? r[1] : 35 * w; };
+  // A thickness back to a weight: a named one when within 6 % of its thickness (12 and 18 µm are 40 % apart), else 35 µm per oz.
+  const weightOf = (t) => { const r = CU_NOM.find((x) => Math.abs(x[1] - t) <= 0.06 * x[1]); return r ? r[0] : t / 35; };
+  const tShow = (um) => (state.tUnit === "µm" ? `${n3(um)} µm` : `${n3(um / CU_T_UNITS[state.tUnit])} ${state.tUnit}`);
+  const ozName = (w) => `${nomRow(w) ? nomRow(w)[2] : n3(w)} oz`;
+  const list = (ws) => ws.map((w) => (nomRow(w) ? nomRow(w)[2] : String(w))).join(", ") + " oz";
 
   function problem() {
     if (!(state.w > 0)) return "Enter a copper weight or a thickness above 0.";
     return "";
   }
   function calc() {
-    const w = state.w, r = row_(w), out = state.layer !== "in", c3 = state.layer === "out3";
-    if (!r) return { w, r, nom: 34.3 * w };
-    return { w, r, nom: r[1], min: r[2], allow: out ? r[7] : r[3], plated: out ? (c3 ? r[6] : r[5]) : null, fin: out ? (c3 ? r[9] : r[8]) : r[4], plate: out ? (c3 ? 25 : 20) : 0 };
+    const w = state.w, F = CU_FAB[state.layer], has = (ws) => ws.some((x) => same(x, w));
+    const who = [];
+    if (has(F.ec)) who.push("Eurocircuits");
+    if (state.layer === "out") { if (has(F.jlc2)) who.push(has(F.jlcm) ? "JLCPCB" : "JLCPCB (2 layers)"); }
+    else if (has(F.jlc)) who.push("JLCPCB");
+    if (has(F.pw)) who.push("PCBWay");
+    return { w, um: nominal(w), named: !!nomRow(w), who };
   }
 
   // ---------------- the drawing ----------------
   const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5";
   const lbl = (id, x, y, t, c, a = "start") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
-  const bar = (x, y, w, h, op) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${BLUE}" fill-opacity="${op}" stroke="${BLUE}" stroke-width="1.5"/>`;
+  const bar = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${BLUE}" fill-opacity="0.3" stroke="${BLUE}" stroke-width="1.5"/>`;
   const dim = (x, y1, y2, c) => `<path d="M${x} ${y1} V${y2} M${x - 4} ${y1} H${x + 4} M${x - 4} ${y2} H${x + 4}" stroke="${c}" stroke-width="1.2"/>`;
-  // A cut through the board: the copper on its laminate, inside the stack (inner layer) or on top with its plating (outer layer).
+  // A cut through the board: the copper on its laminate, on top (outer layer) or inside the stack (inner layer).
   function diagram() {
-    const k = problem() ? null : calc(), out = state.layer !== "in";
+    const k = problem() ? null : calc();
     let o = "";
-    if (!out) {
+    if (state.layer === "in") {
       o += `<rect x="16" y="12" width="196" height="30" rx="2" stroke="${WIRE}" stroke-width="1.2"/>` + lbl("", 114, 31, "prepreg", GREY, "middle");
-      o += bar(58, 42, 112, 16, 0.3);
+      o += bar(58, 42, 112, 16);
       o += `<rect x="16" y="58" width="196" height="44" rx="2" stroke="${WIRE}" stroke-width="1.2"/>` + lbl("", 114, 84, "core", GREY, "middle");
       o += dim(224, 42, 58, GREEN);
-      o += lbl("dnom", 234, 48, k ? `foil ${tShow(k.nom)}` : "foil", BLUE);
-      o += lbl("dfin", 234, 62, k && k.r ? `${tShow(k.fin)} min.` : "min.: no spec", GREEN);
+      o += lbl("dw", 234, 46, k ? ozName(k.w) : "weight", BLUE) + lbl("dt", 234, 62, k ? tShow(k.um) : "thickness", GREEN);
     } else {
-      o += bar(58, 30, 112, 14, 0.14) + bar(58, 44, 112, 16, 0.3);
-      o += `<rect x="16" y="60" width="196" height="42" rx="2" stroke="${WIRE}" stroke-width="1.2"/>` + lbl("", 114, 85, "core", GREY, "middle");
-      o += dim(224, 30, 60, GREEN);
-      o += lbl("dplate", 234, 34, k && k.r ? `plating +${tShow(k.plate)}` : "plating", BLUE);
-      o += lbl("dnom", 234, 50, k ? `foil ${tShow(k.nom)}` : "foil", BLUE);
-      o += lbl("dfin", 234, 66, k && k.r ? `${tShow(k.fin)} min.` : "min.: no spec", GREEN);
+      o += bar(58, 30, 112, 16);
+      o += `<rect x="16" y="46" width="196" height="56" rx="2" stroke="${WIRE}" stroke-width="1.2"/>` + lbl("", 114, 78, "core", GREY, "middle");
+      o += dim(224, 30, 46, GREEN);
+      o += lbl("dw", 234, 34, k ? ozName(k.w) : "weight", BLUE) + lbl("dt", 234, 50, k ? tShow(k.um) : "thickness", GREEN);
     }
     return `<svg width="330" height="114" viewBox="0 0 330 114" fill="none">${o}</svg>`;
   }
@@ -34270,19 +34273,25 @@ function renderCopperWeight(domain, tool, favId) {
   function resultHTML() {
     const err = problem();
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
-    const k = calc(), out = state.layer !== "in";
-    const where = state.layer === "in" ? "inner layer, after processing (Table 10-1)" : `outer layer, class ${state.layer === "out3" ? "3" : "1 or 2"}, after plating (Table 10-2)`;
-    const sub = k.r ? `${ozName(k.w)}: ${where}` : "IPC-2221A lists ⅛ to 4 oz: no minimum for this weight";
-    let rows = row("Weight", `${n3(k.w)} oz/ft² = ${n3(k.w * CU_W_UNITS["g/m²"])} g/m²`, "mass");
-    rows += row("Nominal, other units", `${n3(k.nom)} µm = ${n3(k.nom / 25.4)} mil`, "nomu");
-    if (k.r) {
-      if (out) rows += row("Plating added, at least", `${tShow(k.plate)}, class ${state.layer === "out3" ? "3" : "1 or 2"}`, "plate");
-      if (out) rows += row("Foil minimum + plating", tShow(k.plated), "plated");
-      rows += row("Processing may remove", tShow(k.allow), "allow");
+    const k = calc(), F = CU_FAB[state.layer], where = state.layer === "out" ? "an outer layer" : "an inner layer";
+    const sub = k.who.length ? `Listed for ${where}: ${k.who.join(", ")}` : `None of the three lists ${ozName(k.w)} for ${where}`;
+    const otherT = state.tUnit === "µm" ? `${n3(k.um / 25.4)} mil` : `${n3(k.um)} µm`;
+    const ec = k.named ? CU_EC[k.um] : null;
+    const ecTG = !ec ? "not in its table" : state.tUnit === "mil" ? `track ${ec[3]}, gap ${ec[2]} mil` : `track ${ec[1]}, gap ${ec[0]} mm`;
+    let rows = row("Thickness from", k.named ? "the fabs' figure" : "35 µm per oz", "from");
+    rows += row("Eurocircuits, finest", ecTG, "ectg");
+    rows += row("Eurocircuits, base", list(F.ec), "ec");
+    if (state.layer === "out") {
+      rows += row("JLCPCB, 2 layers", list(F.jlc2), "jlc");
+      rows += row("JLCPCB, multilayer", list(F.jlcm), "jlcm");
+      rows += row("PCBWay", "1 to 8 oz", "pw");
+    } else {
+      rows += row("JLCPCB (0.5 oz default)", list(F.jlc), "jlc");
+      rows += row("PCBWay", list(F.pw), "pw");
     }
     return `<div class="result-field">
           <div class="result-head"><span class="label">Thickness</span></div>
-          <div class="result-trio">${trioCell("Nominal", tShow(k.nom), "t1")}${trioCell("Foil, minimum", k.r ? tShow(k.min) : "no spec", "t2")}${trioCell("Finished, min.", k.r ? tShow(k.fin) : "no spec", "t3", k.r ? GREEN : "")}</div>
+          <div class="result-trio">${trioCell("Thickness", tShow(k.um), "t1", GREEN)}${trioCell("Other unit", otherT, "t2")}${trioCell("Mass", `${n3(k.w * CU_W_UNITS["g/m²"])} g/m²`, "t3")}</div>
           <div class="result-sub" data-res="sub">${sub}</div>
         </div>
         <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${CU_NOTE}</div></div>`;
@@ -34291,48 +34300,50 @@ function renderCopperWeight(domain, tool, favId) {
     app.querySelector(".diagram-box").innerHTML = diagram();
     app.querySelector('[data-res="result"]').innerHTML = resultHTML();
     app.querySelectorAll(".pill[data-pill^='w']").forEach((b) => {
-      const on = Math.abs(parseFloat(b.dataset.pill.slice(1)) - state.w) < 1e-9;
+      const on = same(CU_NOM[+b.dataset.pill.slice(1)][0], state.w);
       b.classList.toggle("active", on);
       b.style.cssText = on ? `background:${domain.bg};color:#8FC1F5` : "";
     });
   }
 
-  const example = (st) => () => { Object.assign(state, { layer: "in", w: 1, tUnit: "µm", wUnit: "oz/ft²" }, st); paint(); };
+  const example = (st) => () => { Object.assign(state, { layer: "out", w: 1, tUnit: "µm", wUnit: "oz/ft²" }, st); paint(); };
   useExamples([
-    { title: "1 oz on an inner layer", note: "34.3 µm of foil; at least 24.9 µm must remain after processing.", apply: example({}) },
-    { title: "1 oz outside, class 3", note: "25 µm of plating on 34.3 µm of foil: at least 52.9 µm on the finished board.", apply: example({ layer: "out3" }) },
-    { title: "½ oz outside, class 2", note: "17.1 µm of foil plated to at least 33.4 µm: the usual start for fine outer traces.", apply: example({ layer: "out12", w: 0.5 }) },
-    { title: "2 oz in mils", note: "68.6 µm is 2.70 mil of foil; 2.19 mil at least after processing.", apply: example({ w: 2, tUnit: "mil" }) },
-    { title: "What weight is 70 µm?", note: "The metric name for 2 oz: within 6 % of its 68.6 µm nominal, so read as 2 oz.", apply: example({ w: weightOf(70) }) },
+    { title: "1 oz copper", note: "35 µm, the fabs' 1 oz; all three list it; Eurocircuits' finest track 0.125 mm.", apply: example({}) },
+    { title: "½ oz on an inner layer", note: "18 µm: JLCPCB's default inner copper; Eurocircuits lists it too.", apply: example({ layer: "in", w: 0.5 }) },
+    { title: "2 oz in mils", note: "70 µm is 2.76 mil.", apply: example({ w: 2, tUnit: "mil" }) },
+    { title: "An 18 µm foil", note: "The thin foils go by thickness: 18 µm is read as ½ oz.", apply: example({ w: weightOf(18) }) },
+    { title: "2.5 oz outside", note: "87.5 µm at 35 µm per oz; only JLCPCB's 2-layer boards list it.", apply: example({ w: 2.5 }) },
+    { title: "1.5 oz inside, PCBWay", note: "PCBWay names it 50 µm, a little under 1.5 × 35 µm.", apply: example({ layer: "in", w: 1.5 }) },
   ]);
 
+  const PILLW = [0, 1, 2, 4, 5, 6];                                     // ⅓, ½, 1, 2, 3, 4 oz
   function paint() {
     const sel = (attr, units, cur) => `<select ${attr}>${Object.keys(units).map((u) => `<option ${u === cur ? "selected" : ""}>${u}</option>`).join("")}</select>`;
     const field = (key, label, unitHTML, value) => `<div class="field"><label>${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div></div>`;
-    const wPills = CU_TABLE.map((r) => [`w${r[0]}`, FRAC[r[0]] || String(r[0])]);
-    const activeW = row_(state.w) ? `w${row_(state.w)[0]}` : "";
+    const wPills = PILLW.map((i) => [`w${i}`, CU_NOM[i][2]]);
+    const on = PILLW.find((i) => same(CU_NOM[i][0], state.w));
     app.innerHTML = `
-      ${calcHeader(tool, favId, "A copper weight as a thickness, before and after")}
+      ${calcHeader(tool, favId, "A copper weight as a thickness")}
 
-      ${pillRow([["in", "Inner layer"], ["out12", "Outer, class 1–2"], ["out3", "Outer, class 3"]], state.layer, domain.bg)}
+      ${pillRow([["out", "Outer layer"], ["in", "Inner layer"]], state.layer, domain.bg)}
 
       <div class="diagram-box">${diagram()}</div>
 
       <div class="section-label" style="color:${domain.color}">Your inputs · oz/ft²</div>
-      ${pillRow(wPills, activeW, domain.bg)}
-      <div class="field-pair">${field("w", "Copper weight", sel('data-wunit="1"', CU_W_UNITS, state.wUnit), fmt(state.w * CU_W_UNITS[state.wUnit]))}${field("t", "Nominal thickness", sel('data-tunit="1"', CU_T_UNITS, state.tUnit), fmt(nominal(state.w) / CU_T_UNITS[state.tUnit]))}</div>
+      ${pillRow(wPills, on === undefined ? "" : `w${on}`, domain.bg)}
+      <div class="field-pair">${field("w", "Copper weight", sel('data-wunit="1"', CU_W_UNITS, state.wUnit), fmt(state.w * CU_W_UNITS[state.wUnit]))}${field("t", "Thickness", sel('data-tunit="1"', CU_T_UNITS, state.tUnit), fmt(nominal(state.w) / CU_T_UNITS[state.tUnit]))}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
 
       ${formulaSection(
-        ["1 oz/ft² ≈ 34.3 µm ≈ 1.35 mil", "1 oz/ft² = 305 g/m²", "inner: t ≥ foil min. − processing", "outer: t ≥ foil min. + plating − processing"],
-        "Copper weight is the mass of copper on one square foot: 1 oz/ft² of copper foil is 34.3 µm thick (IPC-4562's nominal, as IPC-2221A prints it). The foil may be up to 10 % thinner than nominal, its absolute minimum. Processing, the cleaning and etching of the board, then removes a little more, at most the allowance in the tables, so IPC-2221A gives the least copper that must remain on the finished board: Table 10-1 for an inner layer, Table 10-2 for an outer layer, which also gains the plating put on when the holes are plated through, at least 20 µm for classes 1 and 2 and 25 µm for class 3. IPC-2221A calls these figures guidance between design and fabrication, not a design requirement: when a design depends on the copper (current, voltage drop, impedance), state the minimum thickness on the drawing. The tables go from ⅛ to 4 oz; other weights are converted at 34.3 µm per oz, with no minimum."
+        ["1 oz/ft² = 35 µm (the fabs' figure)", "⅓ oz = 12 µm, ½ oz = 18 µm", "1 oz/ft² = 305 g/m²"],
+        "Copper weight is the mass of copper on one square foot. The fabs call 1 oz 35 µm, 2 oz 70 µm, 3 oz 105 µm (Eurocircuits, PCBWay), and name the thin foils by their thickness: 12 µm for ⅓ oz, 18 µm for ½ oz (Eurocircuits); PCBWay names its 1.5 oz inner copper 50 µm. Any other weight is taken at 35 µm per oz. A thickness typed in becomes the weight whose figure it is within 6 % of, so 18 µm reads as ½ oz. The rows list each fab's weights for the layer chosen: Eurocircuits its base (starting) copper, with the finest track and gap that copper allows (not every service takes every copper); JLCPCB its finished copper (outer layers depend on 2 layers or multilayer; inner layers are 0.5 oz unless you ask); PCBWay outer 1 to 8 oz and its inner weights."
       )}
       ${calcFooter("")}
     `;
     wireCalc(favId, () => paint(), (v) => {
-      if (v[0] === "w") { state.w = parseFloat(v.slice(1)); setPref(C, "w", state.w); }
+      if (v[0] === "w") { state.w = CU_NOM[+v.slice(1)][0]; setPref(C, "w", state.w); }
       else { state.layer = v; setPref(C, "layer", v); }
       paint();
     });

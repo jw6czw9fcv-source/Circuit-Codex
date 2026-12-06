@@ -10504,114 +10504,136 @@ The review made these changes:
 
 PCB copper is ordered by **weight**: ounces of copper spread over one
 square foot (oz/ft², usually just "oz"). The tool turns a weight into a
-thickness, and a thickness back into a weight. It also gives the least
-copper IPC-2221A expects to remain on the finished board.
+thickness, and a thickness back into a weight. It also shows which of three
+fabs list that weight, and the finest track and gap Eurocircuits allows with
+it. The figures come from the fabs' published capabilities, not from a
+standard: standards lag behind what fabs make.
 
-- **Layer pills:** inner layer, outer layer class 1–2, outer layer class 3.
-- **Weight pills:** ⅛, ¼, ⅜, ½, 1, 2, 3 and 4 oz, the weights the IPC tables
-  list.
-- **Two linked boxes:** weight (oz/ft² or g/m²) and nominal thickness (µm,
-  mil or mm). Typing in either one updates the other.
+- **Layer pills:** outer layer, inner layer. The fabs list different
+  weights for each.
+- **Weight pills:** ⅓, ½, 1, 2, 3 and 4 oz.
+- **Two linked boxes:** weight (oz/ft² or g/m²) and thickness (µm, mil or
+  mm). Typing in either one updates the other.
 - **Three results:**
-  - *Nominal*: the foil's nominal thickness;
-  - *Foil, minimum*: the thinnest the foil may be as delivered;
-  - *Finished, min.* (green): the least copper left after processing (inner
-    layers) or after plating (outer layers).
-- **Rows:** the weight in both units, the nominal in µm and mil, and the
-  processing allowance. Outer layers also get the plating added and the foil
-  minimum plus plating.
-- **A drawing:** the foil, the plating on outer layers, and the finished
-  minimum.
+  - *Thickness* (green);
+  - *Other unit*: mil when the box is in µm, µm otherwise;
+  - *Mass*: the weight in g/m².
 
-Examples: 1 oz on an inner layer, 1 oz outside at class 3, ½ oz outside at
-class 2, 2 oz in mils, and what weight 70 µm is.
+  Under them, the fabs that list the weight for the chosen layer.
+- **Rows:**
+  - where the thickness comes from: a fab's own figure, or 35 µm per oz;
+  - Eurocircuits' finest track and gap for that base copper;
+  - Eurocircuits' base copper weights;
+  - JLCPCB's weights (outer: 2 layers and multilayer apart; inner, with its
+    0.5 oz default);
+  - PCBWay's weights.
+- **A drawing:** a cut through the board, the copper on top (outer layer) or
+  between prepreg and core (inner layer), with its weight and thickness.
+
+Examples: 1 oz copper, ½ oz on an inner layer, 2 oz in mils, an 18 µm foil,
+2.5 oz outside, and PCBWay's 1.5 oz inner copper.
 
 ### The terms
 
 - **oz/ft²:** 1 oz (28.35 g) of copper per square foot (929 cm²), so
-  1 oz/ft² = 305 g/m². IPC lists 1 oz as 34.3 µm thick. Plain arithmetic
-  with copper at 8.96 g/cm³ gives 34.1 µm (derived); the table's 34.3 µm is
-  what the tool uses.
-- **Foil, minimum** ("absolute Cu min."): the foil's nominal less 10 %, as the
-  table header says ("IPC-4562 less 10% reduction").
-- **Processing allowance:** what etching, cleaning and other steps may take
-  off the copper. It is 1.5 µm for the thinnest foils and up to 6 µm (inner)
-  or 4 µm (outer) for the heavy ones.
-- **Plating:** the outer layers are plated when the holes are plated through.
-  The table assumes the minimum plating: 20 µm for classes 1 and 2, 25 µm for
-  class 3.
-- **Classes** (IPC-2221A 1.6.2): class 1 general electronic products; class 2
-  dedicated service (extended life, uninterrupted service desired); class 3
-  high reliability (performance on demand is critical). The contract states
-  which class a board is built to.
+  1 oz/ft² = 305 g/m². With copper at 8.96 g/cm³ that is 34.1 µm (derived);
+  the fabs round it to 35 µm, and the tool uses their figure.
+- **Base (starting) copper:** the foil the board starts with. Outer layers
+  are plated when the holes are plated through, so they end up thicker.
+- **Finished copper:** the copper on the delivered board. JLCPCB's weights
+  are finished weights.
+- **Prepreg, core:** a multilayer board is a stack of cores (laminate with
+  copper on both sides) glued together with prepreg (resin-soaked glass
+  cloth). Inner layers sit between them.
+- **Track, gap:** Eurocircuits' minimum track width (OTW outer, ITW inner)
+  and minimum gap between tracks and pads (OTT-OTP-OPP outer, ITT-ITP-IPP
+  inner). Eurocircuits: "Thicker copper needs a wider isolation for reliable
+  etching."
 
-### How the minimum is worked out
+### How it works
 
-    inner:  finished min. = foil min. − processing allowance
-    outer:  finished min. = foil min. + plating (20 or 25 µm) − allowance
+    thickness = the fab's figure for the weight, else 35 µm × oz
+    g/m² = oz/ft² × 28.349523125 / 0.09290304
 
-So 1 oz inner: 30.9 − 6 = 24.9 µm. 1 oz outer, class 3:
-30.9 + 25 − 3 = 52.9 µm. The tool doesn't compute these: it shows the
-tables' own figures. The Python check confirms that every row of the tables
-follows these two lines.
+The weights a fab names a thickness for:
 
-**A typed thickness** is read as a table weight when it falls within 6 % of
-that weight's nominal. That way, the metric foil names land on their ounce
-weights:
-- 18 µm → ½ oz (17.1 µm);
-- 35 µm → 1 oz (34.3 µm);
-- 70 µm → 2 oz (68.6 µm);
-- 105 µm → 3 oz (102.9 µm).
+| oz | ⅓ | ½ | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| µm | 12 | 18 | 35 | 50 | 70 | 105 | 140 | 175 | 210 | 245 | 280 |
 
-Anything else is converted at 34.3 µm per oz. The 6 % is the tool's choice,
-not IPC's.
+⅓ and ½ oz from Eurocircuits; 1.5 oz (50 µm, a little under 1.5 × 35) and
+4 to 8 oz from PCBWay; 1, 2 and 3 oz from both. Any other weight, such as
+JLCPCB's 2.5 oz, is taken at 35 µm per oz.
+
+**A typed thickness** is read as one of those weights when it falls within
+6 % of its figure, so 18 µm is ½ oz and 70.1 µm (2.76 mil) is 2 oz. Anything
+else is divided by 35 µm. The 6 % is the tool's choice, not a fab's.
+
+**What each fab lists:**
+
+| | outer layer | inner layer |
+|---|---|---|
+| Eurocircuits (base copper) | ⅓, ½, 1, 2, 3 oz | ⅓, ½, 1, 2, 3 oz |
+| JLCPCB (finished) | 2 layers: 1, 2, 2.5, 3.5, 4.5 oz; multilayer: 1, 2 oz | 0.5 (default), 1, 2 oz |
+| PCBWay | 1 to 8 oz | 1, 1.5, 2, 3, 4 oz |
+
+**Eurocircuits' finest track and gap** by base copper, the same on outer
+and inner layers:
+
+| base copper | 12 µm | 18 µm | 35 µm | 70 µm | 105 µm |
+|---|---|---|---|---|---|
+| track, mm (mil) | 0.090 (3.5) | 0.090 (3.5) | 0.125 (5) | 0.200 (8) | 0.250 (10) |
+| gap, mm (mil) | 0.090 (3.5) | 0.100 (4) | 0.125 (5) | 0.200 (8) | 0.250 (10) |
 
 ### Sources, and what was actually read
 
-**IPC-2221A (May 2003), Generic Standard on Printed Board Design**, read as
-text with the two tables also rendered as images:
+All pages were read on 3 and 4 December 2026 and saved; the Python twin
+re-reads them and fails if a figure differs from the tool.
 
-- **Table 10-1, Internal Layer Foil Thickness After Processing** (p. 77):
-  the weight, its nominal, the absolute minimum, the processing allowance
-  and the minimum after processing, for ⅛ to 4 oz.
-- **Table 10-2, External Conductor Thickness After Plating** (p. 78): the
-  same, plus plating for class 1–2 and class 3 and the minimum surface
-  conductor thickness. Its reference line gives the minimum copper plating
-  per class: 20, 20 and 25 µm.
-- **10.1.1, Conductor Width and Thickness:** designers should allow for
-  processing changing the copper's thickness. Circuits sensitive to voltage
-  drop should state a minimum. The clause also says the two tables "are not
-  to be interpreted as a design requirement": they are guidance between
-  design and fabrication.
-- **The tables' footnote:** the processing allowance leaves no room for
-  rework below ½ oz; from ½ oz up, it allows for one rework process.
-- **1.6.2, Performance Classes**, for the class names.
+- **Eurocircuits, "Classification"**, and its classification table (dated
+  07/05/2024; an image, read rendered and enlarged): the base copper rows for
+  outer and inner layers (12 µm ⅓ oz to 105 µm 3 oz) with their minimum
+  pattern values. The page: "The thickness of the starting copper foil
+  determines the minimum pattern values that are possible", and not all
+  copper thicknesses are available in all services.
+- **JLCPCB, PCB capabilities**: "Finished Outer Layer Copper" (2-layer and
+  multilayer weights), "Finished Inner Layer Copper", and the inner 0.5 oz
+  default.
+- **PCBWay, PCB capabilities**: "Outer Layer Copper Thickness" 1 to 8 oz with
+  35 to 280 µm, "35μm=1oz", and "Inner Layer Copper Thickness" 1, 1.5, 2, 3,
+  4 oz (35, 50, 70, 105, 140 µm).
 
-All 72 table figures in the tool are compared with the text of both pages
-by the Python twin, which fails on any difference.
+The Eurocircuits figures sit in an image, so the twin can only check that
+the page still links the same table and says the same about copper.
 
 ### Assumptions and limits
 
-- **Guidance, not a requirement.** These are IPC-2221A's figures; a fab's
-  own minimums, or the master drawing, take precedence.
-- **⅛ to 4 oz only.** Above 4 oz, Table 10-1 says the minimum is 4 µm below
-  the minimum IPC-4562 lists for that foil. IPC-4562 was not read, so the
-  tool shows "no spec" for any weight outside the table, such as 1.5 or 6 oz.
-- **Minimum plating.** Real outer layers often carry more plating than 20 or
-  25 µm, so the finished copper is usually thicker than the minimum shown.
-- **Nominal thickness ≠ finished thickness.** Current capacity, resistance
-  and impedance tools take the copper thickness: use the finished figure if
-  the design is sensitive to it.
+- **Listed is not guaranteed.** Eurocircuits warns that not every copper is
+  available in every service; JLCPCB's outer weights depend on the layer
+  count; for more than 8 oz, PCBWay points to its advanced service or asks
+  to be contacted. Check the order page.
+- **Base or finished.** Eurocircuits names base copper, JLCPCB finished
+  copper; PCBWay's page doesn't say. An outer layer's finished copper is
+  thicker than its base, by the plating.
+- **35 µm per oz** is the fabs' round figure; the exact mass gives 34.1 µm.
+  Neither is the thickness on a delivered board, which varies with the foil
+  and the plating.
+- **Your fab's numbers win.** If your fab publishes its own copper figures,
+  use them; the current, resistance and impedance tools want the finished
+  thickness.
 
 ### How it was checked
 
-45 cases:
+62 cases:
 - the opening screen and the pill labels;
-- every weight on every layer (24 cases), against Tables 10-1 and 10-2;
-- thickness in mil and mm, weight in g/m²;
-- typed thicknesses (35, 70, 18, 105, 9 and 5 µm) read as table weights;
-- 50 µm, 1.5 oz and 6 oz, which have no table row;
-- an empty box, the remembered state, and the five examples.
+- every weight pill on both layers (12 cases);
+- thickness in mil and mm, weight in g/m², and a typed g/m² weight;
+- 16 typed thicknesses, named weights and others, in µm, mil and mm;
+- 12 typed weights, including JLCPCB's 2.5, 3.5 and 4.5 oz, PCBWay's
+  1.5 oz on both layers, and weights no fab lists;
+- the weight pills lighting up for a typed weight, or not;
+- empty and zero boxes, and an error clearing on a pill;
+- the remembered state, and the six examples.
 
 Two random batches of 180 cases mixed layers, units, pills and typed values
 in both boxes. Both passed.
