@@ -749,6 +749,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "annular-ring") return renderAnnularRing(domain, tool, favId);
   if (calcId === "via-aspect") return renderViaAspect(domain, tool, favId);
   if (calcId === "flex-bend") return renderFlexBend(domain, tool, favId);
+  if (calcId === "land-pattern") return renderLandPattern(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -34980,6 +34981,258 @@ function renderFlexBend(domain, tool, favId) {
     app.querySelectorAll("select[data-unit]").forEach((s) => {
       s.onchange = () => { state.unit = s.value; setPref(C, "unit", s.value); paint(); };
     });
+  }
+
+  paint();
+}
+
+// ---------- IPC-7351 land pattern ----------
+// IPC-7351B (June 2010), "Generic Requirements for Surface Mount Design and Land Pattern Standard", Pierre's own copy: 3.1 to 3.1.5.4 and
+// Tables 3-2 to 3-22 read in full. 3.1.5: Zmax = Lmin + 2JT + RSS(CL, F, P), Gmin = Smax - 2JH - RSS(CS, F, P), Xmax = Wmin + 2JS + RSS(CW, F, P):
+// C the part's tolerance (max - min), F the board's, P the placement's, J the fillet goals. 3.1.1: S, the span inside the terminations, runs
+// Lmin - 2Tmax to Lmax - 2Tmin; its tolerance is taken as the root sum of squares CS = sqrt(CL² + 2CT²) and both limits drawn in by half the
+// difference (its SO16 example: L 5.8-6.2, T 0.4-1.27 give 3.68 to 4.98). J by level A (most), B (nominal), C (least): Table 3-2 gull-wing over
+// 0.625 mm pitch, 3-3 at 0.625 or less (only the side differs), note 1 heel 0.25/0.15/0.05 where Smin <= Amax, note 2 not where the foot's
+// tolerance is over 0.5; 3-5 chips from 1608 (0603), 3-6 under it (round-off 0.02, courtyard 0.2/0.15/0.1); 3-13 inward L (molded capacitors,
+// diodes, inductors), its heel finding Z and its toe G; 3-15 QFN and 3-16 SON. Z, G, X are rounded to the table's round-off (nearest 0.05 or
+// 0.02); the courtyard excess goes on each side of the larger of part and pattern, rounded up and kept even so half of it has two decimals
+// (3.1.5.4). 15.2.4: mask openings 60 to 75 µm clear of the land, a mask web at least 75 µm, else one gang opening.
+// F and P are only "assumed" in 7351B (3.1.4's example: F 0.1, P 0.05); the IPC-7352 Mathematical Model (PCB Libraries, 2025) takes both as 0,
+// once 0.05 and 0.025. Its 1206 example (L 3.00-3.40, T 0.25-0.75, W 1.40-1.80, level B) gives pad 1.15 x 1.80 and G 1.80, as here.
+const LP_UNITS = { mm: 1, mil: 0.0254 };
+const LP_FP = { "0": [0, 0], "0.05": [0.05, 0.025], "0.1": [0.1, 0.05] };            // fab F, placement P, mm
+const LP_FPTXT = { "0": "F = P = 0 · IPC-7352", "0.05": "F 0.05 · P 0.025 mm", "0.1": "F 0.1 · P 0.05 · 7351B" };
+const LP_J = {   // toe, heel, side, courtyard excess, at levels A, B, C; g the round-off, mm
+  chip: { tab: "Table 3-5", what: "chips from 1608 (0603)", JT: [0.55, 0.35, 0.15], JH: [0, 0, 0], JS: [0.05, 0, -0.05], cy: [0.5, 0.25, 0.1], g: 0.05 },
+  chipS: { tab: "Table 3-6", what: "chips under 1608, 0.02 grid", JT: [0.3, 0.2, 0.1], JH: [0, 0, 0], JS: [0.05, 0, -0.05], cy: [0.2, 0.15, 0.1], g: 0.02 },
+  gull: { tab: "Table 3-2", what: "pitch over 0.625 mm", JT: [0.55, 0.35, 0.15], JH: [0.45, 0.35, 0.25], JS: [0.05, 0.03, 0.01], cy: [0.5, 0.25, 0.1], g: 0.05 },
+  gullF: { tab: "Table 3-3", what: "pitch 0.625 mm or less", JT: [0.55, 0.35, 0.15], JH: [0.45, 0.35, 0.25], JS: [0.01, -0.02, -0.04], cy: [0.5, 0.25, 0.1], g: 0.05 },
+  nolead: { tab: "Tables 3-15, 3-16", what: "QFN and SON", JT: [0.4, 0.3, 0.2], JH: [0, 0, 0], JS: [-0.04, -0.04, -0.04], cy: [0.5, 0.25, 0.1], g: 0.05 },
+  molded: { tab: "Table 3-13", what: "inward L, the heel sets Z", JT: [0.25, 0.15, 0.07], JH: [0.8, 0.5, 0.2], JS: [0.01, -0.05, -0.1], cy: [0.5, 0.25, 0.1], g: 0.05, inward: true },
+};
+const LP_HEEL1 = [0.25, 0.15, 0.05];                                                    // Tables 3-2, 3-3 note 1
+const LP_DEF = {   // the opening part of each family, from its maker's drawing, mm
+  chip: { Lmin: 3, Lmax: 3.4, Tmin: 0.25, Tmax: 0.75, Wmin: 1.4, Wmax: 1.8 },                   // the IPC-7352 model's 1206
+  gull: { Lmin: 5.8, Lmax: 6.19, Tmin: 0.41, Tmax: 1.27, Wmin: 0.31, Wmax: 0.51, e: 1.27, A: 3.98 },   // TI D0008A, SOIC-8
+  nolead: { Lmin: 2.9, Lmax: 3.1, Tmin: 0.3, Tmax: 0.5, Wmin: 0.18, Wmax: 0.3, e: 0.5 },          // TI RGT0016C, VQFN-16
+  molded: { Lmin: 4.8, Lmax: 5.6, Tmin: 0.76, Tmax: 1.52, Wmin: 1.25, Wmax: 1.65, B: 2.79 },      // Vishay SMA-1 (DO-214AC)
+};
+const LP_WHAT = {
+  chip: "L is the length over both terminations, T one termination, W the part's width.",
+  gull: "L is the lead span, toe to toe; T the foot's flat length; W a lead's width; A the body's width; e the pitch.",
+  nolead: "L is the body over its terminals; T a terminal's length; W its width; e the pitch.",
+  molded: "L is the length over the terminals; T how far each runs under the body; W its width. The heel is outside here, so it sets Z and the toe G.",
+};
+const LP_NOTE = "IPC-7351B sizes the pads from the part's limits. Z, over the pads' outer edges, is the shortest part plus a toe fillet J at each end; G, between the pads, the longest inner span less a heel fillet; X, a pad's width, the narrowest lead plus a side fillet. Each adds the spread of the part (its max − min), of the board (F) and of the placement (P) as a root sum of squares. Y is a pad's length and C its centre spacing. The courtyard is the keep-out around part and pads. Level A gives the biggest fillets, C the smallest.";
+
+function renderLandPattern(domain, tool, favId) {
+  const C = "land-pattern";
+  const FAMS = ["chip", "gull", "nolead", "molded"], LVLS = ["A", "B", "C"];
+  const state = {
+    fam: pref(C, "fam", "chip", FAMS), lvl: pref(C, "lvl", "B", LVLS), fp: pref(C, "fp", "0", Object.keys(LP_FP)),
+    unit: pref(C, "unit", "mm", Object.keys(LP_UNITS)), d: {},
+  };
+  for (const f of FAMS) {
+    state.d[f] = {};
+    for (const [key, v0] of Object.entries(LP_DEF[f])) { const v = pref(C, `${f}-${key}`, null); state.d[f][key] = typeof v === "number" && v > 0 ? v : v0; }
+  }
+  const fmt = boxFmt;
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const U = () => LP_UNITS[state.unit];
+  const multi = () => state.fam === "gull" || state.fam === "nolead";
+  const mm2 = (v) => { const r = Math.round(v * 1000) / 1000; return (Math.abs(r * 100 - Math.round(r * 100)) < 1e-6 ? r.toFixed(2) : r.toFixed(3)).replace("-", "−"); };
+  const len = (v) => (state.unit === "mil" ? `${n3(v / 0.0254).replace("-", "−")} mil` : `${mm2(v)} mm`);
+  const bare = (v) => (state.unit === "mil" ? n3(v / 0.0254) : mm2(v));
+  const jtxt = (v) => (v < 0 ? "−" : "") + n3(Math.abs(v) / U());
+  // Rounding on IPC's grid, done in whole micrometres so 1.775 is a tie and goes up, as Math.round does.
+  const grid = (v, g) => { const q = Math.round(g * 1e6); return (Math.round(Math.round(v * 1e6) / q) * q) / 1e6; };
+  const up = (v, g) => { const q = Math.round(g * 1e6); return (Math.ceil(Math.round(v * 1e6) / q - 1e-9) * q) / 1e6; };
+
+  function problem() {
+    const f = state.fam, d = state.d[f];
+    for (const n of ["L", "T", "W"]) {
+      if (!(d[n + "min"] > 0) || !(d[n + "max"] > 0)) return `Enter ${n} min and ${n} max.`;
+      if (d[n + "min"] > d[n + "max"]) return `${n} min is over ${n} max.`;
+    }
+    if (multi() && !(d.e > 0)) return "Enter the pitch e.";
+    if (f === "gull" && !(d.A > 0)) return "Enter the body's width A.";
+    if (f === "molded" && !(d.B > 0)) return "Enter the body's width.";
+    if (d.Lmin - 2 * d.Tmax <= 0) return "2 × T max reaches L min: the terminations meet.";
+    if (f === "gull" && d.Lmin <= d.A) return "The lead span L must be over the body's width A.";
+    if (calc().G <= 0) return "G comes out at 0 or under: the pads would merge.";
+    return "";
+  }
+  function calc(f = state.fam, d = state.d[state.fam]) {
+    const i = LVLS.indexOf(state.lvl), [F, P] = LP_FP[state.fp];
+    let key = f;
+    if (f === "chip" && (d.Lmin + d.Lmax) / 2 < 1.6 - 1e-9) key = "chipS";
+    if (f === "gull" && d.e <= 0.625 + 1e-9) key = "gullF";
+    const t = LP_J[key];
+    const CL = d.Lmax - d.Lmin, CT = d.Tmax - d.Tmin, CW = d.Wmax - d.Wmin;
+    const Smin = d.Lmin - 2 * d.Tmax, Smax = d.Lmax - 2 * d.Tmin;
+    const CS = Math.sqrt(CL * CL + 2 * CT * CT), Sd = Smax - Smin - CS;      // 3.1.1: the RMS tolerance, and what it leaves unused
+    const S1 = Smin + Sd / 2, S2 = Smax - Sd / 2;
+    let JH = t.JH[i], note1 = "";
+    if (f === "gull") {
+      note1 = Smin > d.A + 1e-9 ? "no" : CT > 0.5 + 1e-9 ? "tol" : "yes";
+      if (note1 === "yes") JH = LP_HEEL1[i];
+    }
+    const JT = t.JT[i], JS = t.JS[i];
+    const jz = t.inward ? JH : JT, jg = t.inward ? JT : JH;
+    const fp2 = F * F + P * P;
+    const Ze = d.Lmin + 2 * jz + Math.sqrt(CL * CL + fp2);
+    const Ge = S2 - 2 * jg - Math.sqrt(CS * CS + fp2);
+    const Xe = d.Wmin + 2 * JS + Math.sqrt(CW * CW + fp2);
+    const Z = grid(Ze, t.g), G = grid(Ge, t.g), X = grid(Xe, t.g);
+    const exc = t.cy[i], cg = t.g === 0.02 ? 0.02 : 0.1;
+    const cyL = up(Math.max(Z, d.Lmax) + 2 * exc, cg);
+    const side = f === "chip" ? d.Wmax : f === "molded" ? d.B : null;
+    const cyW = side === null ? null : up(Math.max(X, side) + 2 * exc, cg);
+    const gap = d.e > 0 && (f === "gull" || f === "nolead") ? d.e - X : null;
+    return { f, d, t, F, P, JT, JH, JS, note1, Smin, Smax, CS, S1, S2, Ze, Ge, Xe, Z, G, X, Y: (Z - G) / 2, Cc: (Z + G) / 2, exc, cyL, cyW, gap, web: gap === null ? null : gap - 0.12 };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", AMBER = "#E0A85E", RED = "#E08585";
+  const lbl = (id, x, y, t, c) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600">${t}</text>`;
+  const f2 = (v) => +v.toFixed(2);
+  const rect = (x0, y0, x1, y1, st) => `<rect x="${f2(Math.min(x0, x1))}" y="${f2(Math.min(y0, y1))}" width="${f2(Math.abs(x1 - x0))}" height="${f2(Math.abs(y1 - y0))}" ${st}/>`;
+  // The pattern seen from above, to scale: the pads green, the part blue over them, the courtyard dashed. Two-terminal parts
+  // show both ends; leaded and no-lead parts one pair of rows, four pads a side. Beside it, one end seen from the side
+  // (after IPC's lead drawings): where the toe and the heel fillets form.
+  function diagram() {
+    const err = problem(), f = state.fam, k = err ? calc(f, LP_DEF[f]) : calc(), d = k.d;
+    const Ln = (d.Lmin + d.Lmax) / 2, Tn = (d.Tmin + d.Tmax) / 2, Wn = (d.Wmin + d.Wmax) / 2;
+    const rows = f === "gull" || f === "nolead";
+    const bodyH = f === "gull" ? 4 * d.e : f === "nolead" ? Math.max(Ln, 4 * d.e) : f === "molded" ? d.B : Wn;
+    const vert = rows ? Math.max(3 * d.e + k.X, bodyH) + 2 * k.exc : k.cyW;
+    const s = Math.min(188 / k.cyL, 104 / vert), cx = 103, cy = 60;
+    const X = (v) => cx + v * s, Y = (v) => cy + v * s;
+    const ys = rows ? [-1.5, -0.5, 0.5, 1.5].map((j) => j * d.e) : [0];
+    let o = rect(X(-k.cyL / 2), Y(-vert / 2), X(k.cyL / 2), Y(vert / 2), `stroke="${GREEN}" stroke-width="1" stroke-dasharray="4 3"`);
+    for (const y of ys) for (const sg of [-1, 1]) o += rect(X((sg * k.G) / 2), Y(y - k.X / 2), X((sg * k.Z) / 2), Y(y + k.X / 2), `fill="${GREEN}" fill-opacity="0.3" stroke="${GREEN}" stroke-width="1"`);
+    const term = `fill="${BLUE}" fill-opacity="0.4" stroke="${BLUE}" stroke-width="1"`, body = `stroke="${BLUE}" stroke-width="1.2"`;
+    if (f === "gull") {
+      for (const y of ys) for (const sg of [-1, 1]) o += rect(X((sg * d.A) / 2), Y(y - Wn / 2), X((sg * Ln) / 2), Y(y + Wn / 2), term);
+      o += rect(X(-d.A / 2), Y(-bodyH / 2), X(d.A / 2), Y(bodyH / 2), `fill="${WIRE}" fill-opacity="0.35" ${body}`);
+    } else {
+      o += rect(X(-Ln / 2), Y(-bodyH / 2), X(Ln / 2), Y(bodyH / 2), `fill="${WIRE}" fill-opacity="0.2" ${body}`);
+      for (const y of ys) for (const sg of [-1, 1]) o += rect(X((sg * Ln) / 2), Y(y - Wn / 2), X(sg * (Ln / 2 - Tn)), Y(y + Wn / 2), term);
+    }
+    // the labels, then one end from the side
+    const v = (t, x) => (err ? t : `${t} ${len(x)}`);
+    o += lbl("dZ", 214, 16, v("Z", k.Z), GREEN) + lbl("dG", 214, 32, v("G", k.G), GREEN) + lbl("dX", 214, 48, v("X", k.X), GREEN) + lbl("dC", 214, 64, v("C", k.Cc), GREEN);
+    // one end from the side, in its own frame 114 x 50 at the bottom right: the board, the pad on it, the termination on the pad
+    let p = `<path d="M0 40 H114" stroke="${GREY}" stroke-width="1.5"/>` + rect(6, 36.4, 62, 39.4, `fill="${GREEN}" fill-opacity="0.5" stroke="${GREEN}" stroke-width="0.8"`);
+    const lead = `stroke="${BLUE}" stroke-width="2.4" fill="none" stroke-linejoin="round"`, dark = `fill="${WIRE}" fill-opacity="0.35" ${body}`;
+    if (f === "chip") p += rect(14, 16, 112, 35.6, body) + rect(14, 16, 32, 35.6, term);
+    else if (f === "gull") p += rect(50, 4, 112, 28, dark) + `<path d="M50 16 H42 Q38 16 38 20 V31 Q38 35 34 35 H14" ${lead}/>`;
+    else if (f === "nolead") p += rect(14, 14, 112, 35.6, `fill="${WIRE}" fill-opacity="0.2" ${body}`) + rect(14, 32, 36, 35.6, `fill="${BLUE}" fill-opacity="0.6" stroke="${BLUE}" stroke-width="1"`);
+    else p += rect(30, 8, 112, 31, dark) + `<path d="M30 20 H20 V35 H48" ${lead}/>`;
+    const inward = f === "molded";
+    p += `<text x="6" y="49" fill="${GREY}" font-size="9">${inward ? "heel" : "toe"}</text><text x="62" y="49" fill="${GREY}" font-size="9" text-anchor="end">${inward ? "toe" : "heel"}</text>`;
+    o += `<g transform="translate(212 70)">${p}</g>`;
+    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const trioCell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), d = k.d;
+    let sub = `Level ${state.lvl} · ${k.t.tab}: ${k.t.what}`, subColour = "";
+    if (k.gap !== null && k.gap <= 0) { sub = "The pads touch: X is the pitch or more"; subColour = RED; }
+    else if (k.web !== null && k.web < 0.075 - 1e-9) { sub = "Mask web under 75 µm: one gang opening (15.2.4)"; subColour = AMBER; }
+    let rows = row("Z, over the pads", len(k.Z), "z") + row("G, between the pads", len(k.G), "g");
+    const r3 = (v) => (state.unit === "mil" ? n3(v / 0.0254) : (Math.round(v * 1000) / 1000).toFixed(3)).replace("-", "−");
+    rows += row("Exact Z, G, X", `${r3(k.Ze)}, ${r3(k.Ge)}, ${r3(k.Xe)} ${state.unit}`, "ex");
+    rows += row("J toe, heel, side", `${jtxt(k.JT)}, ${jtxt(k.JH)}, ${jtxt(k.JS)} ${state.unit}`, "j");
+    if (k.f === "gull") rows += row("Note 1, heel under the body", k.note1 === "yes" ? `applies: ${len(k.JH)}` : k.note1 === "tol" ? "no: T spread over 0.5" : "no: S min over A", "n1");
+    rows += row("Inner span S, RMS", `${bare(k.S1)} to ${len(k.S2)}`, "s");
+    if (k.gap !== null) {
+      rows += row("Gap between pads, e − X", len(k.gap), "gap");
+      rows += row("Mask web, 60 µm clear", k.web > 0 ? len(k.web) : "none", "web");
+    }
+    rows += row(`Courtyard, ${len(k.exc)} a side`, k.cyW === null ? `${len(k.cyL)} across` : `${bare(k.cyL)} × ${len(k.cyW)}`, "cy");
+    rows += row("Pad, other unit", state.unit === "mil" ? `${mm2(k.Y)} × ${mm2(k.X)} mm` : `${n3(k.Y / 0.0254)} × ${n3(k.X / 0.0254)} mil`, "other");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Land pattern, one pad</span></div>
+          <div class="result-trio">${trioCell("Pad length Y", len(k.Y), "t1", GREEN)}${trioCell("Pad width X", len(k.X), "t2")}${trioCell("Centres C", len(k.Cc), "t3")}</div>
+          <div class="result-sub" data-res="sub"${subColour ? ` style="color:${subColour}"` : ""}>${sub}</div>
+        </div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${LP_NOTE} ${LP_WHAT[k.f]}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (fam, lvl, fp) => () => {
+    Object.assign(state, { fam, lvl, fp, unit: "mm" });
+    state.d[fam] = { ...LP_DEF[fam] };
+    paint();
+  };
+  useExamples([
+    { title: "IPC-7352's 1206, level B", note: "PCB Libraries' worked example: pad 1.15 × 1.80, G 1.80 mm.", apply: example("chip", "B", "0") },
+    { title: "1206, level A", note: "Pad 1.35 × 1.90 mm: KEMET's IPC-7351 table gives the same pad.", apply: example("chip", "A", "0") },
+    { title: "1206, F 0.1 and P 0.05", note: "IPC-7351B's older tolerances: still 1.15 × 1.80 once rounded.", apply: example("chip", "B", "0.1") },
+    { title: "SOIC-8, TI D0008A", note: "Pad 1.95 × 0.55 at 4.95 mm; TI's own layout: 1.55 × 0.6 at 5.4.", apply: example("gull", "B", "0") },
+    { title: "VQFN-16, TI RGT0016C", note: "Pad 0.825 × 0.20 at 2.875 mm; TI's layout: 0.6 × 0.24 at 2.8.", apply: example("nolead", "B", "0") },
+    { title: "SMA diode, Vishay DO-214AC", note: "Inward leads: the heel, outside, sets Z: pad 2.325 × 1.55 mm.", apply: example("molded", "B", "0") },
+  ]);
+
+  function paint() {
+    const f = state.fam, d = state.d[f];
+    const sel = (key) => `<select data-unit="${key}">${Object.keys(LP_UNITS).map((u) => `<option ${u === state.unit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const field = (key, label) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(d[key] / U())}" />${sel(key)}</div></div>`;
+    const third = f === "gull" ? `<div class="field-pair">${field("e", "Pitch e")}${field("A", "Body A max")}</div>`
+      : f === "nolead" ? `<div class="field-pair">${field("e", "Pitch e")}<div style="flex:1"></div></div>`
+      : f === "molded" ? `<div class="field-pair">${field("B", "Body width max")}<div style="flex:1"></div></div>` : "";
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Pads sized to IPC's fillet goals")}
+
+      ${pillRow([["chip", "Chip"], ["gull", "Gull-wing"], ["nolead", "No-lead"], ["molded", "Molded"]], f, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs
+        <select id="lp-fp" class="label-select">${Object.keys(LP_FP).map((v) => `<option value="${v}" ${v === state.fp ? "selected" : ""}>${LP_FPTXT[v]}</option>`).join("")}</select>
+      </div>
+      ${pillRow([["A", "A · Most"], ["B", "B · Nominal"], ["C", "C · Least"]], state.lvl, domain.bg)}
+      <div class="field-pair">${field("Lmin", "L min")}${field("Tmin", "T min")}${field("Wmin", "W min")}</div>
+      <div class="field-pair">${field("Lmax", "L max")}${field("Tmax", "T max")}${field("Wmax", "W max")}</div>
+      ${third}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["Z = Lmin + 2J<sub>T</sub> + √(C<sub>L</sub>² + F² + P²)", "G = S′max − 2J<sub>H</sub> − √(C<sub>S</sub>² + F² + P²)", "X = Wmin + 2J<sub>S</sub> + √(C<sub>W</sub>² + F² + P²)", "S = L − 2T · C<sub>S</sub> = √(C<sub>L</sub>² + 2C<sub>T</sub>²)", "Y = (Z − G)/2 · C = (Z + G)/2"],
+        "IPC-7351B (2010), 3.1.5. Z spans the pads' outer edges, G the gap between them, X a pad's width. J is the fillet IPC wants at the toe (T), heel (H) and side (S), by density level: A, the most, for wave soldering and a wide process window; B, nominal, for reflow; C, the least, for dense boards, to be qualified first. C<sub>L</sub>, C<sub>T</sub>, C<sub>W</sub> are the part's tolerances (max − min); F is the board's and P the placement's, added as a root sum of squares. S, the span inside the terminations, runs Lmin − 2Tmax to Lmax − 2Tmin; IPC takes its tolerance as C<sub>S</sub> and draws both limits in by half the difference (S′, 3.1.1). Z, G and X are rounded to the nearest 0.05 mm (0.02 for chips under 1608); Y, the pad length, and C, the centre spacing, follow from them. The courtyard is the larger of part and pads, plus the table's excess each side, rounded up and kept even (3.1.5.4). 7351B only assumed F and P (its examples: 0.1 and 0.05 mm); IPC-7352's model takes both as 0. For inward leads (molded parts) the heel lies outside: its fillet sets Z and the toe's G (Table 3-13)."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => {
+      if (LVLS.includes(v)) { state.lvl = v; setPref(C, "lvl", v); }
+      else { state.fam = v; setPref(C, "fam", v); }
+      paint();
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const s = el.value.trim(), v = s === "" ? NaN : parseFloat(s);
+        state.d[state.fam][key] = v * U();
+        if (v > 0) setPref(C, `${state.fam}-${key}`, state.d[state.fam][key]);
+        show();
+      };
+    });
+    app.querySelectorAll("select[data-unit]").forEach((s) => {
+      s.onchange = () => { state.unit = s.value; setPref(C, "unit", s.value); paint(); };
+    });
+    const fpSel = document.getElementById("lp-fp");
+    if (fpSel) fpSel.onchange = (e) => { state.fp = e.target.value; setPref(C, "fp", state.fp); paint(); };
   }
 
   paint();

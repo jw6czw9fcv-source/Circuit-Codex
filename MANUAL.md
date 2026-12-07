@@ -189,6 +189,7 @@ will key on, since that is the id the app already holds for each tool.
 - Manufacturing & fabrication → [Annular ring calculator](#annular-ring)
 - Manufacturing & fabrication → [Via aspect ratio calculator](#via-aspect)
 - Manufacturing & fabrication → [Flex PCB bend radius](#flex-bend)
+- Manufacturing & fabrication → [IPC-7351 land pattern](#land-pattern)
 
 ### Tools
 
@@ -11146,6 +11147,265 @@ the example notes match the tool.
 
 Two random batches of 180 cases mixed the builds, uses, units, thicknesses
 and typed elongations. Both passed.
+
+[↑ Index](#index)
+
+---
+
+<a id="land-pattern"></a>
+## IPC-7351 land pattern
+
+`calc: land-pattern` · PCB & interconnect › Manufacturing & fabrication
+
+### What it shows
+
+The copper pads a surface-mount part solders to, sized from the part's
+own drawing by IPC-7351B's equations. Each pad gets the solder fillet IPC
+asks for at its toe, heel and sides, after the part's, the board's and the
+placement's tolerances.
+
+- **Family pills:**
+  - Chip: resistors, capacitors and inductors with an end cap at each
+    end (RESC, CAPC, INDC);
+  - Gull-wing: leads bent out and down, as on an SOIC, SOP, QFP, SOT or
+    SOD;
+  - No-lead: terminals flat under the body's edge, as on a QFN, SON or
+    DFN;
+  - Molded: leads bent in under a molded body, as on tantalum capacitors
+    (CAPMP), SMA/SMB/SMC diodes (DIOM) and molded inductors (INDM).
+- **The picker on "Your inputs":** the board's tolerance F and the
+  placement's P:
+  - F = P = 0, as IPC-7352's model now takes them (the default);
+  - F 0.05, P 0.025 mm, the values that model says were once typical;
+  - F 0.1, P 0.05 mm, the values IPC-7351B's own example assumes.
+- **Density pills:** IPC's three levels:
+  - A, Most: the biggest fillets, for wave soldering or a wide process
+    window;
+  - B, Nominal: for reflow, the usual choice;
+  - C, Least: for dense boards; IPC asks you to qualify it first.
+- **Boxes, min and max** (mm or mil; changing one picker changes them all):
+  - L, T and W, read from the part's drawing (what each means for the
+    family is in the note at the bottom);
+  - Gull-wing: also the pitch e and the body's width A, its maximum;
+  - No-lead: also the pitch e;
+  - Molded: also the body's width, its maximum, for the courtyard.
+  - Each family keeps its own part: going to Gull-wing and back finds your
+    chip again.
+- **Three results:** for one pad, its length Y and width X, and C, the
+  distance between the two pads' centres.
+- **The line under them:** the level and the table used. It turns amber
+  when the solder-mask web between pads runs under 75 µm, and soft red
+  when the pads touch.
+- **Rows:**
+  - Z, over the pads' outer edges, and G, between their inner edges, as
+    rounded;
+  - Z, G and X before rounding;
+  - the toe, heel and side fillets J used;
+  - Gull-wing: whether the table's note 1 applies (see below);
+  - the inner span S after IPC's RMS step;
+  - Gull-wing and No-lead: the gap between neighbouring pads, e − X, and
+    the solder-mask web left once each opening clears its pad by 60 µm;
+  - the courtyard and its excess on each side: length × width for two
+    terminals, the length across the rows for leaded and no-lead parts;
+  - the pad in the other unit.
+- **A drawing:**
+  - the pattern from above, to scale: the pads green, the part blue on top
+    of them, the courtyard dashed;
+  - Gull-wing and No-lead show one pair of rows, four pads a side;
+  - Z, G, X and C written beside it;
+  - under them, one end of the part seen from the side, with where its
+    toe and heel are. For a molded part they swap: the heel is outside.
+
+Examples:
+- the IPC-7352 model's 1206 at level B, then at level A, then with
+  IPC-7351B's F and P;
+- Texas Instruments' SOIC-8 (D0008A) and VQFN-16 (RGT0016C);
+- Vishay's SMA diode (DO-214AC).
+
+### The terms
+
+- **Land pattern (footprint):** the pads on the board for one part. IPC
+  says "land" where CAD tools say "pad".
+- **Toe, heel, side:** the solder fillet at the lead's outer end, at its
+  inner end, and along its sides. On a gull-wing lead the toe is the foot's
+  tip, outside; on a lead bent in under the body (Molded) the bend is
+  outside, and it is called the heel.
+- **J:** how far the pad reaches past the lead at the toe (J<sub>T</sub>),
+  heel (J<sub>H</sub>) or side (J<sub>S</sub>). A negative J keeps the pad
+  narrower than the lead.
+- **Tolerance:** a dimension's spread, its max − min.
+  C<sub>L</sub>, C<sub>T</sub>, C<sub>W</sub> are the part's; F is the
+  board's (how far a pad's etched size may vary); P the placement's (how far
+  the machine may set the part off centre).
+- **RSS (root sum of squares):** tolerances that vary independently rarely
+  all reach their limit together, so IPC adds them as √(a² + b² + c²)
+  instead of a + b + c.
+- **Courtyard:** the smallest rectangle around part and pads that keeps
+  the clearance IPC asks for. Two parts' courtyards should not overlap.
+- **Solder-mask web:** the strip of solder mask left between two pads.
+- **Pitch e:** the distance from one lead's centre to the next.
+
+### How it works
+
+    Z = Lmin + 2JT + √(CL² + F² + P²)          IPC-7351B 3.1.5
+    G = S′max − 2JH − √(CS² + F² + P²)
+    X = Wmin + 2JS + √(CW² + F² + P²)
+    Smin = Lmin − 2Tmax · Smax = Lmax − 2Tmin   3.1.1
+    CS = √(CL² + 2CT²)
+    S′max = Smax − (Smax − Smin − CS)/2
+    Y = (Z − G)/2 · C = (Z + G)/2
+
+**The idea.** Z is set by the shortest part: its ends, plus a toe fillet
+at each, plus the tolerances. G is set by the longest inner span: the
+heels mustn't run off the pads' inner edges. X is the narrowest lead plus a
+side fillet each side. Sizing each from the limit that hurts it, then adding
+the tolerances, gives every part in the range at least the fillet IPC asks.
+
+**The inner span S** is the part's length less both terminations. Taken
+to its worst limits it spreads by C<sub>L</sub> + 2C<sub>T</sub>, which
+overstates it, since L and T don't both sit at their limits. IPC takes the
+spread as √(C<sub>L</sub>² + 2C<sub>T</sub>²) and draws both limits in by
+half the difference. Its own example (an SO16, L 5.8 to 6.2, T 0.4 to
+1.27) gives 3.68 to 4.98, as the tool does.
+
+**Which table:**
+
+- Chip: Table 3-5 from 1608 (0603) up; Table 3-6 below. The tool takes the
+  mean of L min and L max under 1.6 mm as under 1608.
+- Gull-wing: Table 3-2 for a pitch over 0.625 mm; Table 3-3 at 0.625 or
+  less. Only the side fillet differs.
+- Gull-wing, note 1: where the heels can sit under the body (S min at or
+  under A max), the heel fillet drops to 0.25, 0.15 or 0.05 mm. Note 2:
+  not when the foot's tolerance (T max − T min) is over 0.5 mm. TI's
+  SOIC-8 has 0.86, so note 1 doesn't apply there.
+- No-lead: Tables 3-15 (QFN) and 3-16 (SON) give the same figures: toe
+  0.40, 0.30, 0.20; heel 0; side −0.04.
+- Molded: Table 3-13, inward L-leads. The table itself says the heel finds
+  Z and the toe G.
+
+| Family | Toe J<sub>T</sub> | Heel J<sub>H</sub> | Side J<sub>S</sub> | Courtyard excess |
+|---|---|---|---|---|
+| Chip ≥ 1608 (3-5) | 0.55 / 0.35 / 0.15 | 0 | 0.05 / 0 / −0.05 | 0.5 / 0.25 / 0.1 |
+| Chip < 1608 (3-6) | 0.30 / 0.20 / 0.10 | 0 | 0.05 / 0 / −0.05 | 0.2 / 0.15 / 0.1 |
+| Gull-wing > 0.625 (3-2) | 0.55 / 0.35 / 0.15 | 0.45 / 0.35 / 0.25 | 0.05 / 0.03 / 0.01 | 0.5 / 0.25 / 0.1 |
+| Gull-wing ≤ 0.625 (3-3) | 0.55 / 0.35 / 0.15 | 0.45 / 0.35 / 0.25 | 0.01 / −0.02 / −0.04 | 0.5 / 0.25 / 0.1 |
+| No-lead (3-15, 3-16) | 0.40 / 0.30 / 0.20 | 0 | −0.04 | 0.5 / 0.25 / 0.1 |
+| Molded (3-13) | 0.25 / 0.15 / 0.07 | 0.8 / 0.5 / 0.2 | 0.01 / −0.05 / −0.10 | 0.5 / 0.25 / 0.1 |
+
+Levels A / B / C, in mm.
+
+**Rounding.** Each table rounds "to the nearest two place decimal": steps
+of 0.05 mm (1.00, 1.05, 1.10), or 0.02 mm for chips under 1608. The tool
+rounds Z, G and X to that grid, halves going up. Y and C follow from them,
+so they can fall on a 0.025 step (1.175): the tool shows the third decimal
+rather than move a pad. In mil, the metric grid's result is converted.
+
+**Courtyard (3.1.5.4).** The excess goes on each side of whichever is
+larger, the part or the pads, and is then rounded up. IPC adds that the
+result is better kept even, so half of it, centre to edge, still has two
+decimals: in effect, up to the next 0.1 mm (0.02 mm under 1608). KEMET's
+IPC-7351 table for chip capacitors follows the same rule: its 1206 and 0805
+courtyards at levels A and B come out of it from its own pads.
+
+**The mask web.** IPC-7351B 15.2.4 asks a solder-mask opening 120 to
+150 µm larger than its land, so 60 to 75 µm clear each side. The web left
+between two pads must be at least 75 µm to stick. If it isn't, one "gang"
+opening around the whole row is used. The tool takes the 60 µm clearance:
+if even that leaves under 75 µm, the line turns amber.
+
+### Sources, and what was actually read
+
+**IPC-7351B (June 2010), Generic Requirements for Surface Mount Design and
+Land Pattern Standard,** Pierre's own copy. Sections 3.1 to 3.1.5.4 and
+Tables 3-1 to 3-22 were read in full as extracted text; 15.2.4 for the
+mask web.
+
+- The S example in 3.1.1 is reproduced: 3.26 to 5.40, RMS 1.29, 3.68 to
+  4.98.
+- Its next example prints G<sub>min</sub> = 2.25 mm from S′max 4.98, J 0.5,
+  C 1.29, F 0.1 and P 0.05. Those numbers give 2.68
+  (4.98 − 1.00 − 1.297); 2.25 doesn't follow from them. The tool follows
+  the equation.
+- F and P: 7351B only "assumes" them. Its examples use F 0.1 and P 0.05
+  (P 0.2 in one), and it refers to the IPC-7351 calculator's settings. 3.1.5.1
+  says to set F to 0 when the fab already enlarges pads to compensate for
+  etching.
+
+**IPC-7352 Mathematical Model** (PCB Libraries, 2025), the link Pierre
+gave. It says F and P were once taken as 0.05 and 0.025 mm and are now
+taken as 0. Its worked 1206 (L 3.00 to 3.40, T 0.25 to 0.75, W 1.40 to
+1.80, level B) gives pad 1.15 × 1.80 and G 1.80: the tool gives the same,
+the opening screen.
+
+**KEMET, "Table 3 – Chip Capacitor Land Pattern Design Recommendations per
+IPC-7351",** Pierre's image. For the 1206 the tool's pads match it at all
+three levels: 1.35 × 1.90, 1.15 × 1.80, 0.95 × 1.70. KEMET places each pad's
+centre on the 0.05 grid (1.50 mm from the part's centre at level B, where
+G 1.80 puts it at 1.475), so its pad spacing, and the courtyard length
+built on it, run 0.05 to 0.1 mm larger.
+
+**The PCB Libraries naming convention** (IPC-7351B & IPC-7352) was read.
+The tool doesn't build IPC footprint names (CAPC3216X…): they need the
+height and the pin count, which the pattern doesn't.
+
+**The examples' parts,** from their makers' drawings:
+
+- Texas Instruments **D0008A**, SOIC-8 (4214825/C, 02/2019, in the LM358
+  datasheet; JEDEC MS-012 AA): lead span 5.80 to 6.19, body 3.81 to 3.98,
+  lead 0.31 to 0.51 wide, foot 0.41 to 1.27, pitch 1.27 mm. TI's own
+  example layout: 1.55 × 0.6 mm pads, 5.4 mm apart.
+- Texas Instruments **RGT0016C**, VQFN-16, 3 × 3 mm (4222419/E, 07/2025,
+  in the TPS62130 datasheet): body 2.9 to 3.1, terminals 0.3 to 0.5 long
+  and 0.18 to 0.30 wide, pitch 0.5, thermal pad 1.68 ± 0.07 mm. TI's layout:
+  0.6 × 0.24 mm pads, 2.8 mm apart.
+- Vishay **SMA-1 (DO-214AC)** outline, document 97292 (19-Feb-2025):
+  4.80 to 5.60 over the leads, the leads 1.25 to 1.65 wide and 0.76 to 1.52
+  long under the body, the body up to 2.79 wide. The letters were assigned
+  from where each value sits on the drawing, since the PDF gives the
+  numbers without labels.
+
+The makers' own layouts differ from IPC's: they are tuned to their parts
+and processes. IPC's level B pads run longer, by the toe fillet.
+
+### Assumptions and limits
+
+- **One pair of pads.** The tool sizes one pad pair, across the part. For
+  a QFP or QFN, run it for each side if the body isn't square. The courtyard
+  along the rows needs the pin count and the body's length, so for leaded
+  and no-lead parts only its length across is given.
+- **Thermal pads aren't sized.** IPC's Table 3-15 note keeps the QFN pads
+  0.20 mm clear of the thermal tab. Check that yourself: with TI's RGT the
+  level B pads come within 0.15 mm of its 1.75 mm tab.
+- **Families not covered:** J-leads (PLCC, SOJ, Table 3-4), MELF (3-7),
+  castellated LCCs (3-8), chip arrays (3-9 to 3-11), butt joints (3-12),
+  DPAK flat lugs (3-14) and BGAs (3-17, which shrink or grow the land from
+  the ball's diameter rather than add fillets). The equations are the same
+  for the first five; their J figures are in the tables.
+- **Your fab, your process.** IPC itself puts the land pattern's
+  verification on the user. Where the maker's recommended layout differs,
+  it often encodes something the part's drawing doesn't show.
+- **IPC-7352,** IPC's newer land pattern guideline, wasn't read: only
+  PCB Libraries' model of it, which keeps these equations with F and P
+  at 0.
+
+### How it was checked
+
+106 cases:
+- the opening screen (with the note), the pills and the pickers;
+- each family at each level, with each F/P choice, and in mil;
+- sixteen typed parts at all three levels, among them 0402 (Table 3-6 and
+  its 0.02 grid), 0201, 2512, TSSOP at 0.65 and 0.5 mm (Tables 3-2 and
+  3-3), an SOT-23 where note 1 applies, a 0.4 mm QFP, QFN and SON, pads
+  that touch, and a pitch that needs a gang opening;
+- typing in mil, twelve refused inputs, each family keeping its own part,
+  unit round trips, the remembered state and the six examples.
+
+The Python twin first reproduces IPC's 3.1.1 S figures, the IPC-7352 1206
+and KEMET's three 1206 pads, and checks each example's note against the
+tool.
+
+Two random batches of 180 cases mixed the families, levels, F and P,
+units, and part sizes. Both passed.
 
 [↑ Index](#index)
 

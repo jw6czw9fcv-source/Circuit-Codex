@@ -867,6 +867,12 @@ const FORMULAS = [
     note: "IPC-2223B (2007) 5.2.3.3: R the inside radius, C copper, D dielectric each side, d the core, EB the copper elongation allowed: rolled annealed copper 16 % for a one-time crease, 10 % (IPC-4562 minimum) to install, 0.3 % for dynamic flex. Also 10 \u00d7 the thickness to install (5.2.4.2) and 20 \u00d7 for more than 2 bonded layers (5.2.4.3).",
   },
   {
+    tool: "IPC-7351 land pattern",
+    domain: "pcb",
+    formulas: ["Z = Lmin + 2JT + \u221a(CL\u00b2 + F\u00b2 + P\u00b2)", "G = S\u2032max \u2212 2JH \u2212 \u221a(CS\u00b2 + F\u00b2 + P\u00b2)", "X = Wmin + 2JS + \u221a(CW\u00b2 + F\u00b2 + P\u00b2)", "CS = \u221a(CL\u00b2 + 2CT\u00b2), S = L \u2212 2T", "Y = (Z \u2212 G)/2 \u00b7 C = (Z + G)/2"],
+    note: "IPC-7351B (2010) 3.1.5: Z over the pads, G between them, X a pad's width; J the toe, heel and side fillets of Tables 3-2 to 3-22 at density level A, B or C; CL, CT, CW the part's tolerances, F the board's, P the placement's (0 in the IPC-7352 model). Rounded to 0.05 mm (0.02 under 1608); courtyard = larger of part and pads + excess each side, rounded up.",
+  },
+  {
     tool: "Trace width",
     domain: "pcb",
     formulas: ["ΔT = 215.3 · I² · W^−1.15 · Th^−1 (outer)", "R = ρ · L / (W · Th)"],
