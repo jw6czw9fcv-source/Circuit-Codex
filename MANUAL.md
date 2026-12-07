@@ -188,6 +188,7 @@ will key on, since that is the id the app already holds for each tool.
 - Manufacturing & fabrication → [Copper weight converter](#copper-weight)
 - Manufacturing & fabrication → [Annular ring calculator](#annular-ring)
 - Manufacturing & fabrication → [Via aspect ratio calculator](#via-aspect)
+- Manufacturing & fabrication → [Flex PCB bend radius](#flex-bend)
 
 ### Tools
 
@@ -10957,6 +10958,194 @@ rules from the fetched pages. It fails if a figure differs from the tool.
 
 Two random batches of 180 cases mixed the types, classes, units, thicknesses,
 holes and oversizes. Both passed.
+
+[↑ Index](#index)
+
+---
+
+<a id="flex-bend"></a>
+## Flex PCB bend radius
+
+`calc: flex-bend` · PCB & interconnect › Manufacturing & fabrication
+
+### What it shows
+
+The tightest radius a flexible circuit can be bent to, measured to the
+inside of the bend, from its layers and how it bends. It follows IPC-2223B.
+
+- **Build pills:** Single-sided, Double-sided, Multilayer.
+- **Use pills:**
+  - Crease once: folded flat, or nearly, a single time and never opened
+    (IPC's "one time crease");
+  - To install: bent once to fit the product and left there (IPC's
+    "flex-to-install", its Use A);
+  - Dynamic: it flexes in use, as a hinge or a moving print head (Use B).
+- **Boxes** (µm, mm or mil; changing one picker changes them all):
+  - Copper C: one copper layer's thickness (35 µm is 1 oz);
+  - Core d (double-sided): the base between the two copper layers, its
+    film and adhesives together;
+  - Dielectric D (single-sided) or Cover D (double-sided): the dielectric on
+    each side, film and adhesive together;
+  - Elongation E<sub>B</sub>: how far the copper may stretch, in %. It
+    proposes IPC's figure for the use (16, 10 or 0.3 %) and follows the use
+    pill until you type your own; each use keeps its own;
+  - Thickness T, in green: calculated, the whole flex;
+  - Multilayer: only the overall thickness T, with the radius in green.
+- **Three results:**
+  - *Radius*: the governing minimum. Green; amber for a creased multilayer,
+    soft red for a multilayer in dynamic flex;
+  - *R / T*: the radius over the thickness, the "bend ratio" other guides
+    quote;
+  - *Copper strain*: how much the copper's outer face stretches at that
+    radius (for a multilayer, the thickness instead).
+- **The line under them** says what governs, or what IPC warns about.
+- **Rows:**
+  - one or two layers: the copper limit (Eq. 1 or 2), the 10 × T rule (to
+    install only), the E<sub>B</sub> IPC gives for RA copper, the neutral axis
+    to the copper's face, the thickness with its sum, and the radius in the
+    other unit;
+  - multilayer: 20 × T, 10 × T, "4 at most" copper layers if it bends, and
+    the other unit.
+- **A drawing:** the flex folded back around its radius, drawn to its R/T
+  (the radius clamped to stay on the drawing): the dielectric grey, the
+  copper blue, the neutral axis dashed, R green from the bend's centre.
+
+Examples: IPC's own four (single-sided crease and dynamic, double-sided to
+install and dynamic), ½ oz copper that folds flat, and a bonded 4-layer flex.
+
+### The terms
+
+- **Neutral axis:** in a bent sheet the outside stretches and the inside
+  squeezes; the plane between them keeps its length. A balanced build, the
+  same on both sides of the copper, puts it in the middle.
+- **Strain:** how much something stretches, as a % of its length. Copper
+  cracks when strained past its elongation, and tires when flexed again and
+  again, even well below it.
+- **Elongation E<sub>B</sub>:** how far the copper may stretch, in %. IPC
+  calls it the amount of copper deformation.
+- **RA and ED copper:** rolled annealed copper is rolled thin and annealed;
+  its grains lie flat, so it stretches further and takes repeated flexing.
+  Electrodeposited copper is plated onto a drum: cheaper and less ductile.
+  IPC's figures are for RA copper.
+- **Coverlay:** the polyimide film glued over the copper. It covers a flex
+  the way solder mask covers a rigid board.
+- **Bend ratio (R/T):** the radius over the flex's thickness.
+
+### How it works
+
+    single-sided: R = (C/2) · (100 − EB) / EB − D       IPC-2223B Eq. 1
+    double-sided: R = (d/2 + C) · (100 − EB) / EB − D   IPC-2223B Eq. 2
+    T = 2D + C (single) · 2D + d + 2C (double)
+    to install: R ≥ 10 T (5.2.4.2) · over 2 bonded layers: R ≥ 20 T (5.2.4.3)
+    copper strain at R = y / (R + D + y), y = C/2 or d/2 + C (derived)
+
+**Where the equations come from.** The neutral axis runs R + D + y from the
+bend's centre: R to the inside surface, then D of dielectric, then y up to
+the axis (half the copper for one layer, half the core plus a copper layer
+for two). The copper's outer face lies y beyond the axis, so it stretches by
+y / (R + D + y). Setting that to E<sub>B</sub> / 100 and solving for R gives
+both equations. The tool uses the same relation the other way to show the
+strain at the radius it gives.
+
+**What governs:**
+
+- **Crease once:** the equation alone, with 16 %. Under 0 the flex folds
+  flat: the copper stays under E<sub>B</sub> even creased, and the line gives
+  its strain at R = 0.
+- **To install:** the larger of the equation (10 %) and 10 × T. With IPC's
+  10 % the rule always wins (the equation stays under 4.5 T, since y is at
+  most T/2), so the copper limit is a row. A small typed E<sub>B</sub> can
+  make the copper limit govern; the line then says so.
+- **Dynamic:** the equation with 0.3 %.
+- **Multilayer:** 20 × T for any use. Creasing it is amber, since a bonded
+  multilayer once bent is never flattened; dynamic is soft red, since IPC
+  makes double-sided the thickest build for dynamic flex.
+
+### Sources, and what was actually read
+
+**IPC-2223B (September 2007), Sectional Design Standard for Flexible Printed
+Boards**, Pierre's own copy. Sections 5.2.1.1 to 5.2.5.1 were read in full,
+as text extracted from the PDF:
+
+- **5.2.3.3.1, Eq. 1** (single-sided with coverlay), its symbols, and which
+  elongation to use. For rolled annealed copper: 16 %, its elongation at
+  break, for a one-time crease; 10 %, the IPC-4562 minimum elongation, for
+  flex-to-install; 0.3 % for dynamic flex. 5.2.3.3 calls these values
+  "intentionally conservative".
+- **5.2.3.3.2, Eq. 2** (double-sided with coverlay) and T = 2D + d + 2C.
+- **The worked examples**, which the tool reproduces:
+  - single-sided, D 75 µm (50 µm dielectric and 25 µm adhesive), C 35 µm,
+    T 185 µm: 16.9 µm, 0.08 mm and 5.74 mm (R/T 0.09, 0.45, 31);
+  - double-sided, d 100 µm, C 35 µm, D 75 µm (25 µm film and 50 µm
+    adhesive), T 320 µm: 0.371 mm, 0.690 mm and 28.17 mm (R/T 1.16, 2.15,
+    88). The tool shows R/T 2.16: 0.690 / 0.320 is 2.156, which IPC prints
+    as 2.15.
+- **5.2.4.2:** for flex-to-install, a minimum of 10 times the overall
+  thickness.
+- **5.2.4.3:** with more than 2 bonded layers in the bend, 20 times the
+  overall thickness, never flattened or re-bent on the same axis; at most
+  four copper layers if the part bends.
+- **5.2.3.1:** for dynamic flex, double-sided is the thickest build
+  recommended. **5.2.4.1:** a crease is formed one time only.
+
+In the extracted text, Eq. 1 loses its minus sign. The worked example needs
+it, and **Altium's Rigid-Flex PCB Design Guidelines (2022)**, which cite
+IPC-2223B, print it: R = C(100 − E<sub>B</sub>) / (2E<sub>B</sub>) − D, with
+the same 16, 10 and 0.3 %.
+
+IPC-2223 has since reached revision F (2026). Only its contents list was
+seen; it still has "Estimation of Minimum Bending" at 5.2.3.3. The tool
+follows rev B (2007).
+
+**Fabs' ratios, not on screen.** Sierra Circuits' Flex Design Guide (June
+2023) asks 6 × T single-sided, 12 × double-sided, 24 × multilayer, and
+100 × T for dynamic flex. Minco's Flex Circuits Design Guide (2019) asks
+12 × for two layers and 24 × for a multilayer. These are rules of thumb with
+no derivation. IPC gives a figure for every case, so the screen follows
+IPC. If your fab asks for more, its figure wins.
+
+### Assumptions and limits
+
+- **A balanced build.** The equations put the copper (one layer) or the core
+  (two) in the middle, with the same dielectric on both sides. A lopsided
+  build moves the neutral axis; the tool doesn't model that.
+- **D includes the adhesive,** as IPC's examples count it.
+- **Other copper:** IPC's figures are for RA copper. For ED or other foils,
+  type the elongation from the foil's sheet (IPC-4562 grades, not read).
+- **Dynamic life:** 0.3 % is IPC's figure. The cycles a flex survives also
+  depend on the foil, the bend angle and the stroke; test for the life you
+  need.
+- **Multilayer:** IPC gives only the 20 × T rule for bonded layers, with no
+  equation. Layers left unbonded in the bend (an air gap) bend more freely;
+  IPC recommends them when flexibility is needed, but gives no radius for
+  them.
+- **Layout isn't checked.** IPC 5.2.3.2 asks for conductors perpendicular to
+  the bend, evenly spaced and of even width, not stacked over each other,
+  and no vias in the bend.
+
+### How it was checked
+
+86 cases:
+- the opening screen (with the note) and the pills;
+- every build at every use (9 cases);
+- each build in mm and in mil, and a dynamic radius past 1000 mil read in
+  inches;
+- typed thicknesses, single and double-sided, at every use;
+- a multilayer at 0.15, 0.8 and 2 mm;
+- typed elongations at each use, including one where the copper limit beats
+  10 × T;
+- each use keeping its own typed E<sub>B</sub>, clearing it, and switching
+  builds;
+- unit round trips that keep what was typed;
+- the remembered state, ten refused inputs, the six examples, and an
+  example putting the proposed E<sub>B</sub> back.
+
+The Python twin first reproduces IPC's six worked results. It also checks
+that the strain at the equation's radius is E<sub>B</sub> itself, and that
+the example notes match the tool.
+
+Two random batches of 180 cases mixed the builds, uses, units, thicknesses
+and typed elongations. Both passed.
 
 [↑ Index](#index)
 

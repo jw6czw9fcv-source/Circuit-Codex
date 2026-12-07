@@ -861,6 +861,12 @@ const FORMULAS = [
     note: "CAD tools take the finished hole; the fab drills plated holes 0.1 mm larger for the copper (Eurocircuits), unplated ones at size, to the nearest 0.05 mm bit. Through holes: 5:1 or less is easy for any fab, 8:1 is the usual design rule, 8 to 10:1 ask the fab. IPC-2221A (2003): Table 5-1 preferred 5:1 or less; Tables 9-3 and 9-4 give the smallest drill for buried and blind vias by depth and class; Table 4-3 the least copper plated in the hole; hole size tolerances are the drawing's min/max limits (9.2.5.3).",
   },
   {
+    tool: "Flex PCB bend radius",
+    domain: "pcb",
+    formulas: ["1 layer: R = (C/2)\u00b7(100 \u2212 EB)/EB \u2212 D", "2 layers: R = (d/2 + C)\u00b7(100 \u2212 EB)/EB \u2212 D", "strain = y / (R + D + y)", "install: R \u2265 10 T \u00b7 bonded multilayer: 20 T"],
+    note: "IPC-2223B (2007) 5.2.3.3: R the inside radius, C copper, D dielectric each side, d the core, EB the copper elongation allowed: rolled annealed copper 16 % for a one-time crease, 10 % (IPC-4562 minimum) to install, 0.3 % for dynamic flex. Also 10 \u00d7 the thickness to install (5.2.4.2) and 20 \u00d7 for more than 2 bonded layers (5.2.4.3).",
+  },
+  {
     tool: "Trace width",
     domain: "pcb",
     formulas: ["ΔT = 215.3 · I² · W^−1.15 · Th^−1 (outer)", "R = ρ · L / (W · Th)"],

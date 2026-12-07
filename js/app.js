@@ -748,6 +748,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "copper-weight") return renderCopperWeight(domain, tool, favId);
   if (calcId === "annular-ring") return renderAnnularRing(domain, tool, favId);
   if (calcId === "via-aspect") return renderViaAspect(domain, tool, favId);
+  if (calcId === "flex-bend") return renderFlexBend(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -34753,6 +34754,226 @@ function renderViaAspect(domain, tool, favId) {
         }
         const dEl = app.querySelector('[data-res="drill"]'), kk = problem() ? null : calc();
         if (dEl) dEl.textContent = kk ? fmt(kk.d / U()) : "–";
+        show();
+      };
+    });
+    app.querySelectorAll("select[data-unit]").forEach((s) => {
+      s.onchange = () => { state.unit = s.value; setPref(C, "unit", s.value); paint(); };
+    });
+  }
+
+  paint();
+}
+
+// ---------- Flex PCB bend radius ----------
+// IPC-2223B (Sept 2007), "Sectional Design Standard for Flexible Printed Boards", Pierre's own copy, 5.2.3.1 to 5.2.5.1 read in full.
+// 5.2.3.3.1 Eq. 1, single-sided with coverlay: R = (C/2)[(100 - EB)/EB] - D (the minus sign is lost in the extracted text; the worked example
+// needs it: D 75 µm, C 35 µm, T 185 µm give 16.9 µm at 16 %, 0.08 mm at 10 %, 5.74 mm at 0.3 %). 5.2.3.3.2 Eq. 2, double-sided with coverlay:
+// R = (d/2 + c) x [(100 - EB)/EB] - D (example: d 100 µm, C 35 µm, D 75 µm, T = 2D + d + 2C = 320 µm give 28.17 mm, 0.690 mm, 0.371 mm).
+// R the minimum radius (to the inside of the bend), C copper, D dielectric each side, d the clad core, EB the copper deformation allowed, in %:
+// for rolled annealed copper, 16 % (its elongation at break) for a one-time crease, 10 % (the IPC-4562 minimum elongation) for flex-to-install,
+// 0.3 % for dynamic flex; the values are "intentionally conservative" (5.2.3.3). 5.2.4.2: flex-to-install, a minimum of 10 times the overall
+// thickness. 5.2.4.3: more than 2 bonded layers in the bend, 20 times the overall thickness, never flattened or re-bent on the same axis, at
+// most four copper layers if the part bends. 5.2.3.1: for dynamic flex (Use B), double-sided is the thickest construction recommended.
+// 5.2.4.1: a crease is formed one time only, never opened again. Derived from the same geometry (the
+// equations solved for EB): the copper's strain at a radius R is y / (R + D + y), y its outer face from the neutral axis (C/2, or d/2 + C).
+// Fabs publish their own ratios (Sierra Circuits' Flex Design Guide, June 2023: 6, 12, 24 x T by layers, 100 x T dynamic; Minco's design
+// guide, 2019: 12 x and 24 x); not shown, as IPC-2223B gives a figure for every case.
+const FB_NOTE = "A bent flex stretches on the outside of the bend and squeezes on the inside; between the two, the neutral axis keeps its length. The further the copper's face sits from that axis, and the tighter the bend, the more the copper stretches: its strain, in %. The minimum radius, measured to the inside of the bend, keeps that strain under E<sub>B</sub>, the elongation the copper can take.";
+const FB_UNITS = { "µm": 0.001, mm: 1, mil: 0.0254 };            // the box units, in mm
+const FB_EB = { crease: 16, install: 10, dynamic: 0.3 };            // IPC-2223B 5.2.3.3.1, rolled annealed copper, %
+const FB_EBTXT = { crease: "16 %, at break", install: "10 %, IPC-4562 min.", dynamic: "0.3 %, dynamic flex" };
+
+function renderFlexBend(domain, tool, favId) {
+  const C = "flex-bend";
+  const USES = ["crease", "install", "dynamic"];
+  const num = (key, fallback) => { const v = pref(C, key, null); return typeof v === "number" && v > 0 ? v : fallback; };
+  const state = {
+    build: pref(C, "build", "double", ["single", "double", "multi"]), use: pref(C, "use", "install", USES),
+    unit: pref(C, "unit", "µm", Object.keys(FB_UNITS)),
+    c: num("c", 0.035), d: num("d", 0.1), D: num("D", 0.075), T: num("T", 0.4), eb: {},
+  };
+  for (const u of USES) { const v = pref(C, `eb-${u}`, -1); state.eb[u] = typeof v === "number" && v > 0 ? v : null; }   // null: the proposed EB
+  const fmt = boxFmt;
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const U = () => FB_UNITS[state.unit];
+  const lenBox = (mm) => `${n3(mm / U())} ${state.unit}`;
+  const met = (mm) => (mm < 0.1 ? `${n3(mm * 1000)} µm` : `${n3(mm)} mm`);
+  const imp = (mm) => (mm / 0.0254 < 1000 ? `${n3(mm / 0.0254)} mil` : `${n3(mm / 25.4)} in`);
+  const lenR = (mm) => (state.unit === "mil" ? imp(mm) : met(mm));
+  const other = (mm) => (state.unit === "mil" ? met(mm) : imp(mm));
+  const ebNow = () => (state.eb[state.use] === null ? FB_EB[state.use] : state.eb[state.use]);
+
+  function problem() {
+    if (state.build === "multi") return state.T > 0 ? "" : "Enter the flex's thickness in the bend.";
+    if (!(state.c > 0)) return "Enter the copper's thickness.";
+    if (state.build === "double" && !(state.d > 0)) return "Enter the core's thickness.";
+    if (!(state.D > 0)) return `Enter the ${state.build === "double" ? "cover's" : "dielectric's"} thickness.`;
+    const eb = ebNow();
+    if (!(eb > 0 && eb < 100)) return "Enter an elongation above 0 and under 100 %.";
+    return "";
+  }
+  function calc() {
+    const b = state.build, u = state.use;
+    if (b === "multi") {
+      const T = state.T, R = 20 * T;
+      return { b, u, T, R, r10: 10 * T, q: R / T };
+    }
+    const c = state.c, D = state.D, d = state.d, eb = ebNow();
+    const y = b === "single" ? c / 2 : d / 2 + c;                       // the copper's outer face from the neutral axis
+    const T = b === "single" ? 2 * D + c : 2 * D + d + 2 * c;
+    const req = y * (100 - eb) / eb - D;                                // IPC-2223B Eq. 1 or Eq. 2
+    const eq = Math.max(req, 0), rule = u === "install" ? 10 * T : 0;
+    const R = Math.max(eq, rule);
+    return { b, u, c, D, d, eb, y, T, req, eq, flat: req <= 0, rule, R, q: R / T, strain: 100 * y / (R + D + y) };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", AMBER = "#E0A85E", RED = "#E08585";
+  const lbl = (id, x, y, t, c) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600">${t}</text>`;
+  // The flex folded back on itself (a U on its side), to its ratio R/T: thick and tight for a crease, thin and wide for a dynamic bend
+  // (the radius clamped to stay on the drawing). The dielectric is the grey band, the copper blue, the neutral axis dashed, R green.
+  function diagram() {
+    const k = problem() ? null : calc(), b = state.build;
+    const q = k ? k.q : 2, cx = 150, cy = 60, x0 = 22;
+    const t = Math.min(24, Math.max(3.5, 48 / (1 + q))), r = Math.min(t * q, 50 - t);   // the outer radius 48 px, the band 3.5 to 24 px
+    const f = (v) => +v.toFixed(2);
+    const arc = (p) => `M${x0} ${f(cy + p)} H${cx} A${f(p)} ${f(p)} 0 0 0 ${cx} ${f(cy - p)} H${x0}`;
+    let o = `<path d="M${x0} ${f(cy + r)} H${cx} A${f(r)} ${f(r)} 0 0 0 ${cx} ${f(cy - r)} H${x0} V${f(cy - r - t)} H${cx} A${f(r + t)} ${f(r + t)} 0 0 1 ${cx} ${f(cy + r + t)} H${x0} Z" fill="${WIRE}" fill-opacity="0.25" stroke="${WIRE}" stroke-width="1.2"/>`;
+    // Copper at its place in the stack: one layer at the middle, two either side of the core, four spread through a multilayer.
+    let cu;
+    if (b === "multi") cu = [0.125, 0.375, 0.625, 0.875].map((s) => [s * t, 1.2]);
+    else {
+      const c = k ? k.c : 0.035, D = k ? k.D : 0.075, d = k ? k.d : 0.1, T = b === "single" ? 2 * D + c : 2 * D + d + 2 * c;   // the default stack while an input is wrong
+      const w = Math.min(Math.max(1.4, (t * c) / T), t / 3);
+      cu = b === "single" ? [[t / 2, w]] : [[(t * (D + c / 2)) / T, w], [(t * (D + c + d + c / 2)) / T, w]];
+    }
+    for (const [s, w] of cu) o += `<path d="${arc(r + s)}" stroke="${BLUE}" stroke-width="${f(w)}"/>`;
+    o += `<path d="${arc(r + t / 2)}" stroke="${GREY}" stroke-width="1" stroke-dasharray="3 2"/>`;
+    o += `<circle cx="${cx}" cy="${cy}" r="1.8" fill="${GREEN}"/>`;
+    if (r > 3) o += `<path d="M${cx} ${cy} H${f(cx + r)}" stroke="${GREEN}" stroke-width="1.4"/>`;
+    const X = 216;
+    o += lbl("dR", X, 22, k ? `R ${lenR(k.R)}` : "R", GREEN);
+    o += lbl("dT", X, 40, k ? `T ${lenBox(k.T)}` : "T", BLUE);
+    o += b === "multi" ? lbl("dE", X, 58, "rule 20 × T", BLUE)
+      : `<text data-res="dE" x="${X}" y="58" fill="${BLUE}" font-size="11" font-weight="600">E<tspan dy="3">B</tspan><tspan dy="-3">${k ? ` ${n3(k.eb)} %` : ""}</tspan></text>`;
+    o += lbl("dq", X, 76, k ? `R/T ${n3(k.q)}` : "R/T", GREEN);
+    o += `<path d="M${X} 91 H${X + 14}" stroke="${GREY}" stroke-width="1" stroke-dasharray="3 2"/>`;
+    o += lbl("", X + 19, 95, "neutral axis", GREY);
+    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const trioCell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc();
+    let colour = GREEN, subColour = "", sub, rows = "", third;
+    if (k.b === "multi") {
+      if (k.u === "crease") { colour = subColour = AMBER; sub = "Don't crease it: once bent, never flatten it (5.2.4.3)"; }
+      else if (k.u === "dynamic") { colour = subColour = RED; sub = "Not for dynamic flex: double-sided at most (5.2.3.1)"; }
+      else sub = "Bend it once; never flatten or re-bend it (5.2.4.3)";
+      rows += row("Bonded multilayer, 20 × T", lenR(k.R), "r20");
+      rows += row("Install rule, 10 × T (5.2.4.2)", lenR(k.r10), "r10");
+      rows += row("Copper layers, if it bends", "4 at most", "layers");
+      third = trioCell("Thickness", lenBox(k.T), "t3");
+    } else {
+      if (k.u === "crease") sub = k.flat ? `Folds flat: at R = 0 the copper stretches ${n3(k.strain)} %` : "Crease it once, and never open it again (5.2.4.1)";
+      else if (k.u === "install") sub = k.rule >= k.eq ? `IPC's 10 × T rule governs; the copper alone allows ${k.flat ? "a flat fold" : lenR(k.eq)}` : "The copper limit governs, above 10 × T";
+      else sub = `Flexes in use: the copper kept to ${n3(k.eb)} % strain`;
+      rows += row(`Copper limit, Eq. ${k.b === "single" ? 1 : 2}`, k.flat ? "0, folds flat" : lenR(k.eq), "eq");
+      if (k.u === "install") rows += row("Install rule, 10 × T (5.2.4.2)", lenR(k.rule), "r10");
+      rows += row("Proposed E<sub>B</sub>, RA copper", FB_EBTXT[k.u], "ebp");
+      rows += row("Neutral axis to copper face", `${k.b === "single" ? "C/2" : "d/2 + C"} = ${lenBox(k.y)}`, "y");
+      rows += row("Thickness T", `${k.b === "single" ? "2D + C" : "2D + d + 2C"} = ${lenBox(k.T)}`, "tt");
+      third = trioCell("Copper strain", `${n3(k.strain)} %`, "t3");
+    }
+    rows += row("Radius, other unit", other(k.R), "other");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Minimum bend radius</span></div>
+          <div class="result-trio">${trioCell("Radius", lenR(k.R), "t1", colour)}${trioCell("R / T", n3(k.q), "t2")}${third}</div>
+          <div class="result-sub" data-res="sub"${subColour ? ` style="color:${subColour}"` : ""}>${sub}</div>
+        </div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${FB_NOTE}</div></div>`;
+  }
+  // The green boxes: the thickness (one or two layers) or the radius (multilayer), in the box unit.
+  function calcBoxes() {
+    const k = problem() ? null : calc();
+    const tEl = app.querySelector('[data-res="tcalc"]'), rEl = app.querySelector('[data-res="rcalc"]');
+    if (tEl) tEl.textContent = k ? fmt(k.T / U()) : "–";
+    if (rEl) rEl.textContent = k ? fmt(k.R / U(), 3, true) : "–";
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    calcBoxes();
+    const ei = app.querySelector('input[data-key="eb"]');
+    if (ei && state.eb[state.use] === null && document.activeElement !== ei) ei.value = fmt(FB_EB[state.use]);
+  }
+
+  const example = (st) => () => {
+    Object.assign(state, { build: "double", use: "install", unit: "µm", c: 0.035, d: 0.1, D: 0.075, T: 0.4 }, st);
+    for (const u of USES) state.eb[u] = null;
+    paint();
+  };
+  useExamples([
+    { title: "IPC single-sided, crease", note: "IPC's own example: 16.9 µm, under a tenth of its 185 µm thickness.", apply: example({ build: "single", use: "crease" }) },
+    { title: "IPC single-sided, dynamic", note: "5.74 mm, as IPC prints: 31 times its 185 µm thickness.", apply: example({ build: "single", use: "dynamic" }) },
+    { title: "IPC double-sided, to install", note: "IPC's 10 × T rule asks 3.2 mm; the copper alone allows 0.69 mm.", apply: example({}) },
+    { title: "IPC double-sided, dynamic", note: "28.2 mm, 88 times its 320 µm: IPC prints 28.17 mm.", apply: example({ use: "dynamic" }) },
+    { title: "½ oz copper, crease", note: "18 µm copper, 50 µm each side, folds flat: 15.3 % at R = 0.", apply: example({ build: "single", use: "crease", c: 0.018, D: 0.05 }) },
+    { title: "Bonded 4-layer flex, 0.4 mm", note: "Over 2 bonded layers: 20 × T, 8 mm; bend it once only.", apply: example({ build: "multi" }) },
+  ]);
+
+  function paint() {
+    const b = state.build, k0 = problem() ? null : calc();
+    const sel = (key) => `<select data-unit="${key}">${Object.keys(FB_UNITS).map((u) => `<option ${u === state.unit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const field = (key, label) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(state[key] / U())}" />${sel(key)}</div></div>`;
+    const green = (key, label, value, unit) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><span class="num" data-res="${key}" style="flex:1;font-size:20px;font-weight:500;line-height:1.26;padding:1px 2px;color:${GREEN}">${value}</span><span class="unit-fixed">${unit}</span></div></div>`;
+    const ebVal = state.eb[state.use] === null ? FB_EB[state.use] : state.eb[state.use];
+    const ebField = `<div class="field"><label data-res="l-eb"><span>Elongation E<sub>B</sub></span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="eb" value="${fmt(ebVal)}" /><span class="unit-fixed">%</span></div></div>`;
+    const inputs = b === "multi"
+      ? `<div class="field-pair">${field("T", "Thickness T")}${green("rcalc", "Radius", k0 ? fmt(k0.R / U(), 3, true) : "–", state.unit)}</div>`
+      : `<div class="field-pair">${field("c", "Copper C")}${b === "double" ? field("d", "Core d") : ""}${field("D", b === "double" ? "Cover D" : "Dielectric D")}</div>
+         <div class="field-pair">${ebField}${green("tcalc", "Thickness T", k0 ? fmt(k0.T / U()) : "–", state.unit)}</div>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "The tightest bend the copper takes")}
+
+      ${pillRow([["single", "Single-sided"], ["double", "Double-sided"], ["multi", "Multilayer"]], b, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs · how it bends</div>
+      ${pillRow([["crease", "Crease once"], ["install", "To install"], ["dynamic", "Dynamic"]], state.use, domain.bg)}
+      ${inputs}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["1 layer: R = (C/2)·(100−E<sub>B</sub>)/E<sub>B</sub> − D", "2 layers: R = (d/2+C)·(100−E<sub>B</sub>)/E<sub>B</sub> − D", "strain = y / (R + D + y)", "install: R ≥ 10 T · multilayer: 20 T"],
+        "IPC-2223B (2007), 5.2.3.3. Bending stretches the outside of the flex and squeezes the inside; between them, the neutral axis keeps its length. A balanced build puts it in the middle: at the copper's centre for one layer, at the core's centre for two. The copper's outer face, y from the axis (C/2, or d/2 + C), stretches y / (R + D + y) around an inside radius R; setting that to E<sub>B</sub>, the elongation the copper may take, gives the minimum radius. C is the copper, D the dielectric on each side (film and adhesive), d the core between two copper layers. IPC's figures are for rolled annealed (RA) copper and \"intentionally conservative\": 16 %, its elongation at break, for a crease formed once and never opened; 10 %, IPC-4562's minimum, to bend it once into place; 0.3 % for a flex that keeps moving. For other copper, type its elongation from the foil's sheet. A radius under 0 means it folds flat. To install, IPC also asks at least 10 times the thickness T (5.2.4.2); with more than 2 bonded layers in the bend, 20 T, bent once and never flattened (5.2.4.3); for dynamic flex, double-sided at most (5.2.3.1)."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => {
+      if (USES.includes(v)) { state.use = v; setPref(C, "use", v); }
+      else { state.build = v; setPref(C, "build", v); }
+      paint();
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const s = el.value.trim(), v = s === "" ? NaN : parseFloat(s);
+        if (key === "eb") {
+          state.eb[state.use] = s === "" ? null : v;
+          setPref(C, `eb-${state.use}`, s === "" || !(v > 0) ? -1 : v);
+        } else {
+          state[key] = v * U();
+          if (v > 0) setPref(C, key, state[key]);
+        }
         show();
       };
     });
