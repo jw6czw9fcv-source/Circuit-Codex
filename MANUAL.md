@@ -237,6 +237,31 @@ Sections are written as each tool is built. Tools built before this decision get
 theirs when they are next touched, and a completeness pass before release
 catches whatever is still missing.
 
+## Numbers in the boxes
+
+One rule for every input box in the app:
+
+- **A value you typed stays as you typed it.** So does any clean value of up to
+  8 significant digits: 433.92 MHz, 10.000123 MHz, 1.6 mm, 0.0254 mm.
+- **A long figure is shown to 3 significant figures, like the results.** This
+  covers a unit switch or a box that follows another: 1.6 mm switched to mil
+  shows 63, not 62.99212598. The decimals follow the size of the number: 3.94,
+  11.8, 126, 0.0315. Fixed decimals would wipe out small values (0.0315 would
+  become 0.03).
+- **The tool keeps the exact value.** Rounding is for display only. Switching
+  mm → mil → mm gives back 1.6, and the results use the full figure.
+
+Two kinds of box need more digits, and get them:
+
+- **An ADC or DAC code's voltage** keeps the digits down to one LSB's decade. A
+  12-bit converter on 3.3 V shows code 4095 as 3.2992 V, not 3.3: the point is
+  that it stops one LSB short. Typed back in, that figure still lands on its
+  code, because the rounding stays under half an LSB.
+- **The pure converters keep their own precision**, because their boxes are the
+  answer: Unit converter (6 figures, or more where a category needs them), PPM
+  (10, for a frequency offset), Radio wavelength (7, so GPS's 1575.42 MHz keeps
+  its .42), and the Calculator.
+
 ---
 
 # Passive components
@@ -13391,7 +13416,7 @@ A brushed DC motor under a load, from its circuit: the supply, the winding's res
 on the left, R on top, the back-EMF source E on the right, the current around the loop; what the tool finds is green.
 
 - **Inputs:** the supply voltage, the winding's resistance, the motor constant in the form the datasheet gives it (Kv in rpm/V, Ke in V/krpm, or Kt in N·m/A or mN·m/A;
-  changing the form keeps the motor, its constant shown in the new form to three figures) and the load torque (mN·m, N·m, oz·in, kgf·cm; 0 for none).
+  changing the form keeps the motor exactly, its constant shown in the new form to three figures) and the load torque (mN·m, N·m, oz·in, kgf·cm; 0 for none).
 - **Big result:** the speed under the load, with the back-EMF and the power at the shaft under it.
 - **Cells:** the current, the back-EMF, the efficiency. **Rows:** the no-load speed, the stall current and torque, the electrical input and the copper loss, the constant
   as Kv, Ke and Kt together, the motor constant KM.
@@ -13505,7 +13530,7 @@ An AC induction motor's starting (locked-rotor) current from the NEMA code lette
 the starter and the motor, the starting current on the line in green.
 
 - **Pills:** **Three phase** (the line voltage between phases) and **Single phase**.
-- **Inputs:** the rated power (hp or kW; switching keeps the motor, to three figures), the voltage, and the rated current if known (for the ratio). The **Your inputs** heading
+- **Inputs:** the rated power (hp or kW; switching keeps the motor exactly, the box showing three figures), the voltage, and the rated current if known (for the ratio). The **Your inputs** heading
   picks the code letter (A to V, without I, O, Q) and the starting method: direct on line, star-delta, or an autotransformer at 80, 65 or 50 %.
 - **Big result:** the starting current's range (the code letter is a range of kVA per hp), with the peak of the first half cycle under it.
 - **Cells:** the range as times the rated current, the peak, the line factor of the method. **Rows:** the code's kVA per hp, the locked-rotor kVA, the direct-on-line current

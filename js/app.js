@@ -945,12 +945,21 @@ function trim(n) {
 // A number for an input box (or a box-like calculated field). A typed or clean value shows as it is, up to 8 significant digits (433.92,
 // 10.000123); a long figure from a unit conversion or a linked box (1.6 mm is 62.99212598 mil) is rounded to 3 significant digits, as
 // the results are (Pierre: 3.94, 11.8, 126: two decimals, one or none as the size calls for). Display only: the tool keeps computing with
-// the exact value it holds.
-function boxFmt(v) {
-  if (!isFinite(v)) return "";
+// the exact value it holds. n is the rounding for a long figure: 3, or more where a box must resolve something finer (an ADC code's
+// voltage keeps the digits that resolve one LSB). calc: the box shows a computed value right now (a width solved for a typed impedance),
+// so it is rounded even when short: a solver can land on 31.287428, which is no typed figure.
+function boxFmt(v, n = 3, calc = false) {
+  if (v === null || v === undefined || v === "" || !isFinite(v)) return "";
+  v = +v;
   const s = String(+v.toPrecision(10));
   const digits = s.split("e")[0].replace(/[-.]/g, "").replace(/^0+/, "").replace(/0+$/, "").length;
-  return digits <= 8 ? s : String(+v.toPrecision(3));
+  return digits <= 8 && !calc ? s : String(+v.toPrecision(n));
+}
+// A box showing what a solve reached for a typed target (an impedance typed, the width solved): the target as typed when the solve got
+// there (within 0.05 %, a solver lands at 50.119 for 50.12), else the value reached, rounded; with no target, the computed value, rounded.
+function boxTarget(v, target) {
+  if (target > 0 && isFinite(v) && Math.abs(v / target - 1) < 5e-4) return boxFmt(target);
+  return boxFmt(v, 3, true);
 }
 
 // The unit a resistance reads best in, the one formatOhms would print it
@@ -1451,7 +1460,7 @@ function renderOhmsLaw(domain, tool, favId) {
     }).join("");
   }
 
-  const shown = (k) => +(state.si[k] / OHMS_LAW_UNITS[k][state.units[k]]).toPrecision(6);
+  const shown = (k) => boxFmt(state.si[k] / OHMS_LAW_UNITS[k][state.units[k]]);
 
   function refresh() {
     app.querySelector('[data-res="results"]').innerHTML = resultsHTML();
@@ -2131,7 +2140,7 @@ function renderResistorColorCode(domain, tool, favId) {
       state.unit = naturalOhmUnit(r.ohms);
       const unitSel = app.querySelector("#cc-unit");
       if (unitSel) unitSel.value = state.unit;
-      typed.value = trim(r.ohms / OHM_UNITS[state.unit]);
+      typed.value = boxFmt(r.ohms / OHM_UNITS[state.unit]);
     }
     const tolSel = app.querySelector("#cc-tol");
     if (tolSel) tolSel.value = state.bands.tol;
@@ -2151,7 +2160,7 @@ function renderResistorColorCode(domain, tool, favId) {
       <div class="field">
         <label>Enter a value</label>
         <div class="field-row">
-          <input id="cc-value" type="number" inputmode="decimal" step="any" value="${trim(r.ohms / OHM_UNITS[state.unit])}" />
+          <input id="cc-value" type="number" inputmode="decimal" step="any" value="${boxFmt(r.ohms / OHM_UNITS[state.unit])}" />
           <select id="cc-unit">${Object.keys(OHM_UNITS).map(u => `<option ${state.unit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           <select id="cc-tol">${optionsFor("tol").map(c => `<option value="${c}" ${state.bands.tol === c ? "selected" : ""}>±${BAND_COLORS[c].tol}%</option>`).join("")}</select>
         </div>
@@ -2428,7 +2437,7 @@ function renderSmdCode(domain, tool, favId) {
         const unitSel = app.querySelector("#smd-unit");
         if (unitSel) unitSel.value = state.unit;
       }
-      valueField.value = trim(state.ohms / OHM_UNITS[state.unit]);
+      valueField.value = boxFmt(state.ohms / OHM_UNITS[state.unit]);
     }
     app.querySelector('[data-res="err"]').textContent =
       notice || (code === null ? `Out of range for ${state.mode === "96" ? "EIA-96" : `a ${state.mode}-digit code`}.` : "");
@@ -2482,7 +2491,7 @@ function renderSmdCode(domain, tool, favId) {
       <div class="field">
         <label>Resistance</label>
         <div class="field-row">
-          <input id="smd-value" type="number" inputmode="decimal" step="any" value="${trim(state.ohms / OHM_UNITS[state.unit])}" />
+          <input id="smd-value" type="number" inputmode="decimal" step="any" value="${boxFmt(state.ohms / OHM_UNITS[state.unit])}" />
           <select id="smd-unit">${Object.keys(OHM_UNITS).map(u => `<option ${state.unit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
         </div>
       </div>
@@ -2635,7 +2644,7 @@ function renderESeries(domain, tool, favId) {
     app.querySelector('[data-res="grid"]').innerHTML = table();
     app.querySelector('[data-res="decade"]').textContent = decadeLabel();
     const field = app.querySelector("#es-value");
-    if (document.activeElement !== field) field.value = trim(state.ohms / OHM_UNITS[state.unit]);
+    if (document.activeElement !== field) field.value = boxFmt(state.ohms / OHM_UNITS[state.unit]);
   }
 
   function decadeLabel() {
@@ -2654,7 +2663,7 @@ function renderESeries(domain, tool, favId) {
       <div class="field">
         <label>Resistance</label>
         <div class="field-row">
-          <input id="es-value" type="number" inputmode="decimal" step="any" value="${trim(state.ohms / OHM_UNITS[state.unit])}" />
+          <input id="es-value" type="number" inputmode="decimal" step="any" value="${boxFmt(state.ohms / OHM_UNITS[state.unit])}" />
           <select id="es-unit">${Object.keys(OHM_UNITS).map(u => `<option ${state.unit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
         </div>
       </div>
@@ -2979,7 +2988,7 @@ function renderVoltageDivider(domain, tool, favId) {
         () => eSeriesRange(eSeriesForTolerance(state.tol), ...unitSliderBounds(FIELD[name].units[state.units[name]])),
         (ohms) => {
           state.values[name] = ohms / FIELD[name].units[state.units[name]];
-          app.querySelector(`input[data-var="${name}"]`).value = trim(state.values[name]);
+          app.querySelector(`input[data-var="${name}"]`).value = boxFmt(state.values[name]);
           updateResults();
         });
     });
@@ -3225,7 +3234,7 @@ function renderCurrentDivider(domain, tool, favId) {
         () => eSeriesRange(eSeriesForTolerance(state.tol), ...unitSliderBounds(FIELD[name].units[state.units[name]])),
         (ohms) => {
           state.values[name] = ohms / FIELD[name].units[state.units[name]];
-          app.querySelector(`input[data-var="${name}"]`).value = trim(state.values[name]);
+          app.querySelector(`input[data-var="${name}"]`).value = boxFmt(state.values[name]);
           updateResults();
         });
     });
@@ -3475,7 +3484,7 @@ function renderWheatstoneBridge(domain, tool, favId) {
         () => eSeriesRange(eSeriesForTolerance(state.tol), ...unitSliderBounds(DIVIDER_R_UNITS[state.units[name]])),
         (ohms) => {
           state.values[name] = ohms / DIVIDER_R_UNITS[state.units[name]];
-          app.querySelector(`input[data-var="${name}"]`).value = trim(state.values[name]);
+          app.querySelector(`input[data-var="${name}"]`).value = boxFmt(state.values[name]);
           updateResults();
         });
     });
@@ -3713,7 +3722,7 @@ function renderSeriesParallel(domain, tool, favId) {
       wireSlider(i,
         () => eSeriesRange(eSeriesForTolerance(state.tol), ...unitSliderBounds(DIVIDER_R_UNITS[state.rows[i].unit])),
         (ohms) => {
-          state.rows[i].value = trim(ohms / DIVIDER_R_UNITS[state.rows[i].unit]);
+          state.rows[i].value = boxFmt(ohms / DIVIDER_R_UNITS[state.rows[i].unit]);
           app.querySelector(`input[data-row="${i}"]`).value = state.rows[i].value;
           updateResults();
         });
@@ -3953,7 +3962,7 @@ function renderCapSeriesParallel(domain, tool, favId) {
       wireSlider(i,
         () => eSeriesRange(eSeriesForTolerance(state.tol), ...unitSliderBounds(CAP_UNITS[state.rows[i].unit], CAP_SLIDER_MIN, CAP_SLIDER_MAX)),
         (farads) => {
-          state.rows[i].value = trim(farads / CAP_UNITS[state.rows[i].unit]);
+          state.rows[i].value = boxFmt(farads / CAP_UNITS[state.rows[i].unit]);
           app.querySelector(`input[data-row="${i}"]`).value = state.rows[i].value;
           updateResults();
         });
@@ -4172,7 +4181,7 @@ function renderIndSeriesParallel(domain, tool, favId) {
       wireSlider(i,
         () => eSeriesRange(eSeriesForTolerance(state.tol), ...unitSliderBounds(IND_UNITS[state.rows[i].unit], IND_SLIDER_MIN, IND_SLIDER_MAX)),
         (henries) => {
-          state.rows[i].value = trim(henries / IND_UNITS[state.rows[i].unit]);
+          state.rows[i].value = boxFmt(henries / IND_UNITS[state.rows[i].unit]);
           app.querySelector(`input[data-row="${i}"]`).value = state.rows[i].value;
           updateResults();
         });
@@ -4226,7 +4235,7 @@ function renderImpedance(domain, tool, favId) {
   };
   state.units.src = pref(C, `unit.src.${state.srcKind}`, IMP_SRC[state.srcKind].unit, Object.keys(IMP_SRC[state.srcKind].units));
   const unitsOf = (k) => ({ f: IMP_F_UNITS, R: DIVIDER_R_UNITS, L: IMP_L_UNITS, C: IMP_C_UNITS, src: IMP_SRC[state.srcKind].units })[k];
-  const shown = (k) => (isFinite(state.si[k]) ? String(+(state.si[k] / unitsOf(k)[state.units[k]]).toPrecision(6)) : "");
+  const shown = (k) => boxFmt(state.si[k] / unitsOf(k)[state.units[k]]);
   const minus = (s) => s.replace(/-/g, "−");
   const deg = (rad) => { const d = Number((rad * 180 / Math.PI).toFixed(2)); return minus(`${d > 0 ? "+" : ""}${d}°`); };
   // Rounded before the prefix is chosen: 0.99999 A is 1 A, not 1000 mA.
@@ -4460,7 +4469,7 @@ function renderKirchhoff(domain, tool, favId) {
     return `The missing term ${dir}, bringing the sum to zero.`;
   }
 
-  const shown = (r) => +(r.si / units()[r.unit]).toPrecision(6);
+  const shown = (r) => boxFmt(r.si / units()[r.unit]);
 
   function rowsHTML() {
     return state.rows.map((row, i) => `
@@ -6814,7 +6823,7 @@ function renderTraceWidth(domain, tool, favId) {
   const fig3 = (v) => String(Number(v.toPrecision(3)));
   const showW = (mil) => (state.wUnit === "mm" ? `${fig3(mil * 0.0254)} mm` : `${fig3(mil)} mil`);
   const otherW = (mil) => (state.wUnit === "mm" ? `${fig3(mil)} mil` : `${fig3(mil * 0.0254)} mm`);
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(5)) : "");
+  const fmt = boxFmt;
 
   function problem() {
     const need = { width: ["amps", "rise"], current: ["wMil", "rise"], rise: ["wMil", "amps"] }[state.mode];
@@ -6899,9 +6908,9 @@ function renderTraceWidth(domain, tool, favId) {
         </div>`;
     const sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${l}</option>`).join("")}</select>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const widthField = numField("tw-w", "Width", fmt(state.wMil / TRACE_W_UNITS[state.wUnit]), sel("tw-w-unit", Object.keys(TRACE_W_UNITS).map((u) => [u, u]), state.wUnit));
-    const ampsField = numField("tw-i", "Current", fmt(state.amps / MA_A_UNITS[state.iUnit]), sel("tw-i-unit", Object.keys(MA_A_UNITS).map((u) => [u, u]), state.iUnit));
-    const riseField = numField("tw-rise", "Temp. rise", fmt(state.rise), fixed("°C"));
+    const widthField = numField("tw-w", "Width", boxFmt(state.wMil / TRACE_W_UNITS[state.wUnit]), sel("tw-w-unit", Object.keys(TRACE_W_UNITS).map((u) => [u, u]), state.wUnit));
+    const ampsField = numField("tw-i", "Current", boxFmt(state.amps / MA_A_UNITS[state.iUnit]), sel("tw-i-unit", Object.keys(MA_A_UNITS).map((u) => [u, u]), state.iUnit));
+    const riseField = numField("tw-rise", "Temp. rise", boxFmt(state.rise), fixed("°C"));
     const known = m === "width" ? ampsField + riseField : m === "current" ? widthField + riseField : widthField + ampsField;
     app.innerHTML = `
       ${calcHeader(tool, favId, "Width, current and heating of a PCB trace")}
@@ -6916,8 +6925,8 @@ function renderTraceWidth(domain, tool, favId) {
       </div>
       <div class="field-pair">${known}</div>
       <div class="field-pair">
-        ${numField("tw-len", "Length", fmt(state.lenMm / TRACE_L_UNITS[state.lUnit]), sel("tw-len-unit", Object.keys(TRACE_L_UNITS).map((u) => [u, u]), state.lUnit))}
-        ${numField("tw-amb", "Ambient", fmt(state.amb), fixed("°C"))}
+        ${numField("tw-len", "Length", boxFmt(state.lenMm / TRACE_L_UNITS[state.lUnit]), sel("tw-len-unit", Object.keys(TRACE_L_UNITS).map((u) => [u, u]), state.lUnit))}
+        ${numField("tw-amb", "Ambient", boxFmt(state.amb), fixed("°C"))}
       </div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
@@ -7544,7 +7553,7 @@ function renderInductorColorCode(domain, tool, favId) {
         const unitSel = app.querySelector("#ic-unit");
         if (unitSel) unitSel.value = state.unit;
       }
-      typed.value = trim(r.uH / INDUCTOR_UNITS[state.unit]);
+      typed.value = boxFmt(r.uH / INDUCTOR_UNITS[state.unit]);
     }
     const tolSel = app.querySelector("#ic-tol");
     if (tolSel) tolSel.value = state.bands.tol;
@@ -7563,7 +7572,7 @@ function renderInductorColorCode(domain, tool, favId) {
       <div class="field">
         <label>Enter a value</label>
         <div class="field-row">
-          <input id="ic-value" type="number" inputmode="decimal" step="any" value="${trim(r.uH / INDUCTOR_UNITS[state.unit])}" />
+          <input id="ic-value" type="number" inputmode="decimal" step="any" value="${boxFmt(r.uH / INDUCTOR_UNITS[state.unit])}" />
           <select id="ic-unit">${Object.keys(INDUCTOR_UNITS).map((u) => `<option ${state.unit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           <select id="ic-tol">${INDUCTOR_TOL_ORDER.map((c) => `<option value="${c}" ${state.bands.tol === c ? "selected" : ""}>±${BAND_COLORS[c].tol}%</option>`).join("")}</select>
         </div>
@@ -7753,7 +7762,7 @@ function renderInductorSmdCode(domain, tool, favId) {
         state.unit = naturalUnit(state.uH, INDUCTOR_UNITS);
         app.querySelector("#ismd-unit").value = state.unit;
       }
-      valueField.value = trim(state.uH / INDUCTOR_UNITS[state.unit]);
+      valueField.value = boxFmt(state.uH / INDUCTOR_UNITS[state.unit]);
     }
     app.querySelector('[data-res="err"]').textContent =
       notice || (code === null ? "Out of range: the stamp runs from R10, 0.1 µH, upward." : "");
@@ -7795,7 +7804,7 @@ function renderInductorSmdCode(domain, tool, favId) {
         <div class="field">
           <label>Inductance</label>
           <div class="field-row">
-            <input id="ismd-value" type="number" inputmode="decimal" step="any" value="${trim(state.uH / INDUCTOR_UNITS[state.unit])}" />
+            <input id="ismd-value" type="number" inputmode="decimal" step="any" value="${boxFmt(state.uH / INDUCTOR_UNITS[state.unit])}" />
             <select id="ismd-unit">${Object.keys(INDUCTOR_UNITS).map((u) => `<option ${state.unit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           </div>
         </div>
@@ -8053,7 +8062,7 @@ function renderCeramicCode(domain, tool, favId) {
         state.unit = naturalUnit(state.farads, CER_UNITS);
         app.querySelector("#cer-unit").value = state.unit;
       }
-      valueField.value = trim(state.farads / CER_UNITS[state.unit]);
+      valueField.value = boxFmt(state.farads / CER_UNITS[state.unit]);
     }
     if (document.activeElement !== tolField) tolField.value = state.tol;
     app.querySelector('[data-res="err"]').textContent =
@@ -8088,7 +8097,7 @@ function renderCeramicCode(domain, tool, favId) {
       <div class="field">
         <label>Capacitance</label>
         <div class="field-row">
-          <input id="cer-value" type="number" inputmode="decimal" step="any" value="${trim(state.farads / CER_UNITS[state.unit])}" />
+          <input id="cer-value" type="number" inputmode="decimal" step="any" value="${boxFmt(state.farads / CER_UNITS[state.unit])}" />
           <select id="cer-unit">${Object.keys(CER_UNITS).map((u) => `<option ${state.unit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
         </div>
       </div>
@@ -8330,7 +8339,7 @@ function renderFilmCapacitorCode(domain, tool, favId) {
         state.unit = naturalUnit(state.farads, FILM_UNITS);
         app.querySelector("#film-unit").value = state.unit;
       }
-      valueField.value = trim(state.farads / FILM_UNITS[state.unit]);
+      valueField.value = boxFmt(state.farads / FILM_UNITS[state.unit]);
     }
     if (document.activeElement !== tolField) tolField.value = state.tol;
     app.querySelector('[data-res="err"]').textContent =
@@ -8365,7 +8374,7 @@ function renderFilmCapacitorCode(domain, tool, favId) {
       <div class="field">
         <label>Capacitance</label>
         <div class="field-row">
-          <input id="film-value" type="number" inputmode="decimal" step="any" value="${trim(state.farads / FILM_UNITS[state.unit])}" />
+          <input id="film-value" type="number" inputmode="decimal" step="any" value="${boxFmt(state.farads / FILM_UNITS[state.unit])}" />
           <select id="film-unit">${Object.keys(FILM_UNITS).map((u) => `<option ${state.unit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
         </div>
       </div>
@@ -8562,7 +8571,7 @@ function renderCapSmdCode(domain, tool, favId) {
         state.unit = naturalUnit(state.farads, CSMD_UNITS);
         app.querySelector("#csmd-unit").value = state.unit;
       }
-      valueField.value = trim(state.farads / CSMD_UNITS[state.unit]);
+      valueField.value = boxFmt(state.farads / CSMD_UNITS[state.unit]);
     }
     if (document.activeElement !== letterField) letterField.value = state.letter;
     app.querySelector('[data-res="err"]').textContent =
@@ -8597,7 +8606,7 @@ function renderCapSmdCode(domain, tool, favId) {
       <div class="field">
         <label>Capacitance</label>
         <div class="field-row">
-          <input id="csmd-value" type="number" inputmode="decimal" step="any" value="${trim(state.farads / CSMD_UNITS[state.unit])}" />
+          <input id="csmd-value" type="number" inputmode="decimal" step="any" value="${boxFmt(state.farads / CSMD_UNITS[state.unit])}" />
           <select id="csmd-unit">${Object.keys(CSMD_UNITS).map((u) => `<option ${state.unit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
         </div>
       </div>
@@ -8906,14 +8915,14 @@ function renderResistorPowerRating(domain, tool, favId) {
         <div class="field">
           <label>Resistance R</label>
           <div class="field-row">
-            <input id="rpr-r" type="number" inputmode="decimal" step="any" value="${trim(state.r)}" />
+            <input id="rpr-r" type="number" inputmode="decimal" step="any" value="${boxFmt(state.r)}" />
             ${unitSelect("rpr-r-unit", RPR_R_UNITS, state.rUnit)}
           </div>
         </div>
         <div class="field">
           <label>${byV ? "Voltage V" : "Current I"}</label>
           <div class="field-row">
-            <input id="rpr-x" type="number" inputmode="decimal" step="any" value="${trim(byV ? state.v : state.i)}" />
+            <input id="rpr-x" type="number" inputmode="decimal" step="any" value="${boxFmt(byV ? state.v : state.i)}" />
             ${byV ? unitSelect("rpr-x-unit", VOLT_UNITS, state.vUnit) : unitSelect("rpr-x-unit", AMP_UNITS, state.iUnit)}
           </div>
         </div>
@@ -9292,7 +9301,7 @@ function renderLedSeriesResistor(domain, tool, favId) {
         <div class="field">
           <label>Supply (Vs)</label>
           <div class="field-row">
-            <input id="led-vs" type="number" inputmode="decimal" step="any" value="${trim(state.vs)}" />
+            <input id="led-vs" type="number" inputmode="decimal" step="any" value="${boxFmt(state.vs)}" />
             <span class="unit-fixed">V</span>
           </div>
         </div>
@@ -9301,14 +9310,14 @@ function renderLedSeriesResistor(domain, tool, favId) {
         <div class="field">
           <label>Forward voltage (Vf)</label>
           <div class="field-row">
-            <input id="led-vf" type="number" inputmode="decimal" step="any" value="${trim(state.vf)}" />
+            <input id="led-vf" type="number" inputmode="decimal" step="any" value="${boxFmt(state.vf)}" />
             <span class="unit-fixed">V</span>
           </div>
         </div>
         <div class="field">
           <label>LED current (I)</label>
           <div class="field-row">
-            <input id="led-i" type="number" inputmode="decimal" step="any" value="${trim(state.i)}" />
+            <input id="led-i" type="number" inputmode="decimal" step="any" value="${boxFmt(state.i)}" />
             <select id="led-i-unit">${Object.keys(AMP_UNITS).map((u) => `<option ${state.iUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           </div>
         </div>
@@ -9367,7 +9376,7 @@ function renderLedSeriesResistor(domain, tool, favId) {
     document.getElementById("led-vf-preset").onchange = (e) => {
       if (!e.target.value) return;
       state.vf = LED_VF_PRESETS[e.target.value];
-      vfField.value = trim(state.vf);
+      vfField.value = boxFmt(state.vf);
       refresh();
     };
 
@@ -9525,7 +9534,7 @@ function renderRmsCalculator(domain, tool, favId) {
   const qty = () => (state.unit.endsWith("A") ? "A" : "V");
   const w = () => RMS_WAVEFORMS[state.waveform];
   const D = () => state.duty / 100;
-  const fmt = (v) => (isFinite(v) ? +v.toPrecision(6) : "");
+  const fmt = boxFmt;
   const show = (v) => siFormat(v, qty(), 4).replace(/^-/, "−");
   const signedShow = (v) => (v > 0 ? `+${show(v)}` : show(v));
 
@@ -9658,7 +9667,7 @@ function renderRmsCalculator(domain, tool, favId) {
 
   function refresh(source) {
     const el = document.getElementById("rms-value");
-    if (el && source !== "rms-value") el.value = fmt(state.value / RMS_UNITS[state.unit]);
+    if (el && source !== "rms-value") el.value = boxFmt(state.value / RMS_UNITS[state.unit]);
     const r = problem() ? null : compute();
     app.querySelector(".diagram-box").innerHTML = diagram(r);
     app.querySelector('[data-res="result"]').innerHTML = resultHTML();
@@ -9695,20 +9704,20 @@ function renderRmsCalculator(domain, tool, favId) {
         </div>
         ${isPulse ? `<div class="field">
           <label>Duty cycle, D</label>
-          <div class="field-row"><input id="rms-duty" type="number" inputmode="decimal" step="any" value="${fmt(state.duty)}" /><span class="unit-fixed">%</span></div>
+          <div class="field-row"><input id="rms-duty" type="number" inputmode="decimal" step="any" value="${boxFmt(state.duty)}" /><span class="unit-fixed">%</span></div>
         </div>` : ""}
       </div>
       <div class="field-pair">
         <div class="field">
           <label><select id="rms-known" class="label-select">${Object.keys(RMS_KNOWN).map((k) => `<option value="${k}" ${state.known === k ? "selected" : ""}>${RMS_KNOWN[k]}</option>`).join("")}</select></label>
           <div class="field-row">
-            <input id="rms-value" type="number" inputmode="decimal" step="any" value="${fmt(state.value / RMS_UNITS[state.unit])}" />
+            <input id="rms-value" type="number" inputmode="decimal" step="any" value="${boxFmt(state.value / RMS_UNITS[state.unit])}" />
             ${unitSel("rms-unit")}
           </div>
         </div>
         <div class="field">
           <label>DC offset</label>
-          <div class="field-row"><input id="rms-dc" type="number" inputmode="decimal" step="any" value="${fmt(state.dc / RMS_UNITS[state.unit])}" />${unitSel("rms-unit-dc")}</div>
+          <div class="field-row"><input id="rms-dc" type="number" inputmode="decimal" step="any" value="${boxFmt(state.dc / RMS_UNITS[state.unit])}" />${unitSel("rms-unit-dc")}</div>
         </div>
       </div>
 
@@ -9780,7 +9789,7 @@ function renderDbRatio(domain, tool, favId) {
   const isDb = (u) => kind().units[u] === "db";
   const shown = (si, u) => (isDb(u) ? kind().k * Math.log10(si) : si / kind().units[u]);
   const toSi = (v, u) => (isDb(u) ? Math.pow(10, v / kind().k) : v * kind().units[u]);
-  const fmt = (v) => (isFinite(v) ? +v.toPrecision(6) : "");
+  const fmt = boxFmt;
   const signed = (v, d = 4) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${Number(Math.abs(v).toPrecision(d))}`;
 
   const ok = () => state.s1 > 0 && state.s2 > 0 && isFinite(state.s1) && isFinite(state.s2);
@@ -9837,11 +9846,11 @@ function renderDbRatio(domain, tool, favId) {
       <div class="field-pair">
         <div class="field">
           <label>Reference (${sym}1)</label>
-          <div class="field-row"><input id="db-v1" type="number" inputmode="decimal" step="any" value="${fmt(shown(state.s1, unit(0)))}" />${unitSelect("db-v1-unit", unit(0))}</div>
+          <div class="field-row"><input id="db-v1" type="number" inputmode="decimal" step="any" value="${boxFmt(shown(state.s1, unit(0)))}" />${unitSelect("db-v1-unit", unit(0))}</div>
         </div>
         <div class="field">
           <label>Compared (${sym}2)</label>
-          <div class="field-row"><input id="db-v2" type="number" inputmode="decimal" step="any" value="${fmt(shown(state.s2, unit(1)))}" />${unitSelect("db-v2-unit", unit(1))}</div>
+          <div class="field-row"><input id="db-v2" type="number" inputmode="decimal" step="any" value="${boxFmt(shown(state.s2, unit(1)))}" />${unitSelect("db-v2-unit", unit(1))}</div>
         </div>
       </div>
       <div class="field">
@@ -9933,7 +9942,7 @@ function renderDbAbsolute(domain, tool, favId) {
   };
   const ok = () => state.watts > 0 && isFinite(state.watts) && state.R > 0 && isFinite(state.R);
   const signed = (v) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${Number(Math.abs(v).toPrecision(4))}`;
-  const fmt = (v) => (isFinite(v) ? +v.toPrecision(6) : "");
+  const fmt = boxFmt;
 
   // The value field: watts in its unit, or volts in its unit and reading.
   const shownValue = () => isPower() ? state.watts / WATT_UNITS[state.wUnit]
@@ -10012,7 +10021,7 @@ function renderDbAbsolute(domain, tool, favId) {
       <div class="field">
         <label>Impedance, to link power and voltage</label>
         <div class="field-row">
-          <input id="dba-z" type="number" inputmode="decimal" step="any" value="${trim(state.R)}" />
+          <input id="dba-z" type="number" inputmode="decimal" step="any" value="${boxFmt(state.R)}" />
           <select id="dba-zpreset"><option value="">Ω</option>${DB_IMPEDANCES.map(([r, l]) => `<option value="${r}" ${presetHit && presetHit[0] === r ? "selected" : ""}>${l}</option>`).join("")}</select>
         </div>
       </div>
@@ -10095,7 +10104,7 @@ function renderBatteryRuntime(domain, tool, favId) {
     },
     efficiency: pref(CALC, "usable", 100, BATT_USABLE),
   };
-  const shown = (name) => +(state.si[name] / BATTERY_FIELD[name].units[state.units[name]]).toPrecision(6);
+  const shown = (name) => boxFmt(state.si[name] / BATTERY_FIELD[name].units[state.units[name]]);
 
   const example = (mode, si, units, efficiency) => () => {
     state.mode = mode;
@@ -10296,7 +10305,7 @@ function renderCRate(domain, tool, favId) {
       current: pref(CALC, "currentUnit", "mA", Object.keys(AMP_UNITS)),
     },
   };
-  const shown = (name) => (name === "crate" ? state.si.crate : +(state.si[name] / UNITS[name][state.units[name]]).toPrecision(6));
+  const shown = (name) => boxFmt(name === "crate" ? state.si.crate : state.si[name] / UNITS[name][state.units[name]]);
 
   const example = (mode, si, units) => () => {
     state.mode = mode;
@@ -10489,7 +10498,7 @@ function renderZenerRegulation(domain, tool, favId) {
     ? { vz: state.si.cvz, vzMin: state.si.cvz, vzMax: state.si.cvz, izMax: state.si.cpz / state.si.cvz, pz: state.si.cpz, zzt: 0 }
     : P());
   const val = (v, u, d = 3) => siFormat(Number(v.toPrecision(d)), u, d).replace(/^-/, "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const scale = (k) => (k === "ilMin" || k === "ilMax" || k === "izMin" ? AMP_UNITS[state.iUnit] : k === "rs" ? DIVIDER_R_UNITS[state.rUnit] : 1);
 
   // The resistor's window: the largest that still feeds the zener at the
@@ -10520,7 +10529,7 @@ function renderZenerRegulation(domain, tool, favId) {
     const w = windowOf();
     if (w.pick) state.si.rs = w.pick;
     const el = app.querySelector('input[data-key="rs"]');
-    if (el && el !== document.activeElement) el.value = fmt(state.si.rs / scale("rs"));
+    if (el && el !== document.activeElement) el.value = boxFmt(state.si.rs / scale("rs"));
   }
 
   // The supply, the series resistor, the zener and the load to ground.
@@ -10617,7 +10626,7 @@ function renderZenerRegulation(domain, tool, favId) {
     const field = (key, label, unitHTML) => `
         <div class="field">
           <label>${label}</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(s[key] / scale(key))}" />${unitHTML}</div>
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${boxFmt(s[key] / scale(key))}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
     const iSel = (n) => `<select data-iunit="${n}">${Object.keys(AMP_UNITS).map((u) => `<option ${u === state.iUnit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
@@ -10716,7 +10725,7 @@ function renderZenerTransistor(domain, tool, favId) {
     : ZP());
   const hfe = () => (T().custom ? state.si.chfe : T().hfe);
   const val = (v, u, d = 3) => siFormat(Number(v.toPrecision(d)), u, d).replace(/^-/, "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const scale = (k) => (k === "ilMax" || k === "izMin" ? AMP_UNITS[state.iUnit] : k === "rs" ? DIVIDER_R_UNITS[state.rUnit] : 1);
   // The base current at full load: the emitter carries the load.
   const ib = () => state.si.ilMax / (hfe() + 1);
@@ -10751,7 +10760,7 @@ function renderZenerTransistor(domain, tool, favId) {
     const w = windowOf();
     if (w.pick) state.si.rs = w.pick;
     const el = app.querySelector('input[data-key="rs"]');
-    if (el && el !== document.activeElement) el.value = fmt(state.si.rs / scale("rs"));
+    if (el && el !== document.activeElement) el.value = boxFmt(state.si.rs / scale("rs"));
   }
 
   // The supply on the collector, Rs from the supply to the base, the zener
@@ -10854,7 +10863,7 @@ function renderZenerTransistor(domain, tool, favId) {
     const field = (key, label, unitHTML) => `
         <div class="field">
           <label>${label}</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(s[key] / scale(key))}" />${unitHTML}</div>
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${boxFmt(s[key] / scale(key))}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
     const iSel = (n) => `<select data-iunit="${n}">${Object.keys(AMP_UNITS).map((u) => `<option ${u === state.iUnit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
@@ -11025,7 +11034,7 @@ function renderLinearRegulator(domain, tool, favId) {
   const vOut = () => (P().fixed ? P().fixed : state.si.vout);
   const val = (v, u, d = 4) => siFormat(Number(v.toPrecision(d)), u, d).replace(/^-/, "−");
   const volts = (v, d) => val(sign() * v, "V", d);
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(6)) : "");
+  const fmt = boxFmt;
   const scale = (k) => (k === "r1" ? DIVIDER_R_UNITS[state.r1Unit] : k === "r2" ? DIVIDER_R_UNITS[state.r2Unit] : k === "iload" ? AMP_UNITS[state.iUnit] : 1);
   const voutOf = (r1, r2) => vref() * (1 + r2 / r1) + iadj() * r2;
 
@@ -11196,7 +11205,7 @@ function renderLinearRegulator(domain, tool, favId) {
     const field = (key, label, unitHTML) => `
         <div class="field">
           <label>${label}</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(shown(key))}" />${unitHTML}</div>
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${boxFmt(shown(key))}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
     const rSel = (k) => `<select data-runit="${k}">${Object.keys(DIVIDER_R_UNITS).map((u) => `<option ${u === state[k + "Unit"] ? "selected" : ""}>${u}</option>`).join("")}</select>`;
@@ -11297,7 +11306,7 @@ function renderDecoupling(domain, tool, favId) {
     kindsTyped: false,
   };
   const val = (v, u, d = 3) => siFormat(Number(v.toPrecision(d)), u, d).replace(/^-/, "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   // Fields are typed in the units engineers quote them in.
   // The current step is in mA or A, its picker's.
   const SCALE = { v: 1, pct: 1, di: 1, tSlow: 1e-6, tFast: 1e-9, c: 1e-6, esr: 1e-3, esl: 1e-9, n: 1 };
@@ -11441,7 +11450,7 @@ function renderDecoupling(domain, tool, favId) {
 
   function kindsHTML() {
     const n = state.kinds.length;
-    const box = (i, key, value, label) => `<input type="number" inputmode="decimal" step="any" data-kind="${i}" data-key="${key}" value="${fmt(value / SCALE[key])}" aria-label="${label} ${i + 1}" />`;
+    const box = (i, key, value, label) => `<input type="number" inputmode="decimal" step="any" data-kind="${i}" data-key="${key}" value="${boxFmt(value / SCALE[key])}" aria-label="${label} ${i + 1}" />`;
     return state.kinds.map((k, i) => `
       <div class="r-item">
         <div class="r-line">
@@ -11459,7 +11468,7 @@ function renderDecoupling(domain, tool, favId) {
     const field = (key, label, u) => `
         <div class="field">
           <label>${label}</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(s[key] / scaleOf(key))}" />${u.startsWith("<") ? u : `<span class="unit-fixed">${u}</span>`}</div>
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${boxFmt(s[key] / scaleOf(key))}" />${u.startsWith("<") ? u : `<span class="unit-fixed">${u}</span>`}</div>
         </div>`;
     const diSel = `<select id="dc-di-unit">${Object.keys(MA_A_UNITS).map((u) => `<option ${u === state.diUnit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
     app.innerHTML = `
@@ -11581,7 +11590,7 @@ function renderViaCurrent(domain, tool, favId) {
   };
   const len = (v) => `${Number((v / VC_LEN_UNITS[state.lUnit]).toPrecision(3))} ${state.lUnit}`;
   // Four figures: a converted 0.26 mm reads 10.24 mil, not 10.2362.
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const scale = (k) => (k === "b" ? VC_PLATE_UNITS[state.bUnit] : k === "i" ? MA_A_UNITS[state.iUnit] : k === "n" || k === "rise" ? 1 : VC_LEN_UNITS[state.lUnit]);
   // Areas and the cases' widths follow the length unit: mm² or mil².
   const mm2 = (a) => (state.lUnit === "mil" ? `${Number((a / 0.0254 ** 2).toPrecision(3))} mil²` : `${Number(a.toPrecision(3))} mm²`);
@@ -11676,7 +11685,7 @@ function renderViaCurrent(domain, tool, favId) {
     if (!(a.via > 0 && a.trace > 0)) return;
     state.si.n = ruleCount();
     const el = app.querySelector('input[data-key="n"]');
-    if (el && el !== document.activeElement) el.value = fmt(state.si.n);
+    if (el && el !== document.activeElement) el.value = boxFmt(state.si.n);
   }
 
   function refresh() {
@@ -11710,7 +11719,7 @@ function renderViaCurrent(domain, tool, favId) {
     const field = (key, label, unitHTML) => `
         <div class="field">
           <label>${label}</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(s[key] / scale(key))}" />${unitHTML}</div>
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${boxFmt(s[key] / scale(key))}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
     const sel = (attr, units, cur) => `<select ${attr}>${Object.keys(units).map((u) => `<option ${u === cur ? "selected" : ""}>${u}</option>`).join("")}</select>`;
@@ -11798,7 +11807,7 @@ function renderThermalVias(domain, tool, favId) {
   const ohm = (r) => `${Number(r.toPrecision(3))} °C/W`;
   const len = (v) => `${Number((v / TV_LEN_UNITS[state.lUnit]).toPrecision(3))} ${state.lUnit}`;
   // Four figures: a converted 1.6 mm reads 62.99 mil, not 62.9921.
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const scale = (k) => (["l", "d", "pw", "ph"].includes(k) ? TV_LEN_UNITS[state.lUnit] : k === "b" ? TV_PLATE_UNITS[state.bUnit] : 1);
   const drill = () => state.si.d + 2 * state.si.b;
   // The vias whole on the pad, 1.2 mm apart, along one side and in all;
@@ -12074,7 +12083,7 @@ function renderHeatSink(domain, tool, favId) {
   const val = (v, u, d = 3) => siFormat(Number(v.toPrecision(d)), u, d).replace(/^-/, "−");
   const deg = (t) => `${Math.round(t)} °C`;
   const ohm = (r) => `${Number(r.toPrecision(3))} °C/W`;
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(6)) : "");
+  const fmt = boxFmt;
   const scale = (k) => (k === "p" ? HS_P_UNITS[state.pUnit] : 1);
 
   // What the chain gives, whichever of P, TJ or θSA is the unknown.
@@ -12204,7 +12213,7 @@ function renderHeatSink(domain, tool, favId) {
     const field = (key, label, unitHTML) => `
         <div class="field">
           <label>${label}</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(s[key] / scale(key))}" />${unitHTML}</div>
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${boxFmt(s[key] / scale(key))}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
     const pSel = `<select data-punit="1">${Object.keys(HS_P_UNITS).map((u) => `<option ${u === state.pUnit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
@@ -12292,7 +12301,7 @@ function renderConstantCurrent(domain, tool, favId) {
   const vref = () => (P().custom ? state.si.cvref : P().vref);
   const iadj = () => (P().custom ? 0 : P().iadj);
   const val = (v, u, d = 3) => siFormat(Number(v.toPrecision(d)), u, d).replace(/^-/, "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const scale = (k) => (k === "i" ? AMP_UNITS[state.iUnit] : k === "r" ? DIVIDER_R_UNITS[state.rUnit] : 1);
   // The resistor for the wanted current, exact and nearest in E24.
   const rFor = () => vref() / (state.si.i - iadj());
@@ -12328,7 +12337,7 @@ function renderConstantCurrent(domain, tool, favId) {
     if (err && !/resistor/.test(err)) return;
     state.si.r = e24Pick(rFor()).pick;
     const el = app.querySelector('input[data-key="r"]');
-    if (el && el !== document.activeElement) el.value = fmt(state.si.r / scale("r"));
+    if (el && el !== document.activeElement) el.value = boxFmt(state.si.r / scale("r"));
   }
 
   // The regulator with R from OUT to ADJ: ADJ ties to the load side of R,
@@ -12430,7 +12439,7 @@ function renderConstantCurrent(domain, tool, favId) {
     const field = (key, label, unitHTML) => `
         <div class="field">
           <label>${label}</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(s[key] / scale(key))}" />${unitHTML}</div>
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${boxFmt(s[key] / scale(key))}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
     const iSel = `<select data-iunit="1">${Object.keys(AMP_UNITS).map((u) => `<option ${u === state.iUnit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
@@ -12521,7 +12530,7 @@ function renderInrushLimiter(domain, tool, favId) {
     si: { v: 230, tol: 10, ipk: 20, c: 220e-6, i: 1 },
   };
   const val = (v, u, d = 3) => siFormat(Number(v.toPrecision(d)), u, d).replace(/^-/, "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const SCALE = { v: 1, tol: 1 };
   const scale = (k) => (ICL_UNITS[k] ? ICL_UNITS[k][state.units[k]] : SCALE[k]);
   // The highest voltage the capacitor charges to.
@@ -12637,7 +12646,7 @@ function renderInrushLimiter(domain, tool, favId) {
     const field = (key, label, u) => `
         <div class="field">
           <label>${label}</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(s[key] / scale(key))}" />${ICL_UNITS[key]
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${boxFmt(s[key] / scale(key))}" />${ICL_UNITS[key]
             ? `<select data-unit="${key}">${Object.keys(ICL_UNITS[key]).map((x) => `<option ${x === state.units[key] ? "selected" : ""}>${x}</option>`).join("")}</select>`
             : `<span class="unit-fixed">${u}</span>`}</div>
         </div>`;
@@ -12709,7 +12718,7 @@ function renderVswr(domain, tool, favId) {
     si: { z0: 50, r: 75, x: 0, pf: 100 },
   };
   const load = () => state.mode === "load";
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const n3 = (v) => (isFinite(v) ? String(Number(v.toPrecision(3))) : "∞");
   const watts = (v) => siFormat(Number(v.toPrecision(3)), "W", 3);
   const dB = (v) => (isFinite(v) ? `${Number(v.toPrecision(3))} dB` : "∞ dB");
@@ -12802,7 +12811,7 @@ function renderVswr(domain, tool, favId) {
     for (const k of Object.keys(VSWR_BOXES)) {
       const el = app.querySelector(`input[data-key="${k}"]`);
       if (!el || el === document.activeElement) continue;
-      el.value = k === state.src ? state.text : state.g >= 0 && state.g <= 1 ? fmt(VSWR_BOXES[k].from(state.g)) : "";
+      el.value = k === state.src ? state.text : state.g >= 0 && state.g <= 1 ? boxFmt(VSWR_BOXES[k].from(state.g)) : "";
     }
   }
   function show() {
@@ -12833,7 +12842,7 @@ function renderVswr(domain, tool, favId) {
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
     const sel = `<select data-punit="1">${Object.keys(VSWR_P_UNITS).map((u) => `<option ${u === state.pUnit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
-    const pf = field("pf", "Forward power", sel, fmt(s.pf / VSWR_P_UNITS[state.pUnit]));
+    const pf = field("pf", "Forward power", sel, boxFmt(s.pf / VSWR_P_UNITS[state.pUnit]));
     const box = (k) => field(k, VSWR_BOXES[k].label, fixed(VSWR_BOXES[k].unit), "");
     const inputs = load()
       ? `<div class="field-pair">${field("z0", "Line, Z0", fixed("Ω"), fmt(s.z0))}${field("r", "Load, R", fixed("Ω"), fmt(s.r))}${field("x", "Load, X", fixed("Ω"), fmt(s.x))}</div>
@@ -12921,7 +12930,7 @@ function renderCoax(domain, tool, favId) {
     // An impedance typed in its box: D is set to give it.
     target: null,
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const n3 = (v) => String(Number(v.toPrecision(3)));
   const cable = () => COAX_CABLES.find((c) => c.key === state.cable);
   const zOf = (d, D, er) => COAX_ETA / (2 * Math.PI * Math.sqrt(er)) * Math.log(D / d);
@@ -13055,7 +13064,7 @@ function renderCoax(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const lf = (key, label, n) => field(key, label, sel(`data-cl="${n}"`, COAX_LEN_UNITS, state.lUnit), fmt(s[key] / COAX_LEN_UNITS[state.lUnit]));
+    const lf = (key, label, n) => field(key, label, sel(`data-cl="${n}"`, COAX_LEN_UNITS, state.lUnit), boxFmt(s[key] / COAX_LEN_UNITS[state.lUnit]));
     const matSel = `<select id="coax-mat">${Object.entries(COAX_MATERIALS).map(([k, [n]]) => `<option value="${k}" ${k === state.mat ? "selected" : ""}>${n}</option>`).join("")}</select>`;
     const cabSel = `<select id="coax-cable"><option value="custom" ${state.cable === "custom" ? "selected" : ""}>Custom</option>${COAX_CABLES.map((c) => `<option value="${c.key}" ${c.key === state.cable ? "selected" : ""}>${c.name}</option>`).join("")}</select>`;
     const cb = cable();
@@ -13065,8 +13074,8 @@ function renderCoax(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="field-pair">${lf("d", "Inner, d", 1)}${lf("D", "Dielectric, D", 2)}${field("z", "Impedance", fixed("Ω"), "")}</div>
-      <div class="field-pair"><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), fmt(s.er))}${field("vf", "Velocity factor", fixed(""), fmt(1 / Math.sqrt(s.er)))}</div>
-      <div class="field-pair"><div class="field"><label>Cable</label>${cabSel}</div>${field("f", "Frequency", sel('data-funit="1"', COAX_F_UNITS, state.fUnit), fmt(s.f / COAX_F_UNITS[state.fUnit]))}</div>
+      <div class="field-pair"><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), boxFmt(s.er))}${field("vf", "Velocity factor", fixed(""), boxFmt(1 / Math.sqrt(s.er)))}</div>
+      <div class="field-pair"><div class="field"><label>Cable</label>${cabSel}</div>${field("f", "Frequency", sel('data-funit="1"', COAX_F_UNITS, state.fUnit), boxFmt(s.f / COAX_F_UNITS[state.fUnit]))}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -13240,7 +13249,7 @@ function renderCoaxStandards(domain, tool, favId) {
     si: { f: 100e6, len: 10, pin: 1 },
   };
   const n3 = (v) => String(Number(v.toPrecision(3)));
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const mm = (inch) => `${n3(inch * 25.4)} mm`;
   const n4 = (v) => String(Number(v.toPrecision(4)));
   const fTxt = (mhz) => (mhz >= 1000 ? `${n4(mhz / 1000)} GHz` : `${n4(mhz)} MHz`);
@@ -13433,9 +13442,9 @@ function renderCoaxStandards(domain, tool, favId) {
           <optgroup label="Other RG names, Pasternack sheets">${CX_CABLES.filter((x) => !x.rg && x.maker === "Pasternack").map(opt).join("")}</optgroup>
           <optgroup label="Times Microwave LMR, Fairview sheets">${CX_CABLES.filter((x) => x.maker !== "Pasternack").map(opt).join("")}</optgroup>
         </select></div></div>`;
-    const fBox = field("f", "Frequency", sel('data-cf="1"', CX_F_UNITS, state.fUnit), fmt(s.f / CX_F_UNITS[state.fUnit]));
-    const lBox = field("len", "Length", sel('data-cl="1"', CX_L_UNITS, state.lUnit), fmt(s.len / CX_L_UNITS[state.lUnit]));
-    const pBox = field("pin", "Power in", sel('data-cp="1"', CX_P_UNITS, state.pUnit), fmt(s.pin / CX_P_UNITS[state.pUnit]));
+    const fBox = field("f", "Frequency", sel('data-cf="1"', CX_F_UNITS, state.fUnit), boxFmt(s.f / CX_F_UNITS[state.fUnit]));
+    const lBox = field("len", "Length", sel('data-cl="1"', CX_L_UNITS, state.lUnit), boxFmt(s.len / CX_L_UNITS[state.lUnit]));
+    const pBox = field("pin", "Power in", sel('data-cp="1"', CX_P_UNITS, state.pUnit), boxFmt(s.pin / CX_P_UNITS[state.pUnit]));
     const impBox = `<div class="field"><label>Impedance</label><select id="cx-imp">${["50", "75", "93"].map((z) => `<option value="${z}" ${state.imp === z ? "selected" : ""}>${z} Ω</option>`).join("")}</select></div>`;
     const inputs = state.mode === "specs" ? cabSel
       : state.mode === "loss" ? `${cabSel}<div class="field-pair">${fBox}${lBox}${pBox}</div>`
@@ -13509,7 +13518,7 @@ function renderVelocityFactor(domain, tool, favId) {
     src: "t",
   };
   const n3 = (v) => String(Number(v.toPrecision(3)));
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const cable = () => COAX_CABLES.find((c) => c.key === state.cable);
   const imperial = () => state.lUnit === "in" || state.lUnit === "ft";
   // A length as both systems, the one in use first.
@@ -13647,11 +13656,11 @@ function renderVelocityFactor(domain, tool, favId) {
     const lbox = field("l", "Cable length, l", sel('data-vl="1"', VF_LEN_UNITS, state.lUnit), fmt(s.l / VF_LEN_UNITS[state.lUnit]));
     const matSel = `<select id="vf-mat">${Object.entries(COAX_MATERIALS).map(([k, [n]]) => `<option value="${k}" ${k === state.mat ? "selected" : ""}>${n}</option>`).join("")}</select>`;
     const cabSel = `<select id="vf-cable"><option value="custom" ${state.cable === "custom" ? "selected" : ""}>Custom</option>${COAX_CABLES.map((c) => `<option value="${c.key}" ${c.key === state.cable ? "selected" : ""}>${c.name}</option>`).join("")}</select>`;
-    const line = `<div class="field-pair"><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), fmt(s.er))}${field("vf", "Velocity factor", fixed(""), fmt(1 / Math.sqrt(s.er)))}</div>`;
+    const line = `<div class="field-pair"><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), boxFmt(s.er))}${field("vf", "Velocity factor", fixed(""), boxFmt(1 / Math.sqrt(s.er)))}</div>`;
     const inputs = state.mode === "meas"
       ? `<div class="field-pair">${lbox}${field("t", "Delay, one way", fixed("ns"), fmt(s.t * 1e9))}${field("fr", "Resonance, λg/4", sel('data-vf="1"', VF_F_UNITS, state.fUnit), fmt(1 / (4 * s.t) / VF_F_UNITS[state.fUnit]))}</div>`
       : state.mode === "cut"
-        ? `${line}<div class="field-pair"><div class="field"><label>Cable</label>${cabSel}</div>${field("f", "Frequency", sel('data-vf="1"', VF_F_UNITS, state.fUnit), fmt(s.f / VF_F_UNITS[state.fUnit]))}<div class="field"><label>Lengths in</label>${sel('data-vl="1"', VF_LEN_UNITS, state.lUnit)}</div></div>`
+        ? `${line}<div class="field-pair"><div class="field"><label>Cable</label>${cabSel}</div>${field("f", "Frequency", sel('data-vf="1"', VF_F_UNITS, state.fUnit), boxFmt(s.f / VF_F_UNITS[state.fUnit]))}<div class="field"><label>Lengths in</label>${sel('data-vl="1"', VF_LEN_UNITS, state.lUnit)}</div></div>`
         : `${line}<div class="field-pair"><div class="field"><label>Cable</label>${cabSel}</div><div class="field"><label>Length units</label>${sel('data-vl="1"', VF_LEN_UNITS, state.lUnit)}</div></div>`;
     app.innerHTML = `
       ${calcHeader(tool, favId, "How much slower than light a wave travels on a line")}
@@ -13760,7 +13769,7 @@ function renderSkinDepth(domain, tool, favId) {
     si: { f: 1e6, rho: 1.7241, mur: 1, d: 1e-3, t: OZ },
   };
   const n3 = (v) => String(Number(v.toPrecision(3)));
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const rhoSI = () => state.si.rho * 1e-8;                   // Ω·m from µΩ·cm
   const delta = (f = state.si.f) => Math.sqrt(rhoSI() / (Math.PI * f * SKIN_MU0 * state.si.mur));
   const fAt = (dl) => rhoSI() / (Math.PI * SKIN_MU0 * state.si.mur * dl * dl);   // frequency where δ = dl
@@ -13921,7 +13930,7 @@ function renderSkinDepth(domain, tool, favId) {
 
       <div class="diagram-box">${diagram()}</div>
 
-      <div class="field-pair">${field("f", "Frequency", sel('data-sf="1"', SKIN_F_UNITS, state.fUnit), fmt(s.f / SKIN_F_UNITS[state.fUnit]))}<div class="field"><label>Material</label>${matSel}</div></div>
+      <div class="field-pair">${field("f", "Frequency", sel('data-sf="1"', SKIN_F_UNITS, state.fUnit), boxFmt(s.f / SKIN_F_UNITS[state.fUnit]))}<div class="field"><label>Material</label>${matSel}</div></div>
       <div class="field-pair">${field("rho", "Resistivity, ρ", fixed("µΩ·cm"), fmt(s.rho))}${field("mur", "Permeability, μr", fixed(""), fmt(s.mur))}${extra}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
@@ -14031,7 +14040,7 @@ function renderAttenuator(domain, tool, favId) {
   };
   const series = () => (state.tol === 0 ? "exact" : eSeriesForTolerance(state.tol));
   const n3 = (v) => String(Number(v.toPrecision(3)));
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const ohm = (v) => (v >= 1e3 ? `${n3(v / 1e3)} kΩ` : `${n3(v)} Ω`);
   const watts = (v) => siFormat(Number(v.toPrecision(3)), "W", 3);
 
@@ -14171,7 +14180,7 @@ function renderAttenuator(domain, tool, favId) {
           ${ATT_TOLS.map((t) => `<option value="${t}" ${state.tol === t ? "selected" : ""}>${t === 0 ? "Exact values" : `±${t}% · ${eSeriesForTolerance(t)}`}</option>`).join("")}
         </select>
       </div>
-      <div class="field-pair">${field("a", "Attenuation", fixed("dB"), fmt(s.a))}${field("z0", "Impedance, Z0", fixed("Ω"), fmt(s.z0))}${field("pin", "Power in", sel('data-punit="1"', ATT_P_UNITS, state.pUnit), fmt(s.pin / ATT_P_UNITS[state.pUnit]))}</div>
+      <div class="field-pair">${field("a", "Attenuation", fixed("dB"), boxFmt(s.a))}${field("z0", "Impedance, Z0", fixed("Ω"), fmt(s.z0))}${field("pin", "Power in", sel('data-punit="1"', ATT_P_UNITS, state.pUnit), boxFmt(s.pin / ATT_P_UNITS[state.pUnit]))}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -14267,7 +14276,7 @@ function renderCascade(domain, tool, favId) {
     pin: -30, bw: 1e6,
   };
   const num = (v, d = 3) => String(Number(v.toPrecision(d))).replace("-", "−");
-  const fmt = (v) => (v === null || !isFinite(v) ? "" : String(+v.toPrecision(4)));
+  const fmt = boxFmt;
   const dbm = (v) => `${v >= 0 ? "+" : "−"}${num(Math.abs(v), 4)} dBm`;
   const gdb = (v) => `${v >= 0 ? "" : "−"}${num(Math.abs(v), 3)} dB`;
 
@@ -14382,7 +14391,7 @@ function renderCascade(domain, tool, favId) {
     const stat = (label, text) => `<div class="field"><label>${label}</label><div class="field-row"><span class="unit-fixed">${text}</span></div></div>`;
     const stageHTML = (st, i) => {
       const loss = st.type === "loss";
-      const inp = (f, v, ph) => `<input type="number" inputmode="decimal" step="any" data-stage="${i}" data-f="${f}" value="${fmt(v)}" ${ph ? `placeholder="${ph}"` : ""} />`;
+      const inp = (f, v, ph) => `<input type="number" inputmode="decimal" step="any" data-stage="${i}" data-f="${f}" value="${boxFmt(v)}" ${ph ? `placeholder="${ph}"` : ""} />`;
       return `
       <div class="r-item"><div class="r-line cc-grid">
         <span class="r-index">${i + 1}</span>
@@ -14409,8 +14418,8 @@ function renderCascade(domain, tool, favId) {
       <div class="cc-grid cc-cols"><span></span><span></span><span>Gain, loss dB</span><span>NF dB</span><span>OP1dB dBm</span><span></span></div>
       <div class="r-list">${state.stages.map(stageHTML).join("")}</div>
       <div class="field-pair">
-        ${field('data-sys="pin"', "Input level", fixed("dBm"), fmt(state.pin))}
-        ${field('data-sys="bw"', "Bandwidth", sel('data-bunit="1"', CASC_B_UNITS, state.bUnit), fmt(state.bw / CASC_B_UNITS[state.bUnit]))}
+        ${field('data-sys="pin"', "Input level", fixed("dBm"), boxFmt(state.pin))}
+        ${field('data-sys="bw"', "Bandwidth", sel('data-bunit="1"', CASC_B_UNITS, state.bUnit), boxFmt(state.bw / CASC_B_UNITS[state.bUnit]))}
       </div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
@@ -14507,7 +14516,7 @@ function renderInterceptPoint(domain, tool, favId) {
     cpin: -40, nfl: -110,
   };
   const num = (v, d = 3) => String(Number(v.toPrecision(d))).replace("-", "−");
-  const fmt = (v) => (v === null || !isFinite(v) ? "" : String(+v.toPrecision(5)));
+  const fmt = boxFmt;
   const dbm = (v) => `${v >= 0 ? "+" : "−"}${num(Math.abs(v), 4)} dBm`;
   const known = (v) => v !== null && isFinite(v);
   const oipOf = () => (state.ref === "o" ? state.ipv : state.ipv + state.g);
@@ -14700,7 +14709,7 @@ function renderInterceptPoint(domain, tool, favId) {
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
     const stageHTML = (st, i) => {
       const loss = st.type === "loss";
-      const inp = (f, v, ph) => `<input type="number" inputmode="decimal" step="any" data-stage="${i}" data-f="${f}" value="${fmt(v)}" ${ph ? `placeholder="${ph}"` : ""} />`;
+      const inp = (f, v, ph) => `<input type="number" inputmode="decimal" step="any" data-stage="${i}" data-f="${f}" value="${boxFmt(v)}" ${ph ? `placeholder="${ph}"` : ""} />`;
       return `
       <div class="r-item"><div class="r-line cc-grid">
         <span class="r-index">${i + 1}</span>
@@ -14716,10 +14725,10 @@ function renderInterceptPoint(domain, tool, favId) {
     };
     let inputs;
     if (state.mode === "measure") {
-      inputs = `<div class="field-pair">${field('data-key="p"', "Tone out, each", fixed("dBm"), fmt(state.p))}${field('data-key="im"', "IM3 product", fixed("dBm"), fmt(state.im))}${field('data-key="g"', "Gain (optional)", fixed("dB"), fmt(state.g))}</div>`;
+      inputs = `<div class="field-pair">${field('data-key="p"', "Tone out, each", fixed("dBm"), fmt(state.p))}${field('data-key="im"', "IM3 product", fixed("dBm"), boxFmt(state.im))}${field('data-key="g"', "Gain (optional)", fixed("dB"), boxFmt(state.g))}</div>`;
     } else if (state.mode === "predict") {
-      inputs = `<div class="field-pair">${field('data-key="iip"', "IIP3", fixed("dBm"), fmt(oipOf() - state.g))}${field('data-key="g"', "Gain", fixed("dB"), fmt(state.g))}${field('data-key="oip"', "OIP3", fixed("dBm"), fmt(oipOf()))}</div>
-      <div class="field-pair">${field('data-key="pin"', "Input tone, each", fixed("dBm"), fmt(state.pin))}${field('data-key="want"', "IM3 rejection wanted", fixed("dB"), fmt(state.want))}</div>`;
+      inputs = `<div class="field-pair">${field('data-key="iip"', "IIP3", fixed("dBm"), boxFmt(oipOf() - state.g))}${field('data-key="g"', "Gain", fixed("dB"), boxFmt(state.g))}${field('data-key="oip"', "OIP3", fixed("dBm"), boxFmt(oipOf()))}</div>
+      <div class="field-pair">${field('data-key="pin"', "Input tone, each", fixed("dBm"), fmt(state.pin))}${field('data-key="want"', "IM3 rejection wanted", fixed("dB"), boxFmt(state.want))}</div>`;
     } else {
       inputs = `<div class="section-label split" style="color:#8FC1F5">
         <span>Stages</span>
@@ -15133,7 +15142,7 @@ function renderPowerDivider(domain, tool, favId) {
   };
   const series = () => eSeriesForTolerance(state.tol);
   const n3 = (v) => String(Number(v.toPrecision(3)));
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const ohm = (v) => (v >= 1e3 ? `${n3(v / 1e3)} kΩ` : `${n3(v)} Ω`);
   const watts = (v) => siFormat(Number(v.toPrecision(3)), "W", 3);
   const dbm = (w) => (w > 0 ? `${n3(Math.round(10 * Math.log10(w / 1e-3) * 1e6) / 1e6)} dBm` : "—");
@@ -15350,9 +15359,9 @@ function renderPowerDivider(domain, tool, favId) {
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
     const steps = `<span class="stepper"><button type="button" class="slider-step" data-nstep="-1" aria-label="Fewer outputs">−</button><button type="button" class="slider-step" data-nstep="1" aria-label="More outputs">+</button></span>`;
-    const first = state.mode === "uneq" ? field("split", "Split, P3 / P2", fixed("dB"), fmt(s.split)) : field("n", "Outputs", steps, fmt(s.n));
-    const row1 = `<div class="field-pair">${first}${field("z0", "Impedance, Z0", fixed("Ω"), fmt(s.z0))}${field("pin", "Power in", sel('data-pu="1"', DIV_P_UNITS, state.pUnit), fmt(s.pin / DIV_P_UNITS[state.pUnit]))}</div>`;
-    const row2 = state.mode === "res" ? "" : `<div class="field-pair">${field("f", "Frequency", sel('data-pf="1"', DIV_F_UNITS, state.fUnit), fmt(s.f / DIV_F_UNITS[state.fUnit]))}${field("er", "εeff", fixed(""), fmt(s.er))}${field("vf", "Velocity factor", fixed(""), fmt(1 / Math.sqrt(s.er)))}</div>`;
+    const first = state.mode === "uneq" ? field("split", "Split, P3 / P2", fixed("dB"), fmt(s.split)) : field("n", "Outputs", steps, boxFmt(s.n));
+    const row1 = `<div class="field-pair">${first}${field("z0", "Impedance, Z0", fixed("Ω"), fmt(s.z0))}${field("pin", "Power in", sel('data-pu="1"', DIV_P_UNITS, state.pUnit), boxFmt(s.pin / DIV_P_UNITS[state.pUnit]))}</div>`;
+    const row2 = state.mode === "res" ? "" : `<div class="field-pair">${field("f", "Frequency", sel('data-pf="1"', DIV_F_UNITS, state.fUnit), boxFmt(s.f / DIV_F_UNITS[state.fUnit]))}${field("er", "εeff", fixed(""), boxFmt(s.er))}${field("vf", "Velocity factor", fixed(""), boxFmt(1 / Math.sqrt(s.er)))}</div>`;
     app.innerHTML = `
       ${calcHeader(tool, favId, "Split one signal into two or more, and combine them")}
 
@@ -15408,7 +15417,7 @@ function renderPowerDivider(domain, tool, favId) {
         if (next === state.si.n) { stop(); return; }
         state.si.n = next;
         const box = app.querySelector('input[data-key="n"]');
-        if (box) box.value = fmt(next);
+        if (box) box.value = boxFmt(next);
         show();
       };
       const start = () => { stop(); step(); hold = setTimeout(() => { rep = setInterval(step, 90); }, 420); };
@@ -15472,7 +15481,7 @@ function renderPathLoss(domain, tool, favId) {
   const s = state.si;
   const n3 = (v) => String(Number(v.toPrecision(3))).replace("-", "−");
   const n4 = (v) => String(Number(v.toPrecision(4))).replace("-", "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(5)) : "");
+  const fmt = boxFmt;
   const db2 = (v) => (Math.round(v * 100) / 100 === 0 ? 0 : v).toFixed(2).replace("-", "−");
   const sgn = (v) => (v >= 0 ? "+" : "") + db2(v).replace("+", "");
   const watts = (w) => siFormat(Number(w.toPrecision(3)), "W", 3);
@@ -15633,14 +15642,14 @@ function renderPathLoss(domain, tool, favId) {
     const gShow = (dbi) => fmt(dbi + PL_G_UNITS[state.gUnit]);
     const ptx = field("ptx", "Tx power", sel('data-up="1"', PL_P_UNITS, state.pUnit), pShow(s.ptx));
     const gt = field("gt", "Tx antenna", sel('data-ug="1"', PL_G_UNITS, state.gUnit), gShow(s.gt));
-    const lt = field("lt", "Tx line loss", fixed("dB"), fmt(s.lt));
+    const lt = field("lt", "Tx line loss", fixed("dB"), boxFmt(s.lt));
     const gr = field("gr", "Rx antenna", sel('data-ug="2"', PL_G_UNITS, state.gUnit), gShow(s.gr));
-    const lr = field("lr", "Rx line loss", fixed("dB"), fmt(s.lr));
-    const sens = field("sens", "Sensitivity", fixed("dBm"), fmt(s.sens));
-    const fr = field("f", "Frequency", sel('data-uf="1"', PL_F_UNITS, state.fUnit), fmt(s.f / PL_F_UNITS[state.fUnit]));
-    const di = field("d", "Distance", sel('data-ud="1"', PL_D_UNITS, state.dUnit), fmt(s.d / PL_D_UNITS[state.dUnit]));
-    const ga = field("gamma", "Exponent γ", fixed(""), fmt(s.gamma));
-    const mg = field("margin", "Margin wanted", fixed("dB"), fmt(s.margin));
+    const lr = field("lr", "Rx line loss", fixed("dB"), boxFmt(s.lr));
+    const sens = field("sens", "Sensitivity", fixed("dBm"), boxFmt(s.sens));
+    const fr = field("f", "Frequency", sel('data-uf="1"', PL_F_UNITS, state.fUnit), boxFmt(s.f / PL_F_UNITS[state.fUnit]));
+    const di = field("d", "Distance", sel('data-ud="1"', PL_D_UNITS, state.dUnit), boxFmt(s.d / PL_D_UNITS[state.dUnit]));
+    const ga = field("gamma", "Exponent γ", fixed(""), boxFmt(s.gamma));
+    const mg = field("margin", "Margin wanted", fixed("dB"), boxFmt(s.margin));
     const inputs = state.mode === "fs" ? `<div class="field-pair">${fr}${di}</div>`
       : `<div class="field-pair">${ptx}${gt}${lt}</div><div class="field-pair">${gr}${lr}${sens}</div><div class="field-pair">${fr}${state.mode === "link" ? di : mg}${ga}</div>`;
     app.innerHTML = `
@@ -15730,7 +15739,7 @@ function renderFresnel(domain, tool, favId) {
   const s = state.si;
   const n3 = (v) => String(Number(v.toPrecision(3))).replace("-", "−");
   const n4 = (v) => String(Number(v.toPrecision(4))).replace("-", "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(5)) : "");
+  const fmt = boxFmt;
   const db2 = (v) => (Math.round(v * 100) / 100 === 0 ? 0 : v).toFixed(2).replace("-", "−");
   const hu = () => FZ_H_UNITS[state.hUnit];
   const hNum = (m) => n3(m / hu());
@@ -15897,7 +15906,7 @@ function renderFresnel(domain, tool, favId) {
   const d1Hint = () => (state.d1Typed ? `<button class="label-btn field-hint--tight" data-mid>mid</button>` : `<span class="field-hint field-hint--tight">mid</span>`);
   const syncD1 = () => {
     const el = app.querySelector('input[data-key="d1"]');
-    if (el && el !== document.activeElement) el.value = fmt(s.d1 / FZ_D_UNITS[state.dUnit]);
+    if (el && el !== document.activeElement) el.value = boxFmt(s.d1 / FZ_D_UNITS[state.dUnit]);
   };
   function hintD1() {
     const hint = app.querySelector('[data-res="d1-hint"]');
@@ -15915,14 +15924,14 @@ function renderFresnel(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const fr = field("f", "Frequency", sel('data-uf="1"', FZ_F_UNITS, state.fUnit), fmt(s.f / FZ_F_UNITS[state.fUnit]));
-    const di = field("d", "Path length", sel('data-ud="1"', FZ_D_UNITS, state.dUnit), fmt(s.d / FZ_D_UNITS[state.dUnit]));
-    const po = field("d1", "Position",sel('data-ud="2"', FZ_D_UNITS, state.dUnit), fmt(s.d1 / FZ_D_UNITS[state.dUnit]), `<span data-res="d1-hint">${d1Hint()}</span>`);
-    const nn = field("n", "Zone number", fixed(""), fmt(s.n));
-    const hx = (key, label, which) => field(key, label, sel(`data-uh="${which}"`, FZ_H_UNITS, state.hUnit), fmt(s[key] / hu()));
+    const fr = field("f", "Frequency", sel('data-uf="1"', FZ_F_UNITS, state.fUnit), boxFmt(s.f / FZ_F_UNITS[state.fUnit]));
+    const di = field("d", "Path length", sel('data-ud="1"', FZ_D_UNITS, state.dUnit), boxFmt(s.d / FZ_D_UNITS[state.dUnit]));
+    const po = field("d1", "Position",sel('data-ud="2"', FZ_D_UNITS, state.dUnit), boxFmt(s.d1 / FZ_D_UNITS[state.dUnit]), `<span data-res="d1-hint">${d1Hint()}</span>`);
+    const nn = field("n", "Zone number", fixed(""), boxFmt(s.n));
+    const hx = (key, label, which) => field(key, label, sel(`data-uh="${which}"`, FZ_H_UNITS, state.hUnit), boxFmt(s[key] / hu()));
     const ht1 = hx("h1", "Tx height", 1), ht2 = hx("h2", "Rx height", 2), hob = hx("ho", "Obstacle top", 3);
-    const kk = field("k", "Earth radius factor k", fixed(""), fmt(s.k));
-    const wn = field("wanted", "Clearance wanted", fixed("%"), fmt(s.wanted * 100));
+    const kk = field("k", "Earth radius factor k", fixed(""), boxFmt(s.k));
+    const wn = field("wanted", "Clearance wanted", fixed("%"), boxFmt(s.wanted * 100));
     const inputs = state.mode === "radius" ? `<div class="field-pair">${fr}${di}</div><div class="field-pair">${po}${nn}</div>`
       : state.mode === "clear" ? `<div class="field-pair">${fr}${di}${po}</div><div class="field-pair">${ht1}${ht2}${hob}</div><div class="field-pair">${kk}${wn}</div>`
         : `<div class="field-pair">${fr}${di}${po}</div><div class="field-pair">${hob}${ht1}</div><div class="field-pair">${kk}${wn}</div>`;
@@ -16025,7 +16034,7 @@ function renderBeamwidth(domain, tool, favId) {
   const s = state.si;
   const n3 = (v) => String(Number(v.toPrecision(3))).replace("-", "−");
   const n4 = (v) => String(Number(v.toPrecision(4))).replace("-", "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(5)) : "");
+  const fmt = boxFmt;
   const g1 = (v) => v.toFixed(1).replace("-", "−");
   const db2 = (v) => (Math.round(v * 100) / 100 === 0 ? 0 : v).toFixed(2).replace("-", "−");
   const deg = (v) => `${n3(v)}°`;
@@ -16315,7 +16324,7 @@ function renderBeamwidth(domain, tool, favId) {
   function syncOmni() {
     if (state.mode !== "omni" || problem()) return;
     const el = app.querySelector(state.omniKnown === "beam" ? 'input[data-key="GO"]' : 'input[data-key="thO"]');
-    if (el && el !== document.activeElement) el.value = fmt(state.omniKnown === "beam" ? shownGain() + PL_G_UNITS[state.gUnit] : shownBeam());
+    if (el && el !== document.activeElement) el.value = boxFmt(state.omniKnown === "beam" ? shownGain() + PL_G_UNITS[state.gUnit] : shownBeam());
   }
   function hintsOmni() {
     ["beam", "gain"].forEach((w) => { const el = app.querySelector(`[data-res="hint-${w}"]`); if (el) el.innerHTML = hintHTML(w); });
@@ -16329,19 +16338,19 @@ function renderBeamwidth(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const fr = field("f", "Frequency", sel('data-uf="1"', BW_F_UNITS, state.fUnit), fmt(s.f / BW_F_UNITS[state.fUnit]), state.mode === "beams" ? '<span class="field-hint">optional</span>' : "");
-    const dd = field("D", "Diameter", sel('data-ud="1"', BW_D_UNITS, state.dUnit), fmt(s.D / du()));
-    const gg = field("G", "Gain", sel('data-ug="1"', PL_G_UNITS, state.gUnit), fmt(s.G + PL_G_UNITS[state.gUnit]));
-    const ee = field("eta", "Efficiency", fixed("%"), fmt(s.eta * 100));
-    const kk = field("k", "Beamwidth k", fixed("°"), fmt(s.k));
-    const pp = field("psi", "Off axis", fixed("°"), fmt(s.psi));
-    const hh = field("thH", "Horizontal", fixed("°"), fmt(s.thH));
-    const vv = field("thV", "Vertical", fixed("°"), fmt(s.thV));
-    const ob = field("thO", "Vertical beam", fixed("°"), fmt(shownBeam()), `<span data-res="hint-beam">${hintHTML("beam")}</span>`);
-    const og = field("GO", "Gain", sel('data-ug="2"', PL_G_UNITS, state.gUnit), fmt(shownGain() + PL_G_UNITS[state.gUnit]), `<span data-res="hint-gain">${hintHTML("gain")}</span>`);
-    const oe = field("etaO", "Efficiency", fixed("%"), fmt(s.etaO * 100));
-    const ok_ = field("kO", "Side-lobe k", fixed(""), fmt(s.kO));
-    const ov = field("elev", "Elevation", fixed("°"), fmt(s.elev));
+    const fr = field("f", "Frequency", sel('data-uf="1"', BW_F_UNITS, state.fUnit), boxFmt(s.f / BW_F_UNITS[state.fUnit]), state.mode === "beams" ? '<span class="field-hint">optional</span>' : "");
+    const dd = field("D", "Diameter", sel('data-ud="1"', BW_D_UNITS, state.dUnit), boxFmt(s.D / du()));
+    const gg = field("G", "Gain", sel('data-ug="1"', PL_G_UNITS, state.gUnit), boxFmt(s.G + PL_G_UNITS[state.gUnit]));
+    const ee = field("eta", "Efficiency", fixed("%"), boxFmt(s.eta * 100));
+    const kk = field("k", "Beamwidth k", fixed("°"), boxFmt(s.k));
+    const pp = field("psi", "Off axis", fixed("°"), boxFmt(s.psi));
+    const hh = field("thH", "Horizontal", fixed("°"), boxFmt(s.thH));
+    const vv = field("thV", "Vertical", fixed("°"), boxFmt(s.thV));
+    const ob = field("thO", "Vertical beam", fixed("°"), boxFmt(shownBeam()), `<span data-res="hint-beam">${hintHTML("beam")}</span>`);
+    const og = field("GO", "Gain", sel('data-ug="2"', PL_G_UNITS, state.gUnit), boxFmt(shownGain() + PL_G_UNITS[state.gUnit]), `<span data-res="hint-gain">${hintHTML("gain")}</span>`);
+    const oe = field("etaO", "Efficiency", fixed("%"), boxFmt(s.etaO * 100));
+    const ok_ = field("kO", "Side-lobe k", fixed(""), boxFmt(s.kO));
+    const ov = field("elev", "Elevation", fixed("°"), boxFmt(s.elev));
     const inputs = state.mode === "dia" ? `<div class="field-pair">${dd}${fr}</div><div class="field-pair">${ee}${kk}${pp}</div>`
       : state.mode === "gain" ? `<div class="field-pair">${gg}${fr}</div><div class="field-pair">${ee}${kk}${pp}</div>`
         : state.mode === "omni" ? `<div class="field-pair">${ob}${og}</div><div class="field-pair">${oe}${ok_}${ov}</div>`
@@ -16428,7 +16437,7 @@ function renderSmith(domain, tool, favId) {
   const s = state.si;
   const n3 = (v) => String(Number(v.toPrecision(3))).replace("-", "−");
   const n4 = (v) => String(Number(v.toPrecision(4))).replace("-", "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(5)) : "");
+  const fmt = boxFmt;
   const db2 = (v) => (Math.round(v * 100) / 100 === 0 ? 0 : v).toFixed(2).replace("-", "−");
   const PI = Math.PI;
   const lu = () => SM_L_UNITS[state.lUnit];
@@ -16918,11 +16927,11 @@ function renderSmith(domain, tool, favId) {
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
     const optional = state.mode === "load" ? '<span class="field-hint">optional</span>' : "";
-    const fR = field("R", "Resistance", fixed("Ω"), fmt(s.R));
-    const fX = field("X", "Reactance", fixed("Ω"), fmt(s.X));
-    const fZ = field("Z0", "Line Z0", fixed("Ω"), fmt(s.Z0));
-    const fF = field("f", "Frequency", sel('data-uf="1"', SM_F_UNITS, state.fUnit), fmt(s.f / SM_F_UNITS[state.fUnit]), optional);
-    const fV = field("vf", "Velocity factor", fixed(""), fmt(s.vf));
+    const fR = field("R", "Resistance", fixed("Ω"), boxFmt(s.R));
+    const fX = field("X", "Reactance", fixed("Ω"), boxFmt(s.X));
+    const fZ = field("Z0", "Line Z0", fixed("Ω"), boxFmt(s.Z0));
+    const fF = field("f", "Frequency", sel('data-uf="1"', SM_F_UNITS, state.fUnit), boxFmt(s.f / SM_F_UNITS[state.fUnit]), optional);
+    const fV = field("vf", "Velocity factor", fixed(""), boxFmt(s.vf));
     const inputs = `<div class="field-pair">${fR}${fX}</div>` + (state.mode === "stub" || state.mode === "qw" ? `<div class="field-pair">${fZ}${fF}${fV}</div>` : `<div class="field-pair">${fZ}${fF}</div>`);
     const controls = state.mode === "stub"
       ? `${sel('class="label-select" data-kind="1"', { shunt: 0, series: 0 }, state.kind)} ${sel('class="label-select" data-term="1"', { short: 0, open: 0 }, state.term)} <span class="r-hint">lengths in</span> ${sel('class="label-select" data-ul="1"', SM_L_UNITS, state.lUnit)}`
@@ -21519,7 +21528,7 @@ function renderAntennaLength(domain, tool, favId) {
     si: { f: 7.1e6, k: 0.95, n: 3 },
   };
   const val = (v, u, d = 4) => siFormat(Number(v.toPrecision(d)), u, d).replace(/^-/, "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(5)) : "");
+  const fmt = boxFmt;
   // Metres per hertz: the length is this over the frequency.
   const perHz = () => {
     const s = state.si;
@@ -21634,7 +21643,7 @@ function renderAntennaLength(domain, tool, favId) {
           <label>${label}</label>
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
-    const third = m === "long" ? box("n", "Half waves", `<span class="unit-fixed">N</span>`, fmt(s.n)) : box("k", "Correction", `<span class="unit-fixed">×</span>`, fmt(s.k));
+    const third = m === "long" ? box("n", "Half waves", `<span class="unit-fixed">N</span>`, boxFmt(s.n)) : box("k", "Correction", `<span class="unit-fixed">×</span>`, boxFmt(s.k));
     app.innerHTML = `
       ${calcHeader(tool, favId, "How long to cut a wire antenna")}
 
@@ -21642,7 +21651,7 @@ function renderAntennaLength(domain, tool, favId) {
 
       ${pillRow(Object.entries(ANT_MODES), m, domain.bg)}
 
-      <div class="field-pair">${box("f", "Frequency", unitSel('data-funit="1"', ANT_F_UNITS, state.fUnit), fmt(s.f / ANT_F_UNITS[state.fUnit]))}${box("len", "Length", unitSel('data-lunit="1"', ANT_L_UNITS, state.lUnit), problem() ? "" : fmt(length() / ANT_L_UNITS[state.lUnit]))}${third}</div>
+      <div class="field-pair">${box("f", "Frequency", unitSel('data-funit="1"', ANT_F_UNITS, state.fUnit), boxFmt(s.f / ANT_F_UNITS[state.fUnit]))}${box("len", "Length", unitSel('data-lunit="1"', ANT_L_UNITS, state.lUnit), problem() ? "" : boxFmt(length() / ANT_L_UNITS[state.lUnit]))}${third}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -21712,7 +21721,7 @@ function renderBuck(domain, tool, favId) {
     lTyped: false,
   };
   const val = (v, u, d = 3) => siFormat(Number(v.toPrecision(d)), u, d).replace(/^-/, "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const UNIT_OF = { iout: "i", ilim: "i", di: "i", fs: "f", l: "l", ifb: "ifb", r2: "r" };
   const TABLES = { i: [MA_A_UNITS, "iUnit"], f: [BUCK_F_UNITS, "fUnit"], l: [BUCK_L_UNITS, "lUnit"], ifb: [BUCK_IFB_UNITS, "ifbUnit"], r: [BUCK_R_UNITS, "rUnit"] };
   const FIXED = { dv: 1e-3, vos: 1e-3, esr: 1e-3 };
@@ -21837,7 +21846,7 @@ function renderBuck(domain, tool, favId) {
 
   function syncBoxes() {
     const el = app.querySelector('input[data-key="l"]');
-    if (el && el !== document.activeElement) el.value = state.si.l > 0 ? fmt(state.si.l / scale("l")) : "";
+    if (el && el !== document.activeElement) el.value = state.si.l > 0 ? boxFmt(state.si.l / scale("l")) : "";
   }
 
   function refresh() {
@@ -21965,7 +21974,7 @@ function renderBoost(domain, tool, favId) {
     lTyped: false,
   };
   const val = (v, u, d = 3) => siFormat(Number(v.toPrecision(d)), u, d).replace(/^-/, "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const UNIT_OF = { iout: "i", ilim: "i", fs: "f", l: "l", ifb: "ifb", r2: "r" };
   const TABLES = { i: [MA_A_UNITS, "iUnit"], f: [BUCK_F_UNITS, "fUnit"], l: [BUCK_L_UNITS, "lUnit"], ifb: [BUCK_IFB_UNITS, "ifbUnit"], r: [BUCK_R_UNITS, "rUnit"] };
   const FIXED = { dv: 1e-3, esr: 1e-3 };
@@ -22091,7 +22100,7 @@ function renderBoost(domain, tool, favId) {
 
   function syncBoxes() {
     const el = app.querySelector('input[data-key="l"]');
-    if (el && el !== document.activeElement) el.value = state.si.l > 0 ? fmt(state.si.l / scale("l")) : "";
+    if (el && el !== document.activeElement) el.value = state.si.l > 0 ? boxFmt(state.si.l / scale("l")) : "";
   }
 
   function refresh() {
@@ -22329,7 +22338,7 @@ function renderFlyback(domain, tool, favId) {
   }
 
   function syncBoxes() {
-    const set = (k) => { const el = app.querySelector(`input[data-key="${k}"]`); if (el && el !== document.activeElement) el.value = state.si[k] > 0 ? fmt(state.si[k] / scale(k)) : ""; };
+    const set = (k) => { const el = app.querySelector(`input[data-key="${k}"]`); if (el && el !== document.activeElement) el.value = state.si[k] > 0 ? boxFmt(state.si[k] / scale(k)) : ""; };
     set("n"); set("l");
   }
 
@@ -22368,7 +22377,7 @@ function renderFlyback(domain, tool, favId) {
     const field = (key, label, unitHTML) => `
         <div class="field">
           <label>${label}</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${s[key] > 0 || key === "vd" ? fmt(s[key] / scale(key)) : ""}" />${unitHTML}</div>
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${s[key] > 0 || key === "vd" ? boxFmt(s[key] / scale(key)) : ""}" />${unitHTML}</div>
         </div>`;
     const rows = {
       t: `<div class="field-pair">${field("dmax", "Max duty", fixed("%"))}${field("n", "Np : Ns", fixed(": 1"))}${field("eta", "Efficiency", fixed("%"))}</div>
@@ -22597,7 +22606,7 @@ function renderMicrostrip(domain, tool, favId) {
     for (let i = 0; i < 80; i++) { const mid = Math.sqrt(lo * hi); if (zAt(mid) > z) lo = mid; else hi = mid; }
     return Math.sqrt(lo * hi);
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   const val = (v, u, d = 3) => siFormat(Number(v.toPrecision(d)), u, d);
 
@@ -22695,8 +22704,8 @@ function renderMicrostrip(domain, tool, favId) {
   function syncBoxes() {
     const err = problem();
     const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
-    set("w", fmt(state.si.w / MS_LEN_UNITS[state.lUnit]));
-    set("z", err ? "" : fmt(Number(zNow().toPrecision(4))));
+    set("w", boxFmt(state.si.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0));
+    set("z", err ? "" : boxTarget(zNow(), state.target));
   }
   function settle() { if (state.target !== null && state.target > 0) { const w = wFor(state.target); if (w > 0) state.si.w = w; } }
 
@@ -22756,9 +22765,9 @@ function renderMicrostrip(domain, tool, favId) {
 
       <div class="diagram-box">${diagram()}</div>
 
-      <div class="field-pair">${field("w", "Trace width", sel('data-lunit="1"', MS_LEN_UNITS, state.lUnit), fmt(s.w / MS_LEN_UNITS[state.lUnit]))}${field("h", "Dielectric, h", sel('data-lunit="2"', MS_LEN_UNITS, state.lUnit), fmt(s.h / MS_LEN_UNITS[state.lUnit]))}<div class="field"><label>Copper</label>${ozSel}</div></div>
-      <div class="field-pair"><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), fmt(s.er))}${field("z", "Impedance", fixed("Ω"), "")}</div>
-      ${masked() ? `<div class="field-pair">${field("c1", "Mask on board", sel('data-lunit="3"', MS_LEN_UNITS, state.lUnit), fmt(s.c1 / MS_LEN_UNITS[state.lUnit]))}${field("c2", "Mask on copper", sel('data-lunit="4"', MS_LEN_UNITS, state.lUnit), fmt(s.c2 / MS_LEN_UNITS[state.lUnit]))}${field("erm", "Mask εr", fixed(""), fmt(s.erm))}</div>` : ""}
+      <div class="field-pair">${field("w", "Trace width", sel('data-lunit="1"', MS_LEN_UNITS, state.lUnit), boxFmt(s.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0))}${field("h", "Dielectric, h", sel('data-lunit="2"', MS_LEN_UNITS, state.lUnit), fmt(s.h / MS_LEN_UNITS[state.lUnit]))}<div class="field"><label>Copper</label>${ozSel}</div></div>
+      <div class="field-pair"><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), boxFmt(s.er))}${field("z", "Impedance", fixed("Ω"), "")}</div>
+      ${masked() ? `<div class="field-pair">${field("c1", "Mask on board", sel('data-lunit="3"', MS_LEN_UNITS, state.lUnit), boxFmt(s.c1 / MS_LEN_UNITS[state.lUnit]))}${field("c2", "Mask on copper", sel('data-lunit="4"', MS_LEN_UNITS, state.lUnit), boxFmt(s.c2 / MS_LEN_UNITS[state.lUnit]))}${field("erm", "Mask εr", fixed(""), boxFmt(s.erm))}</div>` : ""}
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -22867,7 +22876,7 @@ function renderStripline(domain, tool, favId) {
   const syncEr = () => { if (twoOn()) { const s = state.si, [u, o] = [(s.b - s.t) / 2, (s.b + s.t) / 2]; s.er = (s.erc * u + s.erp * o) / (u + o); } };
   const erParams = () => (twoOn() ? { er: state.si.erc, er2: state.si.erp } : {});
   const erLabel = () => (twoOn() ? `εr ${Number(state.si.erc.toPrecision(3))} / ${Number(state.si.erp.toPrecision(3))}` : `εr ${Number(state.si.er.toPrecision(3))}`);
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   const hOf = () => (state.si.b - state.si.t) / 2;
   // Wheeler's Z0 at a width.
@@ -22988,8 +22997,8 @@ function renderStripline(domain, tool, favId) {
   function syncBoxes() {
     const err = problem();
     const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
-    set("w", fmt(state.si.w / MS_LEN_UNITS[state.lUnit]));
-    set("z", err ? "" : fmt(Number(zNow().toPrecision(4))));
+    set("w", boxFmt(state.si.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0));
+    set("z", err ? "" : boxTarget(zNow(), state.target));
   }
   function settle() {
     const s = state.si;
@@ -23051,8 +23060,8 @@ function renderStripline(domain, tool, favId) {
 
       <div class="diagram-box">${diagram()}</div>
 
-      <div class="field-pair">${field("w", "Trace width", sel('data-lunit="1"', MS_LEN_UNITS, state.lUnit), fmt(s.w / MS_LEN_UNITS[state.lUnit]))}${field("b", "Planes apart, b", sel('data-lunit="2"', MS_LEN_UNITS, state.lUnit), fmt(s.b / MS_LEN_UNITS[state.lUnit]))}${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), fmt(s.t / SL_T_UNITS[state.tUnit]))}</div>
-      <div class="field-pair"><div class="field"><label>Material</label>${matSel}</div>${twoOn() ? `${field("erc", "Core εr", fixed(""), fmt(s.erc))}${field("erp", "Prepreg εr", fixed(""), fmt(s.erp))}</div><div class="field-pair">` : field("er", "εr", fixed(""), fmt(s.er))}${field("z", "Impedance", fixed("Ω"), "")}</div>
+      <div class="field-pair">${field("w", "Trace width", sel('data-lunit="1"', MS_LEN_UNITS, state.lUnit), boxFmt(s.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0))}${field("b", "Planes apart, b", sel('data-lunit="2"', MS_LEN_UNITS, state.lUnit), fmt(s.b / MS_LEN_UNITS[state.lUnit]))}${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), boxFmt(s.t / SL_T_UNITS[state.tUnit]))}</div>
+      <div class="field-pair"><div class="field"><label>Material</label>${matSel}</div>${twoOn() ? `${field("erc", "Core εr", fixed(""), boxFmt(s.erc))}${field("erp", "Prepreg εr", fixed(""), boxFmt(s.erp))}</div><div class="field-pair">` : field("er", "εr", fixed(""), boxFmt(s.er))}${field("z", "Impedance", fixed("Ω"), "")}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -23149,7 +23158,7 @@ function renderDualStripline(domain, tool, favId) {
   const syncEr = () => { if (twoOn()) { const s = state.si, [u, o] = [s.h1, s.h2 + s.t]; s.er = (s.erc * u + s.erp * o) / (u + o); } };
   const erParams = () => (twoOn() ? { er: state.si.erc, er2: state.si.erp } : {});
   const erLabel = () => (twoOn() ? `εr ${Number(state.si.erc.toPrecision(3))} / ${Number(state.si.erp.toPrecision(3))}` : `εr ${Number(state.si.er.toPrecision(3))}`);
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   const ohm = (v) => `${Number(v.toPrecision(3))} Ω`;
   // Wheeler's centred stripline in air, planes b apart.
@@ -23317,8 +23326,8 @@ function renderDualStripline(domain, tool, favId) {
   function syncBoxes() {
     const err = problem();
     const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
-    set("w", fmt(state.si.w / MS_LEN_UNITS[state.lUnit]));
-    set("z", err ? "" : fmt(Number(zNow().toPrecision(4))));
+    set("w", boxFmt(state.si.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0));
+    set("z", err ? "" : boxTarget(zNow(), state.target));
   }
   // A typed impedance sets the width, by the estimate at once and by the
   // solver when it answers.
@@ -23384,8 +23393,8 @@ function renderDualStripline(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="field-pair">${field("w", "Trace width", sel('data-lunit="1"', MS_LEN_UNITS, state.lUnit), lv("w"))}${field("h1", "Under it, h1", sel('data-lunit="2"', MS_LEN_UNITS, state.lUnit), lv("h1"))}${field("h2", "Over it, h2", sel('data-lunit="3"', MS_LEN_UNITS, state.lUnit), lv("h2"))}</div>
-      <div class="field-pair">${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), fmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div>${twoOn() ? field("erc", "Core εr", fixed(""), fmt(s.erc)) : field("er", "εr", fixed(""), fmt(s.er))}</div>
-      <div class="field-pair">${twoOn() ? field("erp", "Prepreg εr", fixed(""), fmt(s.erp)) : ""}${field("z", "Impedance", fixed("Ω"), "")}</div>
+      <div class="field-pair">${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), boxFmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div>${twoOn() ? field("erc", "Core εr", fixed(""), boxFmt(s.erc)) : field("er", "εr", fixed(""), boxFmt(s.er))}</div>
+      <div class="field-pair">${twoOn() ? field("erp", "Prepreg εr", fixed(""), boxFmt(s.erp)) : ""}${field("z", "Impedance", fixed("Ω"), "")}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -23484,7 +23493,7 @@ function renderDiffStripline(domain, tool, favId) {
   const syncEr = () => { if (twoOn()) { const s = state.si, [u, o] = [(s.b - s.t) / 2, (s.b + s.t) / 2]; s.er = (s.erc * u + s.erp * o) / (u + o); } };
   const erParams = () => (twoOn() ? { er: state.si.erc, er2: state.si.erp } : {});
   const erLabel = () => (twoOn() ? `εr ${Number(state.si.erc.toPrecision(3))} / ${Number(state.si.erp.toPrecision(3))}` : `εr ${Number(state.si.er.toPrecision(3))}`);
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   // In air: Wheeler's thick strip, Cohn's zero-thickness single and odd mode.
   const zW = (w) => {
@@ -23610,8 +23619,8 @@ function renderDiffStripline(domain, tool, favId) {
   function syncBoxes() {
     const err = problem();
     const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
-    set("w", fmt(state.si.w / MS_LEN_UNITS[state.lUnit]));
-    set("z", err ? "" : fmt(Number(zNow().toPrecision(4))));
+    set("w", boxFmt(state.si.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0));
+    set("z", err ? "" : boxTarget(zNow(), state.target));
   }
   function settle() { if (state.target > 0 && geomOk()) { const w = wFor(state.target); if (w > 0) state.si.w = w; } }
 
@@ -23660,7 +23669,7 @@ function renderDiffStripline(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), fmt(s[key] / MS_LEN_UNITS[state.lUnit]));
+    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), boxFmt(s[key] / MS_LEN_UNITS[state.lUnit]));
     link.recall();
     const matSel = `<select id="dsl-mat">${matOptions(state.mat)}</select>`;
     app.innerHTML = `
@@ -23671,8 +23680,8 @@ function renderDiffStripline(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="field-pair">${lf("w", "Each trace, w", 1)}${lf("s", "Gap, s", 2)}${lf("b", "Planes apart, b", 3)}</div>
-      <div class="field-pair">${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), fmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div>${twoOn() ? field("erc", "Core εr", fixed(""), fmt(s.erc)) : field("er", "εr", fixed(""), fmt(s.er))}</div>
-      <div class="field-pair">${twoOn() ? field("erp", "Prepreg εr", fixed(""), fmt(s.erp)) : ""}${field("z", "Differential impedance", fixed("Ω"), "")}</div>
+      <div class="field-pair">${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), boxFmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div>${twoOn() ? field("erc", "Core εr", fixed(""), boxFmt(s.erc)) : field("er", "εr", fixed(""), boxFmt(s.er))}</div>
+      <div class="field-pair">${twoOn() ? field("erp", "Prepreg εr", fixed(""), boxFmt(s.erp)) : ""}${field("z", "Differential impedance", fixed("Ω"), "")}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -23776,7 +23785,7 @@ function renderAsymDiffStripline(domain, tool, favId) {
   const syncEr = () => { if (twoOn()) { const s = state.si, [u, o] = [s.h1, s.h2 + s.t]; s.er = (s.erc * u + s.erp * o) / (u + o); } };
   const erParams = () => (twoOn() ? { er: state.si.erc, er2: state.si.erp } : {});
   const erLabel = () => (twoOn() ? `εr ${Number(state.si.erc.toPrecision(3))} / ${Number(state.si.erp.toPrecision(3))}` : `εr ${Number(state.si.er.toPrecision(3))}`);
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   const ohm = (v) => `${Number(v.toPrecision(3))} Ω`;
   const B = () => state.si.h1 + state.si.h2 + state.si.t;
@@ -23893,8 +23902,8 @@ function renderAsymDiffStripline(domain, tool, favId) {
   function syncBoxes() {
     const err = problem();
     const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
-    set("w", fmt(state.si.w / MS_LEN_UNITS[state.lUnit]));
-    set("z", err ? "" : fmt(Number(zNow().toPrecision(4))));
+    set("w", boxFmt(state.si.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0));
+    set("z", err ? "" : boxTarget(zNow(), state.target));
   }
   function settle() { if (state.target > 0 && geomOk()) { const w = estimateWidth(state.target); if (w > 0) state.si.w = w; } }
   function show() {
@@ -23944,7 +23953,7 @@ function renderAsymDiffStripline(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), fmt(s[key] / MS_LEN_UNITS[state.lUnit]));
+    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), boxFmt(s[key] / MS_LEN_UNITS[state.lUnit]));
     const matSel = `<select id="ads-mat">${matOptions(state.mat)}</select>`;
     app.innerHTML = `
       ${calcHeader(tool, favId, "A side-by-side pair nearer one of two planes")}
@@ -23954,8 +23963,8 @@ function renderAsymDiffStripline(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="field-pair">${lf("w", "Each trace, w", 1)}${lf("s", "Gap, s", 2)}${lf("h1", "Under them, h1", 3)}</div>
-      <div class="field-pair">${lf("h2", "Over them, h2", 4)}${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), fmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div></div>
-      <div class="field-pair">${twoOn() ? field("erc", "Core εr", fixed(""), fmt(s.erc)) : field("er", "εr", fixed(""), fmt(s.er))}${twoOn() ? field("erp", "Prepreg εr", fixed(""), fmt(s.erp)) : ""}${field("z", "Differential impedance", fixed("Ω"), "")}</div>
+      <div class="field-pair">${lf("h2", "Over them, h2", 4)}${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), boxFmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div></div>
+      <div class="field-pair">${twoOn() ? field("erc", "Core εr", fixed(""), boxFmt(s.erc)) : field("er", "εr", fixed(""), boxFmt(s.er))}${twoOn() ? field("erp", "Prepreg εr", fixed(""), boxFmt(s.erp)) : ""}${field("z", "Differential impedance", fixed("Ω"), "")}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -24047,7 +24056,7 @@ function renderBroadsideStripline(domain, tool, favId) {
   const syncEr = () => { if (twoOn()) { const s = state.si, [u, o] = [s.s, s.b - s.s]; s.er = (s.erc * u + s.erp * o) / (u + o); } };
   const erParams = () => (twoOn() ? { er: state.si.erc, er2: state.si.erp } : {});
   const erLabel = () => (twoOn() ? `εr ${Number(state.si.erc.toPrecision(3))} / ${Number(state.si.erp.toPrecision(3))}` : `εr ${Number(state.si.er.toPrecision(3))}`);
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   // IPC's paper-thin odd mode, planes b apart: k by halving (s/b, 1).
   const thinOdd = (w, s, b, er) => {
@@ -24177,8 +24186,8 @@ function renderBroadsideStripline(domain, tool, favId) {
   function syncBoxes() {
     const err = problem();
     const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
-    set("w", fmt(state.si.w / MS_LEN_UNITS[state.lUnit]));
-    set("z", err ? "" : fmt(Number(zNow().toPrecision(4))));
+    set("w", boxFmt(state.si.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0));
+    set("z", err ? "" : boxTarget(zNow(), state.target));
   }
   function settle() { if (state.target > 0 && geomOk()) { const w = wFor(state.target); if (w > 0) state.si.w = w; } }
 
@@ -24227,7 +24236,7 @@ function renderBroadsideStripline(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), fmt(s[key] / MS_LEN_UNITS[state.lUnit]));
+    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), boxFmt(s[key] / MS_LEN_UNITS[state.lUnit]));
     link.recall();
     const matSel = `<select id="bs-mat">${matOptions(state.mat)}</select>`;
     app.innerHTML = `
@@ -24238,8 +24247,8 @@ function renderBroadsideStripline(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="field-pair">${lf("w", "Each trace, w", 1)}${lf("s", "Between them, s", 2)}${lf("b", "Planes apart, b", 3)}</div>
-      <div class="field-pair">${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), fmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div>${twoOn() ? field("erc", "Core εr", fixed(""), fmt(s.erc)) : field("er", "εr", fixed(""), fmt(s.er))}</div>
-      <div class="field-pair">${twoOn() ? field("erp", "Prepreg εr", fixed(""), fmt(s.erp)) : ""}${field("z", "Differential impedance", fixed("Ω"), "")}</div>
+      <div class="field-pair">${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), boxFmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div>${twoOn() ? field("erc", "Core εr", fixed(""), boxFmt(s.erc)) : field("er", "εr", fixed(""), boxFmt(s.er))}</div>
+      <div class="field-pair">${twoOn() ? field("erp", "Prepreg εr", fixed(""), boxFmt(s.erp)) : ""}${field("z", "Differential impedance", fixed("Ω"), "")}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -24327,7 +24336,7 @@ function renderPairedStrips(domain, tool, favId) {
     // A differential impedance typed in its box: the width is set to give it.
     target: null,
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   const ohm = (v) => `${Number(v.toPrecision(3))} Ω`;
   const zAt = (w) => wheelerPairedStrips(w, state.si.h, state.si.er);
@@ -24428,8 +24437,8 @@ function renderPairedStrips(domain, tool, favId) {
   function syncBoxes() {
     const err = problem();
     const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
-    set("w", fmt(state.si.w / MS_LEN_UNITS[state.lUnit]));
-    set("z", err ? "" : fmt(Number(zNow().toPrecision(4))));
+    set("w", boxFmt(state.si.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0));
+    set("z", err ? "" : boxTarget(zNow(), state.target));
   }
   function settle() { if (state.target > 0 && geomOk()) { const w = wFor(state.target); if (w > 0) state.si.w = w; } }
   function show() {
@@ -24474,15 +24483,15 @@ function renderPairedStrips(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), fmt(s[key] / MS_LEN_UNITS[state.lUnit]));
+    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), boxFmt(s[key] / MS_LEN_UNITS[state.lUnit]));
     const matSel = `<select id="ps-mat">${matOptions(state.mat)}</select>`;
     app.innerHTML = `
       ${calcHeader(tool, favId, "A stacked pair on a sheet, no planes")}
 
       <div class="diagram-box">${diagram()}</div>
 
-      <div class="field-pair">${lf("w", "Each trace, w", 1)}${lf("h", "Between them, h", 2)}${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), fmt(s.t / SL_T_UNITS[state.tUnit]))}</div>
-      <div class="field-pair"><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), fmt(s.er))}${field("z", "Zdiff", fixed("Ω"), "")}</div>
+      <div class="field-pair">${lf("w", "Each trace, w", 1)}${lf("h", "Between them, h", 2)}${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), boxFmt(s.t / SL_T_UNITS[state.tUnit]))}</div>
+      <div class="field-pair"><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), boxFmt(s.er))}${field("z", "Zdiff", fixed("Ω"), "")}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -24555,7 +24564,7 @@ function renderDiffMicrostrip(domain, tool, favId) {
   };
   const t = () => state.oz * TRACE_OZ_MIL * 25.4e-6;
   const masked = () => state.mask === "mask";
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   // AN-905's coupling factor, now the comparison.
   const k = () => 1 - 0.48 * Math.exp(-0.96 * state.si.s / state.si.h);
@@ -24667,8 +24676,8 @@ function renderDiffMicrostrip(domain, tool, favId) {
   function syncBoxes() {
     const err = problem();
     const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
-    set("w", fmt(state.si.w / MS_LEN_UNITS[state.lUnit]));
-    set("z", err ? "" : fmt(Number(zNow().toPrecision(4))));
+    set("w", boxFmt(state.si.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0));
+    set("z", err ? "" : boxTarget(zNow(), state.target));
   }
   function settle() {
     const s = state.si;
@@ -24722,7 +24731,7 @@ function renderDiffMicrostrip(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), fmt(s[key] / MS_LEN_UNITS[state.lUnit]));
+    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), boxFmt(s[key] / MS_LEN_UNITS[state.lUnit]));
     link.recall();
     const ozSel = `<select id="dm-oz">${TRACE_OZ.map((o) => `<option value="${o}" ${o === state.oz ? "selected" : ""}>${o} oz</option>`).join("")}</select>`;
     const matSel = `<select id="dm-mat">${matOptions(state.mat)}</select>`;
@@ -24734,8 +24743,8 @@ function renderDiffMicrostrip(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="field-pair">${lf("w", "Each trace, w", 1)}${lf("s", "Spacing, s", 2)}${lf("h", "Dielectric, h", 3)}</div>
-      <div class="field-pair"><div class="field"><label>Copper</label>${ozSel}</div><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), fmt(s.er))}</div>
-      ${masked() ? `<div class="field-pair">${field("c1", "Mask on board", sel('data-lunit="4"', MS_LEN_UNITS, state.lUnit), fmt(s.c1 / MS_LEN_UNITS[state.lUnit]))}${field("c2", "Mask on copper", sel('data-lunit="5"', MS_LEN_UNITS, state.lUnit), fmt(s.c2 / MS_LEN_UNITS[state.lUnit]))}${field("erm", "Mask εr", fixed(""), fmt(s.erm))}</div>` : ""}
+      <div class="field-pair"><div class="field"><label>Copper</label>${ozSel}</div><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), boxFmt(s.er))}</div>
+      ${masked() ? `<div class="field-pair">${field("c1", "Mask on board", sel('data-lunit="4"', MS_LEN_UNITS, state.lUnit), boxFmt(s.c1 / MS_LEN_UNITS[state.lUnit]))}${field("c2", "Mask on copper", sel('data-lunit="5"', MS_LEN_UNITS, state.lUnit), boxFmt(s.c2 / MS_LEN_UNITS[state.lUnit]))}${field("erm", "Mask εr", fixed(""), boxFmt(s.erm))}</div>` : ""}
       <div class="field-pair">${field("z", "Differential impedance", fixed("Ω"), "")}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
@@ -24815,7 +24824,7 @@ function renderEmbeddedPair(domain, tool, favId) {
     // it, the gap kept.
     target: null,
   };
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   const ohm = (v) => `${Number(v.toPrecision(3))} Ω`;
 
@@ -24935,8 +24944,8 @@ function renderEmbeddedPair(domain, tool, favId) {
   function syncBoxes() {
     const err = problem();
     const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
-    set("w", fmt(state.si.w / MS_LEN_UNITS[state.lUnit]));
-    set("z", err ? "" : fmt(Number((odd() ? 2 * odd().z : estDiff(state.si.w)).toPrecision(4))));
+    set("w", boxFmt(state.si.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0));
+    set("z", err ? "" : boxTarget(odd() ? 2 * odd().z : estDiff(state.si.w), state.target));
   }
   // A typed impedance sets the width, by the formula at once and by the
   // solver when it answers.
@@ -24984,7 +24993,7 @@ function renderEmbeddedPair(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), fmt(s[key] / MS_LEN_UNITS[state.lUnit]));
+    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), boxFmt(s[key] / MS_LEN_UNITS[state.lUnit]));
     const matSel = `<select id="ep-mat">${matOptions(state.mat)}</select>`;
     app.innerHTML = `
       ${calcHeader(tool, favId, "Edge-coupled, under prepreg or solder mask")}
@@ -24992,8 +25001,8 @@ function renderEmbeddedPair(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="field-pair">${lf("w", "Each trace, w", 1)}${lf("s", "Gap, s", 2)}${lf("h1", "Under them, h1", 3)}</div>
-      <div class="field-pair">${lf("h2", "To the top, H2", 4)}${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), fmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div></div>
-      <div class="field-pair">${field("er", "εr", fixed(""), fmt(s.er))}${field("z", "Differential impedance", fixed("Ω"), "")}</div>
+      <div class="field-pair">${lf("h2", "To the top, H2", 4)}${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), boxFmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div></div>
+      <div class="field-pair">${field("er", "εr", fixed(""), boxFmt(s.er))}${field("z", "Differential impedance", fixed("Ω"), "")}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -25065,7 +25074,7 @@ function renderEmbeddedMicrostrip(domain, tool, favId) {
     target: null,
   };
   const t = () => state.oz * TRACE_OZ_MIL * 25.4e-6;
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   const eEff = (w) => { const { h1, er } = state.si; return (er + 1) / 2 + (er - 1) / 2 * ((1 + 12 * h1 / w) ** -0.5 + (w < h1 ? 0.04 * (1 - w / h1) ** 2 : 0)); };
   // e^(−2b/h1): how much of the field still sees the surface's air.
@@ -25175,8 +25184,8 @@ function renderEmbeddedMicrostrip(domain, tool, favId) {
   function syncBoxes() {
     const err = problem();
     const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
-    set("w", fmt(state.si.w / MS_LEN_UNITS[state.lUnit]));
-    set("z", err ? "" : fmt(Number(zNow().toPrecision(4))));
+    set("w", boxFmt(state.si.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0));
+    set("z", err ? "" : boxTarget(zNow(), state.target));
   }
   function settle() { if (state.target > 0 && geomOk()) { const w = solve(state.target); if (w > 0) state.si.w = w; } }
 
@@ -25222,7 +25231,7 @@ function renderEmbeddedMicrostrip(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), fmt(s[key] / MS_LEN_UNITS[state.lUnit]));
+    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), boxFmt(s[key] / MS_LEN_UNITS[state.lUnit]));
     link.recall();
     const ozSel = `<select id="em-oz">${TRACE_OZ.map((o) => `<option value="${o}" ${o === state.oz ? "selected" : ""}>${o} oz</option>`).join("")}</select>`;
     const matSel = `<select id="em-mat">${matOptions(state.mat)}</select>`;
@@ -25232,7 +25241,7 @@ function renderEmbeddedMicrostrip(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="field-pair">${lf("w", "Trace width", 1)}${lf("h1", "Under it, h1", 2)}${lf("h2", "To the top, H2", 3)}</div>
-      <div class="field-pair"><div class="field"><label>Copper</label>${ozSel}</div><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), fmt(s.er))}</div>
+      <div class="field-pair"><div class="field"><label>Copper</label>${ozSel}</div><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), boxFmt(s.er))}</div>
       <div class="field-pair">${field("z", "Impedance", fixed("Ω"), "")}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
@@ -25344,7 +25353,7 @@ function renderCoplanar(domain, tool, favId) {
     target: null,
   };
   const grounded = () => state.mode === "ground";
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   // Wadell's value at a width, the estimate and the comparison.
   const formula = (w) => {
@@ -25451,8 +25460,8 @@ function renderCoplanar(domain, tool, favId) {
   function syncBoxes() {
     const err = problem();
     const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
-    set("w", fmt(state.si.w / MS_LEN_UNITS[state.lUnit]));
-    set("z", err ? "" : fmt(Number(zNow().toPrecision(4))));
+    set("w", boxFmt(state.si.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0));
+    set("z", err ? "" : boxTarget(zNow(), state.target));
   }
   function settle() { if (state.target > 0 && geomOk()) { const w = wFor(state.target); if (w > 0) state.si.w = w; } }
 
@@ -25499,7 +25508,7 @@ function renderCoplanar(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), fmt(s[key] / MS_LEN_UNITS[state.lUnit]));
+    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), boxFmt(s[key] / MS_LEN_UNITS[state.lUnit]));
     const matSel = `<select id="cpw-mat">${matOptions(state.mat)}</select>`;
     app.innerHTML = `
       ${calcHeader(tool, favId, "A trace between grounds on the same layer")}
@@ -25509,7 +25518,7 @@ function renderCoplanar(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="field-pair">${lf("w", "Trace width", 1)}${lf("s", "Gap, s", 2)}${lf("h", "Dielectric, h", 3)}</div>
-      <div class="field-pair">${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), fmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), fmt(s.er))}</div>
+      <div class="field-pair">${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), boxFmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), boxFmt(s.er))}</div>
       <div class="field-pair">${field("z", "Impedance", fixed("Ω"), "")}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
@@ -25585,7 +25594,7 @@ function renderDiffCoplanar(domain, tool, favId) {
     target: null,
   };
   const grounded = () => state.mode === "ground";
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   const ohm = (v) => `${Number(v.toPrecision(3))} Ω`;
   const estimate = (w) => {
@@ -25692,8 +25701,8 @@ function renderDiffCoplanar(domain, tool, favId) {
   function syncBoxes() {
     const err = problem();
     const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
-    set("w", fmt(state.si.w / MS_LEN_UNITS[state.lUnit]));
-    set("z", err ? "" : fmt(Number(zNow().toPrecision(4))));
+    set("w", boxFmt(state.si.w / MS_LEN_UNITS[state.lUnit], 3, state.target > 0));
+    set("z", err ? "" : boxTarget(zNow(), state.target));
   }
   function settle() { if (state.target > 0 && geomOk()) { const w = estimateWidth(state.target); if (w > 0) state.si.w = w; } }
   function show() {
@@ -25739,7 +25748,7 @@ function renderDiffCoplanar(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), fmt(s[key] / MS_LEN_UNITS[state.lUnit]));
+    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), boxFmt(s[key] / MS_LEN_UNITS[state.lUnit]));
     const matSel = `<select id="dcpw-mat">${matOptions(state.mat)}</select>`;
     app.innerHTML = `
       ${calcHeader(tool, favId, "A differential pair between grounds")}
@@ -25749,8 +25758,8 @@ function renderDiffCoplanar(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="field-pair">${lf("w", "Each trace, w", 1)}${lf("s", "Between, s", 2)}${lf("g", "To ground, g", 3)}</div>
-      <div class="field-pair">${lf("h", "Dielectric, h", 4)}${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), fmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div></div>
-      <div class="field-pair">${field("er", "εr", fixed(""), fmt(s.er))}${field("z", "Differential impedance", fixed("Ω"), "")}</div>
+      <div class="field-pair">${lf("h", "Dielectric, h", 4)}${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), boxFmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div></div>
+      <div class="field-pair">${field("er", "εr", fixed(""), boxFmt(s.er))}${field("z", "Differential impedance", fixed("Ω"), "")}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -25904,7 +25913,7 @@ function renderPropDelay(domain, tool, favId) {
     si: { w: 0.36e-3, h: 0.2e-3, t: OZ, er: 4.3, ee: 3, len: 100e-3, dl: 1e-3, tr: 1e-9 },
   };
   const micro = () => state.mode === "micro";
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const metric = () => state.cUnit !== "in";
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   const cLen = (v, d = 3) => `${Number((v / XT_LEN_UNITS[state.cUnit]).toPrecision(d))} ${state.cUnit}`;
@@ -26028,12 +26037,12 @@ function renderPropDelay(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), fmt(s[key] / MS_LEN_UNITS[state.lUnit]));
+    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), boxFmt(s[key] / MS_LEN_UNITS[state.lUnit]));
     const matSel = `<select id="pd-mat">${matOptions(state.mat)}</select>`;
     const board = state.mode === "eeff"
       ? `<div class="field-pair">${field("ee", "Effective εr, εeff", fixed(""), fmt(s.ee))}</div>`
-      : `${micro() ? `<div class="field-pair">${lf("w", "Trace width, w", 1)}${lf("h", "Dielectric, h", 2)}${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), fmt(s.t / SL_T_UNITS[state.tUnit]))}</div>` : ""}
-      <div class="field-pair"><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), fmt(s.er))}</div>`;
+      : `${micro() ? `<div class="field-pair">${lf("w", "Trace width, w", 1)}${lf("h", "Dielectric, h", 2)}${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), boxFmt(s.t / SL_T_UNITS[state.tUnit]))}</div>` : ""}
+      <div class="field-pair"><div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), boxFmt(s.er))}</div>`;
     app.innerHTML = `
       ${calcHeader(tool, favId, "The time a signal takes along a trace")}
 
@@ -26042,7 +26051,7 @@ function renderPropDelay(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       ${board}
-      <div class="field-pair">${field("len", "Trace length, l", sel('data-cunit="1"', XT_LEN_UNITS, state.cUnit), fmt(s.len / XT_LEN_UNITS[state.cUnit]))}${lf("dl", "Mismatch, Δl", 3)}${field("tr", "Rise time", sel('data-runit="1"', XT_TR_UNITS, state.rUnit), fmt(s.tr / XT_TR_UNITS[state.rUnit]))}</div>
+      <div class="field-pair">${field("len", "Trace length, l", sel('data-cunit="1"', XT_LEN_UNITS, state.cUnit), fmt(s.len / XT_LEN_UNITS[state.cUnit]))}${lf("dl", "Mismatch, Δl", 3)}${field("tr", "Rise time", sel('data-runit="1"', XT_TR_UNITS, state.rUnit), boxFmt(s.tr / XT_TR_UNITS[state.rUnit]))}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -26145,7 +26154,7 @@ function renderCrosstalk(domain, tool, favId) {
   const sine = () => state.wave === "sine";
   const db = (v) => (v > 0 ? `${20 * Math.log10(v) < 0 ? "−" : ""}${Math.abs(20 * Math.log10(v)).toFixed(1)} dB` : "");
   const hz = (v) => siFormat(Number(v.toPrecision(3)), "Hz", 3);
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(4)) : "");
+  const fmt = boxFmt;
   const len = (v, d = 3) => `${Number((v / MS_LEN_UNITS[state.lUnit]).toPrecision(d))} ${state.lUnit}`;
   const cLen = (v, d = 3) => `${Number((v / XT_LEN_UNITS[state.cUnit]).toPrecision(d))} ${state.cUnit}`;
   const ohm = (v) => `${Number(v.toPrecision(3))} Ω`;
@@ -26367,7 +26376,7 @@ function renderCrosstalk(domain, tool, favId) {
           <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${value}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), fmt(s[key] / MS_LEN_UNITS[state.lUnit]));
+    const lf = (key, label, n) => field(key, label, sel(`data-lunit="${n}"`, MS_LEN_UNITS, state.lUnit), boxFmt(s[key] / MS_LEN_UNITS[state.lUnit]));
     const matSel = `<select id="xt-mat">${matOptions(state.mat)}</select>`;
     app.innerHTML = `
       ${calcHeader(tool, favId, "Coupling between two traces side by side")}
@@ -26377,8 +26386,8 @@ function renderCrosstalk(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="field-pair">${lf("w", "Each trace, w", 1)}${lf("s", "Spacing, s", 2)}${micro() ? lf("h", "Dielectric, h", 3) : lf("b", "Planes apart, b", 3)}</div>
-      <div class="field-pair">${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), fmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), fmt(s.er))}</div>
-      <div class="field-pair">${field("len", "Side by side for", sel('data-cunit="1"', XT_LEN_UNITS, state.cUnit), fmt(s.len / XT_LEN_UNITS[state.cUnit]))}${sine() ? field("f", "Frequency", sel('data-funit="1"', XT_F_UNITS, state.fUnit), fmt(s.f / XT_F_UNITS[state.fUnit])) : field("tr", "Rise time", sel('data-runit="1"', XT_TR_UNITS, state.rUnit), fmt(s.tr / XT_TR_UNITS[state.rUnit]))}${field("vs", "Aggressor swing", fixed("V"), fmt(s.vs))}</div>
+      <div class="field-pair">${field("t", "Copper", sel('data-tunit="1"', SL_T_UNITS, state.tUnit), boxFmt(s.t / SL_T_UNITS[state.tUnit]))}<div class="field"><label>Material</label>${matSel}</div>${field("er", "εr", fixed(""), boxFmt(s.er))}</div>
+      <div class="field-pair">${field("len", "Side by side for", sel('data-cunit="1"', XT_LEN_UNITS, state.cUnit), boxFmt(s.len / XT_LEN_UNITS[state.cUnit]))}${sine() ? field("f", "Frequency", sel('data-funit="1"', XT_F_UNITS, state.fUnit), boxFmt(s.f / XT_F_UNITS[state.fUnit])) : field("tr", "Rise time", sel('data-runit="1"', XT_TR_UNITS, state.rUnit), boxFmt(s.tr / XT_TR_UNITS[state.rUnit]))}${field("vs", "Aggressor swing", fixed("V"), boxFmt(s.vs))}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
@@ -26463,7 +26472,7 @@ function renderInternalResistance(domain, tool, favId) {
     si: { v1: 1.485, i1: 0.005, v2: 1.378, i2: 0.505, voc: 1.6, vl: 1.5, rl: 15, r: 0.1, iload: 1, cut: 0 },
   };
   const val = (v, u) => siFormat(Number(v.toPrecision(4)), u, 4).replace(/^-/, "−");
-  const fmt = (v) => (isFinite(v) ? String(+v.toPrecision(6)) : "");
+  const fmt = boxFmt;
   const unitOf = { v1: null, v2: null, voc: null, vl: null, cut: null, i1: "i", i2: "i", iload: "i", rl: "rl", r: "r" };
   const scale = (k) => (unitOf[k] === "i" ? AMP_UNITS[state.iUnit] : unitOf[k] === "r" ? BIR_R_UNITS[state.rUnit] : unitOf[k] === "rl" ? BIR_RL_UNITS[state.rlUnit] : 1);
 
@@ -26577,7 +26586,7 @@ function renderInternalResistance(domain, tool, favId) {
     const field = (key, label, unitHTML) => `
         <div class="field">
           <label>${label}</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(state.si[key] / scale(key))}" />${unitHTML}</div>
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${boxFmt(state.si[key] / scale(key))}" />${unitHTML}</div>
         </div>`;
     const fixedV = `<span class="unit-fixed">V</span>`;
     const iSel = (id) => `<select data-iunit="${id}">${Object.keys(AMP_UNITS).map((u) => `<option ${u === state.iUnit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
@@ -26955,8 +26964,8 @@ function renderRcCharge(domain, tool, favId) {
       t = state.time * RC_TIME_UNITS[state.timeUnit];
       v = vAtT(t);
     }
-    if (source !== "time" && document.activeElement !== timeField) timeField.value = isFinite(t) ? trim(t / RC_TIME_UNITS[state.timeUnit]) : "";
-    if (source !== "voltage" && document.activeElement !== voltField) voltField.value = isFinite(v) ? trim(v) : "";
+    if (source !== "time" && document.activeElement !== timeField) timeField.value = isFinite(t) ? boxFmt(t / RC_TIME_UNITS[state.timeUnit]) : "";
+    if (source !== "voltage" && document.activeElement !== voltField) voltField.value = isFinite(v) ? boxFmt(v) : "";
     // The main result is whichever of the two was not typed: the voltage at
     // a time, or the time to a voltage.
     const byVolt = state.known === "voltage";
@@ -26988,14 +26997,14 @@ function renderRcCharge(domain, tool, favId) {
         <div class="field">
           <label>Resistance R</label>
           <div class="field-row">
-            <input id="rc-r" type="number" inputmode="decimal" step="any" value="${trim(state.r)}" />
+            <input id="rc-r" type="number" inputmode="decimal" step="any" value="${boxFmt(state.r)}" />
             <select id="rc-r-unit">${Object.keys(DIVIDER_R_UNITS).map((u) => `<option ${state.rUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           </div>
         </div>
         <div class="field">
           <label>Capacitance C</label>
           <div class="field-row">
-            <input id="rc-c" type="number" inputmode="decimal" step="any" value="${trim(state.c)}" />
+            <input id="rc-c" type="number" inputmode="decimal" step="any" value="${boxFmt(state.c)}" />
             <select id="rc-c-unit">${Object.keys(CAP_UNITS).map((u) => `<option ${state.cUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           </div>
         </div>
@@ -27005,12 +27014,12 @@ function renderRcCharge(domain, tool, favId) {
       <div class="field-pair">
         <div class="field">
           <label>${state.mode === "charging" ? "Supply Vs" : "Start V0"}</label>
-          <div class="field-row"><input id="rc-vs" type="number" inputmode="decimal" step="any" value="${trim(state.vs)}" /><span class="unit-fixed">V</span></div>
+          <div class="field-row"><input id="rc-vs" type="number" inputmode="decimal" step="any" value="${boxFmt(state.vs)}" /><span class="unit-fixed">V</span></div>
         </div>
         <div class="field">
           <label>Time t</label>
           <div class="field-row">
-            <input id="rc-time" type="number" inputmode="decimal" step="any" value="${trim(state.time)}" />
+            <input id="rc-time" type="number" inputmode="decimal" step="any" value="${boxFmt(state.time)}" />
             <select id="rc-time-unit">${Object.keys(RC_TIME_UNITS).map((u) => `<option ${state.timeUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           </div>
         </div>
@@ -27201,7 +27210,7 @@ function renderCapStoredEnergy(domain, tool, favId) {
         <div class="field">
           <label>${FIELD[name].label}</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" data-var="${name}" value="${trim(state.values[name])}" />
+            <input type="number" inputmode="decimal" step="any" data-var="${name}" value="${boxFmt(state.values[name])}" />
             <select data-unit="${name}">
               ${Object.keys(FIELD[name].units).map(u => `<option ${state.units[name] === u ? "selected" : ""}>${u}</option>`).join("")}
             </select>
@@ -27524,7 +27533,7 @@ function renderRcFilter(domain, tool, favId) {
         <div class="field">
           <label>${FIELD[name].label}</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" data-var="${name}" value="${trim(state.values[name])}" />
+            <input type="number" inputmode="decimal" step="any" data-var="${name}" value="${boxFmt(state.values[name])}" />
             <select data-unit="${name}">
               ${Object.keys(FIELD[name].units).map((u) => `<option ${state.units[name] === u ? "selected" : ""}>${u}</option>`).join("")}
             </select>
@@ -27551,7 +27560,7 @@ function renderRcFilter(domain, tool, favId) {
         <div class="r-item">
           <div class="r-line">
             <span class="r-index">Freq</span>
-            <input type="number" inputmode="decimal" step="any" id="rcf-freq-input" value="${trim(state.freqVal)}" />
+            <input type="number" inputmode="decimal" step="any" id="rcf-freq-input" value="${boxFmt(state.freqVal)}" />
             <select id="rcf-freq-unit">${Object.keys(RCF_F_UNITS).map((u) => `<option ${state.freqUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
             <button type="button" class="r-reset" id="rcf-freq-reset" aria-label="Reset to fc">${ICONS.reset}</button>
           </div>
@@ -27625,7 +27634,7 @@ function renderRcFilter(domain, tool, favId) {
       const unit = pickFreqUnit(hz);
       state.freqVal = hz / RCF_F_UNITS[unit];
       state.freqUnit = unit;
-      if (document.activeElement !== freqInput) freqInput.value = trim(state.freqVal);
+      if (document.activeElement !== freqInput) freqInput.value = boxFmt(state.freqVal);
       freqUnitSelect.value = unit;
       updateResults();
     }
@@ -27901,7 +27910,7 @@ function renderRlFilter(domain, tool, favId) {
         <div class="field">
           <label>${FIELD[name].label}</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" data-var="${name}" value="${trim(state.values[name])}" />
+            <input type="number" inputmode="decimal" step="any" data-var="${name}" value="${boxFmt(state.values[name])}" />
             <select data-unit="${name}">
               ${Object.keys(FIELD[name].units).map((u) => `<option ${state.units[name] === u ? "selected" : ""}>${u}</option>`).join("")}
             </select>
@@ -27928,7 +27937,7 @@ function renderRlFilter(domain, tool, favId) {
         <div class="r-item">
           <div class="r-line">
             <span class="r-index">Freq</span>
-            <input type="number" inputmode="decimal" step="any" id="rlf-freq-input" value="${trim(state.freqVal)}" />
+            <input type="number" inputmode="decimal" step="any" id="rlf-freq-input" value="${boxFmt(state.freqVal)}" />
             <select id="rlf-freq-unit">${Object.keys(FREQ_UNITS).map((u) => `<option ${state.freqUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
             <button type="button" class="r-reset" id="rlf-freq-reset" aria-label="Reset to fc">${ICONS.reset}</button>
           </div>
@@ -27998,7 +28007,7 @@ function renderRlFilter(domain, tool, favId) {
       const unit = pickFreqUnit(hz);
       state.freqVal = hz / FREQ_UNITS[unit];
       state.freqUnit = unit;
-      if (document.activeElement !== freqInput) freqInput.value = trim(state.freqVal);
+      if (document.activeElement !== freqInput) freqInput.value = boxFmt(state.freqVal);
       freqUnitSelect.value = unit;
       updateResults();
     }
@@ -29456,7 +29465,6 @@ function renderPlanarInductor(domain, tool, favId) {
       el.onchange = () => {
         const kind = el.getAttribute("data-u"), v = el.value, kinds = kind === "l" ? ["l"] : v in PI_U.d ? ["d", "t"] : ["t"];
         kinds.forEach((k) => { state.u[k] = v; setPref(C, `u${k}`, v); });
-        Object.keys(KIND).filter((key) => kinds.includes(KIND[key])).forEach((key) => { const f = PI_U[KIND[key]][state.u[KIND[key]]]; if (isFinite(state[key])) state[key] = Number((state[key] / f).toPrecision(3)) * f; });
         paint();
       };
     });
@@ -29746,7 +29754,6 @@ function renderViaRlc(domain, tool, favId) {
       el.onchange = () => {
         const kind = el.getAttribute("data-u");
         state.u[kind] = el.value; setPref(C, `u${kind}`, el.value);
-        Object.keys(KIND).filter((key) => KIND[key] === kind).forEach((key) => { const f = VIA_U[kind][state.u[kind]]; if (isFinite(state[key])) state[key] = Number((state[key] / f).toPrecision(3)) * f; });
         paint(true);
       };
     });
@@ -29987,7 +29994,6 @@ function renderTraceInductance(domain, tool, favId) {
       el.onchange = () => {
         const kd = el.getAttribute("data-u");
         state.u[kd] = el.value; setPref(C, `u${kd}`, el.value);
-        Object.keys(KIND).filter((key) => KIND[key] === kd).forEach((key) => { const f = TI_U[kd][state.u[kd]]; if (isFinite(state[key])) state[key] = Number((state[key] / f).toPrecision(3)) * f; });
         paint(true);
       };
     });
@@ -30189,7 +30195,6 @@ function renderPowerFactor(domain, tool, favId) {
     });
     app.querySelector("select[data-up]").onchange = (e) => {
       state.uP = e.target.value; setPref(C, "uP", state.uP);
-      const f = PF_P_UNITS[state.uP]; if (isFinite(state.P)) state.P = Number((state.P / f).toPrecision(3)) * f;
       paint();
     };
     const conn = app.querySelector("select[data-conn]");
@@ -30376,7 +30381,6 @@ function renderPoeClasses(domain, tool, favId) {
     });
     app.querySelector("select[data-ul]").onchange = (e) => {
       state.uL = e.target.value; setPref(C, "uL", state.uL);
-      const f = POE_LEN[state.uL]; if (isFinite(state.L)) state.L = Number((state.L / f).toPrecision(3)) * f;
       paint();
     };
     wireHeading();
@@ -30534,8 +30538,6 @@ function renderTorquePower(domain, tool, favId) {
       el.onchange = () => {
         const kd = el.getAttribute("data-u");
         state.u[kd] = el.value; setPref(C, `u${kd}`, el.value);
-        const key = kd === "n" ? "n" : kd === "tau" ? "tau" : "p", f = TP_U[kd][state.u[kd]];
-        if (isFinite(state[key])) state[key] = Number((state[key] / f).toPrecision(3)) * f;
         paint();
       };
     });
@@ -30733,7 +30735,6 @@ function renderRpmFrequency(domain, tool, favId) {
       el.onchange = () => {
         const kd = el.getAttribute("data-u");
         state.u[kd] = el.value; setPref(C, `u${kd}`, el.value);
-        const f = RF_U[kd][state.u[kd]]; if (isFinite(state[kd])) state[kd] = Number((state[kd] / f).toPrecision(3)) * f;
         paint();
       };
     });
@@ -30892,15 +30893,13 @@ function renderBackEmf(domain, tool, favId) {
         show();
       };
     });
-    // a new form of the constant: the same motor, its constant shown in the new form to three figures
+    // a new form of the constant: the same motor, its constant shown in the new form (the box shows three figures, the value stays exact)
     app.querySelector("select[data-uk]").onchange = (e) => {
       state.uk = e.target.value; setPref(C, "uk", state.uk);
-      if (isFinite(state.ke)) state.ke = BE_K[state.uk].to(Number(BE_K[state.uk].from(state.ke).toPrecision(3)));
       paint();
     };
     app.querySelector("select[data-ut]").onchange = (e) => {
       state.ut = e.target.value; setPref(C, "ut", state.ut);
-      const f = BE_TAU[state.ut]; if (isFinite(state.tau)) state.tau = Number((state.tau / f).toPrecision(3)) * f;
       paint();
     };
   }
@@ -31054,17 +31053,15 @@ function renderStepperTorque(domain, tool, favId) {
         show();
       };
     });
-    // the two torque boxes share their unit: either picker changes both, to three figures
+    // the two torque boxes share their unit: either picker changes both (the boxes show three figures, the value stays exact)
     app.querySelectorAll('select[data-u="tau"]').forEach((el) => {
       el.onchange = () => {
-        state.ut = el.value; setPref(C, "ut", state.ut); const f = ST_TAU[state.ut];
-        for (const key of ["H", "T"]) if (isFinite(state[key])) state[key] = Number((state[key] / f).toPrecision(3)) * f;
+        state.ut = el.value; setPref(C, "ut", state.ut);
         paint();
       };
     });
     app.querySelector("select[data-ul]").onchange = (e) => {
       state.ul = e.target.value; setPref(C, "ul", state.ul);
-      const f = ST_LEN[state.ul]; if (isFinite(state.lead)) state.lead = Number((state.lead / f).toPrecision(3)) * f;
       paint();
     };
     app.querySelector("select[data-s]").onchange = (e) => { state.S = +e.target.value; setPref(C, "S", state.S); paint(); };
@@ -31221,9 +31218,9 @@ function renderStartingCurrent(domain, tool, favId) {
       el.oninput = () => { const v = parseFloat(el.value); state[key] = key === "Ir" && el.value.trim() === "" ? NaN : v; show(); };
     });
     app.querySelector("select[data-up]").onchange = (e) => {
-      // the same motor in the other unit, to three figures
+      // the same motor in the other unit (the box shows three figures, the value stays exact)
       const hp = state.P * SC_P[state.uP]; state.uP = e.target.value; setPref(C, "uP", state.uP);
-      if (isFinite(hp)) state.P = Number((hp / SC_P[state.uP]).toPrecision(3));
+      if (isFinite(hp)) state.P = hp / SC_P[state.uP];
       paint();
     };
     app.querySelector("select[data-code]").onchange = (e) => { state.code = e.target.value; setPref(C, "code", state.code); paint(); };
@@ -31405,11 +31402,10 @@ function renderPowerDerating(domain, tool, favId) {
         show();
       };
     });
-    // the power boxes share their unit: either picker changes both, to three figures
+    // the power boxes share their unit: either picker changes both (the boxes show three figures, the value stays exact)
     app.querySelectorAll('select[data-u="p"]').forEach((el) => {
       el.onchange = () => {
-        state.uP = el.value; setPref(C, "uP", state.uP); const f2 = PDR_P[state.uP];
-        for (const key of ["Pr", "P25", "Pa"]) if (isFinite(state[key])) state[key] = Number((state[key] / f2).toPrecision(3)) * f2;
+        state.uP = el.value; setPref(C, "uP", state.uP);
         paint();
       };
     });
@@ -31599,11 +31595,10 @@ function renderPtcSizing(domain, tool, favId) {
         show();
       };
     });
-    // the two currents share their unit: either picker changes both, to three figures
+    // the two currents share their unit: either picker changes both (the boxes show three figures, the value stays exact)
     app.querySelectorAll('select[data-u="i"]').forEach((el) => {
       el.onchange = () => {
-        state.uI = el.value; setPref(C, "uI", state.uI); const f2 = PTC_I[state.uI];
-        for (const key of ["I", "If"]) if (isFinite(state[key])) state[key] = Number((state[key] / f2).toPrecision(3)) * f2;
+        state.uI = el.value; setPref(C, "uI", state.uI);
         paint();
       };
     });
@@ -35355,7 +35350,9 @@ function renderWavelength(domain, tool, favId) {
     waveUnit: pref(CALC, "waveUnit", "m", Object.keys(LENGTH_UNITS)),
   };
   // Seven figures: enough that GPS's 1575.42 MHz keeps its .42 when it is
-  // shown rather than typed.
+  // shown rather than typed. This tool is a converter (its two boxes are the
+  // answer), so like the Unit and PPM converters it keeps its own precision
+  // rather than the 3 figures of boxFmt.
   const fig7 = (x) => +x.toPrecision(7);
   const shownF = () => fig7(state.f / FREQ_UNITS[state.freqUnit]);
   const shownWl = () => fig7(state.wl / LENGTH_UNITS[state.waveUnit]);
@@ -35767,7 +35764,7 @@ function renderDeltaY(domain, tool, favId) {
         <div class="field">
           <label>${label}</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" data-var="${name}" value="${trim(state[inputGroup][name])}" />
+            <input type="number" inputmode="decimal" step="any" data-var="${name}" value="${boxFmt(state[inputGroup][name])}" />
             <select data-unit="${name}">
               ${Object.keys(OHM_UNITS).map((u) => `<option ${state[inputUnitGroup][name] === u ? "selected" : ""}>${u}</option>`).join("")}
             </select>
@@ -35855,7 +35852,7 @@ function renderThermistor(domain, tool, favId) {
     if (reading.temp !== undefined) { state.tempC = reading.temp; fromTemp(); }
     else { state.resVal = reading.res; fromRes(); }
     app.querySelector("#th-temp").value = degrees(state.tempC, 2);
-    app.querySelector("#th-res").value = trim(state.resVal);
+    app.querySelector("#th-res").value = boxFmt(state.resVal);
   };
   useExamples([
     { title: "10 kΩ NTC at body temperature", note: "Vishay NTCLE100E3, B25/85 = 3977 K: at 37 °C it has fallen to 5.97 kΩ.",
@@ -35958,7 +35955,7 @@ function renderThermistor(domain, tool, favId) {
     if (isFinite(R) && R > 0) {
       state.resVal = R / DIVIDER_R_UNITS[state.resUnit];
       const resField = document.getElementById("th-res");
-      if (resField && document.activeElement !== resField) resField.value = trim(state.resVal);
+      if (resField && document.activeElement !== resField) resField.value = boxFmt(state.resVal);
     }
     updateResults();
   }
@@ -36003,30 +36000,30 @@ function renderThermistor(domain, tool, favId) {
       <div class="field">
         <label>R0 (resistance at T0)</label>
         <div class="field-row">
-          <input type="number" inputmode="decimal" step="any" id="th-r0" value="${trim(state.values.r0)}" />
+          <input type="number" inputmode="decimal" step="any" id="th-r0" value="${boxFmt(state.values.r0)}" />
           <select id="th-r0-unit">${Object.keys(DIVIDER_R_UNITS).map((u) => `<option ${state.r0Unit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
         </div>
       </div>
       <div class="field-pair">
         <div class="field">
           <label>T0 (reference, °C)</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" id="th-t0" value="${trim(state.values.t0)}" /></div>
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" id="th-t0" value="${boxFmt(state.values.t0)}" /></div>
         </div>
         <div class="field">
           <label>${isNtc ? "B value (K)" : "α (%/°C)"}</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" id="th-coef" value="${trim(isNtc ? state.values.b : state.values.alpha)}" /></div>
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" id="th-coef" value="${boxFmt(isNtc ? state.values.b : state.values.alpha)}" /></div>
         </div>
       </div>
 
       <div class="section-label" style="color:#8FC1F5">Either one — edit whichever you know</div>
       <div class="field">
         <label>Temperature (°C)</label>
-        <div class="field-row"><input type="number" inputmode="decimal" step="any" data-signed id="th-temp" value="${trim(state.tempC)}" /></div>
+        <div class="field-row"><input type="number" inputmode="decimal" step="any" data-signed id="th-temp" value="${boxFmt(state.tempC)}" /></div>
       </div>
       <div class="field">
         <label>Resistance</label>
         <div class="field-row">
-          <input type="number" inputmode="decimal" step="any" id="th-res" value="${trim(state.resVal)}" />
+          <input type="number" inputmode="decimal" step="any" id="th-res" value="${boxFmt(state.resVal)}" />
           <select id="th-res-unit">${Object.keys(DIVIDER_R_UNITS).map((u) => `<option ${state.resUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
         </div>
       </div>
@@ -37898,14 +37895,14 @@ function renderRectifierHalfwave(domain, tool, favId) {
         <div class="field">
           <label>Vac (RMS)</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rh-vin" value="${trim(state.vin)}" />
+            <input type="number" inputmode="decimal" step="any" id="rh-vin" value="${boxFmt(state.vin)}" />
             <span class="unit-fixed">V</span>
           </div>
         </div>
         <div class="field">
           <label>Vf (diode)</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rh-vf" value="${trim(state.vf)}" />
+            <input type="number" inputmode="decimal" step="any" id="rh-vf" value="${boxFmt(state.vf)}" />
             <span class="unit-fixed">V</span>
           </div>
         </div>
@@ -37914,7 +37911,7 @@ function renderRectifierHalfwave(domain, tool, favId) {
         <div class="field">
           <label>Rload</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rh-rload" value="${trim(state.rload)}" />
+            <input type="number" inputmode="decimal" step="any" id="rh-rload" value="${boxFmt(state.rload)}" />
             <select id="rh-rload-unit">${Object.keys(DIVIDER_R_UNITS).map((u) => `<option ${state.rloadUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           </div>
         </div>
@@ -38175,14 +38172,14 @@ function renderRectifierBridge(domain, tool, favId) {
         <div class="field">
           <label>Vac (RMS)</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rb-vin" value="${trim(state.vin)}" />
+            <input type="number" inputmode="decimal" step="any" id="rb-vin" value="${boxFmt(state.vin)}" />
             <span class="unit-fixed">V</span>
           </div>
         </div>
         <div class="field">
           <label>Vf (per diode)</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rb-vf" value="${trim(state.vf)}" />
+            <input type="number" inputmode="decimal" step="any" id="rb-vf" value="${boxFmt(state.vf)}" />
             <span class="unit-fixed">V</span>
           </div>
         </div>
@@ -38191,7 +38188,7 @@ function renderRectifierBridge(domain, tool, favId) {
         <div class="field">
           <label>Rload</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rb-rload" value="${trim(state.rload)}" />
+            <input type="number" inputmode="decimal" step="any" id="rb-rload" value="${boxFmt(state.rload)}" />
             <select id="rb-rload-unit">${Object.keys(DIVIDER_R_UNITS).map((u) => `<option ${state.rloadUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           </div>
         </div>
@@ -38420,14 +38417,14 @@ function renderRectifierCenterTap(domain, tool, favId) {
         <div class="field">
           <label>Vac (per half, RMS)</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rc-vin" value="${trim(state.vin)}" />
+            <input type="number" inputmode="decimal" step="any" id="rc-vin" value="${boxFmt(state.vin)}" />
             <span class="unit-fixed">V</span>
           </div>
         </div>
         <div class="field">
           <label>Vf (diode)</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rc-vf" value="${trim(state.vf)}" />
+            <input type="number" inputmode="decimal" step="any" id="rc-vf" value="${boxFmt(state.vf)}" />
             <span class="unit-fixed">V</span>
           </div>
         </div>
@@ -38436,7 +38433,7 @@ function renderRectifierCenterTap(domain, tool, favId) {
         <div class="field">
           <label>Rload</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rc-rload" value="${trim(state.rload)}" />
+            <input type="number" inputmode="decimal" step="any" id="rc-rload" value="${boxFmt(state.rload)}" />
             <select id="rc-rload-unit">${Object.keys(DIVIDER_R_UNITS).map((u) => `<option ${state.rloadUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           </div>
         </div>
@@ -38689,14 +38686,14 @@ function renderRectifierHalfwaveCap(domain, tool, favId) {
         <div class="field">
           <label>${state.mode === "ct" ? "Vac, one half" : "Vac (RMS)"}</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rhc-vin" value="${trim(state.vin)}" />
+            <input type="number" inputmode="decimal" step="any" id="rhc-vin" value="${boxFmt(state.vin)}" />
             <span class="unit-fixed">V</span>
           </div>
         </div>
         <div class="field">
           <label>Vf, each</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rhc-vf" value="${trim(state.vf)}" />
+            <input type="number" inputmode="decimal" step="any" id="rhc-vf" value="${boxFmt(state.vf)}" />
             <span class="unit-fixed">V</span>
           </div>
         </div>
@@ -38711,14 +38708,14 @@ function renderRectifierHalfwaveCap(domain, tool, favId) {
         <div class="field">
           <label>Rload</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rhc-rload" value="${trim(state.rload)}" />
+            <input type="number" inputmode="decimal" step="any" id="rhc-rload" value="${boxFmt(state.rload)}" />
             <select id="rhc-rload-unit">${Object.keys(DIVIDER_R_UNITS).map((u) => `<option ${state.rloadUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           </div>
         </div>
         <div class="field">
           <label>C</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="rhc-cap" value="${trim(state.cap)}" />
+            <input type="number" inputmode="decimal" step="any" id="rhc-cap" value="${boxFmt(state.cap)}" />
             <select id="rhc-cap-unit">${Object.keys(RIPPLE_C_UNITS).map((u) => `<option ${state.capUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           </div>
         </div>
@@ -39043,7 +39040,7 @@ function renderThyristorFiring(domain, tool, favId) {
         <div class="field">
           <label>Vac (RMS)</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="tf-vac" value="${trim(state.vac)}" />
+            <input type="number" inputmode="decimal" step="any" id="tf-vac" value="${boxFmt(state.vac)}" />
             <span class="unit-fixed">V</span>
           </div>
         </div>
@@ -39059,14 +39056,14 @@ function renderThyristorFiring(domain, tool, favId) {
         <div class="field">
           <label>Rload</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="tf-rload" value="${trim(state.rload)}" />
+            <input type="number" inputmode="decimal" step="any" id="tf-rload" value="${boxFmt(state.rload)}" />
             <select id="tf-rload-unit">${Object.keys(DIVIDER_R_UNITS).map((u) => `<option ${state.rloadUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           </div>
         </div>
         ${state.device === "mosfet" ? `<div class="field">
           <label>Rds(on), each</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="tf-rds" value="${trim(state.rds)}" />
+            <input type="number" inputmode="decimal" step="any" id="tf-rds" value="${boxFmt(state.rds)}" />
             <select id="tf-rds-unit">${["mΩ", "Ω"].map((u) => `<option ${state.rdsUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           </div>
         </div>` : ""}
@@ -39076,7 +39073,7 @@ function renderThyristorFiring(domain, tool, favId) {
         <div class="r-item">
           <div class="r-line">
             <span class="r-index">${state.device === "mosfet" ? "Cut-off angle β" : "Firing angle α"}</span>
-            <input type="number" inputmode="decimal" step="any" id="tf-alpha-input" style="font-size:26px;font-weight:600;" value="${trim(state.alpha)}" />
+            <input type="number" inputmode="decimal" step="any" id="tf-alpha-input" style="font-size:26px;font-weight:600;" value="${boxFmt(state.alpha)}" />
             <span class="r-hint" style="font-size:15px;">°</span>
             <button type="button" class="r-reset" id="tf-alpha-reset" aria-label="Reset to 90°">${ICONS.reset}</button>
           </div>
@@ -39126,12 +39123,12 @@ function renderThyristorFiring(domain, tool, favId) {
 
     const alphaInput = document.getElementById("tf-alpha-input");
     const alphaSlider = document.getElementById("tf-alpha-slider");
-    const syncAlpha = () => { alphaInput.value = trim(state.alpha); alphaSlider.value = state.alpha; refresh(); };
+    const syncAlpha = () => { alphaInput.value = boxFmt(state.alpha); alphaSlider.value = state.alpha; refresh(); };
     alphaInput.oninput = () => {
       const v = parseFloat(alphaInput.value);
       if (isFinite(v)) { state.alpha = Math.max(0, Math.min(180, v)); alphaSlider.value = state.alpha; refresh(); }
     };
-    alphaSlider.oninput = () => { state.alpha = parseFloat(alphaSlider.value); alphaInput.value = trim(state.alpha); refresh(); };
+    alphaSlider.oninput = () => { state.alpha = parseFloat(alphaSlider.value); alphaInput.value = boxFmt(state.alpha); refresh(); };
     document.getElementById("tf-alpha-dec").onclick = () => { state.alpha = Math.max(0, state.alpha - 1); syncAlpha(); };
     document.getElementById("tf-alpha-inc").onclick = () => { state.alpha = Math.min(180, state.alpha + 1); syncAlpha(); };
     document.getElementById("tf-alpha-reset").onclick = () => { state.alpha = 90; syncAlpha(); };
@@ -39161,7 +39158,7 @@ function opampField(label, id, value, unitHTML) {
   return `<div class="field">
           <label>${label}</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="${id}" value="${trim(value)}" />
+            <input type="number" inputmode="decimal" step="any" id="${id}" value="${boxFmt(value)}" />
             ${unitHTML}
           </div>
         </div>`;
@@ -40422,7 +40419,7 @@ function renderOpampIntegrator(domain, tool, favId) {
         <div class="field">
           <label>Rf across C (optional)</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="oi-rf" placeholder="none" value="${state.rf > 0 ? trim(state.rf) : ""}" />
+            <input type="number" inputmode="decimal" step="any" id="oi-rf" placeholder="none" value="${state.rf > 0 ? boxFmt(state.rf) : ""}" />
             ${opampUnitSelect("oi-rf-unit", R_UNITS, state.rfUnit)}
           </div>
         </div>
@@ -40730,7 +40727,7 @@ function renderOpampDifferentiator(domain, tool, favId) {
         <div class="field">
           <label>Rs in series with C (optional)</label>
           <div class="field-row">
-            <input type="number" inputmode="decimal" step="any" id="od-rs" placeholder="none" value="${hasRs ? trim(state.rs) : ""}" />
+            <input type="number" inputmode="decimal" step="any" id="od-rs" placeholder="none" value="${hasRs ? boxFmt(state.rs) : ""}" />
             ${opampUnitSelect("od-rs-unit", R_UNITS, state.rsUnit)}
           </div>
         </div>
@@ -40903,10 +40900,10 @@ function renderOpampSumming(domain, tool, favId) {
       <div class="r-item">
         <div class="r-line">
           <span class="r-index">V${k + 1}</span>
-          <input type="number" inputmode="decimal" step="any" id="os-v${k + 1}" data-in="${k}" data-key="v" value="${trim(inp.v)}" aria-label="V${k + 1}" />
+          <input type="number" inputmode="decimal" step="any" id="os-v${k + 1}" data-in="${k}" data-key="v" value="${boxFmt(inp.v)}" aria-label="V${k + 1}" />
           <select id="os-v${k + 1}-unit" data-in="${k}" data-key="vUnit" aria-label="V${k + 1} unit">${V_UNITS.map((u) => `<option ${inp.vUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           <span class="r-index">R${k + 1}</span>
-          <input type="number" inputmode="decimal" step="any" id="os-r${k + 1}" data-in="${k}" data-key="r" value="${trim(inp.r)}" aria-label="R${k + 1}" />
+          <input type="number" inputmode="decimal" step="any" id="os-r${k + 1}" data-in="${k}" data-key="r" value="${boxFmt(inp.r)}" aria-label="R${k + 1}" />
           <select id="os-r${k + 1}-unit" data-in="${k}" data-key="rUnit" aria-label="R${k + 1} unit">${R_UNITS.map((u) => `<option ${inp.rUnit === u ? "selected" : ""}>${u}</option>`).join("")}</select>
           <span class="r-hint" data-res="w${k}"></span>
           <button class="r-drop" data-drop="${k}" aria-label="Remove input ${k + 1}" ${n <= 2 ? "disabled" : ""}>×</button>
@@ -45118,6 +45115,10 @@ function renderAdc(domain, tool, favId) {
   // Enough figures that a 24-bit code survives the round trip through the field.
   const fig = (x) => +x.toPrecision(10);
   const shown = (name, unitKey) => fig(state[name] / ADC_V_UNITS[state[unitKey]]);
+  // In a box (boxFmt): a typed value as typed; a code's voltage keeps the digits down to the LSB's decade, so 4095 on 12 bits, 3.3 V reads
+  // 3.2992 (not 3.3) and still rounds back to its code (the error stays under half an LSB).
+  const lsbDigits = (v) => (Math.abs(v) > 0 && lsb() > 0 ? Math.max(3, Math.floor(Math.log10(Math.abs(v))) - Math.floor(Math.log10(lsb())) + 1) : 3);
+  const boxV = (name, unitKey) => boxFmt(shown(name, unitKey), name === "vin" ? lsbDigits(state.vin) : 3);
 
   function codeFromVin() {
     if (!valid()) return;
@@ -45298,7 +45299,7 @@ function renderAdc(domain, tool, favId) {
   function afterEdit(name) {
     if (name === "code") {
       vinFromCode();
-      syncField("ad-vin", shown("vin", "vinUnit"));
+      syncField("ad-vin", boxV("vin", "vinUnit"));
     } else {
       codeFromVin();
       syncField("ad-code", state.code);
@@ -45336,10 +45337,10 @@ function renderAdc(domain, tool, favId) {
 
       <div class="field-pair">
         ${field("ad-bits", "Resolution", state.bits, `<span class="unit-fixed">bits</span>`)}
-        ${field("ad-ref", k.refName, shown("ref", "refUnit"), unitSelect("ad-ref-unit", state.refUnit))}
+        ${field("ad-ref", k.refName, boxV("ref", "refUnit"),unitSelect("ad-ref-unit", state.refUnit))}
       </div>
       <div class="field-pair">
-        ${field("ad-vin", "Input", shown("vin", "vinUnit"), unitSelect("ad-vin-unit", state.vinUnit), true)}
+        ${field("ad-vin", "Input", boxV("vin", "vinUnit"),unitSelect("ad-vin-unit", state.vinUnit), true)}
         ${field("ad-code", "Code", state.code, "", true)}
       </div>
       <div data-res="range">${rangeHTML(r)}</div>
@@ -45393,7 +45394,7 @@ function renderAdc(domain, tool, favId) {
       if (el) el.onchange = (e) => {
         state[key] = e.target.value;
         setPref(C, key, state[key]);
-        syncField(fieldId, shown(name, key));
+        syncField(fieldId, boxV(name, key));
         refresh();
       };
     });
@@ -45437,7 +45438,10 @@ function renderDac(domain, tool, favId) {
 
   // Enough figures that a 24-bit code survives the round trip through the field.
   const fig = (x) => +x.toPrecision(10);
-  const shownVt = () => fig(state.vt / ADC_V_UNITS[state.vtUnit]);
+  // In a box (boxFmt): a typed target as typed; a code's output keeps the digits down to the LSB's decade (4095 on 12 bits, 3.3 V:
+  // 3.2992, not 3.3), so it still rounds back to its code.
+  const lsbDigits = (v) => (Math.abs(v) > 0 && lsb() > 0 ? Math.max(3, Math.floor(Math.log10(Math.abs(v))) - Math.floor(Math.log10(lsb())) + 1) : 3);
+  const shownVt = () => boxFmt(state.vt / ADC_V_UNITS[state.vtUnit], lsbDigits(state.vt));
 
   function codeFromTarget() {
     if (!valid()) return;
@@ -45624,7 +45628,7 @@ function renderDac(domain, tool, favId) {
 
       <div class="field-pair">
         ${field("da-bits", "Resolution", state.bits, `<span class="unit-fixed">bits</span>`)}
-        ${field("da-ref", "VREF", fig(state.ref / ADC_V_UNITS[state.refUnit]), unitSelect("da-ref-unit", state.refUnit))}
+        ${field("da-ref", "VREF", boxFmt(state.ref / ADC_V_UNITS[state.refUnit]), unitSelect("da-ref-unit", state.refUnit))}
         ${field("da-gain", "Gain", state.gain, "")}
       </div>
       <div class="field-pair">
@@ -45681,7 +45685,7 @@ function renderDac(domain, tool, favId) {
     document.getElementById("da-ref-unit").onchange = (e) => {
       state.refUnit = e.target.value;
       setPref(C, "refUnit", state.refUnit);
-      syncField("da-ref", fig(state.ref / ADC_V_UNITS[state.refUnit]));
+      syncField("da-ref", boxFmt(state.ref / ADC_V_UNITS[state.refUnit]));
       refresh();
     };
   }
@@ -45719,9 +45723,9 @@ function renderSnr(domain, tool, favId) {
   // Which table converts each SI field for display.
   const SCALE = { fs: ["fsUnit", SNR_FS_UNITS], bw: ["bwUnit", SNR_F_UNITS], fin: ["finUnit", SNR_F_UNITS], tj: ["tjUnit", SNR_TJ_UNITS] };
   const shown = (name) => {
-    if (!SCALE[name]) return state[name];
+    if (!SCALE[name]) return boxFmt(state[name]);
     const [key, table] = SCALE[name];
-    return +(state[name] / table[state[key]]).toPrecision(10);
+    return boxFmt(state[name] / table[state[key]]);
   };
 
   const est = () => state.kind === "est";
