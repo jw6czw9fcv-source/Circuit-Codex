@@ -11164,15 +11164,17 @@ own drawing by IPC-7351B's equations. Each pad gets the solder fillet IPC
 asks for at its toe, heel and sides, after the part's, the board's and the
 placement's tolerances.
 
-- **Family pills:**
-  - Chip: resistors, capacitors and inductors with an end cap at each
-    end (RESC, CAPC, INDC);
-  - Gull-wing: leads bent out and down, as on an SOIC, SOP, QFP, SOT or
-    SOD;
-  - No-lead: terminals flat under the body's edge, as on a QFN, SON or
-    DFN;
-  - Molded: leads bent in under a molded body, as on tantalum capacitors
-    (CAPMP), SMA/SMB/SMC diodes (DIOM) and molded inductors (INDM).
+- **Package pills,** IPC's names, a row per lead form:
+  - two pads: Chip (RESC, CAPC, INDC), MELF (cylindrical end caps),
+    Molded (leads bent in under the body: tantalums, SMA/SMB/SMC diodes,
+    molded inductors) and CAPAE (aluminium electrolytics);
+  - two rows of leads: SOT and SOIC · SOL (gull-wing), SODFL (flat leads,
+    SOTFL too) and SOJ (J-leads);
+  - four sides: QFP (gull-wing), PLCC (J-leads), LCC (castellated
+    ceramic) and OSCCC (an oscillator or crystal with a pad in each
+    corner);
+  - no leads: SON and QFN, and PSON, whose terminals stop short of the
+    body's edge (pull-back; DFNs too).
 - **The picker on "Your inputs":** the board's tolerance F and the
   placement's P:
   - F = P = 0, as IPC-7352's model now takes them (the default);
@@ -11185,42 +11187,59 @@ placement's tolerances.
   - C, Least: for dense boards; IPC asks you to qualify it first.
 - **Boxes, min and max** (mm or mil; changing one picker changes them all):
   - L, T and W, read from the part's drawing (what each means for the
-    family is in the note at the bottom);
-  - Gull-wing: also the pitch e and the body's width A, its maximum;
-  - No-lead: also the pitch e;
-  - Molded: also the body's width, its maximum, for the courtyard.
-  - Each family keeps its own part: going to Gull-wing and back finds your
+    package is in the note at the bottom);
+  - leaded and no-lead packages: the pitch e and the pin count (no unit);
+    gull-wings also the body's width A, its maximum;
+  - SON, QFN and PSON: the thermal pad's size, empty when there is none;
+  - Molded and CAPAE: the body's width, for the courtyard; CAPAE also its
+    height, which picks Table 3-20's row;
+  - OSCCC: Tw min and max, a terminal's size across the part.
+  - Each package keeps its own part: going to SOIC and back finds your
     chip again.
 - **Three results:** for one pad, its length Y and width X, and C, the
-  distance between the two pads' centres.
-- **The line under them:** the level and the table used. It turns amber
-  when the solder-mask web between pads runs under 75 µm, and soft red
-  when the pads touch.
+  distance between the centres of two facing pads.
+- **The line under them:** the level and the table used. Soft red when
+  the pads touch, when a four-sided part's corner pads overlap, or when the
+  thermal pad reaches the pads. Amber when the solder-mask web between pads
+  runs under 75 µm, or when the pads come within 0.20 mm of the thermal
+  pad.
 - **Rows:**
   - Z, over the pads' outer edges, and G, between their inner edges, as
     rounded;
   - Z, G and X before rounding;
   - the toe, heel and side fillets J used;
-  - Gull-wing: whether the table's note 1 applies (see below);
+  - gull-wings: whether the table's note 1 applies (see below);
   - the inner span S after IPC's RMS step;
-  - Gull-wing and No-lead: the gap between neighbouring pads, e − X, and
-    the solder-mask web left once each opening clears its pad by 60 µm;
+  - with more than one pad a side: the gap between neighbouring pads,
+    e − X, and the solder-mask web left once each opening clears its pad
+    by 60 µm;
+  - four sides: the corner clearance, from one side's end pad to the next
+    side's row;
+  - with a thermal pad: the clearance from the pads to it;
+  - OSCCC: Z, G, the inner span and the centres across the width too;
   - the courtyard and its excess on each side: length × width for two
-    terminals, the length across the rows for leaded and no-lead parts;
+    pads, four sides and OSCCC, the length across the rows otherwise;
   - the pad in the other unit.
 - **A drawing:**
   - the pattern from above, to scale: the pads green, the part blue on top
     of them, the courtyard dashed;
-  - Gull-wing and No-lead show one pair of rows, four pads a side;
+  - the real pin count: on two rows the odd pin of an SOT-23-5 goes on the
+    full side and the other side's pads spread over the same span; four
+    sides get a row each; a thermal pad sits in the middle;
   - Z, G, X and C written beside it;
   - under them, one end of the part seen from the side, with where its
-    toe and heel are. For a molded part they swap: the heel is outside.
+    toe and heel are. Where the bend is outside (J-leads, LCC, Molded) they
+    swap: the heel is outside.
 
-Examples:
-- the IPC-7352 model's 1206 at level B, then at level A, then with
-  IPC-7351B's F and P;
-- Texas Instruments' SOIC-8 (D0008A) and VQFN-16 (RGT0016C);
-- Vishay's SMA diode (DO-214AC).
+Examples, each from its maker's drawing:
+- the IPC-7352 model's 1206 at levels B and A;
+- Vishay's MMA 0204 MELF resistor and SMA diode (DO-214AC);
+- Panasonic's FKS electrolytic, size H13;
+- Texas Instruments' SOT-23-5 (DBV0005A), SOIC-8 (D0008A), LQFP-64
+  (PM0064A), LCCC-20 (FK0020A) and VQFN-16 (RGT0016C);
+- Diodes Inc.'s SOD-123F;
+- Epson's CX3225SA crystal;
+- Microchip's UDFN-10 (C04-574), with pull-back leads.
 
 ### The terms
 
@@ -11228,11 +11247,11 @@ Examples:
   says "land" where CAD tools say "pad".
 - **Toe, heel, side:** the solder fillet at the lead's outer end, at its
   inner end, and along its sides. On a gull-wing lead the toe is the foot's
-  tip, outside; on a lead bent in under the body (Molded) the bend is
-  outside, and it is called the heel.
+  tip, outside; on a lead bent in under the body (J-lead, Molded) or a
+  castellation the bend is outside, and it is called the heel.
 - **J:** how far the pad reaches past the lead at the toe (J<sub>T</sub>),
   heel (J<sub>H</sub>) or side (J<sub>S</sub>). A negative J keeps the pad
-  narrower than the lead.
+  smaller than the lead.
 - **Tolerance:** a dimension's spread, its max − min.
   C<sub>L</sub>, C<sub>T</sub>, C<sub>W</sub> are the part's; F is the
   board's (how far a pad's etched size may vary); P the placement's (how far
@@ -11244,6 +11263,12 @@ Examples:
   the clearance IPC asks for. Two parts' courtyards should not overlap.
 - **Solder-mask web:** the strip of solder mask left between two pads.
 - **Pitch e:** the distance from one lead's centre to the next.
+- **Thermal pad:** the exposed metal under a QFN's or SON's body, soldered
+  down to carry heat away.
+- **Pull-back:** terminals that stop short of the body's edge, so no fillet
+  can be seen from the side.
+- **Castellation:** a metallised notch in a ceramic body's edge, the
+  terminal of an LCC.
 
 ### How it works
 
@@ -11272,27 +11297,60 @@ half the difference. Its own example (an SO16, L 5.8 to 6.2, T 0.4 to
 
 - Chip: Table 3-5 from 1608 (0603) up; Table 3-6 below. The tool takes the
   mean of L min and L max under 1.6 mm as under 1608.
-- Gull-wing: Table 3-2 for a pitch over 0.625 mm; Table 3-3 at 0.625 or
-  less. Only the side fillet differs.
+- Gull-wing (SOT, SOIC · SOL, QFP): Table 3-2 for a pitch over 0.625 mm;
+  Table 3-3 at 0.625 or less. Only the side fillet differs.
 - Gull-wing, note 1: where the heels can sit under the body (S min at or
   under A max), the heel fillet drops to 0.25, 0.15 or 0.05 mm. Note 2:
   not when the foot's tolerance (T max − T min) is over 0.5 mm. TI's
-  SOIC-8 has 0.86, so note 1 doesn't apply there.
-- No-lead: Tables 3-15 (QFN) and 3-16 (SON) give the same figures: toe
-  0.40, 0.30, 0.20; heel 0; side −0.04.
-- Molded: Table 3-13, inward L-leads. The table itself says the heel finds
-  Z and the toe G.
+  SOIC-8 has 0.86, so note 1 doesn't apply there; TI's SOT-23-5 has 0.3,
+  so it does.
+- J-leads (SOJ, PLCC), Table 3-4; castellated LCC, Table 3-8; Molded,
+  Table 3-13: the tables themselves say the heel finds Z and the toe G.
+- No-lead: Tables 3-15 (QFN) and 3-16 (SON) give the same figures.
+- Pull-back (PSON), Table 3-18: one figure, "periphery", for every edge.
+  IPC 15.4: these terminals need the same fillet on all four sides, with no
+  separate toe, heel or side.
+- OSCCC, Table 3-19: an outer edge, outside the body, and an inner edge,
+  under it. The tool runs the same sums along the length and across the
+  width, so a corner pad's width X comes out like its length Y.
+- CAPAE, Table 3-20: a second row for parts "10.0 mm or higher". IPC
+  doesn't say which size it means; the tool reads it as the height (CAPAE
+  names end in the height).
+- SODFL and SOTFL, Table 3-22: flat leads; a smaller courtyard, since
+  these parts are tiny.
 
-| Family | Toe J<sub>T</sub> | Heel J<sub>H</sub> | Side J<sub>S</sub> | Courtyard excess |
+| Package | Toe J<sub>T</sub> | Heel J<sub>H</sub> | Side J<sub>S</sub> | Courtyard excess |
 |---|---|---|---|---|
 | Chip ≥ 1608 (3-5) | 0.55 / 0.35 / 0.15 | 0 | 0.05 / 0 / −0.05 | 0.5 / 0.25 / 0.1 |
 | Chip < 1608 (3-6) | 0.30 / 0.20 / 0.10 | 0 | 0.05 / 0 / −0.05 | 0.2 / 0.15 / 0.1 |
+| MELF (3-7) | 0.60 / 0.40 / 0.20 | 0.20 / 0.10 / 0.02 | 0.10 / 0.05 / 0.01 | 0.5 / 0.25 / 0.1 |
 | Gull-wing > 0.625 (3-2) | 0.55 / 0.35 / 0.15 | 0.45 / 0.35 / 0.25 | 0.05 / 0.03 / 0.01 | 0.5 / 0.25 / 0.1 |
 | Gull-wing ≤ 0.625 (3-3) | 0.55 / 0.35 / 0.15 | 0.45 / 0.35 / 0.25 | 0.01 / −0.02 / −0.04 | 0.5 / 0.25 / 0.1 |
-| No-lead (3-15, 3-16) | 0.40 / 0.30 / 0.20 | 0 | −0.04 | 0.5 / 0.25 / 0.1 |
+| J-lead (3-4) | 0.10 / 0 / −0.10 | 0.55 / 0.35 / 0.15 | 0.05 / 0.03 / 0.01 | 0.5 / 0.25 / 0.1 |
+| LCC (3-8) | 0.25 / 0.15 / 0.05 | 0.65 / 0.55 / 0.45 | 0.05 / −0.05 / −0.15 | 0.5 / 0.25 / 0.1 |
 | Molded (3-13) | 0.25 / 0.15 / 0.07 | 0.8 / 0.5 / 0.2 | 0.01 / −0.05 / −0.10 | 0.5 / 0.25 / 0.1 |
+| No-lead (3-15, 3-16) | 0.40 / 0.30 / 0.20 | 0 | −0.04 | 0.5 / 0.25 / 0.1 |
+| Pull-back (3-18) | 0.05 / 0 / −0.05 | the same | the same | 0.5 / 0.25 / 0.1 |
+| OSCCC (3-19) | outer 0.35 / 0.25 / 0.15 | inner 0.10 / 0 / −0.05 | — | 0.5 / 0.25 / 0.1 |
+| CAPAE < 10 mm (3-20) | 0.70 / 0.50 / 0.30 | 0 / −0.10 / −0.20 | 0.50 / 0.40 / 0.30 | 1.0 / 0.5 / 0.25 |
+| CAPAE ≥ 10 mm (3-20) | 1.00 / 0.70 / 0.40 | 0 / −0.05 / −0.10 | 0.60 / 0.50 / 0.40 | 1.0 / 0.5 / 0.25 |
+| Flat lead (3-22) | 0.30 / 0.20 / 0.10 | 0 | 0.05 / 0 / −0.05 | 0.2 / 0.15 / 0.1 |
 
-Levels A / B / C, in mm.
+Levels A / B / C, in mm. For J-leads, LCCs and Molded parts the heel's
+figure goes into Z and the toe's into G.
+
+**Pins and pads.** On two rows an odd count puts the extra pad on one side
+(an SOT-23-5 has 3 and 2); the other side's pads spread over the same span.
+For an SOT-23-3, type the pitch of the side with two pads (1.9 mm). With one
+pad a side (SOD-123F, a DFN-2) the pitch isn't needed. On four sides each
+side has a quarter of the pins, and the end pads of one side must clear the
+row turning the corner: the tool gives that clearance, G/2 less half the
+row's length, and turns red when it runs out.
+
+**The thermal pad.** IPC's Table 3-15 note keeps the pads 0.20 mm clear of
+the thermal tab. The tool takes the pad's size across the rows (a QFN's
+pad is taken square) and gives (G − pad)/2. With TI's RGT the level B pads
+come within 0.15 mm of its 1.75 mm tab: amber.
 
 **Rounding.** Each table rounds "to the nearest two place decimal": steps
 of 0.05 mm (1.00, 1.05, 1.10), or 0.02 mm for chips under 1608. The tool
@@ -11318,7 +11376,7 @@ if even that leaves under 75 µm, the line turns amber.
 **IPC-7351B (June 2010), Generic Requirements for Surface Mount Design and
 Land Pattern Standard,** Pierre's own copy. Sections 3.1 to 3.1.5.4 and
 Tables 3-1 to 3-22 were read in full as extracted text; 15.2.4 for the
-mask web.
+mask web; 8.5, 8.12, 8.13, 10, 12, 14.5, 15.1 and 15.4 for the packages.
 
 - The S example in 3.1.1 is reproduced: 3.26 to 5.40, RMS 1.29, 3.68 to
   4.98.
@@ -11344,43 +11402,87 @@ centre on the 0.05 grid (1.50 mm from the part's centre at level B, where
 G 1.80 puts it at 1.475), so its pad spacing, and the courtyard length
 built on it, run 0.05 to 0.1 mm larger.
 
-**The PCB Libraries naming convention** (IPC-7351B & IPC-7352) was read.
-The tool doesn't build IPC footprint names (CAPC3216X…): they need the
-height and the pin count, which the pattern doesn't.
+**The PCB Libraries naming convention** (IPC-7351B & IPC-7352) was read,
+and gives the packages' names. The tool doesn't build IPC footprint names
+(CAPC3216X…): they need the height, which the pattern doesn't.
 
-**The examples' parts,** from their makers' drawings:
+**Each package's opening part,** from its maker's drawing. Pages whose
+numbers came out scrambled or had no text were rendered and read as
+printed (marked "rendered").
 
-- Texas Instruments **D0008A**, SOIC-8 (4214825/C, 02/2019, in the LM358
-  datasheet; JEDEC MS-012 AA): lead span 5.80 to 6.19, body 3.81 to 3.98,
-  lead 0.31 to 0.51 wide, foot 0.41 to 1.27, pitch 1.27 mm. TI's own
-  example layout: 1.55 × 0.6 mm pads, 5.4 mm apart.
-- Texas Instruments **RGT0016C**, VQFN-16, 3 × 3 mm (4222419/E, 07/2025,
-  in the TPS62130 datasheet): body 2.9 to 3.1, terminals 0.3 to 0.5 long
-  and 0.18 to 0.30 wide, pitch 0.5, thermal pad 1.68 ± 0.07 mm. TI's layout:
-  0.6 × 0.24 mm pads, 2.8 mm apart.
-- Vishay **SMA-1 (DO-214AC)** outline, document 97292 (19-Feb-2025):
+- **Chip:** the IPC-7352 model's 1206.
+- **MELF:** Vishay **MMA 0204** (document 28963, 02-Jun-2026): length 3.4
+  to 3.6, diameter 1.3 to 1.4, caps 0.65 to 0.85 mm. Vishay's MiniMELF
+  diode drawing (LL4148, SOD-80) gives the cap as 0.47 mm max only, with no
+  minimum, so it couldn't be used.
+- **Molded:** Vishay **SMA-1 (DO-214AC)**, document 97292 (19-Feb-2025):
   4.80 to 5.60 over the leads, the leads 1.25 to 1.65 wide and 0.76 to 1.52
   long under the body, the body up to 2.79 wide. The letters were assigned
   from where each value sits on the drawing, since the PDF gives the
   numbers without labels.
+- **CAPAE:** Panasonic **FKS series, size H13** (rendered; ø12.5, 15.0 mm
+  high): base 13.5 ± 0.2, terminals 0.90 ± 0.3 wide, K 0.70 ± 0.3 beyond the
+  base, I 4.7 long (reference), P 4.4 apart (reference). Panasonic doesn't
+  give IPC's L and T directly. The tool takes L = base + 2K (14.1 to 15.7)
+  and T = I + K (5.1 to 5.7), which puts the nominal inner span at 4.1
+  against Panasonic's 4.4. Panasonic's own land: 6.2 × 2.0 mm, 3.9 mm apart.
+- **SOT:** TI **DBV0005A**, SOT-23-5 (4214839/K, 08/2024, in the TLV62569
+  datasheet; MO-178): span 2.6 to 3.0, body 1.45 to 1.75 wide, leads 0.3 to
+  0.5, foot 0.3 to 0.6, pitch 0.95. TI's layout: 1.1 × 0.6 at 2.6 mm.
+- **SOIC · SOL:** TI **D0008A**, SOIC-8 (4214825/C, 02/2019, in the LM358
+  datasheet; JEDEC MS-012 AA): lead span 5.80 to 6.19, body 3.81 to 3.98,
+  lead 0.31 to 0.51 wide, foot 0.41 to 1.27, pitch 1.27 mm. TI's own
+  example layout: 1.55 × 0.6 mm pads, 5.4 mm apart.
+- **SODFL:** Diodes Inc. **SOD123F** package information (rev 2026-04-08):
+  span He 3.30 to 3.70, leads b 0.80 to 1.05 wide, L2 0.35 to 0.85 long.
+  Diodes' suggested layout: Z 4.20, G 1.52 mm.
+- **SOJ:** NXP **SOT449-2**, SOJ-40 (MS-027, 6 September 2016): span HE
+  11.05 to 11.30, leads 0.38 to 0.51, Lp 0.9 to 1.3, pitch 1.27.
+- **QFP:** TI **PM0064A**, LQFP-64 (4215162/A, 03/2017, in the MSP430F1611
+  datasheet; MS-026): span 11.8 to 12.2, body 9.8 to 10.2, leads 0.17 to
+  0.27, foot 0.45 to 0.75, pitch 0.5. TI's layout: 1.5 × 0.3 at 11.4 mm.
+- **PLCC:** TI **FN0044A**, PLCC-44 (4215154/A, 04/2017, in the TL16C550C
+  datasheet; MS-018): span 17.40 to 17.65, leads 0.33 to 0.53, the J's
+  contact span 14.79 to 16.20, pitch 1.27. T is taken so L − 2T gives that
+  contact span: 0.725 to 1.305. TI's layout: 2.35 × 0.75 at 16.2 mm.
+- **LCC:** TI **FK0020A**, LCCC-20 (4219737/A, 01/2023; MS-004): body 8.69
+  to 9.09, terminals 1.15 to 1.39 long and 0.54 to 0.71 wide, pitch 1.27.
+  TI's layout: 1.87 × 0.64 at 8.22 mm. At level B the corner clearance is
+  only 0.06 mm.
+- **OSCCC:** Epson **CX3225SA** crystal (rendered; 3.2 ± 0.1 × 2.5 ± 0.1):
+  terminals 1.15 ± 0.1 by 0.75 ± 0.1, set 0.11 ± 0.1 in from the ends. The
+  span over the terminals is taken as 3.2 less twice that inset: 2.68 to
+  3.28. Its terminals are flat rather than concave; it stands in for
+  Table 3-19's oscillator, whose maker drawing wasn't found.
+- **SON:** TI **DRV0006D**, WSON-6 (4225563/A, 12/2019, in the TPS62240
+  datasheet): body 1.9 to 2.1, terminals 0.2 to 0.3 long and 0.25 to 0.35
+  wide, pitch 0.65, thermal pad 1.0 ± 0.1 across the rows.
+- **QFN:** TI **RGT0016C**, VQFN-16, 3 × 3 mm (4222419/E, 07/2025, in the
+  TPS62130 datasheet): body 2.9 to 3.1, terminals 0.3 to 0.5 long and 0.18
+  to 0.30 wide, pitch 0.5, thermal pad 1.68 ± 0.07 mm. TI's layout:
+  0.6 × 0.24 mm pads, 2.8 mm apart.
+- **PSON:** Microchip **C04-574 rev A** (rendered), UDFN-10 2 × 2 mm, saw
+  singulated with pull-back leads: width 2.00 BSC, pull-back 0.05 REF,
+  terminals 0.15 to 0.25 long and 0.15 to 0.25 wide, pitch 0.40, exposed
+  pad 1.05 to 1.15 across. L is taken as 2.00 less twice the pull-back,
+  1.90 with no tolerance.
 
+Nexperia refused its SOD123F and SOD882 drawings (403) and was left alone.
 The makers' own layouts differ from IPC's: they are tuned to their parts
-and processes. IPC's level B pads run longer, by the toe fillet.
+and processes. IPC's level B pads mostly run longer, by the toe fillet.
 
 ### Assumptions and limits
 
-- **One pair of pads.** The tool sizes one pad pair, across the part. For
-  a QFP or QFN, run it for each side if the body isn't square. The courtyard
-  along the rows needs the pin count and the body's length, so for leaded
-  and no-lead parts only its length across is given.
-- **Thermal pads aren't sized.** IPC's Table 3-15 note keeps the QFN pads
-  0.20 mm clear of the thermal tab. Check that yourself: with TI's RGT the
-  level B pads come within 0.15 mm of its 1.75 mm tab.
-- **Families not covered:** J-leads (PLCC, SOJ, Table 3-4), MELF (3-7),
-  castellated LCCs (3-8), chip arrays (3-9 to 3-11), butt joints (3-12),
-  DPAK flat lugs (3-14) and BGAs (3-17, which shrink or grow the land from
-  the ball's diameter rather than add fillets). The equations are the same
-  for the first five; their J figures are in the tables.
+- **Square or two rows.** A four-sided part is taken square: the same L,
+  pin count per side and pitch on all four. For a rectangular QFP or QFN,
+  run each pair of sides with its own L and half the pins of a two-row
+  part. The courtyard along a two-row part needs the body's length, so
+  only its length across is given.
+- **Not here:** chip arrays (Tables 3-9 to 3-11), butt joints (3-12), flat
+  lugs such as DPAK and SOT-223 tabs (3-14), and pull-back QFNs (3-18 as
+  well, but no maker's drawing was found to open on). BGAs, CGAs and LGAs
+  (3-17, 3-21) shrink or grow a round land from the ball's diameter
+  instead of adding fillets: they belong in a tool of their own.
 - **Your fab, your process.** IPC itself puts the land pattern's
   verification on the user. Where the maker's recommended layout differs,
   it often encodes something the part's drawing doesn't show.
@@ -11390,22 +11492,25 @@ and processes. IPC's level B pads run longer, by the toe fillet.
 
 ### How it was checked
 
-106 cases:
+270 cases:
 - the opening screen (with the note), the pills and the pickers;
-- each family at each level, with each F/P choice, and in mil;
-- sixteen typed parts at all three levels, among them 0402 (Table 3-6 and
-  its 0.02 grid), 0201, 2512, TSSOP at 0.65 and 0.5 mm (Tables 3-2 and
-  3-3), an SOT-23 where note 1 applies, a 0.4 mm QFP, QFN and SON, pads
-  that touch, and a pitch that needs a gang opening;
-- typing in mil, twelve refused inputs, each family keeping its own part,
-  unit round trips, the remembered state and the six examples.
+- each package at levels A and C, with each F/P choice, and in mil;
+- 39 typed parts at all three levels, among them 0402 (Table 3-6 and its
+  0.02 grid), MELF 0207 and 0102, electrolytics under and at 10 mm,
+  TSSOPs at 0.65 and 0.5 mm, a SOL-16, SOT-23-3 and -6, SC-70, a SOTFL-6,
+  a 3-pin SODFL, QFP-100 and TQFP-44, too many pins for a QFP's corners,
+  SOJ-26, PLCC-20 and -84, LCC-28, 5032 and 2016 oscillators, SONs with and
+  without a thermal pad, a thermal pad bigger than G, QFNs, a PSON-8 and a
+  DFN-2;
+- typing in mil, 29 refused inputs, each package keeping its own part and
+  pin count, unit round trips, the remembered state and the 13 examples.
 
 The Python twin first reproduces IPC's 3.1.1 S figures, the IPC-7352 1206
-and KEMET's three 1206 pads, and checks each example's note against the
-tool.
+and KEMET's three 1206 pads, the opening part of each package, and checks
+each example's note against the tool.
 
-Two random batches of 180 cases mixed the families, levels, F and P,
-units, and part sizes. Both passed.
+Two random batches of 180 cases mixed the packages, pin counts, levels, F
+and P, units, and part sizes. Both passed.
 
 [↑ Index](#index)
 
