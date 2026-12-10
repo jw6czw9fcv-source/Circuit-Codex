@@ -35007,8 +35007,13 @@ function renderFlexBend(domain, tool, favId) {
 // each side of the larger of part and pattern, rounded up and kept even so half of it has two decimals (3.1.5.4). 15.2.4: mask openings 60 to
 // 75 µm clear of the land, a mask web at least 75 µm, else one gang opening. F and P are only "assumed" in 7351B (3.1.4's example: F 0.1,
 // P 0.05); the IPC-7352 Mathematical Model (PCB Libraries, 2025) takes both as 0, once 0.05 and 0.025. Its 1206 example (L 3.00-3.40,
-// T 0.25-0.75, W 1.40-1.80, level B) gives pad 1.15 x 1.80 and G 1.80, as here. Not here: convex S arrays (wider end
-// terminals, a second pad size), 5- and 7-lead DPAKs and SOT-223s (the same pads, another count), BGA, CGA and LGA (3-17, 3-21: lands sized from the ball, a tool of their own), and PQFN (no maker's drawing found).
+// T 0.25-0.75, W 1.40-1.80, level B) gives pad 1.15 x 1.80 and G 1.80, as here. BGA (14.4, Table 3-17): a round land sized from the
+// ball's nominal diameter, 25, 20 or 15% under it for collapsing balls, 15, 10 or 5% over for non-collapsing ones, rounded to 0.05; columns
+// and land grids (3-21) take the diameter itself, level B only. The land is copper-defined, its mask opening at least 75 µm clear (14.2.4.1);
+// 14.4.1 allows 0.1 mm between its largest and smallest etched size; a mask-defined land grows by twice the mask's overlap (14.4). Tables
+// 14-5 and 14-6 instead change the land by ball size, shown beside it. Courtyard 2, 1 or 0.5 mm around the body (3-21: 1).
+// Not here: convex S arrays (wider end terminals, a second pad size), 5- and 7-lead DPAKs and SOT-223s (the same pads, another count),
+// depopulated and staggered BGA matrices (the same lands, fewer of them), and PQFN (no maker's drawing found).
 const LP_UNITS = { mm: 1, mil: 0.0254 };
 const LP_FP = { "0": [0, 0], "0.05": [0.05, 0.025], "0.1": [0.1, 0.05] };            // fab F, placement P, mm
 const LP_FPTXT = { "0": "F = P = 0 · IPC-7352", "0.05": "F 0.05 · P 0.025 mm", "0.1": "F 0.1 · P 0.05 · 7351B" };
@@ -35035,12 +35040,26 @@ const LP_HEEL1 = [0.25, 0.15, 0.05];                                            
 // The packages, as IPC names them, row by row of the picker: their lead form, and whether they have pads on four sides.
 const LP_ROWS = [[["chip", "Chip"], ["array", "Array"], ["melf", "MELF"], ["molded", "Molded"], ["capae", "CAPAE"]],
   [["sot", "SOT"], ["soic", "SOIC · SOL"], ["soj", "SOJ"], ["sodfl", "SODFL"], ["dipb", "DIPB"]],
-  [["sot223", "SOT-223"], ["dpak", "DPAK"], ["qfp", "QFP"], ["plcc", "PLCC"]],
+  [["sot223", "SOT-223"], ["dpak", "DPAK"], ["qfp", "QFP"], ["plcc", "PLCC"], ["bga", "BGA"]],
   [["lcc", "LCC"], ["osc", "OSCCC"], ["son", "SON"], ["qfn", "QFN"], ["pson", "PSON"]]];
 const LP_LEAD = { chip: "chip", array: "array", melf: "melf", molded: "molded", capae: "capae", sot: "gull", soic: "gull", soj: "jlead",
-  sodfl: "flat", dipb: "butt", sot223: "tab", dpak: "tab", qfp: "gull", plcc: "jlead", lcc: "lcc", osc: "osc", son: "nolead", qfn: "nolead", pson: "pull" };
+  sodfl: "flat", dipb: "butt", sot223: "tab", dpak: "tab", qfp: "gull", plcc: "jlead", lcc: "lcc", osc: "osc", son: "nolead", qfn: "nolead", pson: "pull", bga: "ball" };
 const LP_QUAD = { qfp: true, plcc: true, lcc: true, qfn: true };
 const LP_TABN = { sot223: [3, 2.3], dpak: [2, 4.572] };                                // leads beside the tab, their pitch (TO-261, TO-252)
+const LP_BALL = {   // Table 3-17 (balls) and 3-21 (columns, lands): the land's change from the nominal diameter, the courtyard excess, by level
+  c: { tab: "Table 3-17", what: "collapsing balls", r: [-0.25, -0.2, -0.15], cy: [2, 1, 0.5] },
+  n: { tab: "Table 3-17", what: "non-collapsing balls", r: [0.15, 0.1, 0.05], cy: [2, 1, 0.5] },
+  g: { tab: "Table 3-21", what: "CGA and LGA", r: [0, 0, 0], cy: [1, 1, 1] },
+};
+const LP_BTTXT = { c: "Collapsing balls", n: "Non-collapsing balls", g: "Columns, lands: CGA, LGA" };
+const LP_T145 = {   // Tables 14-5 (collapsing) and 14-6 (non-collapsing): the nominal ball, the change in %, the nominal land, mm
+  c: [[0.75, -25, 0.55], [0.65, -25, 0.5], [0.6, -25, 0.45], [0.55, -25, 0.4], [0.5, -20, 0.4], [0.45, -20, 0.35], [0.4, -20, 0.3], [0.35, -20, 0.28],
+    [0.3, -20, 0.25], [0.25, -20, 0.2], [0.2, -15, 0.17], [0.17, -15, 0.15], [0.15, -15, 0.13]],
+  n: [[0.75, 15, 0.85], [0.6, 15, 0.7], [0.55, 15, 0.65], [0.5, 10, 0.55], [0.45, 10, 0.5], [0.4, 10, 0.45], [0.3, 10, 0.33], [0.25, 10, 0.28],
+    [0.2, 5, 0.21], [0.17, 5, 0.18], [0.15, 5, 0.16]],
+};
+const LP_INT = ["n", "nr", "nc"];                                                        // counts, no unit
+const LP_ZBH = { Dmin: 0.25, Dmax: 0.35, e: 0.5, nr: 11, nc: 11, Bd: 6.1, Be: 6.1 };      // TI ZBH0120A, nFBGA-120 (4225681/A)
 const LP_DEF = {   // the opening part of each package, from its maker's drawing, mm
   chip: { Lmin: 3, Lmax: 3.4, Tmin: 0.25, Tmax: 0.75, Wmin: 1.4, Wmax: 1.8 },                                  // the IPC-7352 model's 1206
   array: { Lmin: 1.4, Lmax: 1.8, Tmin: 0.15, Tmax: 0.45, Wmin: 0.25, Wmax: 0.55, e: 0.8, n: 8 },              // Bourns CAT16-F4: D, F, A, C
@@ -35061,6 +35080,7 @@ const LP_DEF = {   // the opening part of each package, from its maker's drawing
   son: { Lmin: 1.9, Lmax: 2.1, Tmin: 0.2, Tmax: 0.3, Wmin: 0.25, Wmax: 0.35, e: 0.65, n: 6, tp: 1.1 },          // TI DRV0006D, WSON-6, pad 1.0 ± 0.1 across
   qfn: { Lmin: 2.9, Lmax: 3.1, Tmin: 0.3, Tmax: 0.5, Wmin: 0.18, Wmax: 0.3, e: 0.5, n: 16, tp: 1.75 },          // TI RGT0016C, VQFN-16, pad 1.68 ± 0.07
   pson: { Lmin: 1.9, Lmax: 1.9, Tmin: 0.15, Tmax: 0.25, Wmin: 0.15, Wmax: 0.25, e: 0.4, n: 10, tp: 1.15 },      // Microchip C04-574 UDFN-10: 2.00 less 2 × 0.05
+  bga: { Dmin: 0.45, Dmax: 0.55, e: 0.8, nr: 19, nc: 19, Bd: 16.1, Be: 16.1 },                                // TI ZWT0257A, nFBGA-257 (4225126/A), 19 × 19
 };
 const LP_WHAT = {
   chip: "L is the length over both terminations, T one termination, W the part's width.",
@@ -35082,7 +35102,9 @@ const LP_WHAT = {
   son: "L is the body over its terminals; T a terminal's length; W its width; e the pitch. The thermal pad is the exposed pad's size across the rows; leave it empty if there is none.",
   qfn: "L is the body over its terminals, square; T a terminal's length; W its width; e the pitch. The thermal pad is the exposed pad's largest size, square; leave it empty if there is none.",
   pson: "L is the span over the terminals, inside the body by the pull-back; T a terminal's length; W its width; e the pitch; the thermal pad across the rows. DFNs use the same table.",
+  bga: "Ø is the ball's diameter (a column's or land's on a CGA or LGA); e the pitch; the columns, numbered, run along the body's D, the rows, lettered, along E. Depopulated arrays take the same lands; a mask-defined land grows by twice the mask's overlap (14.4).",
 };
+const LP_BNOTE = "IPC-7351B sizes a BGA's land from the ball's nominal diameter, (min + max)/2, not from fillets: smaller for balls that collapse as they melt (tin-lead, SAC), larger for ones that keep their shape (high-lead 90/10), by level A, B or C. The land is copper-defined; the mask opening is 75 µm larger all round. The courtyard is the keep-out around the body.";
 const LP_NOTE = "IPC-7351B sizes the pads from the part's limits. Z, over the pads' outer edges, is the shortest part plus a toe fillet J at each end; G, between the pads, the longest inner span less a heel fillet; X, a pad's width, the narrowest lead plus a side fillet. Each adds the spread of the part (its max − min), of the board (F) and of the placement (P) as a root sum of squares. Y is a pad's length and C its centre spacing. The courtyard is the keep-out around part and pads. Level A gives the biggest fillets, C the smallest.";
 
 function renderLandPattern(domain, tool, favId) {
@@ -35090,7 +35112,7 @@ function renderLandPattern(domain, tool, favId) {
   const FAMS = Object.keys(LP_LEAD), LVLS = ["A", "B", "C"];
   const state = {
     fam: pref(C, "fam", "chip", FAMS), lvl: pref(C, "lvl", "B", LVLS), fp: pref(C, "fp", "0", Object.keys(LP_FP)),
-    unit: pref(C, "unit", "mm", Object.keys(LP_UNITS)), d: {},
+    unit: pref(C, "unit", "mm", Object.keys(LP_UNITS)), bt: pref(C, "bt", "c", Object.keys(LP_BALL)), d: {},
   };
   for (const f of FAMS) {
     state.d[f] = {};
@@ -35115,6 +35137,7 @@ function renderLandPattern(domain, tool, favId) {
 
   function problem() {
     const f = state.fam, d = state.d[f], lf = lead();
+    if (lf === "ball") return ballProblem(d);
     const pairs = lf === "osc" ? [["L", "L"], ["T", "T"], ["W", "W"], ["U", "Tw"]] : [["L", "L"], ["T", "T"], ["W", "W"]];
     for (const [n, t] of pairs) {
       if (!(d[n + "min"] > 0) || !(d[n + "max"] > 0)) return `Enter ${t} min and ${t} max.`;
@@ -35142,6 +35165,18 @@ function renderLandPattern(domain, tool, favId) {
     if (k.G <= 0 || (lf === "osc" && k.Gw <= 0)) return "G comes out at 0 or under: the pads would merge.";
     return "";
   }
+  function ballProblem(d) {
+    const w = state.bt === "g" ? "contact" : "ball";
+    if (!(d.Dmin > 0) || !(d.Dmax > 0)) return `Enter the ${w}'s Ø min and Ø max.`;
+    if (d.Dmin > d.Dmax) return "Ø min is over Ø max.";
+    if (!(d.e > 0)) return "Enter the pitch e.";
+    for (const [n, t] of [["nr", "rows"], ["nc", "columns"]]) if (!(d[n] >= 1 && Number.isInteger(d[n]))) return `Enter the ${t}, a whole number.`;
+    if (d.nr > 70 || d.nc > 70) return "Up to 70 rows and 70 columns.";
+    if (!(d.Bd > 0) || !(d.Be > 0)) return "Enter the body's D max and E max.";
+    if (d.Dmax >= d.e) return `The ${w} is as wide as the pitch: Ø max must be under e.`;
+    if ((d.nc - 1) * d.e + d.Dmax > d.Bd + 1e-9 || (d.nr - 1) * d.e + d.Dmax > d.Be + 1e-9) return "The array runs past the body: check e, rows and columns.";
+    return "";
+  }
   // One axis of IPC's sums: the part's limits L and T, the fillets jz at the outer edge and jg at the inner.
   function axis(Lmin, Lmax, Tmin, Tmax, jz, jg, fp2, g) {
     const CL = Lmax - Lmin, CT = Tmax - Tmin;
@@ -35153,6 +35188,7 @@ function renderLandPattern(domain, tool, favId) {
   }
   function calc(f = state.fam, d = state.d[state.fam]) {
     const i = LVLS.indexOf(state.lvl), [F, P] = LP_FP[state.fp], lf = LP_LEAD[f];
+    if (lf === "ball") return ballCalc(d, i);
     let key = lf;
     if (lf === "chip" && (d.Lmin + d.Lmax) / 2 < 1.6 - 1e-9) key = "chipS";
     if (lf === "gull" && d.e <= 0.625 + 1e-9) key = "gullF";
@@ -35208,6 +35244,15 @@ function renderLandPattern(domain, tool, favId) {
       Z, G: (a.G + b.G) / 2, Xe, X, Xte, Xt, Y: (a.Z - a.G) / 2, Yt: (b.Z - b.G) / 2, Cc: (a.Z + a.G) / 4 + (b.Z + b.G) / 4, exc,
       cyL: up(Math.max(Z, d.Lmax) + 2 * exc, 0.1), cyW: null, gap, web: gap - 0.12, quad: false, per: n, n, e, corner: null, tpc: null, w: null };
   }
+  // A BGA's land: the nominal ball changed by Table 3-17's share (3-21: none, level B only), on the 0.05 grid; the full array's extent.
+  function ballCalc(d, i) {
+    const bt = state.bt, t = LP_BALL[bt], j = bt === "g" ? 1 : i, Dn = (d.Dmin + d.Dmax) / 2;
+    const r = t.r[j], Le = Dn * (1 + r), L = grid(Le, 0.05), exc = t.cy[j], e = d.e;
+    const pd = (d.nc - 1) * e, pe = (d.nr - 1) * e, gap = e - L;
+    const row145 = bt === "g" ? null : LP_T145[bt].find((x) => Math.abs(x[0] - Dn) < 5e-4) || false;
+    return { f: "bga", lf: "ball", d, t, bt, Dn, r, Le, L, exc, e, pd, pe, gap, diag: e * Math.SQRT2 - L, mask: L + 0.15, web: gap - 0.15, row145,
+      cyD: up(Math.max(d.Bd, pd + L) + 2 * exc, 0.1), cyE: up(Math.max(d.Be, pe + L) + 2 * exc, 0.1), lands: d.nr * d.nc };
+  }
 
   // ---------------- the drawing ----------------
   const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", AMBER = "#E0A85E", RED = "#E08585";
@@ -35220,6 +35265,7 @@ function renderLandPattern(domain, tool, favId) {
   function diagram() {
     const err = problem(), f = state.fam, k = err ? calc(f, LP_DEF[f]) : calc(), d = k.d, lf = k.lf;
     if (lf === "tab") return tabDiagram(k, err);
+    if (lf === "ball") return ballDiagram(k, err);
     const Ln = (d.Lmin + d.Lmax) / 2, Tn = (d.Tmin + d.Tmax) / 2, Wn = (d.Wmin + d.Wmax) / 2;
     const many = rows(f), e = many && k.per > 1 ? d.e : 0;
     const na = many ? k.per : 1, nb = many ? (k.quad ? k.per : d.n - na) : 1, span = (na - 1) * e;
@@ -35301,6 +35347,32 @@ function renderLandPattern(domain, tool, favId) {
     o += `<g transform="translate(212 70)">${p}</g>`;
     return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
   }
+  // A BGA from above, to scale: the body with its A1 corner cut (top left, 14.2.5), a land under every place of the full array, the
+  // courtyard dashed; beside it two balls on their lands seen from the side, squashed if they collapse, round if not, a column on a CGA.
+  function ballDiagram(k, err) {
+    const d = k.d, s = Math.min(188 / k.cyD, 104 / k.cyE), cx = 103, cy = 60;
+    const X = (v) => cx + v * s, Y = (v) => cy + v * s;
+    let o = rect(X(-k.cyD / 2), Y(-k.cyE / 2), X(k.cyD / 2), Y(k.cyE / 2), `stroke="${GREEN}" stroke-width="1" stroke-dasharray="4 3"`);
+    const x0 = X(-d.Bd / 2), y0 = Y(-d.Be / 2), x1 = X(d.Bd / 2), y1 = Y(d.Be / 2), ch = Math.min(x1 - x0, y1 - y0) * 0.08;
+    o += `<path d="M${f2(x0 + ch)} ${f2(y0)} H${f2(x1)} V${f2(y1)} H${f2(x0)} V${f2(y0 + ch)} Z" fill="${WIRE}" fill-opacity="0.2" stroke="${BLUE}" stroke-width="1.2"/>`;
+    const rr = f2(Math.max((k.L * s) / 2, 0.5));
+    let dots = "";
+    for (let a = 0; a < d.nr; a++) for (let b = 0; b < d.nc; b++) dots += `<circle cx="${f2(X(b * k.e - k.pd / 2))}" cy="${f2(Y(a * k.e - k.pe / 2))}" r="${rr}"/>`;
+    o += `<g fill="${GREEN}" fill-opacity="0.45" stroke="${GREEN}" stroke-width="${k.L * s > 3 ? 0.8 : 0}">${dots}</g>`;
+    const v = (t, x) => (err ? t : `${t} ${len(x)}`);
+    o += lbl("dD", 214, 16, v("Ø", k.L), GREEN) + lbl("dM", 214, 32, v("Mask Ø", k.mask), GREEN) + lbl("dS", 214, 48, v("Gap", k.gap), GREEN)
+      + lbl("dN", 214, 64, err ? "Lands" : `${k.lands} lands`, GREEN);
+    const term = `fill="${BLUE}" fill-opacity="0.4" stroke="${BLUE}" stroke-width="1"`;
+    let p = `<path d="M0 40 H114" stroke="${GREY}" stroke-width="1.5"/>` + rect(14, 2, 112, 11, `fill="${WIRE}" fill-opacity="0.35" stroke="${BLUE}" stroke-width="1.2"`);
+    const lw = k.bt === "g" ? 5 : 12.7 * (1 + k.r);                     // half a land, against a ball 25.4 across
+    for (const bx of [36, 84]) {
+      p += rect(bx - lw, 36.4, bx + lw, 39.4, `fill="${GREEN}" fill-opacity="0.5" stroke="${GREEN}" stroke-width="0.8"`);
+      p += k.bt === "g" ? rect(bx - 5, 11, bx + 5, 36.4, term) : `<ellipse cx="${bx}" cy="23.7" rx="${k.bt === "c" ? 15 : 12.7}" ry="12.7" ${term}/>`;
+    }
+    p += `<text x="36" y="48" fill="${GREY}" font-size="9" text-anchor="middle">land</text><text x="114" y="48"fill="${GREY}" font-size="9" text-anchor="end">${{ c: "collapsing", n: "non-collapsing", g: "column" }[k.bt]}</text>`;
+    o += `<g transform="translate(212 70)">${p}</g>`;
+    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+  }
 
   // ---------------- the answers ----------------
   const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
@@ -35310,6 +35382,7 @@ function renderLandPattern(domain, tool, favId) {
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
     const k = calc(), osc = k.lf === "osc";
     if (k.lf === "tab") return tabResult(k);
+    if (k.lf === "ball") return ballResult(k);
     let sub = `Level ${state.lvl} · ${k.t.tab}: ${k.t.what}`, subColour = "";
     if (k.gap !== null && k.gap <= 0) { sub = "The pads touch: X is the pitch or more"; subColour = RED; }
     else if (k.corner !== null && k.corner <= 0) { sub = "The corner pads overlap: too many pins for G"; subColour = RED; }
@@ -35366,14 +35439,38 @@ function renderLandPattern(domain, tool, favId) {
         </div>
         <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${LP_NOTE} ${LP_WHAT[k.f]}</div></div>`;
   }
+  function ballResult(k) {
+    const r3 = (v) => (state.unit === "mil" ? n3(v / 0.0254) : (Math.round(v * 1000) / 1000).toFixed(3)).replace("-", "−");
+    const pc = (r) => `${r < 0 ? "−" : r > 0 ? "+" : ""}${Math.round(Math.abs(r) * 100)}%`;
+    const w = k.bt === "g" ? "contact" : "ball";
+    let sub = k.bt === "g" ? "Level B only · Table 3-21: CGA and LGA" : `Level ${state.lvl} · Table 3-17: ${k.t.what}`, subColour = "";
+    if (k.gap <= 0) { sub = "The lands touch: Ø is the pitch or more"; subColour = RED; }
+    else if (k.web < 0.075 - 1e-9) { sub = "Mask web under 75 µm: ask the board maker (14.2.4.1)"; subColour = AMBER; }
+    let rws = row(`The ${w}'s Ø, nominal`, len(k.Dn), "bn") + row(`Land from the ${w}`, k.bt === "g" ? "the same Ø (3-21)" : `${pc(k.r)} (3-17)`, "pct");
+    rws += row("Exact land Ø", `${r3(k.Le)} ${state.unit}`, "ex");
+    if (k.row145 !== null) rws += row(`Table ${k.bt === "c" ? "14-5" : "14-6"}, by ball size`, k.row145 ? `${len(k.row145[2])}, ${pc(k.row145[1] / 100)}` : "no row for this ball", "t14");
+    rws += row("Land as etched (14.4.1)", `${bare(k.L - 0.05)} to ${len(k.L + 0.05)}`, "etch");
+    rws += row("Mask-defined: copper, opening", `${bare(k.L + 0.1)}, ${len(k.L)}`, "smd");
+    rws += row("Diagonal gap, e√2 − Ø", len(k.diag), "diag") + row("Mask web, 75 µm clear", k.web > 0 ? len(k.web) : "none", "web");
+    rws += row("Array, first to last land", `${bare(k.pd)} × ${len(k.pe)}`, "arr") + row("Lands, full array", `${k.lands}: ${k.d.nr} × ${k.d.nc}`, "nl");
+    rws += row(`Courtyard, ${len(k.exc)} a side`, `${bare(k.cyD)} × ${len(k.cyE)}`, "cy");
+    rws += row("Land, other unit", state.unit === "mil" ? `${mm2(k.L)} mm` : `${n3(k.L / 0.0254)} mil`, "other");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Land pattern, one land</span></div>
+          <div class="result-trio">${trioCell("Land Ø", len(k.L), "t1", GREEN)}${trioCell("Mask opening", len(k.mask), "t2")}${trioCell("Land to land", len(k.gap), "t3")}</div>
+          <div class="result-sub" data-res="sub"${subColour ? ` style="color:${subColour}"` : ""}>${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${LP_BNOTE} ${LP_WHAT.bga}</div></div>`;
+  }
   function show() {
     app.querySelector(".diagram-box").innerHTML = diagram();
     app.querySelector('[data-res="result"]').innerHTML = resultHTML();
   }
 
-  const example = (fam, lvl) => () => {
+  const example = (fam, lvl, part) => () => {
     Object.assign(state, { fam, lvl, fp: "0", unit: "mm" });
-    state.d[fam] = { ...LP_DEF[fam] };
+    if (fam === "bga") state.bt = "c";
+    state.d[fam] = { ...(part || LP_DEF[fam]) };
     paint();
   };
   useExamples([
@@ -35390,6 +35487,8 @@ function renderLandPattern(domain, tool, favId) {
     { title: "SOT-223, Diodes Inc.", note: "Leads 1.775 × 0.85, the tab 3.15 wide; Diodes': 1.60 × 1.20, tab 3.30.", apply: example("sot223", "B") },
     { title: "DPAK (TO-252), Diodes Inc.", note: "Tab pad 6.40 × 5.55, leads 2.825 × 0.95; Diodes' tab 5.70 × 5.63.", apply: example("dpak", "B") },
     { title: "LQFP-64, TI PM0064A", note: "Pad 1.55 × 0.25 at 11.35 mm; TI's layout: 1.5 × 0.3 at 11.4.", apply: example("qfp", "B") },
+    { title: "nFBGA-257, TI ZWT0257A", note: "0.50 balls at 0.8 pitch: land Ø 0.40 mm, 0.40 apart, as TI's own.", apply: example("bga", "B") },
+    { title: "nFBGA-120, TI ZBH0120A", note: "0.30 balls at 0.5 pitch: land Ø 0.25 as TI's; the mask web is 0.10 mm.", apply: example("bga", "B", LP_ZBH) },
     { title: "LCCC-20, TI FK0020A", note: "Castellated: pad 2.20 × 0.60 at 8.00 mm; TI's: 1.87 × 0.64 at 8.22.", apply: example("lcc", "B") },
     { title: "Crystal, Epson CX3225SA", note: "Four corner pads 1.725 × 1.125 mm, 0.35 and 0.85 apart.", apply: example("osc", "B") },
     { title: "VQFN-16, TI RGT0016C", note: "Pads only 0.15 mm from its thermal pad, where IPC asks 0.20.", apply: example("qfn", "B") },
@@ -35402,6 +35501,8 @@ function renderLandPattern(domain, tool, favId) {
     const field = (key, label) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(d[key] / U())}" />${sel(key)}</div></div>`;
     const pins = `<div class="field"><label data-res="l-n">Pins</label><div class="field-row"><input type="number" inputmode="numeric" step="1" data-key="n" value="${fmt(d.n)}" /></div></div>`;
     const pad = `<div style="flex:1"></div>`;
+    const intf = (key, label) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="numeric" step="1" data-key="${key}" value="${fmt(d[key])}" /></div></div>`;
+    const ball = lf === "ball", W = state.bt === "g" ? "" : "Ball ";
     const third = lf === "gull" ? `${field("e", "Pitch e")}${field("A", "Body A max")}${pins}`
       : lf === "jlead" || lf === "lcc" || lf === "flat" || lf === "array" || lf === "butt" ? `${field("e", "Pitch e")}${pins}`
       : padded(lf) ? `${field("e", "Pitch e")}${pins}${field("tp", "Thermal pad")}`
@@ -35419,17 +35520,24 @@ function renderLandPattern(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="section-label" style="color:${domain.color}">Your inputs
-        <select id="lp-fp" class="label-select">${Object.keys(LP_FP).map((v) => `<option value="${v}" ${v === state.fp ? "selected" : ""}>${LP_FPTXT[v]}</option>`).join("")}</select>
+        ${ball ? `<select id="lp-bt" class="label-select">${Object.keys(LP_BALL).map((v) => `<option value="${v}" ${v === state.bt ? "selected" : ""}>${LP_BTTXT[v]}</option>`).join("")}</select>`
+          : `<select id="lp-fp" class="label-select">${Object.keys(LP_FP).map((v) => `<option value="${v}" ${v === state.fp ? "selected" : ""}>${LP_FPTXT[v]}</option>`).join("")}</select>`}
       </div>
       ${pillRow([["A", "A · Most"], ["B", "B · Nominal"], ["C", "C · Least"]], state.lvl, domain.bg)}
-      <div class="field-pair">${field("Lmin", "L min")}${field("Tmin", "T min")}${field("Wmin", "W min")}</div>
+      ${ball ? `<div class="field-pair">${field("Dmin", `${W}Ø min`)}${field("Dmax", `${W}Ø max`)}${field("e", "Pitch e")}</div>
+      <div class="field-pair">${intf("nr", "Rows")}${intf("nc", "Columns")}</div>
+      <div class="field-pair">${field("Bd", "Body D max")}${field("Be", "Body E max")}</div>`
+      : `<div class="field-pair">${field("Lmin", "L min")}${field("Tmin", "T min")}${field("Wmin", "W min")}</div>
       <div class="field-pair">${field("Lmax", "L max")}${field("Tmax", "T max")}${field("Wmax", "W max")}</div>
-      ${third ? `<div class="field-pair">${third}</div>` : ""}
+      ${third ? `<div class="field-pair">${third}</div>` : ""}`}
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
 
-      ${formulaSection(
+      ${ball ? formulaSection(
+        ["Ø<sub>land</sub> = Ø<sub>ball</sub> × (1 − r) · collapsing", "Ø<sub>land</sub> = Ø<sub>ball</sub> × (1 + r) · non-collapsing", "Ø<sub>ball</sub> = (Ø min + Ø max)/2 · mask Ø = land + 0.15", "gap = e − Ø · diagonal = e√2 − Ø"],
+        "IPC-7351B (2010), Table 3-17 and 14.4. A BGA's land is round and sized from the ball's nominal diameter, not from fillets: smaller for a collapsing ball (tin-lead or lead-free, which melts and slumps as it solders) by r = 25, 20 or 15% at levels A, B and C; larger for a non-collapsing one (high-lead 90/10, which keeps its shape) by 15, 10 or 5%. Column and land grid arrays take the nominal diameter itself, level B only (Table 3-21). The land is rounded to the nearest 0.05 mm and copper-defined, the mask opening at least 75 µm clear of it (14.2.4.1); 14.4.1 allows 0.1 mm between its largest and smallest etched size. A mask-defined land grows by twice the mask's overlap (14.4). Tables 14-5 and 14-6 set the change by ball size instead of by level: shown alongside. The courtyard adds 2.00, 1.00 or 0.50 mm a side around the body (1.00 on a CGA or LGA)."
+      ) : formulaSection(
         ["Z = Lmin + 2J<sub>T</sub> + √(C<sub>L</sub>² + F² + P²)", "G = S′max − 2J<sub>H</sub> − √(C<sub>S</sub>² + F² + P²)", "X = Wmin + 2J<sub>S</sub> + √(C<sub>W</sub>² + F² + P²)", "S = L − 2T · C<sub>S</sub> = √(C<sub>L</sub>² + 2C<sub>T</sub>²)", "Y = (Z − G)/2 · C = (Z + G)/2"],
         "IPC-7351B (2010), 3.1.5. Z spans the pads' outer edges, G the gap between them, X a pad's width. J is the fillet IPC wants at the toe (T), heel (H) and side (S), by density level: A, the most, for wave soldering and a wide process window; B, nominal, for reflow; C, the least, for dense boards, to be qualified first. C<sub>L</sub>, C<sub>T</sub>, C<sub>W</sub> are the part's tolerances (max − min); F is the board's and P the placement's, added as a root sum of squares. S, the span inside the terminations, runs Lmin − 2Tmax to Lmax − 2Tmin; IPC takes its tolerance as C<sub>S</sub> and draws both limits in by half the difference (S′, 3.1.1). Z, G and X are rounded to the nearest 0.05 mm (0.02 for chips under 1608); Y, the pad length, and C, the centre spacing, follow from them. The courtyard is the larger of part and pads, plus the table's excess each side, rounded up and kept even (3.1.5.4). 7351B only assumed F and P (its examples: 0.1 and 0.05 mm); IPC-7352's model takes both as 0. Where the termination's bend lies outside, on J-leads (SOJ, PLCC), castellated LCCs and molded parts, the heel fillet sets Z and the toe's G (Tables 3-4, 3-8, 3-13). Pull-back leads take one fillet all round (Table 3-18); an oscillator's corner pads, an outer and an inner one, along and across the part (3-19), so their width X comes like Y. Chip arrays and butt-mounted DIPs take the same sums with their own tables (3-9 to 3-12). A SOT-223 or DPAK has a different termination on each side: IPC gives no sums for that, so each side is sized as if the part were mirrored, with its own foot and table (a DPAK's tab, a flat lug, Table 3-14), and its pad placed from the centre of the span. On a four-sided part the end pads of one side must clear the next side's row. A QFN's or SON's pads keep 0.20 mm from its thermal pad (Table 3-15)."
       )}
@@ -35444,7 +35552,7 @@ function renderLandPattern(domain, tool, favId) {
       const key = el.dataset.key;
       el.oninput = () => {
         const s = el.value.trim(), v = s === "" ? NaN : parseFloat(s), f = state.fam;
-        state.d[f][key] = key === "n" ? v : v * U();
+        state.d[f][key] = LP_INT.includes(key) ? v : v * U();
         if (key === "tp") setPref(C, `${f}-tp`, v > 0 ? state.d[f].tp : -1);
         else if (v > 0) setPref(C, `${f}-${key}`, state.d[f][key]);
         show();
@@ -35455,6 +35563,8 @@ function renderLandPattern(domain, tool, favId) {
     });
     const fpSel = document.getElementById("lp-fp");
     if (fpSel) fpSel.onchange = (e) => { state.fp = e.target.value; setPref(C, "fp", state.fp); paint(); };
+    const btSel = document.getElementById("lp-bt");
+    if (btSel) btSel.onchange = (e) => { state.bt = e.target.value; setPref(C, "bt", state.bt); paint(); };
   }
 
   paint();

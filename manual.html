@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=a22712f7ec" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=a87a97b005" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -20370,7 +20370,7 @@ and typed elongations. Both passed.</p>
 <section class="tool" id="land-pattern" style="--accent:#5BC4E0">
   <div class="crumb">PCB &amp; interconnect › Manufacturing &amp; fabrication</div>
   <h2>IPC-7351 land pattern</h2>
-  <figure class="shot"><img src="manual/img/land-pattern.jpg?h=24c8511ed7" loading="lazy" alt="IPC-7351 land pattern as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/land-pattern.jpg?h=da1ad1952c" loading="lazy" alt="IPC-7351 land pattern as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
 <p>The copper pads a surface-mount part solders to, sized from the part's
 own drawing by IPC-7351B's equations. Each pad gets the solder fillet IPC
@@ -20386,8 +20386,9 @@ placement's tolerances.</p>
 <li>two rows of leads: SOT and SOIC · SOL (gull-wing), SOJ (J-leads),
     SODFL (flat leads, SOTFL too) and DIPB (a DIP with its leads cut short
     and set straight down);</li>
-<li>a pad on each side, and four sides: SOT-223 and DPAK (leads on one
-    side, a wide tab on the other), QFP (gull-wing) and PLCC (J-leads);</li>
+<li>a pad on each side, four sides, and under the body: SOT-223 and DPAK
+    (leads on one side, a wide tab on the other), QFP (gull-wing), PLCC
+    (J-leads) and BGA (balls, columns or lands in a grid);</li>
 <li>no leads: LCC (castellated ceramic), OSCCC (an oscillator or crystal
     with a pad in each corner), SON and QFN, and PSON, whose terminals
     stop short of the body's edge (pull-back; DFNs too).</li>
@@ -20396,6 +20397,8 @@ placement's tolerances.</p>
 <li>F = P = 0, as IPC-7352's model now takes them (the default);</li>
 <li>F 0.05, P 0.025 mm, the values that model says were once typical;</li>
 <li>F 0.1, P 0.05 mm, the values IPC-7351B's own example assumes.</li>
+<li>On BGA, which has no F or P, the ball type instead: collapsing balls,
+    non-collapsing balls, or columns and lands (CGA, LGA).</li>
 <li><strong>Density pills:</strong> IPC's three levels:</li>
 <li>A, Most: the biggest fillets, for wave soldering or a wide process
     window;</li>
@@ -20412,18 +20415,23 @@ placement's tolerances.</p>
 <li>OSCCC: Tw min and max, a terminal's size across the part;</li>
 <li>SOT-223: the tab's W min and max, and the body's width A; DPAK: the
     tab's length T (the drawings give only its minimum) and its W min and
-    max.</li>
+    max;</li>
+<li>BGA: the ball's Ø min and max and the pitch e; the rows and columns
+    of the full array (no unit); the body's D and E, their maxima.</li>
 <li>Each package keeps its own part: going to SOIC and back finds your
     chip again.</li>
 <li><strong>Three results:</strong> for one pad, its length Y and width X, and C, the
   distance between the centres of two facing pads. SOT-223 and DPAK: the
   first three are a lead's pad, with C from its centre to the tab pad's;
-  a second box gives the tab's pad and G, the space between the two.</li>
+  a second box gives the tab's pad and G, the space between the two.
+  BGA: the land's diameter, the solder-mask opening around it, and the
+  space from one land to the next.</li>
 <li><strong>The line under them:</strong> the level and the table used. Soft red when
   the pads touch, when a four-sided part's corner pads overlap, or when the
   thermal pad reaches the pads. Amber when the solder-mask web between pads
   runs under 75 µm, or when the pads come within 0.20 mm of the thermal
-  pad.</li>
+  pad. On BGA, red when the lands touch, amber when the mask web is under
+  75 µm.</li>
 <li><strong>Rows:</strong></li>
 <li>Z, over the pads' outer edges, and G, between their inner edges, as
     rounded;</li>
@@ -20441,6 +20449,12 @@ placement's tolerances.</p>
 <li>the courtyard and its excess on each side: length × width for two
     pads, four sides and OSCCC, the length across the rows otherwise;</li>
 <li>the pad in the other unit.</li>
+<li><strong>BGA rows:</strong> the nominal ball; the change the table makes to it; the
+  land before rounding; Table 14-5's or 14-6's land for that ball size, if
+  it lists it; the land's etched range; a mask-defined land instead; the
+  diagonal gap; the mask web; the array's span from the first land to the
+  last; the count of the full array; the courtyard; the land in the other
+  unit.</li>
 <li><strong>A drawing:</strong></li>
 <li>the pattern from above, to scale: the pads green, the part blue on top
     of them, the courtyard dashed;</li>
@@ -20451,6 +20465,9 @@ placement's tolerances.</p>
 <li>under them, one end of the part seen from the side, with where its
     toe and heel are. Where the bend is outside (J-leads, LCC, Molded) they
     swap: the heel is outside.</li>
+<li>BGA: the body with its A1 corner cut, a land at every place of the
+    full array, and two balls on their lands from the side: squashed if
+    they collapse, round if they don't, a column on a CGA.</li>
 </ul>
 <p>Examples, each from its maker's drawing:
 - the IPC-7352 model's 1206 at levels B and A;
@@ -20458,8 +20475,8 @@ placement's tolerances.</p>
 - Vishay's MMA 0204 MELF resistor and SMA diode (DO-214AC);
 - Panasonic's FKS electrolytic, size H13;
 - Texas Instruments' SOT-23-5 (DBV0005A), SOIC-8 (D0008A), a DIP-14
-  (N package) butt-mounted, LQFP-64 (PM0064A), LCCC-20 (FK0020A) and
-  VQFN-16 (RGT0016C);
+  (N package) butt-mounted, LQFP-64 (PM0064A), nFBGA-257 (ZWT0257A) and
+  nFBGA-120 (ZBH0120A), LCCC-20 (FK0020A) and VQFN-16 (RGT0016C);
 - Diodes Inc.'s SOD-123F, SOT-223 and DPAK (TO-252);
 - Epson's CX3225SA crystal;
 - Microchip's UDFN-10 (C04-574), with pull-back leads.</p>
@@ -20498,6 +20515,18 @@ placement's tolerances.</p>
   cut short and soldered end-on to surface pads.</li>
 <li><strong>Flat lug:</strong> a flat terminal soldered along its length under the
   body, as a DPAK's tab; IPC's Table 3-14.</li>
+<li><strong>BGA (ball grid array):</strong> a package whose terminals are solder balls
+  in a grid under the body. Rows are lettered (A, B, C…, skipping I, O, Q,
+  S, X and Z), columns numbered; A1 is a corner, marked on the body.</li>
+<li><strong>Collapsing ball:</strong> one that melts at reflow (tin-lead, SAC lead-free)
+  and slumps onto the land. <strong>Non-collapsing:</strong> high-lead (90/10) solder
+  that stays solid at reflow and keeps its shape.</li>
+<li><strong>CGA, LGA:</strong> column grid array, solder columns in place of balls;
+  land grid array, flat lands with no ball at all.</li>
+<li><strong>Copper-defined (NSMD) and mask-defined (SMD) land:</strong> a copper-defined
+  land is its etched copper, the mask opening clear of it; a mask-defined
+  one is larger copper whose edge the mask covers, the opening setting the
+  soldered size.</li>
 </ul>
 <h3>How it works</h3>
 <pre><code>Z = Lmin + 2JT + √(CL² + F² + P²)          IPC-7351B 3.1.5
@@ -20713,6 +20742,27 @@ pad's inner edge lies 0.85 mm on the leads' side of the centre. The counts
 and pitch are the JEDEC outlines': three leads at 2.30 beside a SOT-223's
 tab (TO-261), two at 4.572 beside a DPAK's (TO-252, the middle lead cut).
 They set the drawing and the gap between lead pads, not the pads.</p>
+<p><strong>BGA.</strong> IPC sizes a BGA's land from the ball, not from fillets. The
+nominal ball is (Ø min + Ø max)/2. Table 3-17 makes the land 25, 20 or 15%
+smaller (levels A, B, C) for a collapsing ball, and 15, 10 or 5% larger for
+a non-collapsing one; Table 3-21 makes a column's or land's the same
+diameter, at level B only. The land is rounded to the 0.05 grid. TI's
+ZWT0257A has 0.45 to 0.55 balls: 0.50 × 0.80 = 0.40 mm, TI's own land.</p>
+<ul>
+<li>The land is copper-defined: the mask opening is at least 75 µm clear all
+  round (14.2.4.1), so the opening is the land + 0.15.</li>
+<li>14.4.1 allows 0.1 mm between the largest and smallest etched land: the
+  tool shows the land ± 0.05.</li>
+<li>A mask-defined land grows by twice the mask's overlap: with 0.05 mm of
+  mask on it, the copper is the land + 0.10 and the opening the land
+  (14.4's example).</li>
+<li>The gap between lands, e − Ø, and on the diagonal, e√2 − Ø, is the room
+  for traces between them.</li>
+<li>The courtyard adds 2.00, 1.00 or 0.50 mm a side around the body, or 1.00
+  on a CGA or LGA.</li>
+<li>The tool draws the full rows × columns array. A depopulated or
+  staggered part has fewer balls but the same lands where it has them.</li>
+</ul>
 <p><strong>The thermal pad.</strong> IPC's Table 3-15 note keeps the pads 0.20 mm clear of
 the thermal tab. The tool takes the pad's size across the rows (a QFN's
 pad is taken square) and gives (G − pad)/2. With TI's RGT the level B pads
@@ -20737,7 +20787,8 @@ if even that leaves under 75 µm, the line turns amber.</p>
 <p><strong>IPC-7351B (June 2010), Generic Requirements for Surface Mount Design and
 Land Pattern Standard,</strong> Pierre's own copy. Sections 3.1 to 3.1.5.4 and
 Tables 3-1 to 3-22 were read in full as extracted text; 15.2.4 for the
-mask web; 8.5, 8.12, 8.13, 10, 12, 14.5, 15.1 and 15.4 for the packages.</p>
+mask web; 8.5, 8.12, 8.13, 10, 12, 14.5, 15.1 and 15.4 for the packages;
+for BGA, 14.2.2 to 14.2.5 and 14.4 to 14.4.3, with Tables 14-4 to 14-8.</p>
 <ul>
 <li>The S example in 3.1.1 is reproduced: 3.26 to 5.40, RMS 1.29, 3.68 to
   4.98.</li>
@@ -20745,6 +20796,16 @@ mask web; 8.5, 8.12, 8.13, 10, 12, 14.5, 15.1 and 15.4 for the packages.</p>
   C 1.29, F 0.1 and P 0.05. Those numbers give 2.68
   (4.98 − 1.00 − 1.297); 2.25 doesn't follow from them. The tool follows
   the equation.</li>
+<li>On BGA, 7351B says three different things. Table 3-17 changes the land
+  by level (25/20/15%). Tables 14-5 and 14-6 change it by ball size: 25%
+  for balls of 0.55 and up, 20% from 0.50 to 0.25, 15% below. 14.2.4 says
+  "typically" 20% smaller over 1.0 mm pitch and 10% under. The tool
+  follows Table 3-17, the land pattern table, and shows 14-5 or 14-6 beside
+  it. Table 14-5's lands for the small balls (0.28, 0.17, 0.13) are off the
+  0.05 grid Table 3-17 asks for.</li>
+<li>Table 3-17 lists "non collapsing ball or column" at +10% (level B),
+  while Table 3-21, for columns and land grids, gives 0. The tool takes
+  3-21 for CGA and LGA.</li>
 <li>F and P: 7351B only "assumes" them. Its examples use F 0.1 and P 0.05
   (P 0.2 in one), and it refers to the IPC-7351 calculator's settings. 3.1.5.1
   says to set F to 0 when the fab already enlarges pads to compensate for
@@ -20845,14 +20906,30 @@ printed (marked "rendered").</p>
   3.30, 6.40 between centres; IPC level B: 1.775 × 0.85, the tab 3.15,
   6.025.</p>
 </li>
-<li><strong>DPAK:</strong> Diodes Inc. <strong>TO252 (DPAK)</strong> outline, in the DMT64M3SK3
+<li>
+<p><strong>DPAK:</strong> Diodes Inc. <strong>TO252 (DPAK)</strong> outline, in the DMT64M3SK3
   datasheet (DS46601 rev 3-2, January 2025; rendered): span H 9.40 to
   10.41, foot L 1.40 to 1.78, leads b 0.64 to 0.88, the tab b3 5.21 to 5.50
   wide, its exposed length D1 5.21 minimum, measured from its end. Diodes'
   layout: lead pads 2.60 × 1.06, the tab's 5.70 × 5.63, 10.70 overall;
   IPC level B: 2.825 × 0.95 and 6.40 × 5.55, 11.10 overall. Diodes' own
   TO252 package file wasn't at the expected address (404), and Vishay's
-  DPAK document 96495 turned out to hold only the tape.</li>
+  DPAK document 96495 turned out to hold only the tape.</p>
+</li>
+<li>
+<p><strong>BGA:</strong> TI <strong>ZWT0257A</strong>, nFBGA-257 (4225126/A, 08/2019): body 15.9 to
+  16.1 each way, balls 0.45 to 0.55, pitch 0.8, 19 × 19 places (A to W less
+  I, O, Q, S; 1 to 19), 14.4 between the outer balls. TI's land: Ø 0.40,
+  copper-defined ("preferred"), its mask opening at most 0.05 clear, where
+  IPC asks at least 0.075. IPC level B gives Ø 0.40 too.</p>
+</li>
+<li><strong>The second BGA example:</strong> TI <strong>ZBH0120A</strong>, nFBGA-120 (4225681/A,
+  02/2020): body 5.9 to 6.1, balls 0.25 to 0.35, pitch 0.5, 11 × 11 places.
+  TI's land: Ø 0.25; IPC level B: Ø 0.25 (0.30 × 0.80 = 0.24, rounded).</li>
+<li><strong>CGA, compared:</strong> Topline's <strong>CG9010C12x50</strong> column drawing (8/23/2021,
+  rendered): a Pb90/Sn10 column Ø 0.30 nominal on a Ø 0.35 package pad;
+  its PCB land is drawn at the column's own Ø 0.30, as Table 3-21's 0
+  gives. Microchip's CCGA application note (AC190) was refused (403).</li>
 </ul>
 <p>Nexperia refused its SOD123F and SOD882 drawings (403) and was left alone.
 The makers' own layouts differ from IPC's: they are tuned to their parts
@@ -20866,9 +20943,10 @@ and processes. IPC's level B pads mostly run longer, by the toe fillet.</p>
   only its length across is given.</li>
 <li><strong>Not here:</strong> pull-back QFNs (3-18 as well, but no maker's drawing was
   found to open on), and the 5- and 7-lead DPAKs and SOT-223s, whose pads
-  come out the same but whose count differs. BGAs, CGAs and LGAs (3-17,
-  3-21) shrink or grow a round land from the ball's diameter instead of
-  adding fillets.</li>
+  come out the same but whose count differs. Depopulated and staggered
+  BGA matrices are drawn full; the land is the same.</li>
+<li><strong>BGA level B only on CGA and LGA:</strong> Table 3-21 gives no level A or C;
+  the A and C pills then give level B, as the line under the results says.</li>
 <li><strong>One pad a side</strong> is this tool's reading, not an IPC equation: see
   "How it works".</li>
 <li><strong>Your fab, your process.</strong> IPC itself puts the land pattern's
@@ -20879,10 +20957,11 @@ and processes. IPC's level B pads mostly run longer, by the toe fillet.</p>
   at 0.</li>
 </ul>
 <h3>How it was checked</h3>
-<p>336 cases:
+<p>393 cases:
 - the opening screen (with the note), the pills and the pickers;
-- each package at levels A and C, with each F/P choice, and in mil;
-- 48 typed parts at all three levels, among them 0402 (Table 3-6 and its
+- each package at levels A and C, with each F/P choice (BGA: each ball
+  type at all three levels), and in mil;
+- 57 typed parts at all three levels, among them 0402 (Table 3-6 and its
   0.02 grid), 2-, 4- and 8-resistor arrays (one convex at 0.5 mm), DIP-8
   and DIP-28 butt-mounted, a SOT-223 at its JEDEC limits and one where note
   1 applies, a D2PAK-sized part, a DPAK tab reaching the leads' pads, MELF
@@ -20891,14 +20970,19 @@ and processes. IPC's level B pads mostly run longer, by the toe fillet.</p>
   a 3-pin SODFL, QFP-100 and TQFP-44, too many pins for a QFP's corners,
   SOJ-26, PLCC-20 and -84, LCC-28, 5032 and 2016 oscillators, SONs with and
   without a thermal pad, a thermal pad bigger than G, QFNs, a PSON-8 and a
-  DFN-2;
-- typing in mil, 38 refused inputs, each package keeping its own part and
-  pin count, unit round trips, the remembered state and the 17 examples.</p>
+  DFN-2; and 9 BGAs: TI's ZBH0120A typed, a 1.27 mm PBGA, a 0.4 mm CSP
+  whose mask web runs out, a rectangular 8 × 12 array, a ball Table 14-5
+  doesn't list, a high-lead CBGA, non-collapsing lands touching, a CGA and
+  an LGA;
+- typing in mil, 50 refused inputs, each package keeping its own part and
+  pin count (a BGA its rows), unit round trips, the remembered state (the
+  ball type too) and the 19 examples.</p>
 <p>The Python twin first reproduces IPC's 3.1.1 S figures, the IPC-7352 1206
-and KEMET's three 1206 pads, the opening part of each package, and checks
-each example's note against the tool.</p>
+and KEMET's three 1206 pads, the opening part of each package, TI's two BGA
+lands and array spans, and checks each example's note against the tool.</p>
 <p>Two random batches of 180 cases mixed the packages, pin counts, levels, F
-and P, units, and part sizes. Both passed.</p>
+and P, units, and part sizes, BGAs with every ball type among them. Both
+passed.</p>
   <p class="back"><a href="#index">↑ Index</a> · <a href="./#/tool/pcb%3A5%3A4/land-pattern">Open the tool</a></p>
 </section>
 <section class="tool" id="basic-calculator" style="--accent:#9AA0A8">
