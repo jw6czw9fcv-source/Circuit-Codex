@@ -181,7 +181,7 @@ const DOMAINS = [
       {
         title: "Vias & layout",
         tools: [
-          { name: "Thermal vias", calc: "thermal-vias" }, { name: "Via impedance (R, L, C)", calc: "via-rlc" }, { name: "Padstack calculator" }, { name: "BGA land pattern" },
+          { name: "Thermal vias", calc: "thermal-vias" }, { name: "Via impedance (R, L, C)", calc: "via-rlc" }, { name: "Padstack calculator" }, { name: "BGA land pattern", opens: "land-pattern", pick: "bga" },
           { name: "Planar (PCB) inductor", calc: "planar-inductor" }, { name: "Decoupling capacitor", calc: "decoupling" },
         ],
       },

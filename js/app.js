@@ -526,10 +526,20 @@ const TOOL_THUMBS = {
 // With a second line (crumb: the domain and section), the drawing sits
 // left of both lines.
 function toolNameHTML(t, crumb) {
-  const th = TOOL_THUMBS[t.calc];
+  const th = TOOL_THUMBS[t.calc || t.opens];
   const text = crumb ? `<span>${t.name}</span><span class="breadcrumb">${crumb}</span>` : t.name;
   if (!th) return crumb ? text : `<span>${t.name}</span>`;
   return `<span class="tool-name"><svg class="tool-thumb" width="46" height="26" viewBox="0 0 46 26" fill="none" aria-hidden="true">${th}</svg>${crumb ? `<span class="tool-text">${text}</span>` : text}</span>`;
+}
+
+// An entry can open another section's tool on one of its pills (`opens` and
+// `pick` in data.js): Vias & layout's "BGA land pattern" opens the IPC-7351
+// land pattern tool on BGA (Pierre, 2026-12-09). The tool reads OPEN_PICK once.
+var OPEN_PICK = null;
+function entryClick(t, key) {
+  if (t.calc) return `location.hash='/tool/${encodeURIComponent(key)}/${t.calc}'`;
+  const f = t.opens && findByCalc(t.opens);
+  return f ? `OPEN_PICK='${t.pick}';location.hash='${toolRoute(f)}'` : "";
 }
 
 function renderDomain(domainId, sectionIdx) {
@@ -545,14 +555,14 @@ function renderDomain(domainId, sectionIdx) {
     ${d.sections.map((sec, si) => {
       // Only tools that work are listed; the rest are counted, so the list
       // never leads to an empty screen.
-      const built = sec.tools.map((t, ti) => ({ t, ti })).filter(({ t }) => t.calc);
+      const built = sec.tools.map((t, ti) => ({ t, ti })).filter(({ t }) => t.calc || t.opens);
       const coming = sec.tools.length - built.length;
       return `
       <div class="section-label" id="sec-${si}" style="color:${d.color}">${sec.title}</div>
       <div class="tool-list">
         ${built.map(({ t, ti }) => {
           const key = `${d.id}:${si}:${ti}`;
-          return `<button class="tool-row" onclick="location.hash='/tool/${encodeURIComponent(key)}/${t.calc}'">
+          return `<button class="tool-row" onclick="${entryClick(t, key)}">
             ${toolNameHTML(t)}
             <span class="chev">${ICONS.chevronRight}</span>
           </button>`;
@@ -828,9 +838,9 @@ function renderSearch() {
     DOMAINS.forEach(d => {
       d.sections.forEach((sec, si) => {
         sec.tools.forEach((t, ti) => {
-          if (!t.calc) return;
+          if (!t.calc && !t.opens) return;
           const name = searchFold(t.name);
-          const hay = [name, searchFold(t.was || ""), searchFold(TOOL_KEYWORDS[t.calc] || ""), searchFold(sec.title), searchFold(d.title)].join(" ");
+          const hay = [name, searchFold(t.was || ""), searchFold((t.calc && TOOL_KEYWORDS[t.calc]) || ""), searchFold(sec.title), searchFold(d.title)].join(" ");
           if (!words.every((w) => hay.includes(w))) return;
           matches.push({ d, sec, t, key: `${d.id}:${si}:${ti}`, rank: name.includes(q) ? 0 : 1 });
         });
@@ -847,7 +857,7 @@ function renderSearch() {
       return;
     }
     results.innerHTML = matches.slice(0, 40).map(m => `
-      <button class="tool-row" style="flex-direction:column;align-items:flex-start;" onclick="location.hash='/tool/${encodeURIComponent(m.key)}/${m.t.calc || ""}'">
+      <button class="tool-row" style="flex-direction:column;align-items:flex-start;" onclick="${entryClick(m.t, m.key)}">
         ${toolNameHTML(m.t, `${m.d.title} · ${m.sec.title}`)}
       </button>`).join("");
   });
@@ -35121,6 +35131,8 @@ function renderLandPattern(domain, tool, favId) {
       state.d[f][key] = key === "tp" && v === -1 ? NaN : typeof v === "number" && v > 0 ? v : v0;     // -1: no thermal pad
     }
   }
+  if (OPEN_PICK && LP_LEAD[OPEN_PICK]) { state.fam = OPEN_PICK; setPref(C, "fam", OPEN_PICK); }      // opened from "BGA land pattern"
+  OPEN_PICK = null;
   const fmt = boxFmt;
   const n3 = (v) => String(Number(v.toPrecision(3)));
   const U = () => LP_UNITS[state.unit];
