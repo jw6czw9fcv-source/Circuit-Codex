@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=b27627e9d5" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=c942169cb0" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -20370,24 +20370,26 @@ and typed elongations. Both passed.</p>
 <section class="tool" id="land-pattern" style="--accent:#5BC4E0">
   <div class="crumb">PCB &amp; interconnect › Manufacturing &amp; fabrication</div>
   <h2>IPC-7351 land pattern</h2>
-  <figure class="shot"><img src="manual/img/land-pattern.jpg?h=5ae33d0b02" loading="lazy" alt="IPC-7351 land pattern as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/land-pattern.jpg?h=0e4d90820c" loading="lazy" alt="IPC-7351 land pattern as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
 <p>The copper pads a surface-mount part solders to, sized from the part's
 own drawing by IPC-7351B's equations. Each pad gets the solder fillet IPC
 asks for at its toe, heel and sides, after the part's, the board's and the
 placement's tolerances.</p>
 <ul>
-<li><strong>Package pills,</strong> IPC's names, a row per lead form:</li>
-<li>two pads: Chip (RESC, CAPC, INDC), MELF (cylindrical end caps),
-    Molded (leads bent in under the body: tantalums, SMA/SMB/SMC diodes,
-    molded inductors) and CAPAE (aluminium electrolytics);</li>
-<li>two rows of leads: SOT and SOIC · SOL (gull-wing), SODFL (flat leads,
-    SOTFL too) and SOJ (J-leads);</li>
-<li>four sides: QFP (gull-wing), PLCC (J-leads), LCC (castellated
-    ceramic) and OSCCC (an oscillator or crystal with a pad in each
-    corner);</li>
-<li>no leads: SON and QFN, and PSON, whose terminals stop short of the
-    body's edge (pull-back; DFNs too).</li>
+<li><strong>Package pills,</strong> IPC's names, a row roughly per lead form:</li>
+<li>chip-style: Chip (RESC, CAPC, INDC), Array (resistor, capacitor and
+    inductor networks: RESCAV, RESCAXE, RESCAF and the like), MELF
+    (cylindrical end caps), Molded (leads bent in under the body:
+    tantalums, SMA/SMB/SMC diodes, molded inductors) and CAPAE (aluminium
+    electrolytics);</li>
+<li>two rows of leads: SOT and SOIC · SOL (gull-wing), SOJ (J-leads),
+    SODFL (flat leads, SOTFL too) and DIPB (a DIP with its leads cut short
+    and set straight down);</li>
+<li>four sides with leads: QFP (gull-wing) and PLCC (J-leads);</li>
+<li>no leads: LCC (castellated ceramic), OSCCC (an oscillator or crystal
+    with a pad in each corner), SON and QFN, and PSON, whose terminals
+    stop short of the body's edge (pull-back; DFNs too).</li>
 <li><strong>The picker on "Your inputs":</strong> the board's tolerance F and the
   placement's P:</li>
 <li>F = P = 0, as IPC-7352's model now takes them (the default);</li>
@@ -20446,10 +20448,12 @@ placement's tolerances.</p>
 </ul>
 <p>Examples, each from its maker's drawing:
 - the IPC-7352 model's 1206 at levels B and A;
+- Bourns' CAT16-F4 resistor array;
 - Vishay's MMA 0204 MELF resistor and SMA diode (DO-214AC);
 - Panasonic's FKS electrolytic, size H13;
-- Texas Instruments' SOT-23-5 (DBV0005A), SOIC-8 (D0008A), LQFP-64
-  (PM0064A), LCCC-20 (FK0020A) and VQFN-16 (RGT0016C);
+- Texas Instruments' SOT-23-5 (DBV0005A), SOIC-8 (D0008A), a DIP-14
+  (N package) butt-mounted, LQFP-64 (PM0064A), LCCC-20 (FK0020A) and
+  VQFN-16 (RGT0016C);
 - Diodes Inc.'s SOD-123F;
 - Epson's CX3225SA crystal;
 - Microchip's UDFN-10 (C04-574), with pull-back leads.</p>
@@ -20481,6 +20485,11 @@ placement's tolerances.</p>
   can be seen from the side.</li>
 <li><strong>Castellation:</strong> a metallised notch in a ceramic body's edge, the
   terminal of an LCC.</li>
+<li><strong>Chip array:</strong> several resistors, capacitors or inductors in one chip,
+  their terminals in a row along each long side: concave (sunk into the
+  side), convex (bulging) or flat.</li>
+<li><strong>Butt mount:</strong> IPC's "I" mounting: a through-hole DIP whose leads are
+  cut short and soldered end-on to surface pads.</li>
 </ul>
 <h3>How it works</h3>
 <pre><code>Z = Lmin + 2JT + √(CL² + F² + P²)          IPC-7351B 3.1.5
@@ -20519,6 +20528,14 @@ half the difference. Its own example (an SO16, L 5.8 to 6.2, T 0.4 to
 <li>Pull-back (PSON), Table 3-18: one figure, "periphery", for every edge.
   IPC 15.4: these terminals need the same fillet on all four sides, with no
   separate toe, heel or side.</li>
+<li>Chip arrays, Tables 3-9 (concave), 3-10 (convex) and 3-11 (flat): the
+  three give the same figures, with a negative heel and side, since the
+  terminals wrap the body's edge. Convex "S" arrays have wider end
+  terminals (14.5.2), so their end pads come out bigger: size them with
+  the end terminal's W.</li>
+<li>DIPB, Table 3-12, butt joints: the biggest fillets IPC asks, the same at
+  the toe, outside, and the heel, inside, with a courtyard excess of 1.5,
+  0.8 or 0.2 mm.</li>
 <li>OSCCC, Table 3-19: an outer edge, outside the body, and an inner edge,
   under it. The tool runs the same sums along the length and across the
   width, so a corner pad's width X comes out like its length Y.</li>
@@ -20554,6 +20571,13 @@ half the difference. Its own example (an SO16, L 5.8 to 6.2, T 0.4 to
 <td>0.2 / 0.15 / 0.1</td>
 </tr>
 <tr>
+<td>Chip array (3-9 to 3-11)</td>
+<td>0.55 / 0.45 / 0.35</td>
+<td>−0.05 / −0.07 / −0.10</td>
+<td>−0.05 / −0.07 / −0.10</td>
+<td>0.5 / 0.25 / 0.1</td>
+</tr>
+<tr>
 <td>MELF (3-7)</td>
 <td>0.60 / 0.40 / 0.20</td>
 <td>0.20 / 0.10 / 0.02</td>
@@ -20587,6 +20611,13 @@ half the difference. Its own example (an SO16, L 5.8 to 6.2, T 0.4 to
 <td>0.65 / 0.55 / 0.45</td>
 <td>0.05 / −0.05 / −0.15</td>
 <td>0.5 / 0.25 / 0.1</td>
+</tr>
+<tr>
+<td>Butt joint (3-12)</td>
+<td>1.0 / 0.8 / 0.6</td>
+<td>1.0 / 0.8 / 0.6</td>
+<td>0.3 / 0.2 / 0.1</td>
+<td>1.5 / 0.8 / 0.2</td>
 </tr>
 <tr>
 <td>Molded (3-13)</td>
@@ -20704,6 +20735,17 @@ numbers came out scrambled or had no text were rendered and read as
 printed (marked "rendered").</p>
 <ul>
 <li><strong>Chip:</strong> the IPC-7352 model's 1206.</li>
+<li><strong>Array:</strong> Bourns <strong>CAT16-F4</strong>, CAT/CAY16 series (rev 09/14), concave,
+  four 0603 resistors (rendered): width D 1.60 ± 0.20, terminals F
+  0.30 ± 0.15 long and A 0.40 ± 0.15 wide, pitch C 0.80. Bourns' land: Z
+  2.2 to 2.6, pads 0.7 to 0.9 × 0.40 to 0.45, against IPC's level B
+  0.925 × 0.40, Z 2.70.</li>
+<li><strong>DIPB:</strong> Texas Instruments <strong>N package</strong>, PDIP (4040049/E, 12/2002,
+  MS-001, in the SN74HC00 datasheet; rendered): 7.62 to 8.26 over the
+  leads' outer faces at the body, leads 0.38 to 0.53 wide and 0.25 thick
+  (nominal only, so T has no tolerance here), pitch 2.54. The leads are
+  taken as cut and straightened, which is what IPC 13 describes; no maker
+  sells this part butt-mounted, so there is no maker layout to compare.</li>
 <li><strong>MELF:</strong> Vishay <strong>MMA 0204</strong> (document 28963, 02-Jun-2026): length 3.4
   to 3.6, diameter 1.3 to 1.4, caps 0.65 to 0.85 mm. Vishay's MiniMELF
   diode drawing (LL4148, SOD-80) gives the cap as 0.47 mm max only, with no
@@ -20770,8 +20812,7 @@ and processes. IPC's level B pads mostly run longer, by the toe fillet.</p>
   run each pair of sides with its own L and half the pins of a two-row
   part. The courtyard along a two-row part needs the body's length, so
   only its length across is given.</li>
-<li><strong>Not here:</strong> chip arrays (Tables 3-9 to 3-11), butt joints (3-12), flat
-  lugs such as DPAK and SOT-223 tabs (3-14), and pull-back QFNs (3-18 as
+<li><strong>Not here:</strong> flat lugs such as DPAK and SOT-223 tabs (3-14), and pull-back QFNs (3-18 as
   well, but no maker's drawing was found to open on). BGAs, CGAs and LGAs
   (3-17, 3-21) shrink or grow a round land from the ball's diameter
   instead of adding fillets: they belong in a tool of their own.</li>
@@ -20783,18 +20824,19 @@ and processes. IPC's level B pads mostly run longer, by the toe fillet.</p>
   at 0.</li>
 </ul>
 <h3>How it was checked</h3>
-<p>270 cases:
+<p>303 cases:
 - the opening screen (with the note), the pills and the pickers;
 - each package at levels A and C, with each F/P choice, and in mil;
-- 39 typed parts at all three levels, among them 0402 (Table 3-6 and its
-  0.02 grid), MELF 0207 and 0102, electrolytics under and at 10 mm,
+- 44 typed parts at all three levels, among them 0402 (Table 3-6 and its
+  0.02 grid), 2-, 4- and 8-resistor arrays (one convex at 0.5 mm), DIP-8
+  and DIP-28 butt-mounted, MELF 0207 and 0102, electrolytics under and at 10 mm,
   TSSOPs at 0.65 and 0.5 mm, a SOL-16, SOT-23-3 and -6, SC-70, a SOTFL-6,
   a 3-pin SODFL, QFP-100 and TQFP-44, too many pins for a QFP's corners,
   SOJ-26, PLCC-20 and -84, LCC-28, 5032 and 2016 oscillators, SONs with and
   without a thermal pad, a thermal pad bigger than G, QFNs, a PSON-8 and a
   DFN-2;
-- typing in mil, 29 refused inputs, each package keeping its own part and
-  pin count, unit round trips, the remembered state and the 13 examples.</p>
+- typing in mil, 33 refused inputs, each package keeping its own part and
+  pin count, unit round trips, the remembered state and the 15 examples.</p>
 <p>The Python twin first reproduces IPC's 3.1.1 S figures, the IPC-7352 1206
 and KEMET's three 1206 pads, the opening part of each package, and checks
 each example's note against the tool.</p>

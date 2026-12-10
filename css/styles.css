@@ -329,11 +329,12 @@ div.tool-row { cursor: default; }
 .pill-pair .mode-pills { flex: 1; margin: 0; }
 .pill-pair .pill { font-size: 14px; }
 /* A picker of many choices in rows inside one rounded group (the land
-   pattern's fifteen packages, a row per lead form): shorter pills so the
-   result stays above the tab bar. */
+   pattern's packages, a row roughly per lead form): shorter pills so the
+   result stays above the tab bar; up to five a row, each as wide as its
+   name plus an even share of what is left. */
 .lp-pick { flex-direction: column; gap: 3px; }
-.lp-row { display: flex; gap: 6px; }
-.lp-pick .pill { padding: 4px 0; font-size: 14px; }
+.lp-row { display: flex; gap: 4px; }
+.lp-pick .pill { flex: 1 1 auto; padding: 4px 5px; font-size: 14px; }
 
 /* Filter buttons — same look as .mode-pills/.pill (Ohm's law's VI/VR/IR
    toggle: one shared rounded container, active = domain-tinted background

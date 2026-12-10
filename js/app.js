@@ -34998,12 +34998,13 @@ function renderFlexBend(domain, tool, favId) {
 // toe to G; 3-15 QFN and 3-16 SON, whose note keeps the pads 0.20 mm off the thermal tab; 3-18 pull-back PSON, PQFN and DFN, one fillet all
 // round (15.4: no separate toe, heel or side); 3-19 corner concave oscillators, an outer and an inner edge; 3-20 aluminium electrolytics, a
 // second row "10.0 mm or higher" (which size it means is not said: read here as the height, the CAPAE name's last figure); 3-22 SODFL and
-// SOTFL flat leads, courtyard 0.2/0.15/0.1. Z, G, X are rounded to the table's round-off (nearest 0.05 or 0.02); the courtyard excess goes on
+// SOTFL flat leads, courtyard 0.2/0.15/0.1; 3-9 to 3-11 chip arrays, concave, convex and flat, the same figures (14.5); 3-12 butt joints, a
+// DIP's leads cut short and set straight down (13, "I" mounting), courtyard 1.5/0.8/0.2. Z, G, X are rounded to the table's round-off (nearest 0.05 or 0.02); the courtyard excess goes on
 // each side of the larger of part and pattern, rounded up and kept even so half of it has two decimals (3.1.5.4). 15.2.4: mask openings 60 to
 // 75 µm clear of the land, a mask web at least 75 µm, else one gang opening. F and P are only "assumed" in 7351B (3.1.4's example: F 0.1,
 // P 0.05); the IPC-7352 Mathematical Model (PCB Libraries, 2025) takes both as 0, once 0.05 and 0.025. Its 1206 example (L 3.00-3.40,
-// T 0.25-0.75, W 1.40-1.80, level B) gives pad 1.15 x 1.80 and G 1.80, as here. Not here: chip arrays (3-9 to 3-11), butt joints (3-12),
-// flat lugs (3-14), BGA, CGA and LGA (3-17, 3-21: lands sized from the ball, a tool of their own), and PQFN (no maker's drawing found).
+// T 0.25-0.75, W 1.40-1.80, level B) gives pad 1.15 x 1.80 and G 1.80, as here. Not here: convex S arrays (wider end
+// terminals, a second pad size), flat lugs (3-14), BGA, CGA and LGA (3-17, 3-21: lands sized from the ball, a tool of their own), and PQFN (no maker's drawing found).
 const LP_UNITS = { mm: 1, mil: 0.0254 };
 const LP_FP = { "0": [0, 0], "0.05": [0.05, 0.025], "0.1": [0.1, 0.05] };            // fab F, placement P, mm
 const LP_FPTXT = { "0": "F = P = 0 · IPC-7352", "0.05": "F 0.05 · P 0.025 mm", "0.1": "F 0.1 · P 0.05 · 7351B" };
@@ -35021,25 +35022,29 @@ const LP_J = {   // toe, heel, side, courtyard excess, at levels A, B, C; g the 
   osc: { tab: "Table 3-19", what: "corner pads, outer and inner", JT: [0.35, 0.25, 0.15], JH: [0.1, 0, -0.05], JS: [0, 0, 0], cy: [0.5, 0.25, 0.1], g: 0.05 },
   nolead: { tab: "Tables 3-15, 3-16", what: "QFN and SON", JT: [0.4, 0.3, 0.2], JH: [0, 0, 0], JS: [-0.04, -0.04, -0.04], cy: [0.5, 0.25, 0.1], g: 0.05 },
   pull: { tab: "Table 3-18", what: "pull-back, one fillet all round", JT: [0.05, 0, -0.05], JH: [0.05, 0, -0.05], JS: [0.05, 0, -0.05], cy: [0.5, 0.25, 0.1], g: 0.05 },
+  array: { tab: "Tables 3-9 to 3-11", what: "chip arrays", JT: [0.55, 0.45, 0.35], JH: [-0.05, -0.07, -0.1], JS: [-0.05, -0.07, -0.1], cy: [0.5, 0.25, 0.1], g: 0.05 },
+  butt: { tab: "Table 3-12", what: "butt-mounted DIP leads", JT: [1, 0.8, 0.6], JH: [1, 0.8, 0.6], JS: [0.3, 0.2, 0.1], cy: [1.5, 0.8, 0.2], g: 0.05 },
   molded: { tab: "Table 3-13", what: "inward L, the heel sets Z", JT: [0.25, 0.15, 0.07], JH: [0.8, 0.5, 0.2], JS: [0.01, -0.05, -0.1], cy: [0.5, 0.25, 0.1], g: 0.05, inward: true },
 };
 const LP_HEEL1 = [0.25, 0.15, 0.05];                                                    // Tables 3-2, 3-3 note 1
 // The packages, as IPC names them, row by row of the picker: their lead form, and whether they have pads on four sides.
-const LP_ROWS = [[["chip", "Chip"], ["melf", "MELF"], ["molded", "Molded"], ["capae", "CAPAE"]],
-  [["sot", "SOT"], ["soic", "SOIC · SOL"], ["sodfl", "SODFL"], ["soj", "SOJ"]],
-  [["qfp", "QFP"], ["plcc", "PLCC"], ["lcc", "LCC"], ["osc", "OSCCC"]],
-  [["son", "SON"], ["qfn", "QFN"], ["pson", "PSON"]]];
-const LP_LEAD = { chip: "chip", melf: "melf", molded: "molded", capae: "capae", sot: "gull", soic: "gull", sodfl: "flat", soj: "jlead",
-  qfp: "gull", plcc: "jlead", lcc: "lcc", osc: "osc", son: "nolead", qfn: "nolead", pson: "pull" };
+const LP_ROWS = [[["chip", "Chip"], ["array", "Array"], ["melf", "MELF"], ["molded", "Molded"], ["capae", "CAPAE"]],
+  [["sot", "SOT"], ["soic", "SOIC · SOL"], ["soj", "SOJ"], ["sodfl", "SODFL"], ["dipb", "DIPB"]],
+  [["qfp", "QFP"], ["plcc", "PLCC"]],
+  [["lcc", "LCC"], ["osc", "OSCCC"], ["son", "SON"], ["qfn", "QFN"], ["pson", "PSON"]]];
+const LP_LEAD = { chip: "chip", array: "array", melf: "melf", molded: "molded", capae: "capae", sot: "gull", soic: "gull", soj: "jlead",
+  sodfl: "flat", dipb: "butt", qfp: "gull", plcc: "jlead", lcc: "lcc", osc: "osc", son: "nolead", qfn: "nolead", pson: "pull" };
 const LP_QUAD = { qfp: true, plcc: true, lcc: true, qfn: true };
 const LP_DEF = {   // the opening part of each package, from its maker's drawing, mm
   chip: { Lmin: 3, Lmax: 3.4, Tmin: 0.25, Tmax: 0.75, Wmin: 1.4, Wmax: 1.8 },                                  // the IPC-7352 model's 1206
+  array: { Lmin: 1.4, Lmax: 1.8, Tmin: 0.15, Tmax: 0.45, Wmin: 0.25, Wmax: 0.55, e: 0.8, n: 8 },              // Bourns CAT16-F4: D, F, A, C
   melf: { Lmin: 3.4, Lmax: 3.6, Tmin: 0.65, Tmax: 0.85, Wmin: 1.3, Wmax: 1.4 },                                // Vishay MMA 0204 (doc 28963)
   molded: { Lmin: 4.8, Lmax: 5.6, Tmin: 0.76, Tmax: 1.52, Wmin: 1.25, Wmax: 1.65, B: 2.79 },                     // Vishay SMA-1 (DO-214AC)
   capae: { Lmin: 14.1, Lmax: 15.7, Tmin: 5.1, Tmax: 5.7, Wmin: 0.6, Wmax: 1.2, B: 13.7, H: 15 },                 // Panasonic FKS H13: L = B + 2K, T = I + K
   sot: { Lmin: 2.6, Lmax: 3, Tmin: 0.3, Tmax: 0.6, Wmin: 0.3, Wmax: 0.5, e: 0.95, A: 1.75, n: 5 },              // TI DBV0005A, SOT-23-5
   soic: { Lmin: 5.8, Lmax: 6.19, Tmin: 0.41, Tmax: 1.27, Wmin: 0.31, Wmax: 0.51, e: 1.27, A: 3.98, n: 8 },      // TI D0008A, SOIC-8
   sodfl: { Lmin: 3.3, Lmax: 3.7, Tmin: 0.35, Tmax: 0.85, Wmin: 0.8, Wmax: 1.05, e: NaN, n: 2 },                 // Diodes Inc. SOD123F (rev 2026-04-08)
+  dipb: { Lmin: 7.62, Lmax: 8.26, Tmin: 0.25, Tmax: 0.25, Wmin: 0.38, Wmax: 0.53, e: 2.54, n: 14 },           // TI N (MS-001), SN74HC00N, leads cut
   soj: { Lmin: 11.05, Lmax: 11.3, Tmin: 0.9, Tmax: 1.3, Wmin: 0.38, Wmax: 0.51, e: 1.27, n: 40 },               // NXP SOT449-2, SOJ-40
   qfp: { Lmin: 11.8, Lmax: 12.2, Tmin: 0.45, Tmax: 0.75, Wmin: 0.17, Wmax: 0.27, e: 0.5, A: 10.2, n: 64 },      // TI PM0064A, LQFP-64
   plcc: { Lmin: 17.4, Lmax: 17.65, Tmin: 0.725, Tmax: 1.305, Wmin: 0.33, Wmax: 0.53, e: 1.27, n: 44 },          // TI FN0044A, PLCC-44 (T from its 14.79-16.20)
@@ -35051,12 +35056,14 @@ const LP_DEF = {   // the opening part of each package, from its maker's drawing
 };
 const LP_WHAT = {
   chip: "L is the length over both terminations, T one termination, W the part's width.",
+  array: "L is the array's width over its terminals; T a terminal's length underneath; W its width; e the pitch. Concave, convex and flat arrays share the figures.",
   melf: "L is the length over both end caps, T one cap's length, W the body's diameter.",
   molded: "L is the length over the terminals; T how far each runs under the body; W its width. The heel is outside here, so it sets Z and the toe G.",
   capae: "L is the span over the two terminals; T one terminal's length; W its width; the body is the square base; the height picks Table 3-20's row (10 mm or more).",
   sot: "L is the lead span, toe to toe; T the foot's flat length; W a lead's width; A the body's width; e the pitch between neighbouring pads on one side.",
   soic: "L is the lead span, toe to toe; T the foot's flat length; W a lead's width; A the body's width; e the pitch. SOL, the wide body, is the same.",
   sodfl: "L is the lead span, toe to toe; T a flat lead's length; W its width; e the pitch, needed from 2 pins a side (SOTFL).",
+  dipb: "A DIP with its leads cut short and set straight down on the pads. L is the span over the leads' outer faces; T a lead's thickness; W its width; e the pitch.",
   soj: "L is the span over the leads; T how far each J reaches in from there; W a lead's width; e the pitch. The J's bend is outside: the heel sets Z, the toe G.",
   qfp: "L is the lead span, toe to toe, the same both ways; T the foot's flat length; W a lead's width; A the body's width; e the pitch.",
   plcc: "L is the span over the leads, the same both ways; T how far each J reaches in from there; W a lead's width; e the pitch. The heel sets Z, the toe G.",
@@ -35086,7 +35093,7 @@ function renderLandPattern(domain, tool, favId) {
   const n3 = (v) => String(Number(v.toPrecision(3)));
   const U = () => LP_UNITS[state.unit];
   const lead = (f = state.fam) => LP_LEAD[f];
-  const rows = (f = state.fam) => ["gull", "flat", "jlead", "lcc", "nolead", "pull"].includes(LP_LEAD[f]);
+  const rows = (f = state.fam) => ["gull", "flat", "jlead", "lcc", "nolead", "pull", "array", "butt"].includes(LP_LEAD[f]);
   const padded = (lf) => lf === "nolead" || lf === "pull";                                // a thermal pad possible
   const mm2 = (v) => { const r = Math.round(v * 1000) / 1000; return (Math.abs(r * 100 - Math.round(r * 100)) < 1e-6 ? r.toFixed(2) : r.toFixed(3)).replace("-", "−"); };
   const len = (v) => (state.unit === "mil" ? `${n3(v / 0.0254).replace("-", "−")} mil` : `${mm2(v)} mm`);
@@ -35182,7 +35189,7 @@ function renderLandPattern(domain, tool, favId) {
     const posA = Array.from({ length: na }, (_, j) => j * e - span / 2);
     const posB = nb === na ? posA : nb === 1 ? [0] : Array.from({ length: nb }, (_, j) => -span / 2 + (j * span) / (nb - 1));
     const row = Math.max(na * e, span + k.X);
-    const along = lf === "gull" ? (k.quad ? d.A : row) : lf === "jlead" ? (k.quad ? Ln - Tn : row) : lf === "lcc" ? Ln
+    const along = lf === "gull" || lf === "array" || lf === "butt" ? (k.quad ? d.A : row) : lf === "jlead" ? (k.quad ? Ln - Tn : row) : lf === "lcc" ? Ln
       : lf === "flat" ? Math.max(span + 1.6 * k.X, 0.5 * Ln) : lf === "nolead" || lf === "pull" ? (k.quad ? Ln : Math.max(Ln, span + k.X) * (lf === "pull" ? 1.04 : 1))
       : lf === "osc" ? Wn : f === "molded" || f === "capae" ? d.B : Wn;
     const vert = k.quad ? k.cyL : k.cyW !== null ? k.cyW : Math.max(span + k.X, along) + 2 * k.exc;
@@ -35202,7 +35209,7 @@ function renderLandPattern(domain, tool, favId) {
       o += rect(X(-d.tp / 2), Y(-tl / 2), X(d.tp / 2), Y(tl / 2), padSt);
     }
     const term = `fill="${BLUE}" fill-opacity="0.4" stroke="${BLUE}" stroke-width="1"`, body = `stroke="${BLUE}" stroke-width="1.2"`;
-    const bw = lf === "gull" ? d.A : lf === "jlead" ? Ln - Tn : lf === "flat" ? Ln - 1.6 * Tn : lf === "pull" ? Ln * 1.04 : f === "capae" ? d.B : Ln;
+    const bw = lf === "gull" ? d.A : lf === "jlead" ? Ln - Tn : lf === "flat" ? Ln - 1.6 * Tn : lf === "pull" ? Ln * 1.04 : lf === "butt" ? 0.85 * (Ln - 2 * Tn) : f === "capae" ? d.B : Ln;
     if (lf === "gull") each((sg, b, turn) => { o += R((sg * d.A) / 2, b - Wn / 2, (sg * Ln) / 2, b + Wn / 2, term, turn); });
     o += rect(X(-bw / 2), Y(-along / 2), X(bw / 2), Y(along / 2), `fill="${WIRE}" fill-opacity="${lf === "gull" || lf === "capae" ? 0.35 : 0.2}" ${body}${lf === "melf" ? ` rx="${f2((Wn * s) / 5)}"` : ""}`);
     const Un = lf === "osc" ? (d.Umin + d.Umax) / 2 : 0;
@@ -35215,7 +35222,8 @@ function renderLandPattern(domain, tool, favId) {
     let p = `<path d="M0 40 H114" stroke="${GREY}" stroke-width="1.5"/>` + rect(6, 36.4, 62, 39.4, `fill="${GREEN}" fill-opacity="0.5" stroke="${GREEN}" stroke-width="0.8"`);
     const wire = `stroke="${BLUE}" stroke-width="2.4" fill="none" stroke-linejoin="round"`, dark = `fill="${WIRE}" fill-opacity="0.35" ${body}`;
     const flatT = (x0, x1) => rect(x0, 32, x1, 35.6, `fill="${BLUE}" fill-opacity="0.6" stroke="${BLUE}" stroke-width="1"`);
-    if (lf === "chip") p += rect(14, 16, 112, 35.6, body) + rect(14, 16, 32, 35.6, term);
+    if (lf === "chip" || lf === "array") p += rect(14, 16, 112, 35.6, body) + rect(14, 16, 32, 35.6, term);
+    else if (lf === "butt") p += rect(42, 4, 112, 26, dark) + `<path d="M33 35.4 V15 H42" ${wire}/>`;
     else if (lf === "melf") p += `<rect x="20" y="14" width="92" height="21.6" rx="4" ${dark}/>` + rect(14, 13, 32, 35.6, term);
     else if (lf === "capae") p += rect(30, 0, 112, 31, dark) + `<path d="M48 34.5 H14" stroke="${BLUE}" stroke-width="2.4"/>`;
     else if (lf === "gull") p += rect(50, 4, 112, 28, dark) + `<path d="M50 16 H42 Q38 16 38 20 V31 Q38 35 34 35 H14" ${wire}/>`;
@@ -35285,12 +35293,14 @@ function renderLandPattern(domain, tool, favId) {
   useExamples([
     { title: "IPC-7352's 1206, level B", note: "PCB Libraries' worked example: pad 1.15 × 1.80, G 1.80 mm.", apply: example("chip", "B") },
     { title: "1206, level A", note: "Pad 1.35 × 1.90 mm: KEMET's IPC-7351 table gives the same pad.", apply: example("chip", "A") },
+    { title: "Resistor array, Bourns CAT16-F4", note: "Concave, 4 × 0603: pad 0.925 × 0.40 at 1.775 mm; Bourns' Z 2.2 to 2.6.", apply: example("array", "B") },
     { title: "MELF resistor, Vishay MMA 0204", note: "End caps 0.65 to 0.85 mm: pad 1.375 × 1.50 at 3.025 mm.", apply: example("melf", "B") },
     { title: "SMA diode, Vishay DO-214AC", note: "Inward leads: the heel, outside, sets Z: pad 2.325 × 1.55 mm.", apply: example("molded", "B") },
     { title: "Electrolytic, Panasonic FKS H13", note: "15 mm high, Table 3-20's tall row: pad 6.90 × 2.20; Panasonic's 6.2 × 2.0.", apply: example("capae", "B") },
     { title: "SOT-23-5, TI DBV0005A", note: "Pad 1.20 × 0.55 at 2.50 mm, note 1's heel; TI's: 1.1 × 0.6 at 2.6.", apply: example("sot", "B") },
     { title: "SOIC-8, TI D0008A", note: "Pad 1.95 × 0.55 at 4.95 mm; TI's own layout: 1.55 × 0.6 at 5.4.", apply: example("soic", "B") },
     { title: "SOD-123F, Diodes Inc.", note: "Two flat leads, no pitch: pad 1.10 × 1.05 at 3.00; Diodes' Z 4.20, G 1.52.", apply: example("sodfl", "B") },
+    { title: "Butt-mounted DIP-14, TI N", note: "SN74HC00N, leads cut straight: pad 2.175 × 0.95 at 7.675 mm.", apply: example("dipb", "B") },
     { title: "LQFP-64, TI PM0064A", note: "Pad 1.55 × 0.25 at 11.35 mm; TI's layout: 1.5 × 0.3 at 11.4.", apply: example("qfp", "B") },
     { title: "LCCC-20, TI FK0020A", note: "Castellated: pad 2.20 × 0.60 at 8.00 mm; TI's: 1.87 × 0.64 at 8.22.", apply: example("lcc", "B") },
     { title: "Crystal, Epson CX3225SA", note: "Four corner pads 1.725 × 1.125 mm, 0.35 and 0.85 apart.", apply: example("osc", "B") },
@@ -35305,7 +35315,7 @@ function renderLandPattern(domain, tool, favId) {
     const pins = `<div class="field"><label data-res="l-n">Pins</label><div class="field-row"><input type="number" inputmode="numeric" step="1" data-key="n" value="${fmt(d.n)}" /></div></div>`;
     const pad = `<div style="flex:1"></div>`;
     const third = lf === "gull" ? `${field("e", "Pitch e")}${field("A", "Body A max")}${pins}`
-      : lf === "jlead" || lf === "lcc" || lf === "flat" ? `${field("e", "Pitch e")}${pins}`
+      : lf === "jlead" || lf === "lcc" || lf === "flat" || lf === "array" || lf === "butt" ? `${field("e", "Pitch e")}${pins}`
       : padded(lf) ? `${field("e", "Pitch e")}${pins}${field("tp", "Thermal pad")}`
       : lf === "osc" ? `${field("Umin", "Tw min")}${field("Umax", "Tw max")}`
       : f === "molded" ? `${field("B", "Body width max")}${pad}`
@@ -35331,7 +35341,7 @@ function renderLandPattern(domain, tool, favId) {
 
       ${formulaSection(
         ["Z = Lmin + 2J<sub>T</sub> + √(C<sub>L</sub>² + F² + P²)", "G = S′max − 2J<sub>H</sub> − √(C<sub>S</sub>² + F² + P²)", "X = Wmin + 2J<sub>S</sub> + √(C<sub>W</sub>² + F² + P²)", "S = L − 2T · C<sub>S</sub> = √(C<sub>L</sub>² + 2C<sub>T</sub>²)", "Y = (Z − G)/2 · C = (Z + G)/2"],
-        "IPC-7351B (2010), 3.1.5. Z spans the pads' outer edges, G the gap between them, X a pad's width. J is the fillet IPC wants at the toe (T), heel (H) and side (S), by density level: A, the most, for wave soldering and a wide process window; B, nominal, for reflow; C, the least, for dense boards, to be qualified first. C<sub>L</sub>, C<sub>T</sub>, C<sub>W</sub> are the part's tolerances (max − min); F is the board's and P the placement's, added as a root sum of squares. S, the span inside the terminations, runs Lmin − 2Tmax to Lmax − 2Tmin; IPC takes its tolerance as C<sub>S</sub> and draws both limits in by half the difference (S′, 3.1.1). Z, G and X are rounded to the nearest 0.05 mm (0.02 for chips under 1608); Y, the pad length, and C, the centre spacing, follow from them. The courtyard is the larger of part and pads, plus the table's excess each side, rounded up and kept even (3.1.5.4). 7351B only assumed F and P (its examples: 0.1 and 0.05 mm); IPC-7352's model takes both as 0. Where the termination's bend lies outside, on J-leads (SOJ, PLCC), castellated LCCs and molded parts, the heel fillet sets Z and the toe's G (Tables 3-4, 3-8, 3-13). Pull-back leads take one fillet all round (Table 3-18); an oscillator's corner pads, an outer and an inner one, along and across the part (3-19), so their width X comes like Y. On a four-sided part the end pads of one side must clear the next side's row. A QFN's or SON's pads keep 0.20 mm from its thermal pad (Table 3-15)."
+        "IPC-7351B (2010), 3.1.5. Z spans the pads' outer edges, G the gap between them, X a pad's width. J is the fillet IPC wants at the toe (T), heel (H) and side (S), by density level: A, the most, for wave soldering and a wide process window; B, nominal, for reflow; C, the least, for dense boards, to be qualified first. C<sub>L</sub>, C<sub>T</sub>, C<sub>W</sub> are the part's tolerances (max − min); F is the board's and P the placement's, added as a root sum of squares. S, the span inside the terminations, runs Lmin − 2Tmax to Lmax − 2Tmin; IPC takes its tolerance as C<sub>S</sub> and draws both limits in by half the difference (S′, 3.1.1). Z, G and X are rounded to the nearest 0.05 mm (0.02 for chips under 1608); Y, the pad length, and C, the centre spacing, follow from them. The courtyard is the larger of part and pads, plus the table's excess each side, rounded up and kept even (3.1.5.4). 7351B only assumed F and P (its examples: 0.1 and 0.05 mm); IPC-7352's model takes both as 0. Where the termination's bend lies outside, on J-leads (SOJ, PLCC), castellated LCCs and molded parts, the heel fillet sets Z and the toe's G (Tables 3-4, 3-8, 3-13). Pull-back leads take one fillet all round (Table 3-18); an oscillator's corner pads, an outer and an inner one, along and across the part (3-19), so their width X comes like Y. Chip arrays and butt-mounted DIPs take the same sums with their own tables (3-9 to 3-12). On a four-sided part the end pads of one side must clear the next side's row. A QFN's or SON's pads keep 0.20 mm from its thermal pad (Table 3-15)."
       )}
       ${calcFooter("")}
     `;
