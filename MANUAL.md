@@ -11173,7 +11173,8 @@ placement's tolerances.
   - two rows of leads: SOT and SOIC · SOL (gull-wing), SOJ (J-leads),
     SODFL (flat leads, SOTFL too) and DIPB (a DIP with its leads cut short
     and set straight down);
-  - four sides with leads: QFP (gull-wing) and PLCC (J-leads);
+  - a pad on each side, and four sides: SOT-223 and DPAK (leads on one
+    side, a wide tab on the other), QFP (gull-wing) and PLCC (J-leads);
   - no leads: LCC (castellated ceramic), OSCCC (an oscillator or crystal
     with a pad in each corner), SON and QFN, and PSON, whose terminals
     stop short of the body's edge (pull-back; DFNs too).
@@ -11195,11 +11196,16 @@ placement's tolerances.
   - SON, QFN and PSON: the thermal pad's size, empty when there is none;
   - Molded and CAPAE: the body's width, for the courtyard; CAPAE also its
     height, which picks Table 3-20's row;
-  - OSCCC: Tw min and max, a terminal's size across the part.
+  - OSCCC: Tw min and max, a terminal's size across the part;
+  - SOT-223: the tab's W min and max, and the body's width A; DPAK: the
+    tab's length T (the drawings give only its minimum) and its W min and
+    max.
   - Each package keeps its own part: going to SOIC and back finds your
     chip again.
 - **Three results:** for one pad, its length Y and width X, and C, the
-  distance between the centres of two facing pads.
+  distance between the centres of two facing pads. SOT-223 and DPAK: the
+  first three are a lead's pad, with C from its centre to the tab pad's;
+  a second box gives the tab's pad and G, the space between the two.
 - **The line under them:** the level and the table used. Soft red when
   the pads touch, when a four-sided part's corner pads overlap, or when the
   thermal pad reaches the pads. Amber when the solder-mask web between pads
@@ -11241,7 +11247,7 @@ Examples, each from its maker's drawing:
 - Texas Instruments' SOT-23-5 (DBV0005A), SOIC-8 (D0008A), a DIP-14
   (N package) butt-mounted, LQFP-64 (PM0064A), LCCC-20 (FK0020A) and
   VQFN-16 (RGT0016C);
-- Diodes Inc.'s SOD-123F;
+- Diodes Inc.'s SOD-123F, SOT-223 and DPAK (TO-252);
 - Epson's CX3225SA crystal;
 - Microchip's UDFN-10 (C04-574), with pull-back leads.
 
@@ -11278,6 +11284,8 @@ Examples, each from its maker's drawing:
   side), convex (bulging) or flat.
 - **Butt mount:** IPC's "I" mounting: a through-hole DIP whose leads are
   cut short and soldered end-on to surface pads.
+- **Flat lug:** a flat terminal soldered along its length under the
+  body, as a DPAK's tab; IPC's Table 3-14.
 
 ### How it works
 
@@ -11327,6 +11335,12 @@ half the difference. Its own example (an SO16, L 5.8 to 6.2, T 0.4 to
 - DIPB, Table 3-12, butt joints: the biggest fillets IPC asks, the same at
   the toe, outside, and the heel, inside, with a courtyard excess of 1.5,
   0.8 or 0.2 mm.
+- SOT-223: gull-wing leads on both sides (IPC 8.10), the tab only wider:
+  Table 3-2 both ways, the tab's foot the leads'.
+- DPAK, Tables 3-2 and 3-14: IPC 8.11.1 describes "gull-wing type leads
+  on one side and a flat lead on the other". The leads take Table 3-2,
+  the tab Table 3-14, whose courtyard IPC says "depends on thermal
+  requirements".
 - OSCCC, Table 3-19: an outer edge, outside the body, and an inner edge,
   under it. The tool runs the same sums along the length and across the
   width, so a corner pad's width X comes out like its length Y.
@@ -11347,6 +11361,7 @@ half the difference. Its own example (an SO16, L 5.8 to 6.2, T 0.4 to
 | J-lead (3-4) | 0.10 / 0 / −0.10 | 0.55 / 0.35 / 0.15 | 0.05 / 0.03 / 0.01 | 0.5 / 0.25 / 0.1 |
 | LCC (3-8) | 0.25 / 0.15 / 0.05 | 0.65 / 0.55 / 0.45 | 0.05 / −0.05 / −0.15 | 0.5 / 0.25 / 0.1 |
 | Butt joint (3-12) | 1.0 / 0.8 / 0.6 | 1.0 / 0.8 / 0.6 | 0.3 / 0.2 / 0.1 | 1.5 / 0.8 / 0.2 |
+| Flat lug (3-14) | 0.55 / 0.35 / 0.15 | 0.45 / 0.35 / 0.25 | 0.05 / 0.03 / 0.01 | 0.5 / 0.25 / 0.1 |
 | Molded (3-13) | 0.25 / 0.15 / 0.07 | 0.8 / 0.5 / 0.2 | 0.01 / −0.05 / −0.10 | 0.5 / 0.25 / 0.1 |
 | No-lead (3-15, 3-16) | 0.40 / 0.30 / 0.20 | 0 | −0.04 | 0.5 / 0.25 / 0.1 |
 | Pull-back (3-18) | 0.05 / 0 / −0.05 | the same | the same | 0.5 / 0.25 / 0.1 |
@@ -11365,6 +11380,20 @@ pad a side (SOD-123F, a DFN-2) the pitch isn't needed. On four sides each
 side has a quarter of the pins, and the end pads of one side must clear the
 row turning the corner: the tool gives that clearance, G/2 less half the
 row's length, and turns red when it runs out.
+
+**One pad a side (SOT-223, DPAK).** IPC's sums are for a part that is
+the same at both ends; it gives none for one with leads on one side and a
+tab on the other. The tool runs each side through them as if the part were
+mirrored, with that side's foot T and table, which gives a Z and a G for
+each. A lead's pad then runs from G/2 to Z/2 of the leads' sums on one side
+of the span's centre, the tab's from G/2 to Z/2 of its own on the other.
+Z and G on screen are the averages: the length over both pads and the
+space between them. A DPAK's tab reaches past the span's centre, so its
+G comes out negative: −1.70 mm for the opening part, which only means its
+pad's inner edge lies 0.85 mm on the leads' side of the centre. The counts
+and pitch are the JEDEC outlines': three leads at 2.30 beside a SOT-223's
+tab (TO-261), two at 4.572 beside a DPAK's (TO-252, the middle lead cut).
+They set the drawing and the gap between lead pads, not the pads.
 
 **The thermal pad.** IPC's Table 3-15 note keeps the pads 0.20 mm clear of
 the thermal tab. The tool takes the pad's size across the rows (a QFN's
@@ -11497,6 +11526,21 @@ printed (marked "rendered").
   pad 1.05 to 1.15 across. L is taken as 2.00 less twice the pull-back,
   1.90 with no tolerance.
 
+- **SOT-223:** Diodes Inc. **SOT223** package information (rev
+  2017-03-06): span E1 6.90 to 7.10, foot L 0.85 to 1.05 for every lead and
+  the tab, leads b 0.60 to 0.80, the tab b1 2.90 to 3.10, body E 3.45 to
+  3.55, pitch 2.30. Diodes' layout: pads 1.60 long, 1.20 wide, the tab's
+  3.30, 6.40 between centres; IPC level B: 1.775 × 0.85, the tab 3.15,
+  6.025.
+- **DPAK:** Diodes Inc. **TO252 (DPAK)** outline, in the DMT64M3SK3
+  datasheet (DS46601 rev 3-2, January 2025; rendered): span H 9.40 to
+  10.41, foot L 1.40 to 1.78, leads b 0.64 to 0.88, the tab b3 5.21 to 5.50
+  wide, its exposed length D1 5.21 minimum, measured from its end. Diodes'
+  layout: lead pads 2.60 × 1.06, the tab's 5.70 × 5.63, 10.70 overall;
+  IPC level B: 2.825 × 0.95 and 6.40 × 5.55, 11.10 overall. Diodes' own
+  TO252 package file wasn't at the expected address (404), and Vishay's
+  DPAK document 96495 turned out to hold only the tape.
+
 Nexperia refused its SOD123F and SOD882 drawings (403) and was left alone.
 The makers' own layouts differ from IPC's: they are tuned to their parts
 and processes. IPC's level B pads mostly run longer, by the toe fillet.
@@ -11508,10 +11552,13 @@ and processes. IPC's level B pads mostly run longer, by the toe fillet.
   run each pair of sides with its own L and half the pins of a two-row
   part. The courtyard along a two-row part needs the body's length, so
   only its length across is given.
-- **Not here:** flat lugs such as DPAK and SOT-223 tabs (3-14), and pull-back QFNs (3-18 as
-  well, but no maker's drawing was found to open on). BGAs, CGAs and LGAs
-  (3-17, 3-21) shrink or grow a round land from the ball's diameter
-  instead of adding fillets: they belong in a tool of their own.
+- **Not here:** pull-back QFNs (3-18 as well, but no maker's drawing was
+  found to open on), and the 5- and 7-lead DPAKs and SOT-223s, whose pads
+  come out the same but whose count differs. BGAs, CGAs and LGAs (3-17,
+  3-21) shrink or grow a round land from the ball's diameter instead of
+  adding fillets.
+- **One pad a side** is this tool's reading, not an IPC equation: see
+  "How it works".
 - **Your fab, your process.** IPC itself puts the land pattern's
   verification on the user. Where the maker's recommended layout differs,
   it often encodes something the part's drawing doesn't show.
@@ -11521,19 +11568,21 @@ and processes. IPC's level B pads mostly run longer, by the toe fillet.
 
 ### How it was checked
 
-303 cases:
+336 cases:
 - the opening screen (with the note), the pills and the pickers;
 - each package at levels A and C, with each F/P choice, and in mil;
-- 44 typed parts at all three levels, among them 0402 (Table 3-6 and its
+- 48 typed parts at all three levels, among them 0402 (Table 3-6 and its
   0.02 grid), 2-, 4- and 8-resistor arrays (one convex at 0.5 mm), DIP-8
-  and DIP-28 butt-mounted, MELF 0207 and 0102, electrolytics under and at 10 mm,
+  and DIP-28 butt-mounted, a SOT-223 at its JEDEC limits and one where note
+  1 applies, a D2PAK-sized part, a DPAK tab reaching the leads' pads, MELF
+  0207 and 0102, electrolytics under and at 10 mm,
   TSSOPs at 0.65 and 0.5 mm, a SOL-16, SOT-23-3 and -6, SC-70, a SOTFL-6,
   a 3-pin SODFL, QFP-100 and TQFP-44, too many pins for a QFP's corners,
   SOJ-26, PLCC-20 and -84, LCC-28, 5032 and 2016 oscillators, SONs with and
   without a thermal pad, a thermal pad bigger than G, QFNs, a PSON-8 and a
   DFN-2;
-- typing in mil, 33 refused inputs, each package keeping its own part and
-  pin count, unit round trips, the remembered state and the 15 examples.
+- typing in mil, 38 refused inputs, each package keeping its own part and
+  pin count, unit round trips, the remembered state and the 17 examples.
 
 The Python twin first reproduces IPC's 3.1.1 S figures, the IPC-7352 1206
 and KEMET's three 1206 pads, the opening part of each package, and checks
