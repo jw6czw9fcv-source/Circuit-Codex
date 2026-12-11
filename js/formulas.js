@@ -873,6 +873,12 @@ const FORMULAS = [
     note: "IPC-7351B (2010) 3.1.5: Z over the pads, G between them, X a pad's width; J the toe, heel and side fillets of Tables 3-2 to 3-22 at density level A, B or C; CL, CT, CW the part's tolerances, F the board's, P the placement's (0 in the IPC-7352 model). Rounded to 0.05 mm (0.02 under 1608); courtyard = larger of part and pads + excess each side, rounded up.",
   },
   {
+    tool: "Padstack calculator",
+    domain: "pcb",
+    formulas: ["hole min = lead max + 0.25 \u00b7 0.20 \u00b7 0.15", "land = hole max + 0.50 \u00b7 0.35 \u00b7 0.30", "anti-pad = hole max + 1.00 \u00b7 0.70 \u00b7 0.50", "spoke = 0.6 \u00d7 land / spokes", "square or flat lead: \u221a(w\u00b2 + t\u00b2)"],
+    note: "IPC-7251 (2008 draft) Tables 3-1 to 3-9 for Level A, B, C; the hole drawn is centred in IPC-2222 Table 9-5's tolerance range (+0.05 mm when the board is over 4 \u00d7 the hole), and Table 9-3 caps the largest hole at 0.7 mm over the thinnest lead (0.6 at C). The land equals IPC-2221A's a + 2b + c. Thermal spokes total 60 % of the land, all planes together at most 4.0 mm at 1 oz, 2.0 mm at 2 oz (IPC-2222 9.1.2).",
+  },
+  {
     tool: "Trace width",
     domain: "pcb",
     formulas: ["ΔT = 215.3 · I² · W^−1.15 · Th^−1 (outer)", "R = ρ · L / (W · Th)"],

@@ -760,6 +760,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "via-aspect") return renderViaAspect(domain, tool, favId);
   if (calcId === "flex-bend") return renderFlexBend(domain, tool, favId);
   if (calcId === "land-pattern") return renderLandPattern(domain, tool, favId);
+  if (calcId === "padstack") return renderPadstack(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -35577,6 +35578,223 @@ function renderLandPattern(domain, tool, favId) {
     if (fpSel) fpSel.onchange = (e) => { state.fp = e.target.value; setPref(C, "fp", state.fp); paint(); };
     const btSel = document.getElementById("lp-bt");
     if (btSel) btSel.onchange = (e) => { state.bt = e.target.value; setPref(C, "bt", state.bt); paint(); };
+  }
+
+  paint();
+}
+
+// ---------- Padstack calculator ----------
+// The hole, land and plane clearance for a leaded (through-hole) part. Sources, read this session from Pierre's copies:
+// IPC-7251 (June 2008 draft), Tables 3-1 to 3-9, the same three rows in every table: "Hole Diameter Factor 0.25 0.2 0.15 Max Lead dia. plus value",
+// "Int. & Ext. Annular ring Excess (added to hole dia.) 0.50 0.35 0.30 Includes min. manufacturing allowance", "Anti Pad Excess (added to hole dia.)
+// 1.00 0.70 0.50", Levels A, B, C; 3.1.3: the land equation "takes the maximum hole size, twice the annular ring requirement, and an appropriate
+// manufacturing allowance" (IPC-2221); 3.1.5: the hole at its minimum must accommodate the lead; 3.1.5.5 padstack naming (c150h90: circular land 1.50,
+// hole 0.90, numbers in hundredths of a mm; s for square), its defaults: solder mask 1:1 with the land, the same land on both sides and inside, thermals
+// with 4 spokes. IPC-2221A (May 2003) 9.1.1 land = a + 2b + c, Table 9-1 c = 0.4, 0.25, 0.2 mm, Table 9-2 b = 0.05 mm external supported: 2b + c is
+// 7251's land excess exactly. IPC-2222 (Feb 1998): 9.2.2 "If the lead is a ribbon lead, the minimum and maximum diagonal of a flat ribbon lead shall be
+// considered"; Table 9-3, maximum hole to minimum lead "No greater than 0.7 mm" (A, B), "0.6 mm" (C), minimum hole to maximum lead no less than
+// 0.25, 0.20, 0.15 (the 7251 factors); 9.2.2.2 bilateral tolerances, and "When hole size is less than one-fourth the basic board thickness, the
+// tolerance shall be increased by 0.05 mm"; Table 9-5 tolerance range (high − low): 0.1 to 0.8 mm 0.20, 0.15, 0.10; >0.8 to 1.6 0.30, 0.20, 0.10;
+// >1.6 to 5.0 0.40, 0.30, 0.20; 9.1.2 thermal relief: total web 60 % of the minimum land, divided by the webs, total cumulative web at most 4.0 mm at
+// 1 oz and 2.0 mm at 2 oz; 9.1.3.1 the foil web between clearances (pitch − clearance). Derived here: the hole to draw is centred in Table 9-5's range
+// above the smallest hole, rounded up to 0.01 mm; the range row is picked by that smallest hole; the land and anti-pad are rounded up to 0.01 mm.
+const PK_NOTE = "A leaded part's padstack is its hole, the copper land around it, and the opening (anti-pad) cut in each plane it must not touch. IPC-7251 sizes the hole from the lead's largest size, plus a clearance so the lead goes in and solder can fill; a square or flat lead's size is its diagonal. The fab drills within a tolerance, so the land and anti-pad are sized from the largest hole. A thermal relief joins the land to a plane by thin spokes, so soldering doesn't lose its heat to the plane.";
+const PK_UNITS = { mm: 1, mil: 0.0254 };
+const PK_HOLE = [0.25, 0.2, 0.15];                                    // IPC-7251 Tables 3-1 to 3-9: max lead + this, Level A, B, C, mm
+const PK_LAND = [0.5, 0.35, 0.3];                                     // annular ring excess, added to the hole
+const PK_ANTI = [1, 0.7, 0.5];                                        // anti-pad excess, added to the hole
+const PK_FAB = [0.4, 0.25, 0.2];                                      // IPC-2221A Table 9-1, c
+const PK_TOL = [[0.8, [0.2, 0.15, 0.1]], [1.6, [0.3, 0.2, 0.1]], [5, [0.4, 0.3, 0.2]]];   // IPC-2222 Table 9-5: up to this hole, the range by level
+const PK_LOOSE = [0.7, 0.7, 0.6];                                     // IPC-2222 Table 9-3: max hole over min lead, at most
+const PK_SHAPES = [["round", "Round"], ["square", "Square"], ["rect", "Rectangular"]];
+const PK_DEF = {   // round: Vishay 1N4001, DO-41 lead 0.71 to 0.86 mm; square: a 0.64 mm (0.025 in) header pin, nominal; rect: onsemi TO-220 221A, b1 × c
+  round: { dmin: 0.71, dmax: 0.86 }, square: { smin: 0.64, smax: 0.64 }, rect: { wmin: 0.64, wmax: 0.96, tmin: 0.36, tmax: 0.61 },
+};
+
+function renderPadstack(domain, tool, favId) {
+  const C = "padstack";
+  const LVLS = ["A", "B", "C"], SH = PK_SHAPES.map((s) => s[0]);
+  const state = { shape: pref(C, "shape", "round", SH), lvl: pref(C, "lvl", "B", LVLS), unit: pref(C, "unit", "mm", Object.keys(PK_UNITS)), d: {}, p: NaN, t: 1.6 };
+  for (const s of SH) {
+    state.d[s] = {};
+    for (const [key, v0] of Object.entries(PK_DEF[s])) { const v = pref(C, `${s}-${key}`, null); state.d[s][key] = typeof v === "number" && v > 0 ? v : v0; }
+  }
+  { const p = pref(C, "p", null), t = pref(C, "t", null); if (typeof p === "number" && p > 0) state.p = p; if (typeof t === "number" && t > 0) state.t = t; }
+  const fmt = boxFmt;
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const U = () => PK_UNITS[state.unit];
+  const mm2 = (v) => { const r = Math.round(v * 1000) / 1000; return (Math.abs(r * 100 - Math.round(r * 100)) < 1e-6 ? r.toFixed(2) : r.toFixed(3)).replace("-", "−"); };
+  const len = (v) => (state.unit === "mil" ? `${n3(v / 0.0254).replace("-", "−")} mil` : `${mm2(v)} mm`);
+  const bare = (v) => (state.unit === "mil" ? n3(v / 0.0254) : mm2(v));
+  const up = (v, g) => { const q = Math.round(g * 1e6); return (Math.ceil(Math.round(v * 1e6) / q - 1e-9) * q) / 1e6; };
+  const PAIRS = { round: [["dmin", "dmax"]], square: [["smin", "smax"]], rect: [["wmin", "wmax"], ["tmin", "tmax"]] };
+
+  function leadSpan(s = state.shape, d = state.d[state.shape]) {
+    if (s === "round") return [d.dmin, d.dmax];
+    if (s === "square") return [d.smin * Math.SQRT2, d.smax * Math.SQRT2];
+    return [Math.sqrt(d.wmin * d.wmin + d.tmin * d.tmin), Math.sqrt(d.wmax * d.wmax + d.tmax * d.tmax)];   // the diagonal (2222 9.2.2)
+  }
+  function problem() {
+    const s = state.shape, d = state.d[s];
+    if (!Object.values(d).every((v) => v > 0)) return s === "round" ? "Enter the lead's Ø, min and max, above 0." : s === "square" ? "Enter the pin's side, min and max, above 0." : "Enter the lead's width and thickness, min and max, above 0.";
+    if (PAIRS[s].some(([a, b]) => d[a] > d[b] + 1e-12)) return "A minimum is larger than its maximum.";
+    if (!(state.t > 0)) return "Enter the board's thickness, above 0.";
+    if (!Number.isNaN(state.p) && !(state.p > 0)) return "Enter a pitch above 0, or leave it empty.";
+    if (leadSpan()[1] + PK_HOLE[LVLS.indexOf(state.lvl)] > 5 + 1e-9) return "A hole over 5 mm is past IPC-2222 Table 9-5.";
+    return "";
+  }
+  function calc() {
+    const i = LVLS.indexOf(state.lvl), [lmin, lmax] = leadSpan();
+    const F = PK_HOLE[i], req = lmax + F;
+    const thick = req < state.t / 4 - 1e-9;
+    const R = PK_TOL.find((r) => req <= r[0] + 1e-9)[1][i] + (thick ? 0.05 : 0);
+    const Hn = up(req + R / 2, 0.01), Hmin = Hn - R / 2, Hmax = Hn + R / 2;
+    const fit = Hmax - lmin, loose = fit > PK_LOOSE[i] + 1e-9;
+    const E = PK_LAND[i], AP = PK_ANTI[i], Lmin = Hmax + E, Amin = Hmax + AP, L = up(Lmin, 0.01), A = up(Amin, 0.01);
+    const web = 0.6 * Lmin, n1 = Math.floor(4 / web + 1e-9), n2 = Math.floor(2 / web + 1e-9);
+    const hasP = state.p > 0, gap = hasP ? state.p - L : NaN, pweb = hasP ? state.p - A : NaN;
+    return { i, lmin, lmax, F, req, thick, R, Hn, Hmin, Hmax, fit, loose, E, AP, Lmin, Amin, L, A, web, n1, n2, hasP, gap, pweb, c: PK_FAB[i] };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5", AMBER = "#E0A85E", RED = "#E08585";
+  const lbl = (id, x, y, t, c) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600">${t}</text>`;
+  const f2 = (v) => +v.toFixed(2);
+  const disc = (cx, cy, r) => `M${f2(cx - r)} ${cy} a${f2(r)} ${f2(r)} 0 1 0 ${f2(2 * r)} 0 a${f2(r)} ${f2(r)} 0 1 0 ${f2(-2 * r)} 0 Z`;
+  // Left, the outer layer: the land, the hole and the lead in it at its largest. Right, a plane: the anti-pad cut out, the land joined by 4 spokes.
+  function diagram() {
+    const k = problem() ? null : calc(), d = state.d[state.shape];
+    const L = k ? k.L : 1.6, H = k ? k.Hn : 1.1, A = k ? k.A : 2, sp = k ? k.web / 4 : 0.24, s = 84 / A;
+    const cxL = 48, cxP = 150, cy = 58, rL = (L * s) / 2, rH = (H * s) / 2, rA = (A * s) / 2, w = Math.max(sp * s, 1.5);
+    let o = `<path d="${disc(cxL, cy, rL)} ${disc(cxL, cy, rH)}" fill="${BLUE}" fill-opacity="0.3" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
+    const lw = state.shape === "round" ? d.dmax : state.shape === "square" ? d.smax : d.wmax, lt = state.shape === "round" ? d.dmax : state.shape === "square" ? d.smax : d.tmax;
+    if (k) {
+      o += state.shape === "round" ? `<circle cx="${cxL}" cy="${cy}" r="${f2((lw * s) / 2)}" fill="${GREY}" fill-opacity="0.55"/>`
+        : `<rect x="${f2(cxL - (lw * s) / 2)}" y="${f2(cy - (lt * s) / 2)}" width="${f2(lw * s)}" height="${f2(lt * s)}" fill="${GREY}" fill-opacity="0.55"/>`;
+    }
+    o += `<circle cx="${cxL}" cy="${cy}" r="${f2(rH)}" stroke="${GREEN}" stroke-width="1.5"/>`;
+    o += `<path d="M${cxP - 48} ${cy - 48} h96 v96 h-96 Z ${disc(cxP, cy, rA)}" fill="${BLUE}" fill-opacity="0.3" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
+    o += `<path d="${disc(cxP, cy, rL)} ${disc(cxP, cy, rH)}" fill="${BLUE}" fill-opacity="0.3" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = rL - 1, b = rA + 1;
+      o += dx ? `<rect x="${f2(dx > 0 ? cxP + a : cxP - b)}" y="${f2(cy - w / 2)}" width="${f2(b - a)}" height="${f2(w)}" fill="${BLUE}" fill-opacity="0.6"/>`
+        : `<rect x="${f2(cxP - w / 2)}" y="${f2(dy > 0 ? cy + a : cy - b)}" width="${f2(w)}" height="${f2(b - a)}" fill="${BLUE}" fill-opacity="0.6"/>`;
+    }
+    o += `<circle cx="${cxP}" cy="${cy}" r="${f2(rH)}" stroke="${GREEN}" stroke-width="1.5"/>`;
+    o += lbl("dH", 212, 31, k ? `Hole ${len(k.Hn)}` : "Hole", GREEN);
+    o += lbl("dL", 212, 49, k ? `Land ${len(k.L)}` : "Land", BLUE);
+    o += lbl("dA", 212, 67, k ? `Anti-pad ${len(k.A)}` : "Anti-pad", GREY);
+    o += lbl("dW", 212, 85, k ? `Spoke ${len(k.web / 4)}` : "Spoke", BLUE);
+    o += lbl("", 14, 117, "outer layer", GREY) + lbl("", 134, 117, "plane", GREY);
+    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const trioCell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  const cc = (v) => String(Math.round(v * 100));
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc();
+    let sub = `Level ${state.lvl} · finished hole ${bare(k.Hmin)} to ${len(k.Hmax)}`, subColour = "";
+    if (k.hasP && k.gap <= 1e-9) { sub = "The lands touch: the land is the pitch or more"; subColour = RED; }
+    else if (k.hasP && k.pweb <= 1e-9) { sub = "Anti-pads overlap: the plane is cut between pins"; subColour = AMBER; }
+    else if (k.loose) { sub = `Loose: ${len(k.fit)} over the lead, 9-3 allows ${bare(PK_LOOSE[k.i])}`; subColour = AMBER; }
+    let rws = row(state.shape === "round" ? "Lead Ø, min to max" : "Lead diagonal, min to max", `${bare(k.lmin)} to ${len(k.lmax)}`, "lead");
+    rws += row("Smallest hole (7251)", `${bare(k.lmax)} + ${bare(k.F)} = ${len(k.req)}`, "req");
+    rws += row("Hole to draw (2222 9-5)", `${bare(k.Hn)} ± ${len(k.R / 2)}`, "tol");
+    if (k.thick) rws += row("Board over 4 × the hole", `range + ${len(0.05)}`, "thick");
+    rws += row("Hole over the lead (9-3)", `${bare(k.Hmin - k.lmax)} to ${len(k.fit)}`, "fit");
+    rws += row(`Land, hole max + ${bare(k.E)}`, len(k.Lmin), "land");
+    rws += row("IPC-2221A, a + 2b + c", `${bare(k.Hmax)} + ${bare(0.1)} + ${bare(k.c)} = ${len(k.Hmax + 0.1 + k.c)}`, "ar");
+    rws += row(`Anti-pad, hole max + ${bare(k.AP)}`, len(k.Amin), "anti");
+    rws += row("Spoke width, 4 or 2 spokes", `${bare(k.web / 4)} or ${len(k.web / 2)}`, "sp");
+    rws += row("Thermal planes, 1 or 2 oz", `${k.n1} or ${k.n2} at most`, "pl");
+    rws += row("Solder mask Ø, 1:1", len(k.L), "mask");
+    if (k.hasP) {
+      rws += row("Land to land", k.gap > 1e-9 ? len(k.gap) : "none, they touch", "gap");
+      rws += row("Plane web, anti-pad to anti-pad", k.pweb > 1e-9 ? len(k.pweb) : "none, they overlap", "web");
+    }
+    rws += row("IPC-7251 name, pin 1", `c${cc(k.L)}h${cc(k.Hn)}, s${cc(k.L)}h${cc(k.Hn)}`, "name");
+    rws += row("Hole, land, anti-pad", state.unit === "mil" ? `${mm2(k.Hn)}, ${mm2(k.L)}, ${mm2(k.A)} mm` : `${n3(k.Hn / 0.0254)}, ${n3(k.L / 0.0254)}, ${n3(k.A / 0.0254)} mil`, "other");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Padstack, plated hole</span></div>
+          <div class="result-trio">${trioCell("Hole Ø", len(k.Hn), "t1", GREEN)}${trioCell("Land Ø", len(k.L), "t2")}${trioCell("Anti-pad Ø", len(k.A), "t3")}</div>
+          <div class="result-sub" data-res="sub"${subColour ? ` style="color:${subColour}"` : ""}>${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${PK_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (shape, lvl, p) => () => {
+    Object.assign(state, { shape, lvl, unit: "mm", p, t: 1.6 });
+    state.d[shape] = { ...PK_DEF[shape] };
+    paint();
+  };
+  useExamples([
+    { title: "DO-41 diode, Vishay 1N4001", note: "Leads 0.71 to 0.86 mm: hole 1.16, land 1.61, anti-pad 1.96 mm.", apply: example("round", "B", NaN) },
+    { title: "The same diode, Level A", note: "Hole 1.26, land 1.91 mm: 0.70 over the thinnest lead, 9-3's limit.", apply: example("round", "A", NaN) },
+    { title: "The same diode, Level C", note: "A 0.10 mm hole range: hole 1.06, land 1.41, anti-pad 1.61 mm.", apply: example("round", "C", NaN) },
+    { title: "TO-220, onsemi 221A", note: "The diagonal sets the hole, 1.44 mm: up to 0.806 mm over the lead, loose.", apply: example("rect", "B", 2.54) },
+    { title: "TO-220 at Level C", note: "Hole 1.34, land 1.69: the lands 0.85 mm apart, the plane web 0.65.", apply: example("rect", "C", 2.54) },
+  ]);
+
+  function paint() {
+    const s = state.shape, d = state.d[s];
+    const sel = (key) => `<select data-unit="${key}">${Object.keys(PK_UNITS).map((u) => `<option ${u === state.unit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const field = (key, label, v, ph) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${Number.isNaN(v) ? "" : fmt(v / U())}"${ph ? ` placeholder="${ph}"` : ""} />${sel(key)}</div></div>`;
+    const LBL = { dmin: "Lead Ø min", dmax: "Lead Ø max", smin: "Side min", smax: "Side max", wmin: "Width min", wmax: "Width max", tmin: "Thickness min", tmax: "Thickness max" };
+    const leadRows = PAIRS[s].map(([a, b]) => `<div class="field-pair">${field(a, LBL[a], d[a])}${field(b, LBL[b], d[b])}</div>`).join("");
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Hole, land and plane clearance for a lead")}
+
+      ${pillRow(PK_SHAPES, s, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs · level</div>
+      ${pillRow([["A", "A · Most"], ["B", "B · Nominal"], ["C", "C · Least"]], state.lvl, domain.bg)}
+      ${leadRows}
+      <div class="field-pair">${field("p", "Pitch", state.p, "optional")}${field("t", "Board thickness", state.t)}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["hole min = lead max + 0.25 · 0.20 · 0.15", "hole = hole min + range/2 (Table 9-5)", "land = hole max + 0.50 · 0.35 · 0.30", "anti-pad = hole max + 1.00 · 0.70 · 0.50", "spoke = 0.6 × land / spokes · lead = √(w² + t²)"],
+        "IPC-7251 (2008 draft), Tables 3-1 to 3-9, for levels A, B and C: A, the most room, B nominal, C the least, for dense boards. The smallest finished hole is the lead's largest size plus 0.25, 0.20 or 0.15 mm; a square pin or flat lead counts by its diagonal (IPC-2222 9.2.2). A drilled and plated hole comes out within a tolerance range, 0.10 to 0.40 mm wide by size and level (IPC-2222 Table 9-5, 0.05 mm more when the board is over 4 times the hole); the hole drawn here is centred in it, so even the smallest hole clears the lead. The land and the anti-pad, the clearance cut in planes the hole must not touch, are sized from the largest hole. The land equals IPC-2221A's a + 2b + c: the largest hole, a 0.05 mm ring each side, and the fabrication allowance 0.40, 0.25 or 0.20 mm. Table 9-3 also caps the largest hole at 0.7 mm over the thinnest lead (0.6 at level C), or the lead sits loose and the hole fills badly. A thermal relief joins a plane by spokes whose total width is 60 % of the land (IPC-2222 9.1.2), across all the planes at most 4.0 mm at 1 oz and 2.0 mm at 2 oz. IPC-7251's defaults: the mask opening 1:1 with the land, the same land on both sides and inside, 4 spokes; its name gives the land and hole in hundredths of a mm (c for a round land, s for a square pin-1 land)."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => {
+      if (LVLS.includes(v)) { state.lvl = v; setPref(C, "lvl", v); }
+      else { state.shape = v; setPref(C, "shape", v); }
+      paint();
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const t = el.value.trim(), v = t === "" ? NaN : parseFloat(t);
+        if (key === "p") {
+          state.p = t === "" ? NaN : v * U();
+          if (t === "") setPref(C, "p", -1); else if (v > 0) setPref(C, "p", state.p);
+        } else if (key === "t") {
+          state.t = v * U();
+          if (v > 0) setPref(C, "t", state.t);
+        } else {
+          state.d[state.shape][key] = v * U();
+          if (v > 0) setPref(C, `${state.shape}-${key}`, state.d[state.shape][key]);
+        }
+        show();
+      };
+    });
+    app.querySelectorAll("select[data-unit]").forEach((sl) => {
+      sl.onchange = () => { state.unit = sl.value; setPref(C, "unit", sl.value); paint(); };
+    });
   }
 
   paint();

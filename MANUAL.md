@@ -178,6 +178,7 @@ will key on, since that is the id the app already holds for each tool.
 - Impedance → [Laminate materials](#laminates)
 - Vias & layout → [Thermal vias](#thermal-vias)
 - Vias & layout → [Via impedance (R, L, C)](#via-rlc)
+- Vias & layout → [Padstack calculator](#padstack)
 - Vias & layout → [Planar (PCB) inductor](#planar-inductor)
 - Vias & layout → [Decoupling capacitor](#decoupling)
 - Cabling → [Wire sizing](#wire-gauge)
@@ -15609,6 +15610,234 @@ a matched line sees Z0 / 2, a time constant C Z0 / 2, a 10–90 % time 2.2 times
 grids; the app's iterative solve, stopped once the residual is 10⁻⁵ of its start, agrees within 0.2 parts per million) and the clearance search repeated there step for step. The cases: the opening screen and the pickers; 1 to 8
 planes; drills, pads, clearances, boards, εr, frequencies and return vias; copper and plating; mils and MHz, the unit linking with the plating; remembered choices; ten refusals;
 the given impedance (45 to 70 Ω, other drills, boards and εr, in mils, out of reach above and below, zero refused, the carry-over both ways, remembered); the four examples.
+
+[↑ Index](#index)
+
+---
+
+<a id="padstack"></a>
+## Padstack calculator
+
+`calc: padstack` · PCB & interconnect › Vias & layout
+
+### What it shows
+
+The padstack of a leaded (through-hole) part's pin: the hole to draw, the
+copper land around it, and the anti-pad, the opening cut in each plane the
+hole must not touch. It also gives the thermal relief's spokes, the mask,
+the gaps at your pitch, and IPC's padstack name.
+
+- **Shape pills:** a round lead (a wire, as on a diode), a square pin (a
+  header), or a rectangular lead (a flat lead, as on a TO-220). A square or
+  rectangular lead is sized by its diagonal, the widest it can be across
+  the hole.
+- **Level pills:** IPC's levels A, B and C (see below).
+- **Boxes:**
+  - the lead's minimum and maximum: its Ø, a square pin's side, or a flat
+    lead's width and thickness;
+  - the pitch, optional: with one, the gaps between neighbouring lands and
+    between their anti-pads are checked;
+  - the board's thickness: a hole less than a quarter of it gets a wider
+    tolerance.
+  - Every box has its own mm or mil picker; changing one changes all.
+- **Three results:**
+  - *Hole Ø* (green): the finished hole to draw, centred in its tolerance;
+  - *Land Ø*;
+  - *Anti-pad Ø*.
+- **The line under them:** the level and the range the finished hole may
+  come out in. It turns:
+  - soft red when the lands touch at your pitch;
+  - amber when the anti-pads overlap, so the plane is cut between the pins;
+  - amber when the largest hole is too loose on the thinnest lead
+    (Table 9-3).
+- **Rows:**
+  - the lead's Ø or diagonal, min to max;
+  - the smallest hole, written out;
+  - the hole to draw, ± half its tolerance range;
+  - the wider range on a thick board, when it applies;
+  - how much the hole is over the lead, smallest to largest;
+  - the land and the anti-pad, from the largest hole;
+  - IPC-2221A's a + 2b + c, which gives the same land;
+  - the spoke width for 4 or 2 spokes, and how many planes may take a
+    thermal relief at 1 or 2 oz;
+  - the solder mask opening;
+  - land to land and the plane web, with a pitch;
+  - the IPC-7251 name, round and, for pin 1, square;
+  - the three diameters in the other unit.
+- **A drawing:** on the left, the outer layer: the land, the hole (green)
+  and the lead in it at its largest. On the right, a plane: the anti-pad
+  cut out, and the land joined to the plane by four spokes.
+
+Examples, from the makers' drawings:
+- a DO-41 diode (Vishay 1N4001, leads 0.71 to 0.86 mm) at levels B, A and
+  C: at Level A its largest hole is exactly the 0.70 mm over the thinnest
+  lead that Table 9-3 allows;
+- a TO-220 (onsemi case 221A: leads 0.64 to 0.96 × 0.36 to 0.61 mm at
+  2.54 mm) at levels B and C. Its spread of lead sizes makes the hole loose
+  at both levels.
+
+### The terms
+
+- **Padstack:** the set of shapes one hole uses on every layer: the hole,
+  the land on the outer and inner layers, the mask and paste openings, and
+  the plane clearance or thermal relief.
+- **Land:** the copper ring around the hole, which the solder joins to the
+  lead. The **annular ring** is the copper between the hole's edge and the
+  land's edge.
+- **Anti-pad (plane clearance):** the copper cleared around the hole in a
+  plane (ground, power) it must not connect to.
+- **Thermal relief:** for a plane the pin *does* connect to, a gap around
+  the land crossed by thin spokes, so the plane doesn't soak up the heat
+  while the pin is soldered.
+- **Finished hole:** the hole after plating, which the lead goes into. The
+  fab drills larger to leave room for the copper on the wall.
+- **Tolerance range:** the difference between the largest and the smallest
+  hole the fab may deliver. A hole drawn 1.16 ± 0.10 mm may finish anywhere
+  from 1.06 to 1.26 mm.
+- **Diagonal:** for a square or flat lead, √(width² + thickness²): the
+  widest the lead is across, so the size the hole has to clear.
+- **Levels A, B and C** (IPC-7251's land pattern levels):
+  - A, *most*: the most room around the lead, for easy insertion and hand
+    or wave soldering;
+  - B, *nominal*: the usual choice;
+  - C, *least*: the least room, for dense boards. It needs good insertion
+    equipment.
+
+### How it works
+
+    hole min   = lead max + 0.25 · 0.20 · 0.15      (Levels A, B, C)
+    hole       = hole min + range / 2, rounded up to 0.01 mm
+    hole max   = hole + range / 2
+    land       = hole max + 0.50 · 0.35 · 0.30
+    anti-pad   = hole max + 1.00 · 0.70 · 0.50
+    spoke      = 0.6 × land / number of spokes
+
+- **The smallest hole** is the lead's largest size plus the level's
+  clearance: IPC-7251 Tables 3-1 to 3-9. The same three figures are IPC-2222
+  Table 9-3's "minimum hole to maximum lead". A square or flat lead counts by
+  its diagonal (IPC-2222 9.2.2).
+- **The tolerance range** comes from IPC-2222 Table 9-5. It is chosen by
+  the smallest hole and the level:
+
+  | Hole          | Level A | Level B | Level C |
+  |---------------|---------|---------|---------|
+  | 0.1 to 0.8 mm | 0.20    | 0.15    | 0.10    |
+  | over 0.8 to 1.6 mm | 0.30 | 0.20  | 0.10    |
+  | over 1.6 to 5.0 mm | 0.40 | 0.30  | 0.20    |
+
+  0.05 mm is added when the hole is under a quarter of the board's
+  thickness (9.2.2.2).
+- **The hole drawn** sits in the middle of that range. Even the smallest hole
+  the fab delivers then still clears the lead. It is rounded up to 0.01 mm,
+  the resolution of IPC's padstack names.
+- **The land and the anti-pad** add the tables' excesses to the *largest*
+  hole, as IPC-7251 3.1.3 describes: "the maximum hole size, twice the
+  annular ring requirement, and an appropriate manufacturing allowance".
+  Both are rounded up to 0.01 mm.
+  - The land's excess is exactly IPC-2221A's 2b + c: a 0.05 mm ring each side
+    (Table 9-2, external, plated) plus the fabrication allowance 0.40, 0.25
+    or 0.20 mm (Table 9-1). The row "a + 2b + c" shows the two agree.
+- **Loose fit** (IPC-2222 Table 9-3): the largest hole may be at most 0.7 mm
+  over the thinnest lead (0.6 mm at Level C). Beyond that, the lead sits
+  loose and the hole fills poorly with solder.
+- **Thermal relief** (IPC-2222 9.1.2): the spokes together are 60 % of the
+  minimum land wide, shared between the spokes. IPC-7251's default is 4
+  spokes. All the planes on one hole together should not exceed 4.0 mm of
+  web at 1 oz, 2.0 mm at 2 oz: the row gives how many planes that allows.
+- **Pitch:**
+  - land to land = pitch − land;
+  - the plane web (IPC-2222 9.1.3.1, the foil left between two
+    clearances) = pitch − anti-pad.
+- **Mask:** IPC-7251's default is 1:1, the mask opening equal to the land.
+- **The name** (IPC-7251 3.1.5.5): c for a round land, then the land, h, then
+  the hole, both in hundredths of a millimetre. c161h116 is a 1.61 mm land
+  with a 1.16 mm hole; s is a square land, as pin 1 often has.
+
+### Sources, and what was actually read
+
+From Pierre's IPC folder, read as text:
+
+- **IPC-7251, Generic Requirements for Through-Hole Design and Land Pattern
+  Standard (June 2008 draft).**
+  - 3.1.2 to 3.1.5.1: land tolerancing, fabrication allowances, the hole at
+    its minimum accommodating the lead;
+  - Tables 3-1 to 3-9: each gives the same three rows (hole factor, annular
+    ring excess, anti-pad excess) for its family (axial, radial, SIP, DIP,
+    sockets, TO packages, pin grid arrays);
+  - 3.1.5.5: the padstack naming convention and its defaults.
+- **IPC-2222, Sectional Design Standard for Rigid Organic Printed Boards
+  (February 1998).**
+  - 9.1.2: thermal relief and its worked example;
+  - 9.1.3 and 9.1.3.1: the clearance area in planes and the foil web;
+  - 9.2.2 and 9.2.2.2: plated holes, ribbon leads by their diagonal, and
+    tolerances;
+  - Tables 9-3 and 9-5.
+- **IPC-2221A (May 2003).** 9.1.1, Tables 9-1 and 9-2: the same ones the
+  Annular ring calculator uses.
+
+The makers' drawings:
+- Vishay's 1N4001 data sheet, DO-41 outline;
+- onsemi's case 221A (TO-220-3), issue AL: the leads b1 and c.
+
+The square pin's opening value, 0.64 mm (0.025 in), is a nominal header pin,
+not from a maker's drawing: TE and Samtec refused the download.
+
+**What IPC doesn't settle:**
+- **Which hole the excesses are added to.** IPC-7251's tables say only
+  "added to hole dia.". 3.1.3 speaks of the maximum hole, so the largest
+  hole is used.
+- **Where the hole sits in its range.** The tool centres it above the
+  smallest hole. This is derived, not IPC's text.
+- **The plane clearance in IPC-2222's example** (9.1.3.1) is the hole plus
+  2 × 0.25 mm, with no electrical clearance added. IPC-7251's anti-pad, used
+  here, is wider: the hole plus 0.70 mm at Level B.
+- **IPC-7251's own figure 3-4** (an axial part, lead 0.5 mm) gives holes and
+  lands that don't follow its tables: 1.0 mm hole and 2.4 mm land at Level
+  B, where the tables give 0.7 and 1.05. The tables are used.
+- **The draft.** The copy read is the June 2008 draft. A later release may
+  have changed figures.
+
+### Assumptions and limits
+
+- **Plated holes only.** IPC-7251 asks a non-plated hole, or a pin-in-paste
+  (intrusive reflow) hole, to clear the lead by only 0.015 mm. This tool
+  doesn't size those.
+- **Round lands.** Oblong lands, teardrops and slotted holes aren't drawn or
+  named.
+- **The same land on every layer,** IPC-7251's default. Inner layers could
+  use the drilled hole and a 0.025 mm ring (IPC-2221A), and so a slightly
+  different land; this tool doesn't size it.
+- **The thermal's other sizes:** IPC gives only the web width. The gap's
+  inner and outer Ø are set in your CAD tool, often the land and the
+  anti-pad.
+- **Your fab's tolerances win.** When your fab publishes its own hole
+  tolerance, use it in place of Table 9-5's.
+
+### How it was checked
+
+155 cases:
+- the opening screen (with the note), the pills, the pickers and the
+  pitch's "optional" placeholder;
+- each shape at each level, in mm and mil;
+- round leads from 0.3 to 4.74 mm at all three levels, crossing every row of
+  Table 9-5;
+- the loose limit: exactly 0.70 over (not loose), 0.71 (loose), and Level C
+  at 0.60 and 0.61;
+- square pins and flat leads at all three levels;
+- pitches with room, with anti-pads overlapping and with lands touching;
+- thick boards, where the range grows by 0.05 mm;
+- large leads that leave room for few thermal planes;
+- typing in mil, 14 refused inputs and a 4.85 mm lead at Level C, the
+  table's last row;
+- unit round trips, each shape keeping its own lead, the remembered state
+  (an emptied pitch too) and the five examples.
+
+The Python twin first checks that the land excess is IPC-2221A's 2b + c,
+reproduces IPC-2222 9.1.2's thermal example and 7251's c150h90 name, and
+checks each example's note against the tool.
+
+Two random batches of 180 cases mixed the shapes, levels, units, lead sizes,
+pitches and board thicknesses. Both passed.
 
 [↑ Index](#index)
 
