@@ -879,6 +879,12 @@ const FORMULAS = [
     note: "IPC-7251 (2008 draft) Tables 3-1 to 3-9 for Level A, B, C; the hole drawn is centred in IPC-2222 Table 9-5's tolerance range (+0.05 mm when the board is over 4 \u00d7 the hole), and Table 9-3 caps the largest hole at 0.7 mm over the thinnest lead (0.6 at C). The land equals IPC-2221A's a + 2b + c. Thermal spokes total 60 % of the land, all planes together at most 4.0 mm at 1 oz, 2.0 mm at 2 oz (IPC-2222 9.1.2).",
   },
   {
+    tool: "Clearance & creepage",
+    domain: "pcb",
+    formulas: ["spacing = IPC-2221A Table 6-1 (V peak, B1\u2013A7)", "over 500 V: s(500 V) + (V \u2212 500) \u00d7 per-volt", "V peak = \u221a2 \u00d7 V rms"],
+    note: "IPC-2221A (2003) 6.3: B1 inner layers; B2/B3 bare outer conductors up to / above 3050 m; B4 under solder mask; A5 conformal coat; A6/A7 component leads bare or coated. Per volt over 500 V: B1 0.0025, B2 0.005, B3 0.025, the rest 0.00305 mm. IEC 60664-1 creepage is not covered.",
+  },
+  {
     tool: "Trace width",
     domain: "pcb",
     formulas: ["ΔT = 215.3 · I² · W^−1.15 · Th^−1 (outer)", "R = ρ · L / (W · Th)"],

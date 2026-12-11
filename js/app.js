@@ -761,6 +761,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "flex-bend") return renderFlexBend(domain, tool, favId);
   if (calcId === "land-pattern") return renderLandPattern(domain, tool, favId);
   if (calcId === "padstack") return renderPadstack(domain, tool, favId);
+  if (calcId === "clearance") return renderClearance(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -35794,6 +35795,200 @@ function renderPadstack(domain, tool, favId) {
     });
     app.querySelectorAll("select[data-unit]").forEach((sl) => {
       sl.onchange = () => { state.unit = sl.value; setPref(C, "unit", sl.value); paint(); };
+    });
+  }
+
+  paint();
+}
+
+// ---------- Clearance & creepage distance ----------
+// The minimum spacing between conductors on a board, by voltage. Source, read this session from Pierre's copy and checked against the rendered page:
+// IPC-2221A (May 2003), 6.3 Electrical Clearance and Table 6-1 "Electrical Conductor Spacing", "Voltage Between Conductors (DC or AC Peaks)", rows
+// 0-15, 16-30, 31-50, 51-100, 101-150, 151-170, 171-250, 251-300, 301-500 V, and "> 500 See para. 6.3 for calc." in mm per volt; categories B1
+// internal conductors, B2 external uncoated sea level to 3050 m, B3 external uncoated over 3050 m, B4 external with permanent polymer coating (any
+// elevation), A5 external with conformal coating over assembly (any elevation), A6 external component lead/termination uncoated sea level to 3050 m,
+// A7 external component lead/termination with conformal coating (any elevation). 6.3: "For voltages greater than 500V, the (per volt) table values
+// must be added to the 500V values", its example B1 at 600 V: 0.25 mm + 100 V × 0.0025 mm = 0.50 mm. 6.3.4: with a permanent polymer coating
+// (B4), lands and leads that are not conformally coated take A6; 6.3.6: B4/A6 "most commonly used in commercial, nonharsh environment
+// applications" (the permanent polymer coating "also solder resist"). Derived here: a voltage between two rows takes the higher row; AC rms is
+// turned into its peak as a sine (× √2); a spacing over 500 V is rounded up to 0.01 mm (0.1 mil); the voltage a spacing allows is the top of the
+// highest row it meets, or over 500 V the per-volt sum solved for V, rounded down to 1 V. IEC creepage (60664-1, 62368-1) is not covered.
+const CS_NOTE = "Clearance is the shortest path through air between two conductors, creepage the path along the surface. IPC-2221A gives one figure for both on a printed board, by the peak voltage between the conductors and where they are: inside the board (the laminate insulates best), on the outside bare, under solder mask or a conformal coat. Thin air above 3050 m breaks down sooner, so bare conductors need more room there. Safety approvals (IEC 60664-1, 62368-1) set their own creepage by pollution and material: not covered here.";
+const CS_UNITS = { mm: 1, mil: 0.0254 };
+const CS_VUNITS = { "V peak": 1, "V rms": Math.SQRT2 };
+const CS_HI = [15, 30, 50, 100, 150, 170, 250, 300, 500];                       // the top of each row of Table 6-1, V
+const CS_LO = [0, 16, 31, 51, 101, 151, 171, 251, 301];
+const CS_T = {   // Table 6-1, mm, by row; then the per-volt figure over 500 V
+  B1: [[0.05, 0.05, 0.1, 0.1, 0.2, 0.2, 0.2, 0.2, 0.25], 0.0025], B2: [[0.1, 0.1, 0.6, 0.6, 0.6, 1.25, 1.25, 1.25, 2.5], 0.005],
+  B3: [[0.1, 0.1, 0.6, 1.5, 3.2, 3.2, 6.4, 12.5, 12.5], 0.025], B4: [[0.05, 0.05, 0.13, 0.13, 0.4, 0.4, 0.4, 0.4, 0.8], 0.00305],
+  A5: [[0.13, 0.13, 0.13, 0.13, 0.4, 0.4, 0.4, 0.4, 0.8], 0.00305], A6: [[0.13, 0.25, 0.4, 0.5, 0.8, 0.8, 0.8, 0.8, 1.5], 0.00305],
+  A7: [[0.13, 0.13, 0.13, 0.13, 0.4, 0.4, 0.4, 0.8, 0.8], 0.00305],
+};
+const CS_DESC = {
+  B1: "inner layer, any altitude", B2: "outer layer, bare, up to 3050 m", B3: "outer layer, bare, above 3050 m", B4: "outer layer, solder mask",
+  A5: "outer layer, conformal coat", A6: "part leads, bare, up to 3050 m", A7: "part leads, conformal coat",
+};
+const CS_SHORT = { B1: "inner layer", B2: "outer, bare, ≤ 3050 m", B3: "outer, bare, > 3050 m", B4: "outer, solder mask", A5: "outer, conformal coat",
+  A6: "leads, bare, ≤ 3050 m", A7: "leads, conformal coat" };
+
+function renderClearance(domain, tool, favId) {
+  const C = "clearance";
+  const state = {
+    where: pref(C, "where", "outer", ["inner", "outer", "lead"]), coat: pref(C, "coat", "bare", ["bare", "mask", "conformal"]),
+    alt: pref(C, "alt", "low", ["low", "high"]), unit: pref(C, "unit", "mm", Object.keys(CS_UNITS)), vu: pref(C, "vu", "V peak", Object.keys(CS_VUNITS)),
+    v: 50, gap: NaN,
+  };
+  { const v = pref(C, "v", null), g = pref(C, "gap", null); if (typeof v === "number" && v >= 0) state.v = v; if (typeof g === "number" && g > 0) state.gap = g; }
+  const fmt = boxFmt;
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const U = () => CS_UNITS[state.unit], VU = () => CS_VUNITS[state.vu];
+  const mm2 = (v) => { const r = Math.round(v * 1000) / 1000; return Math.abs(r * 100 - Math.round(r * 100)) < 1e-6 ? String(+r.toFixed(2)) : r.toFixed(3); };
+  const up = (v, g) => { const q = Math.round(g * 1e6); return (Math.ceil(Math.round(v * 1e6) / q - 1e-9) * q) / 1e6; };
+  const len = (v) => (state.unit === "mil" ? `${mm2(up(v / 0.0254, 0.1))} mil` : `${mm2(v)} mm`);
+  const bare = (v) => (state.unit === "mil" ? mm2(up(v / 0.0254, 0.1)) : mm2(v));
+  const volts = (vpk) => (state.vu === "V rms" ? `${n3(vpk / Math.SQRT2)} V rms` : `${n3(vpk)} V`);
+  const cat = () => (state.where === "inner" ? "B1" : state.where === "outer" ? { bare: state.alt === "high" ? "B3" : "B2", mask: "B4", conformal: "A5" }[state.coat]
+    : state.coat === "conformal" ? "A7" : "A6");
+  const altMatters = () => (state.where === "outer" && state.coat === "bare") || (state.where === "lead" && state.coat !== "conformal");
+
+  function rowOf(vpk) { return CS_HI.findIndex((h) => vpk <= h + 1e-9); }        // -1: over 500 V
+  function need(c, vpk) {
+    const [s, per] = CS_T[c], i = rowOf(vpk);
+    return i >= 0 ? s[i] : up(s[8] + (vpk - 500) * per, 0.01);
+  }
+  function allows(c, g) {                                                       // the highest peak voltage a spacing g meets, or -1
+    const [s, per] = CS_T[c];
+    if (g < s[0] - 1e-9) return -1;
+    if (g >= s[8] - 1e-9) return 500 + Math.floor((g - s[8]) / per + 1e-9);
+    let i = 0;
+    while (i < 8 && s[i + 1] <= g + 1e-9) i++;
+    return CS_HI[i];
+  }
+  function problem() {
+    if (!(state.v >= 0)) return "Enter the voltage between the conductors, 0 or more.";
+    if (!Number.isNaN(state.gap) && !(state.gap > 0)) return "Enter your spacing above 0, or leave it empty.";
+    if (state.where === "lead" && state.coat !== "conformal" && state.alt === "high") return "IPC-2221A gives no figure for bare leads above 3050 m: A6 stops there.";
+    return "";
+  }
+  function calc() {
+    const c = cat(), vpk = state.v, i = rowOf(vpk), req = need(c, vpk), hasGap = state.gap > 0;
+    const ok = hasGap ? state.gap >= req - 1e-9 : true, vmax = hasGap ? allows(c, state.gap) : NaN;
+    return { c, vpk, i, req, hasGap, ok, vmax };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E08585";
+  const lbl = (id, x, y, t, c, anchor) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600"${anchor ? ` text-anchor="${anchor}"` : ""}>${t}</text>`;
+  // A cut through the board: two conductors and the spacing between them; the laminate, and over the copper the mask or the conformal coat.
+  function diagram() {
+    const k = problem() ? null : calc(), w = state.where, ct = w === "inner" ? "" : state.coat;
+    const top = w === "inner" ? 52 : 66, cy = w === "inner" ? 72 : 60;           // the laminate's top; the copper's top
+    let o = `<rect x="20" y="${top}" width="290" height="${w === "inner" ? 44 : 30}" fill="${GREY}" fill-opacity="0.18" stroke="${GREY}" stroke-width="1.2"/>`;
+    if (w === "inner") o += `<path d="M20 80 H310" stroke="${GREY}" stroke-width="1" stroke-dasharray="3 3"/>`;
+    o += `<rect x="70" y="${cy}" width="70" height="${w === "inner" ? 8 : 6}" fill="${BLUE}" fill-opacity="0.5" stroke="${BLUE}" stroke-width="1.2"/>`;
+    o += `<rect x="190" y="${cy}" width="70" height="${w === "inner" ? 8 : 6}" fill="${BLUE}" fill-opacity="0.5" stroke="${BLUE}" stroke-width="1.2"/>`;
+    if (w === "lead") {
+      for (const x of [101, 221]) o += `<rect x="${x}" y="24" width="8" height="42" fill="${BLUE}" fill-opacity="0.35" stroke="${BLUE}" stroke-width="1.2"/><path d="M${x - 14} ${cy} Q${x} ${cy - 2} ${x} ${cy - 16} M${x + 22} ${cy} Q${x + 8} ${cy - 2} ${x + 8} ${cy - 16}" stroke="${GREY}" stroke-width="1.2"/>`;
+    }
+    if (ct === "mask" && w === "outer") o += `<path d="M20 58 H66 V56 H144 V58 H186 V56 H264 V58 H310 V66 H20 Z" fill="${GREY}" fill-opacity="0.35"/>`;
+    if (ct === "mask" && w === "lead") o += `<path d="M20 62 H64 V66 H20 Z M146 62 H184 V66 H146 Z M266 62 H310 V66 H266 Z" fill="${GREY}" fill-opacity="0.35"/>`;
+    if (ct === "conformal") o += `<path d="M20 ${w === "lead" ? 54 : 56} H310" stroke="${GREY}" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+    const ay = w === "inner" ? 76 : 50;
+    o += `<path d="M140 ${ay} H190 M140 ${ay - 4} V${ay + 4} M190 ${ay - 4} V${ay + 4}" stroke="${k && !k.ok ? RED : GREEN}" stroke-width="1.2"/>`;
+    o += lbl("dS", 165, w === "inner" ? 67 : 40,k ? len(k.req) : "spacing", GREEN, "middle");
+    o += lbl("dV", 20, 14, k ? volts(k.vpk) : "voltage", BLUE);
+    o += lbl("dC", 310, 14, k ? `${k.c} · ${altMatters() ? (state.alt === "high" ? "> 3050 m" : "≤ 3050 m") : "any altitude"}` : "", GREY, "end");
+    o += lbl("", 24, 113, w === "inner" ? "laminate" : ct === "mask" ? "solder mask" : ct === "conformal" ? "conformal coat (dashed)" : "bare board", GREY);
+    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const trioCell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc();
+    let sub = state.where === "lead" && state.coat === "mask" ? "A6 · the mask leaves the lands and leads bare"
+      : k.c === "B4" ? `B4 · the bare lands and leads need ${len(need("A6", k.vpk))} (A6)` : `${k.c} · ${CS_DESC[k.c]}`, subColour = "";
+    if (!k.ok) { sub = `Your ${len(state.gap)} is under the ${len(k.req)} minimum`; subColour = RED; }
+    const [s, per] = CS_T[k.c];
+    let rws = "";
+    if (state.vu === "V rms") rws += row("Peak, a sine", `${n3(k.vpk / Math.SQRT2)} V rms × √2 = ${n3(k.vpk)} V`, "pk");
+    rws += k.i >= 0 ? row("Table 6-1 row", `${CS_LO[k.i]} to ${CS_HI[k.i]} V`, "row")
+      : row("Over 500 V (6.3)", `${bare(s[8])} + ${n3(k.vpk - 500)} V × ${state.unit === "mil" ? `${n3(per / 0.0254)} mil` : `${per} mm`}`, "row");
+    for (const c of Object.keys(CS_T)) rws += row(`${c}, ${CS_SHORT[c]}`, len(need(c, k.vpk)), `c-${c}`);
+    rws += row("Minimum, other unit", state.unit === "mil" ? `${mm2(k.req)} mm` : `${mm2(up(k.req / 0.0254, 0.1))} mil`, "other");
+    const allow = !k.hasGap ? "–" : k.vmax < 0 ? "none" : volts(k.vmax);
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Conductor spacing</span></div>
+          <div class="result-trio">${trioCell("Min. spacing", len(k.req), "t1", GREEN)}${trioCell("Category", k.c, "t2")}${trioCell("Your gap allows", allow, "t3", k.hasGap && !k.ok ? RED : "")}</div>
+          <div class="result-sub" data-res="sub"${subColour ? ` style="color:${subColour}"` : ""}>${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${CS_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => { Object.assign(state, { where: "outer", coat: "bare", alt: "low", unit: "mm", vu: "V peak", v: 50, gap: NaN }, st); paint(); };
+  useExamples([
+    { title: "IPC's own example: 600 V, B1", note: "6.3: 0.25 mm at 500 V + 100 V × 0.0025 mm = 0.50 mm.", apply: example({ where: "inner", v: 600 }) },
+    { title: "230 V rms mains, bare outer layer", note: "325 V peak: the 301 to 500 V row, 2.5 mm (B2).", apply: example({ vu: "V rms", v: 230 * Math.SQRT2 }) },
+    { title: "230 V rms under solder mask", note: "0.8 mm (B4), but the bare pads and leads still need 1.5 mm (A6).", apply: example({ coat: "mask", vu: "V rms", v: 230 * Math.SQRT2 }) },
+    { title: "115 V rms above 3050 m", note: "163 V peak: 3.2 mm bare (B3), against 1.25 mm at sea level.", apply: example({ alt: "high", vu: "V rms", v: 115 * Math.SQRT2 }) },
+    { title: "120 V rms, conformal coat", note: "170 V peak, the top of the 151 to 170 V row: 0.4 mm (A5).", apply: example({ coat: "conformal", vu: "V rms", v: 120 * Math.SQRT2 }) },
+    { title: "Does a 0.2 mm gap hold 48 V?", note: "Bare, no: 31 to 50 V needs 0.6 mm (B2); 0.2 mm holds 30 V.", apply: example({ v: 48, gap: 0.2 }) },
+    { title: "12 V on an inner layer", note: "The smallest figure in the table: 0.05 mm (B1).", apply: example({ where: "inner", v: 12 }) },
+  ]);
+
+  function paint() {
+    const sel = (key, units, cur) => `<select data-unit="${key}">${Object.keys(units).map((u) => `<option ${u === cur ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const field = (key, label, v, unitHTML, ph) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${Number.isNaN(v) ? "" : fmt(v)}"${ph ? ` placeholder="${ph}"` : ""} />${unitHTML}</div></div>`;
+    const coatRow = state.where === "inner" ? "" : pillRow([["bare", "None"], ["mask", "Solder mask"], ["conformal", "Conformal"]], state.coat, domain.bg);
+    const altRow = altMatters() ? pillRow([["low", "Up to 3050 m"], ["high", "Above 3050 m"]], state.alt, domain.bg) : "";
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Conductor spacing by voltage, IPC-2221A")}
+
+      ${pillRow([["inner", "Inner layer"], ["outer", "Outer layer"], ["lead", "Part leads"]], state.where, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs · coating${altRow ? " · altitude" : ""}</div>
+      ${coatRow}
+      ${altRow}
+      <div class="field-pair">${field("v", state.vu === "V rms" ? "Voltage, AC rms" : "Voltage, DC or peak", state.v / VU(), sel("v", CS_VUNITS, state.vu))}${field("gap", "Your spacing", Number.isNaN(state.gap) ? NaN : state.gap / U(), sel("gap", CS_UNITS, state.unit), "optional")}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["spacing = Table 6-1 (V peak, category)", "over 500 V: spacing(500 V) + (V − 500) × per-volt", "V peak = √2 × V rms (a sine)"],
+        "IPC-2221A (2003), 6.3 and Table 6-1. The voltage is the peak between the two conductors, DC or the AC peak. The categories: B1 conductors inside the board, at any altitude; B2 bare outer conductors up to 3050 m (10,000 ft), B3 above; B4 outer conductors under a permanent polymer coating such as solder mask, any altitude; A5 outer conductors with a conformal coat over the assembly; A6 bare component leads and terminations up to 3050 m; A7 coated ones. Under solder mask the lands and leads stay bare, so they take A6 (6.3.4): B4 with A6 is the usual commercial board. Over 500 V, 6.3 adds the per-volt figure to the 500 V value (its example: B1 at 600 V, 0.25 + 100 × 0.0025 = 0.50 mm). A voltage between two rows takes the higher one. IPC asks for spacing to be maximized where possible and not to rely only on coatings. Safety standards (IEC 60664-1, IEC 62368-1) set their own clearance and creepage by insulation type, pollution degree and material; for approved products, use them."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => {
+      if (["inner", "outer", "lead"].includes(v)) { state.where = v; setPref(C, "where", v); }
+      else if (["bare", "mask", "conformal"].includes(v)) { state.coat = v; setPref(C, "coat", v); }
+      else { state.alt = v; setPref(C, "alt", v); }
+      paint();
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const t = el.value.trim(), v = t === "" ? NaN : parseFloat(t);
+        if (key === "v") { state.v = v * VU(); if (v >= 0) setPref(C, "v", state.v); }
+        else { state.gap = t === "" ? NaN : v * U(); if (t === "") setPref(C, "gap", -1); else if (v > 0) setPref(C, "gap", state.gap); }
+        show();
+      };
+    });
+    app.querySelectorAll("select[data-unit]").forEach((sl) => {
+      sl.onchange = () => {
+        if (sl.dataset.unit === "v") { state.vu = sl.value; setPref(C, "vu", sl.value); } else { state.unit = sl.value; setPref(C, "unit", sl.value); }
+        paint();
+      };
     });
   }
 

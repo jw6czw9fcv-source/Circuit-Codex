@@ -185,6 +185,7 @@ will key on, since that is the id the app already holds for each tool.
 - Cabling → [Wire & cable colors](#cable-colors)
 - Electrical safety → [Resettable fuse (PTC) sizing](#ptc-sizing)
 - Electrical safety → [TVS diode selection](#tvs-selection)
+- Electrical safety → [Clearance & creepage](#clearance)
 - Electrical safety → [IP ratings](#ip-ratings)
 - Manufacturing & fabrication → [Copper weight converter](#copper-weight)
 - Manufacturing & fabrication → [Annular ring calculator](#annular-ring)
@@ -10404,6 +10405,174 @@ conduct at the line's own voltage; so when even the chosen part clamps too high,
 gives each type's printed VC at its IPPM. The cases: the opening screen and the picker; twelve line voltages across the series; surges at and over IPPM; a part limit under the
 clamp; starting temperatures from −40 to 149 °C; bidirectional parts (SMBJ5.0CA's VBR, the doubled leakage, an over-rated surge); the packagings; remembered choices; six refusals;
 the four examples.
+
+[↑ Index](#index)
+
+---
+
+<a id="clearance"></a>
+## Clearance & creepage
+
+`calc: clearance` · PCB & interconnect › Electrical safety
+
+### What it shows
+
+The smallest spacing IPC-2221A allows between two conductors on a printed
+board, for the voltage between them. It can also check a spacing you already
+have and say what voltage it holds.
+
+- **Place pills:** an inner layer, the outer layer, or part leads (the
+  component's leads and the lands they're soldered to).
+- **Coating pills** (outer layer and leads): none, solder mask, or a
+  conformal coat over the finished assembly.
+- **Altitude pills:** up to 3050 m (10,000 ft) or above. They appear only
+  where IPC's figure depends on the altitude: bare conductors and bare leads.
+- **Boxes:**
+  - the voltage between the conductors: *V peak* for DC or an AC peak, or
+    *V rms* for AC mains, which the tool turns into its peak (× √2);
+  - your spacing, optional, in mm or mil.
+- **Three results:**
+  - *Min. spacing* (green);
+  - *Category*, IPC's code (B1 to A7, below);
+  - *Your gap allows*: the highest voltage your spacing meets in that
+    category ("–" with no spacing typed). It turns soft red when your
+    spacing is too small.
+- **The line under them:** the category in words. Under solder mask, it
+  adds what the bare lands and leads need (A6). In red, when your spacing is
+  under the minimum.
+- **Rows:**
+  - the peak, for an rms voltage;
+  - the table row used, or the sum over 500 V;
+  - the figure for all seven categories at this voltage;
+  - the minimum in the other unit.
+- **A drawing:** a cut through the board: the two conductors, the laminate,
+  the mask or the coat, and the spacing between them.
+
+Examples:
+- IPC's own example, 600 V on an inner layer (0.50 mm);
+- 230 V rms mains on a bare outer layer, and under solder mask;
+- 115 V rms above 3050 m;
+- 120 V rms under a conformal coat;
+- whether a 0.2 mm gap holds 48 V;
+- 12 V on an inner layer.
+
+### The terms
+
+- **Clearance:** the shortest distance through air between two conductors.
+- **Creepage:** the shortest distance along the surface of the insulation
+  between them. Dirt and moisture on a surface conduct, so creepage usually
+  needs more room than clearance.
+- **Peak voltage:** the highest instantaneous voltage between the two
+  conductors. A 230 V rms sine reaches 325 V. IPC's table is by peak.
+- **Solder mask (solder resist):** the permanent polymer coating on a bare
+  board. It covers the traces but leaves the lands open for soldering.
+- **Conformal coat:** a thin varnish (acrylic, silicone, polyurethane)
+  sprayed or brushed over the finished assembly, leads and joints included.
+- **Altitude:** air gets thinner with height and breaks down at a lower
+  voltage, so bare conductors need more room above 3050 m.
+
+### How it works
+
+    spacing = Table 6-1 (peak voltage, category)
+    over 500 V: spacing = spacing at 500 V + (V − 500) × per-volt figure
+    V peak = √2 × V rms (a sine)
+
+The categories (IPC-2221A 6.3.1 to 6.3.7):
+
+| Code | Where                                                    |
+|------|----------------------------------------------------------|
+| B1   | internal conductors, any altitude                        |
+| B2   | external conductors, uncoated, up to 3050 m              |
+| B3   | external conductors, uncoated, above 3050 m              |
+| B4   | external conductors, permanent polymer coating           |
+| A5   | external conductors, conformal coat over the assembly    |
+| A6   | component leads and terminations, uncoated, to 3050 m    |
+| A7   | component leads and terminations, conformal coat         |
+
+Table 6-1, minimum spacing in mm, by the peak voltage:
+
+| V peak  | B1   | B2   | B3   | B4   | A5   | A6   | A7   |
+|---------|------|------|------|------|------|------|------|
+| 0–15    | 0.05 | 0.1  | 0.1  | 0.05 | 0.13 | 0.13 | 0.13 |
+| 16–30   | 0.05 | 0.1  | 0.1  | 0.05 | 0.13 | 0.25 | 0.13 |
+| 31–50   | 0.1  | 0.6  | 0.6  | 0.13 | 0.13 | 0.4  | 0.13 |
+| 51–100  | 0.1  | 0.6  | 1.5  | 0.13 | 0.13 | 0.5  | 0.13 |
+| 101–150 | 0.2  | 0.6  | 3.2  | 0.4  | 0.4  | 0.8  | 0.4  |
+| 151–170 | 0.2  | 1.25 | 3.2  | 0.4  | 0.4  | 0.8  | 0.4  |
+| 171–250 | 0.2  | 1.25 | 6.4  | 0.4  | 0.4  | 0.8  | 0.4  |
+| 251–300 | 0.2  | 1.25 | 12.5 | 0.4  | 0.4  | 0.8  | 0.8  |
+| 301–500 | 0.25 | 2.5  | 12.5 | 0.8  | 0.8  | 1.5  | 0.8  |
+| per V over 500 | 0.0025 | 0.005 | 0.025 | 0.00305 | 0.00305 | 0.00305 | 0.00305 |
+
+- **The pills choose the category.**
+  - Inside the board: B1.
+  - Outer layer: B2 or B3 bare, by altitude; B4 under solder mask; A5
+    under a conformal coat.
+  - Part leads: A6 bare or under solder mask (the mask leaves them open);
+    A7 under a conformal coat.
+- **Solder mask boards need two figures** (6.3.4). The traces under the
+  mask take B4, but the lands and leads, which the mask leaves bare, take
+  A6. IPC calls B4 with A6 the usual commercial board (6.3.6). The line under
+  the results gives both.
+- **Over 500 V** the per-volt figure is added to the 500 V value (6.3). IPC's
+  example: B1 at 600 V is 0.25 + 100 × 0.0025 = 0.50 mm. The result is
+  rounded up to 0.01 mm.
+- **Your spacing:** the tool finds the highest row whose figure your
+  spacing meets and gives that row's top voltage. Over the 500 V row, it
+  solves the per-volt sum for the voltage, rounded down to 1 V.
+
+### Sources, and what was actually read
+
+**IPC-2221A (May 2003), Generic Standard on Printed Board Design,** from
+Pierre's IPC folder:
+- **6.3, Electrical Clearance,** and 6.3.1 to 6.3.7, the seven categories
+  (pp. 42–43), read as text;
+- **Table 6-1, Electrical Conductor Spacing** (p. 43). It was read as text
+  and the page was rendered to check every cell. The Python twin also checks
+  each millimetre figure against the inch figure printed beside it.
+
+IPC-2221 is now at revision C (2023); its Table 6-1 wasn't read. The
+figures here are revision A's.
+
+### Assumptions and limits
+
+- **Not safety creepage.** Products that need safety approval (mains-powered
+  equipment, medical, IT) follow IEC 60664-1, IEC 62368-1 or IEC 60601-1.
+  These set clearance and creepage by insulation type (functional, basic,
+  reinforced), pollution degree, overvoltage category and the board
+  material's CTI, and often ask for much more than IPC. They weren't read,
+  and the tool doesn't cover them. The name keeps "creepage" because IPC's
+  figures apply along the board's surface too.
+- **A voltage between two rows takes the higher row.** Table 6-1's rows are
+  in whole volts (0–15, 16–30…); 15.5 V reads as 16–30.
+- **AC rms is taken as a sine.** For other waveforms, enter the peak.
+- **No figure for bare leads above 3050 m.** IPC's A6 stops at 3050 m, so
+  the tool says so instead of guessing.
+- **IPC's own advice:** maximize spacing wherever possible, and don't rely
+  only on coatings to keep high-impedance or high-voltage circuits apart.
+  Above 200 V AC or pulsed, the board's dielectric constant and capacitive
+  effects must also be considered (6.3).
+
+### How it was checked
+
+219 cases:
+- the opening screen (with the note), the pills and the pickers, and which
+  pill rows each place shows;
+- every place, coating and altitude;
+- 21 voltages in each of the seven categories, on and just past every row
+  boundary, and up to 5000 V;
+- 11 AC rms voltages, 12 to 690 V;
+- spacings checked in B2, B1 and B4: under the smallest figure, exactly on
+  a row's figure, between rows, and past 500 V;
+- mil, refused inputs, bare and masked leads above 3050 m;
+- unit round trips, the remembered state and the seven examples.
+
+The Python twin first checks Table 6-1's millimetre figures against its
+inches, that each column only grows, IPC's 600 V example, and each example's
+note against the tool.
+
+Two random batches of 180 cases mixed places, coatings, altitudes, peak and
+rms voltages, units and spacings. Both passed.
 
 [↑ Index](#index)
 
