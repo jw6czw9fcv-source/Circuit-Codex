@@ -183,6 +183,7 @@ will key on, since that is the id the app already holds for each tool.
 - Vias & layout → [Decoupling capacitor](#decoupling)
 - Cabling → [Wire sizing](#wire-gauge)
 - Cabling → [Wire & cable colors](#cable-colors)
+- Electrical safety → [Fuse sizing](#fuse-sizing)
 - Electrical safety → [Resettable fuse (PTC) sizing](#ptc-sizing)
 - Electrical safety → [TVS diode selection](#tvs-selection)
 - Electrical safety → [Clearance & creepage](#clearance)
@@ -10277,6 +10278,178 @@ The review made these changes:
 - DIN 47100's cores 45 to 60 are labelled a makers' extension.
 - A DC filter chip (DC rows had no filter), the remembered filter, a new
   subtitle, the first cases and this section.
+
+[↑ Index](#index)
+
+---
+
+<a id="fuse-sizing"></a>
+## Fuse sizing
+
+`calc: fuse-sizing` · PCB & interconnect › Electrical safety
+
+### What it shows
+
+The current rating a fuse needs for a load, and the melting I²t it needs to
+survive the load's pulses (a capacitor's inrush, a motor start, a surge).
+It follows the Littelfuse Fuseology Design Guide.
+
+- **Waveshape pills:** six small drawings, the pulse shapes Littelfuse
+  gives formulas for: A rectangle, B trapezoid, C half sine, D triangle,
+  E parabolic, F exponential.
+- **Pulse pills:** how many times the pulse comes over the fuse's life:
+  100, 1,000, 10,000 or 100,000.
+- **Boxes:**
+  - *Load current*, the normal operating current (A or mA);
+  - *Temp. rerating*, the percent of rating the fuse's data sheet curve
+    gives at your ambient: 100 % at 25 °C;
+  - *Pulse peak ip* (A), optional: leave it empty for a load with no pulse;
+  - *Pulse time t* (ms or µs), or the *time constant t₁* for the
+    exponential;
+  - *End current ib* (A), for the trapezoid only.
+- **Three results:**
+  - *Min. rating* (green);
+  - *Next rating*, the next step in the series fuse makers use (1, 1.25,
+    1.6, 2, 2.5, 3.15, 4, 5, 6.3, 8 × 10ⁿ);
+  - *Melting I²t ≥* (green), the smallest melting I²t the fuse may have,
+    or "–" with no pulse.
+- **The line under them:** the fuse to look for. In amber, when the pulse
+  is longer than 8 ms.
+- **Rows:**
+  - the division behind the rating;
+  - how hard the load drives the next-rating fuse;
+  - the pulse I²t and its formula;
+  - the share of the melting I²t allowed for that number of pulses;
+  - the fuseholder rating.
+- **A drawing:** the pulse as Littelfuse draws it, current against time,
+  its energy shaded, with the load current dashed.
+
+Examples:
+- Littelfuse's own: 0.75 A with 100,000 parabolic pulses of 8 A, 4 ms;
+- Littelfuse's 1.5 A load at 25 °C, and at 75 °C rerated to 80 %;
+- a capacitor's inrush, 30 A peak with a 1 ms time constant;
+- a 6 A, 5 ms surge 1,000 times; a half-sine surge; a trapezoid;
+- a long pulse of 50 ms.
+
+### The terms
+
+- **Current rating:** the current the maker rates the fuse at, tested at
+  25 °C. It's not a current to run it at: a fuse loaded to 100 % ages and
+  may open.
+- **Rerating:** a fuse is a heat-driven part, so it carries less when the
+  air around it is hot. The data sheet's rerating curve gives the percent
+  of rating at each ambient. The ambient is the air at the fuse, often
+  much hotter than the room inside a box.
+- **I²t (ampere squared seconds, A²s):** the square of the current
+  multiplied by its duration. For a short pulse, it's the heat the pulse
+  puts into the fuse element.
+- **Melting I²t:** the I²t that melts the element, measured by the maker
+  with pulses short enough that the element melts within about 8 ms, so
+  no heat escapes. Every fuse type and rating has its own; it's in the data
+  sheet. It doesn't change with temperature or voltage.
+- **Pulse I²t:** the I²t of your pulse, worked out from its shape.
+- **Nuisance opening:** a fuse that opens with no fault, usually because
+  the pulses were left out of the choice.
+- **Time constant t₁:** for an exponential decay, the time the starting
+  slope would take to reach zero. The current is down to 37 % by then.
+
+### How it works
+
+    rating ≥ I ÷ (0.75 × rerating)
+    melting I²t ≥ pulse I²t ÷ share (number of pulses)
+    fuseholder rating ≥ I ÷ 0.6
+
+The pulse I²t, Littelfuse's Pulse Energy Model:
+
+| Waveshape | Current | Pulse I²t |
+|---|---|---|
+| A rectangle | i = k | ip² t |
+| B trapezoid | i = ip − kt | ⅓ (ip² + ip·ib + ib²) t |
+| C half sine | i = ip sin | ½ ip² t |
+| D triangle | | ⅓ ip² t |
+| E parabolic | i = kt² or ip (1 − kt)² | ⅕ ip² t |
+| F exponential | i = ip e^(−kt) | ≈ ½ ip² t₁ |
+
+The share, from the Pulse Cycle Withstand chart:
+
+| Pulses | Pulse I²t, at most |
+|---|---|
+| 100 | 48 % of the melting I²t |
+| 1,000 | 38 % |
+| 10,000 | 29 % |
+| 100,000 | 22 % |
+
+- **The rating:** Littelfuse loads a fuse to 75 % of its rating at 25 °C
+  at most. The ambient rerating multiplies in: at 75 °C a traditional
+  Slo-Blo fuse keeps 80 %, so 1.5 A needs 1.5 ÷ (0.75 × 0.8) = 2.5 A.
+- **The next rating:** the step at or above the minimum, in the series
+  fuse makers list (Bel's 5SF: 500 mA, 630 mA, 800 mA, 1 A … 6.3 A, 8 A,
+  10 A).
+- **The pulse:** pick the shape closest to yours, give its peak and
+  duration, and the tool gives its I²t. Divided by the share for the pulse
+  count, that's the melting I²t to look for in the fuse's data sheet.
+  Littelfuse's example: ⅕ × 8² × 4 ms = 0.0512 A²s; 100,000 pulses allow
+  22 %, so 0.0512 ÷ 0.22 = 0.233 A²s. Their 1 A PICO fuse, rated 0.256 A²s,
+  is the smallest that fits, and it carries the 0.75 A load at 75 %.
+- **A capacitor's inrush** is close to F, the exponential. Its time
+  constant is the capacitor times the resistance in its path.
+
+### Sources, and what was actually read
+
+**Littelfuse, Fuseology Design Guide (©2022),** downloaded from
+info.littelfuse.com. Littelfuse's main site refused the download, and so
+did Schurter's. The guide's pages were read as text, and pages 4 and 5
+were rendered to read the figures as printed:
+- **Rerating** and **Selection Factors 1 and 3:** the 75 % rule, the
+  formula with the percent of rating, and both 1.5 A examples;
+- **Derivation of Nominal Melting I²t:** melting within about 8 ms (1 ms
+  for thin-film fuses);
+- **6. Pulses:** the Pulse Energy Model table (rendered) and the worked
+  PICO example;
+- **The Pulse Cycle Withstand chart and its table** (rendered);
+- **10. Fuseholder Rerating:** 60 %.
+
+**Bel Fuse, 5SF/5SFP data sheet (Rev. Apr 2023),** read as text: its
+ratings, 500 mA to 10 A, for the rating steps. That series is end of life
+(last buy September 2024), so the tool lists no parts.
+
+The rerating curves themselves were not read into the tool: they are a
+graph, and each fuse family has its own. Type the value from your fuse's
+data sheet.
+
+### Assumptions and limits
+
+- **Fuses, not breakers.** A circuit breaker trips by its own curve
+  (thermal and magnetic, IEC 60898-1 or UL 489), which was not read.
+- **The fuse type isn't chosen here.** Fast-acting or time-lag (Slo-Blo),
+  the voltage rating (at least the circuit's) and the breaking capacity
+  (at least the fault current) come from the data sheet.
+- **8 ms:** the melting I²t is a short-pulse figure. A pulse longer than
+  8 ms also heats by conduction, so check it against the fuse's
+  time-current curve as well; the tool says so.
+- **The share needs the pulses at least 10 s apart,** so the element cools
+  between them. Littelfuse's chart starts at 100 pulses.
+- **Test it.** Littelfuse asks for samples to be tested in the real
+  circuit, under normal load and under the fault.
+
+### How it was checked
+
+99 cases:
+- the opening screen (with the note), the pills and pickers;
+- every waveshape at every pulse count;
+- 20 load currents and 9 reratings with no pulse, on and just past the
+  rating steps;
+- 13 pulses across all six shapes, a trapezoid that rises, and a pulse in µs;
+- 8 ms with no warning and 8.01 ms with one;
+- refused inputs, unit round trips, the remembered state and the eight
+  examples.
+
+The Python twin first checks Littelfuse's three worked examples, that
+every Bel 5SF rating is a step of the series, and each example's note
+against the tool.
+
+Two random batches of 180 cases mixed shapes, counts, units, loads,
+reratings and pulses. Both passed.
 
 [↑ Index](#index)
 

@@ -885,6 +885,12 @@ const FORMULAS = [
     note: "IPC-2221A (2003) 6.3: B1 inner layers; B2/B3 bare outer conductors up to / above 3050 m; B4 under solder mask; A5 conformal coat; A6/A7 component leads bare or coated. Per volt over 500 V: B1 0.0025, B2 0.005, B3 0.025, the rest 0.00305 mm. IEC 60664-1 creepage is not covered.",
   },
   {
+    tool: "Fuse sizing",
+    domain: "pcb",
+    formulas: ["rating \u2265 I \u00f7 (0.75 \u00d7 rerating)", "melting I\u00b2t \u2265 pulse I\u00b2t \u00f7 share", "pulse I\u00b2t: ip\u00b2t, \u00bd ip\u00b2t, \u2153 ip\u00b2t, \u2155 ip\u00b2t"],
+    note: "Littelfuse Fuseology Design Guide: load a fuse to 75 % of its rating at 25 \u00b0C, less by the rerating curve when hot; the pulse I\u00b2t must stay under 48 / 38 / 29 / 22 % of the melting I\u00b2t for 100 / 1,000 / 10,000 / 100,000 pulses; fuseholders at 60 %.",
+  },
+  {
     tool: "Trace width",
     domain: "pcb",
     formulas: ["ΔT = 215.3 · I² · W^−1.15 · Th^−1 (outer)", "R = ρ · L / (W · Th)"],

@@ -762,6 +762,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "land-pattern") return renderLandPattern(domain, tool, favId);
   if (calcId === "padstack") return renderPadstack(domain, tool, favId);
   if (calcId === "clearance") return renderClearance(domain, tool, favId);
+  if (calcId === "fuse-sizing") return renderFuseSizing(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -35987,6 +35988,202 @@ function renderClearance(domain, tool, favId) {
     app.querySelectorAll("select[data-unit]").forEach((sl) => {
       sl.onchange = () => {
         if (sl.dataset.unit === "v") { state.vu = sl.value; setPref(C, "vu", sl.value); } else { state.unit = sl.value; setPref(C, "unit", sl.value); }
+        paint();
+      };
+    });
+  }
+
+  paint();
+}
+
+// ---------- Fuse sizing ----------
+// The rating and the melting I²t a fuse needs for a load and its pulses. Source, read this session (text, and the pages rendered with pdf.js):
+// Littelfuse, "Fuseology Design Guide" (©2022, info.littelfuse.com): Rerating, "loads the fuse not more than 75% of the nominal rating"; Selection
+// Factors 1 and 3, "Fuse Nominal Current Rating = Normal Operating Current / (0.75 x Percent of Rating)", its examples 1.5 A / 0.75 = 2.0 A at 25 °C and
+// 1.5 A / (0.75 x 0.80) = 2.5 A at 75 °C (Curve A, a traditional Slo-Blo); the Pulse Energy Model (I²t) waveshapes A i = k, I²t = ip² t; B i = ip - kt,
+// (1/3)(ip² + ip ib + ib²) t; C i = ip sin t, (1/2) ip² t; D (1/3) ip² t; E i = kt² or ip(1 - kt)², (1/5) ip² t; F i = ip e^-kt, I²t ≅ (1/2) ip² t1;
+// the Pulse Cycle Withstand table, pulse I²t = 22 / 29 / 38 / 48 % of the nominal melting I²t for 100,000 / 10,000 / 1,000 / 100 pulses (10 s
+// between pulses); its example (waveshape E, 8 A, 4 ms: 0.0512 A²s, / 0.22 = 0.2327 A²s, a 1 A PICO 251001 rated 0.256 A²s); nominal melting I²t
+// measured with melting within about 8 ms; fuseholders at no more than 60 % of their rating. The rating steps 500 mA, 630 mA, 800 mA, 1, 1.25, 1.6,
+// 2, 2.5, 3.15, 4, 5, 6.3, 8, 10 A as in Bel Fuse's 5SF data sheet (the R10 series). Derived here: the next rating is the R10 step at or above the
+// minimum; a pulse longer than 8 ms gets a note to check the time-current curve. Circuit breakers (trip curves) are not covered.
+const FS_NOTE = "A fuse is a thin element that melts when too much current flows. Makers rate it at 25 °C, but it ages if it runs near that rating, so Littelfuse loads it to 75 % at most, less in a hot box (the rerating curve in its data sheet). A short pulse, the inrush of a capacitor or a motor, heats it too: its energy, I²t in A²s, must stay a small part of the fuse's melting I²t, smaller the more often it comes.";
+const FS_IUNITS = { A: 1, mA: 0.001 };
+const FS_TUNITS = { ms: 0.001, "µs": 1e-6 };
+const FS_SHARE = { 100: 0.48, 1000: 0.38, 10000: 0.29, 100000: 0.22 };       // pulse I²t / nominal melting I²t, by the number of pulses
+const FS_R10 = [1, 1.25, 1.6, 2, 2.5, 3.15, 4, 5, 6.3, 8];
+const FS_WAVE = {   // [name, the formula's factor shown, I²t from ip, t, ib]
+  A: ["Rectangle", "ip² t", (p, t) => p * p * t], B: ["Trapezoid", "⅓ (ip² + ip ib + ib²) t", (p, t, b) => ((p * p + p * b + b * b) * t) / 3],
+  C: ["Half sine", "½ ip² t", (p, t) => (p * p * t) / 2], D: ["Triangle", "⅓ ip² t", (p, t) => (p * p * t) / 3],
+  E: ["Parabolic", "⅕ ip² t", (p, t) => (p * p * t) / 5], F: ["Exponential", "½ ip² t₁", (p, t) => (p * p * t) / 2],
+};
+
+function renderFuseSizing(domain, tool, favId) {
+  const C = "fuse-sizing";
+  const state = {
+    wave: pref(C, "wave", "E", Object.keys(FS_WAVE)), n: pref(C, "n", "100000", Object.keys(FS_SHARE)),
+    iu: pref(C, "iu", "A", Object.keys(FS_IUNITS)), tu: pref(C, "tu", "ms", Object.keys(FS_TUNITS)),
+    i: 0.75, r: 100, ip: 8, t: 0.004, ib: 4,
+  };
+  { for (const [k, ok] of [["i", (v) => v > 0], ["r", (v) => v > 0], ["t", (v) => v > 0], ["ib", (v) => v >= 0]]) { const v = pref(C, k, null); if (typeof v === "number" && ok(v)) state[k] = v; }
+    const p = pref(C, "ip", null); if (p === -1) state.ip = NaN; else if (typeof p === "number" && p > 0) state.ip = p; }
+  const fmt = boxFmt;
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const IU = () => FS_IUNITS[state.iu], TU = () => FS_TUNITS[state.tu];
+  const amps = (v) => (v < 1 - 1e-9 ? `${n3(v * 1000)} mA` : `${n3(v)} A`);
+  const secs = (v) => `${n3(v / TU())} ${state.tu}`;
+  const pulse = () => !Number.isNaN(state.ip);
+
+  function nextRating(v) {                                                        // the R10 step at or above v
+    let e = Math.floor(Math.log10(v));
+    for (let k = 0; k < 2; k++, e++) for (const m of FS_R10) { const s = Number((m * Math.pow(10, e)).toPrecision(12)); if (s >= v * (1 - 1e-9)) return s; }
+    return NaN;
+  }
+  function problem() {
+    if (!(state.i > 0)) return "Enter the load current, above 0.";
+    if (!(state.r > 0)) return "Enter the rerating from the fuse's curve, above 0 %.";
+    if (pulse()) {
+      if (!(state.ip > 0)) return "Enter the pulse peak above 0, or leave it empty.";
+      if (!(state.t > 0)) return state.wave === "F" ? "Enter the time constant above 0." : "Enter the pulse time above 0.";
+      if (state.wave === "B" && !(state.ib >= 0)) return "Enter the end current, 0 or more.";
+    }
+    return "";
+  }
+  function calc() {
+    const min = state.i / (0.75 * (state.r / 100)), next = nextRating(min), load = (state.i / next) * 100;
+    const share = FS_SHARE[state.n], pi2t = pulse() ? FS_WAVE[state.wave][2](state.ip, state.t, state.ib) : NaN;
+    return { min, next, load, share, pi2t, melt: pi2t / share, holder: state.i / 0.6, long: pulse() && state.t > 0.008 + 1e-12 };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5", AMBER = "#E0A85E";
+  const lbl = (id, x, y, t, c, anchor) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600"${anchor ? ` text-anchor="${anchor}"` : ""}>${t}</text>`;
+  // The pulse as Littelfuse draws it: current against time, the pulse's energy shaded, the load current dashed.
+  function shape(w, x0, x1, top, base, ibY) {
+    const xm = (x0 + x1) / 2, h = base - top;
+    if (w === "A") return `M${x0} ${base} V${top} H${x1} V${base}`;
+    if (w === "B") return `M${x0} ${base} V${top} L${x1} ${ibY} V${base}`;
+    if (w === "C") { let d = `M${x0} ${base}`; for (let k = 1; k <= 24; k++) d += ` L${(x0 + ((x1 - x0) * k) / 24).toFixed(1)} ${(base - h * Math.sin((Math.PI * k) / 24)).toFixed(1)}`; return d; }
+    if (w === "D") return `M${x0} ${base} L${x0 + (x1 - x0) / 3} ${top} L${x1} ${base}`;
+    if (w === "E") return `M${x0} ${base} V${top} Q${xm} ${base} ${x1} ${base}`;
+    let d = `M${x0} ${base} V${top}`;                                             // F: decays with the time constant x1 - x0
+    for (let k = 1; k <= 30; k++) { const x = x0 + (230 * k) / 30; d += ` L${x.toFixed(1)} ${(base - h * Math.exp(-(x - x0) / (x1 - x0))).toFixed(1)}`; }
+    return d;
+  }
+  function diagram() {
+    const k = problem() ? null : calc(), w = state.wave, base = 96, x0 = 62, x1 = w === "F" ? 122 : 202;
+    const peak = pulse() && state.ip > 0 ? Math.max(state.ip, w === "B" && state.ib > 0 ? state.ib : 0) : 1;
+    const top = 30 + (pulse() && w === "B" && state.ib > state.ip ? 66 * (1 - state.ip / peak) : 0);
+    const ibY = base - 66 * (w === "B" && state.ib > 0 ? Math.min(state.ib / peak, 1) : 0);
+    const iY = Math.max(Math.min(base - 66 * (state.i > 0 ? state.i / peak : 0), base - 4), 24);
+    let o = `<path d="M40 ${base} H312 M50 ${base} V20" stroke="${GREY}" stroke-width="1"/>`;
+    if (pulse()) {
+      const d = shape(w, x0, x1, top, base, ibY);
+      o += `<path d="${d}${w === "F" ? ` L292 ${base}` : ""} Z" fill="${GREEN}" fill-opacity="0.16"/><path d="${d}" stroke="${BLUE}" stroke-width="1.6"/>`;
+      if (w === "F") o += `<path d="M${x0} ${top} L${x1} ${base}" stroke="${GREY}" stroke-width="1" stroke-dasharray="3 3"/>`;
+      o += `<path d="M${x0} 106 H${x1} M${x0} 102 V110 M${x1} 102 V110" stroke="${BLUE}" stroke-width="1"/>`;
+      o += lbl("dIp", 56, top + 4, `${n3(state.ip)} A`, BLUE, "end");
+      o += lbl("dT", (x0 + x1) / 2, 119, `${w === "F" ? "t₁ " : "t "}${secs(state.t)}`, BLUE, "middle");
+    } else o += lbl("", 180, 60, "no pulse", GREY, "middle");
+    o += `<path d="M50 ${iY.toFixed(1)} H312" stroke="${BLUE}" stroke-width="1.2" stroke-dasharray="5 3"/>`;
+    o += lbl("dI", 310, iY - 4, `load ${amps(state.i)}`, BLUE, "end");
+    o += lbl("dW", 20, 12, pulse() ? `${w} · ${FS_WAVE[w][0].toLowerCase()}` : "", GREY);
+    o += lbl("dP", 310, 12, k && pulse() ? `I²t ${n3(k.pi2t)} A²s` : "", GREEN, "end");
+    return `<svg width="330" height="124" viewBox="0 0 330 124" fill="none">${o}</svg>`;
+  }
+  // A small drawing of each waveshape for its pill.
+  function glyph(w) {
+    const d = w === "F" ? "M6 15 V3" + Array.from({ length: 12 }, (_, k) => ` L${(6 + 2.5 * (k + 1)).toFixed(1)} ${(15 - 12 * Math.exp(-(2.5 * (k + 1)) / 7)).toFixed(1)}`).join("")
+      : shape(w, 6, 30, 3, 15, 8);
+    return `<svg width="36" height="18" viewBox="0 0 36 18" fill="none" style="vertical-align:middle"><title>${FS_WAVE[w][0]}</title><path d="M2 15 H34" stroke="currentColor" stroke-opacity="0.45" stroke-width="1"/><path d="${d}" stroke="currentColor" stroke-width="1.6"/></svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const trioCell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc();
+    let sub = pulse() ? `A ${amps(k.next)} fuse, melting I²t ${n3(k.melt)} A²s or more` : `A ${amps(k.next)} fuse, loaded to ${n3(k.load)} % of its rating`, subColour = "";
+    if (k.long) { sub = "Over 8 ms: check the fuse's time-current curve too"; subColour = AMBER; }
+    let rws = row("I ÷ (0.75 × rerating)", `${amps(state.i)} ÷ ${n3((0.75 * state.r) / 100)}`, "div");
+    rws += row(`Load on the ${amps(k.next)} fuse`, `${n3(k.load)} % of its rating`, "load");
+    if (pulse()) {
+      rws += row(`Pulse I²t, ${FS_WAVE[state.wave][1]}`, `${n3(k.pi2t)} A²s`, "pi2t");
+      rws += row(`${Number(state.n).toLocaleString("en-US")} pulses`, `${Math.round(k.share * 100)} % of the melting I²t`, "share");
+    }
+    rws += row("Fuseholder, 60 % rule", `${amps(k.holder)} or more`, "holder");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Fuse</span></div>
+          <div class="result-trio">${trioCell("Min. rating", amps(k.min), "t1", GREEN)}${trioCell("Next rating", amps(k.next), "t2")}${trioCell("Melting I²t ≥", pulse() ? `${n3(k.melt)} A²s` : "–", "t3", pulse() ? GREEN : "")}</div>
+          <div class="result-sub" data-res="sub"${subColour ? ` style="color:${subColour}"` : ""}>${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${FS_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const l = app.querySelector('[data-res="l-t"]');
+    if (l) l.textContent = state.wave === "F" ? "Time constant t₁" : "Pulse time t";
+  }
+
+  const example = (st) => () => { Object.assign(state, { wave: "E", n: "100000", iu: "A", tu: "ms", i: 0.75, r: 100, ip: NaN, t: 0.004, ib: 4 }, st); paint(); };
+  useExamples([
+    { title: "Littelfuse's example: 0.75 A, 8 A pulses", note: "⅕ × 8² × 4 ms = 0.0512 A²s; 100,000 pulses: ÷ 22 % = 0.233 A²s, a 1 A fuse.", apply: example({ ip: 8 }) },
+    { title: "1.5 A load at 25 °C", note: "Littelfuse: 1.5 A ÷ 0.75 = a 2 A fuse.", apply: example({ i: 1.5 }) },
+    { title: "1.5 A at 75 °C, rerated to 80 %", note: "Littelfuse: 1.5 A ÷ (0.75 × 80 %) = a 2.5 A fuse.", apply: example({ i: 1.5, r: 80 }) },
+    { title: "Capacitor inrush, 30 A peak, t₁ 1 ms", note: "½ × 30² × 1 ms = 0.45 A²s; 10,000 starts: ÷ 29 % = 1.55 A²s.", apply: example({ wave: "F", n: "10000", i: 0.5, ip: 30, t: 0.001 }) },
+    { title: "Surge of 6 A for 5 ms, 1,000 times", note: "6² × 5 ms = 0.18 A²s; ÷ 38 % = 0.474 A²s; the 1 A load needs 1.6 A.", apply: example({ wave: "A", n: "1000", i: 1, ip: 6, t: 0.005 }) },
+    { title: "Half-sine surge, 20 A for 2 ms", note: "½ × 20² × 2 ms = 0.4 A²s; 100 pulses: ÷ 48 % = 0.833 A²s.", apply: example({ wave: "C", n: "100", i: 2, ip: 20, t: 0.002 }) },
+    { title: "10 A falling to 6 A over 3 ms", note: "⅓ (10² + 10 × 6 + 6²) × 3 ms = 0.196 A²s; ÷ 22 % = 0.891 A²s.", apply: example({ wave: "B", i: 1, ip: 10, ib: 6, t: 0.003 }) },
+    { title: "A long pulse: 3 A for 50 ms", note: "Melting I²t is measured within 8 ms: check the curve too.", apply: example({ wave: "A", n: "1000", i: 1, ip: 3, t: 0.05 }) },
+  ]);
+
+  function paint() {
+    const sel = (key, units, cur) => `<select data-unit="${key}">${Object.keys(units).map((u) => `<option ${u === cur ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const field = (key, label, v, unitHTML, ph) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${Number.isNaN(v) ? "" : fmt(v)}"${ph ? ` placeholder="${ph}"` : ""} />${unitHTML}</div></div>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Rating and melting I²t, Littelfuse method")}
+
+      ${pillRow(Object.keys(FS_WAVE).map((w) => [w, glyph(w)]), state.wave, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs · pulses over its life</div>
+      ${pillRow(Object.keys(FS_SHARE).map((n) => [n, Number(n).toLocaleString("en-US")]), state.n, domain.bg)}
+      <div class="field-pair">${field("i", "Load current", state.i / IU(), sel("i", FS_IUNITS, state.iu))}${field("r", "Temp. rerating", state.r, fixed("%"))}</div>
+      <div class="field-pair">${field("ip", "Pulse peak ip", state.ip, fixed("A"), "optional")}${field("t", state.wave === "F" ? "Time constant t₁" : "Pulse time t", state.t / TU(), sel("t", FS_TUNITS, state.tu))}</div>
+      ${state.wave === "B" ? `<div class="field-pair">${field("ib", "End current ib", state.ib, fixed("A"))}<div class="field" style="visibility:hidden"></div></div>` : ""}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["rating ≥ I ÷ (0.75 × rerating)", "melting I²t ≥ pulse I²t ÷ share (pulses)", "pulse I²t: ip² t, ½ ip² t, ⅓ ip² t, ⅕ ip² t…"],
+        "Littelfuse Fuseology Design Guide (2022). A fuse should carry at most 75 % of its rating at 25 °C; the rerating is the percent of rating its data sheet's curve gives at your ambient (100 % at 25 °C, 80 % at 75 °C for a traditional Slo-Blo). The pulse I²t comes from its waveshape (A rectangle, B trapezoid, C half sine, D triangle, E parabolic, F exponential with time constant t₁); it must stay under 48, 38, 29 or 22 % of the fuse's nominal melting I²t for 100, 1,000, 10,000 or 100,000 pulses, 10 s apart. The melting I²t is measured with melting within 8 ms, so check a longer pulse against the time-current curve. Fuseholders: 60 % of their rating. The rating steps are the R10 series fuse makers use (Bel 5SF: 500 mA to 10 A). Circuit breakers are not covered."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => {
+      if (FS_WAVE[v]) { state.wave = v; setPref(C, "wave", v); } else { state.n = v; setPref(C, "n", v); }
+      paint();
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const t = el.value.trim(), v = t === "" ? NaN : parseFloat(t);
+        if (key === "i") { state.i = v * IU(); if (v > 0) setPref(C, "i", state.i); }
+        else if (key === "t") { state.t = v * TU(); if (v > 0) setPref(C, "t", state.t); }
+        else if (key === "ip") { state.ip = t === "" ? NaN : v; if (t === "") setPref(C, "ip", -1); else if (v > 0) setPref(C, "ip", v); }
+        else { state[key] = v; if (key === "r" ? v > 0 : v >= 0) setPref(C, key, v); }
+        show();
+      };
+    });
+    app.querySelectorAll("select[data-unit]").forEach((sl) => {
+      sl.onchange = () => {
+        if (sl.dataset.unit === "i") { state.iu = sl.value; setPref(C, "iu", sl.value); } else { state.tu = sl.value; setPref(C, "tu", sl.value); }
         paint();
       };
     });
