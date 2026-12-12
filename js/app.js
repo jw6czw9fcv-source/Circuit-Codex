@@ -764,6 +764,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "clearance") return renderClearance(domain, tool, favId);
   if (calcId === "fuse-sizing") return renderFuseSizing(domain, tool, favId);
   if (calcId === "esd-basics") return renderEsdBasics(domain, tool, favId);
+  if (calcId === "iec-cable") return renderIecCable(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -6548,6 +6549,17 @@ function renderWireGauge(domain, tool, favId) {
     ].filter(Boolean).join(" · ");
   }
 
+  // The nearest IEC 60228 size (by ratio) and the most resistance it may have: plain copper, stranded and flexible (IEC cable reference).
+  function iecLine() {
+    const a = wireArea(state.d);
+    if (a < 0.45) return "IEC 60228 sizes start at 0.5 mm²";
+    if (a > 2750) return "IEC 60228 sizes stop at 2500 mm²";
+    const s = IC_S2.reduce((b, x) => (Math.abs(Math.log(+x / a)) < Math.abs(Math.log(+b / a)) ? x : b), IC_S2[0]), i = IC_S2.indexOf(s);
+    const ft = state.lenUnit === "ft", r = (x) => (ft ? String(Number((parseFloat(x) * 0.3048).toPrecision(3))) : x), per = ft ? "Ω/1000 ft" : "Ω/km";
+    const flex = i < IC_T["5.cu"][1].length ? ` · ${whole(`${r(IC_T["5.cu"][1][i])} flexible`)}` : "";
+    return `${whole(`nearest IEC 60228: ${s} mm²,`)} ${whole(`≤ ${r(IC_T["2.cu"][1][i])} ${per} stranded`)}${flex}`;
+  }
+
   function problem() {
     if (!(state.d > 0) || !isFinite(state.d)) return "The size has to be greater than zero.";
     if (!(state.lenM > 0)) return "The length has to be greater than zero.";
@@ -6573,6 +6585,7 @@ function renderWireGauge(domain, tool, favId) {
     const lines = [];
     if (state.source !== "awg") lines.push(`<div class="error-text" data-res="awg-line" style="color:var(--text-secondary);margin-top:0">${gaugeLine("awg")}</div>`);
     if (state.source !== "swg") lines.push(`<div class="error-text" data-res="swg-line" style="color:var(--text-secondary);margin-top:0">${gaugeLine("swg")}</div>`);
+    lines.push(`<div class="error-text" data-res="iec-line" style="color:var(--text-secondary);margin-top:0">${iecLine()}</div>`);
 
     // The drop, as volts, a share of the supply and the heat it makes.
     const over = w.pct > state.maxDrop;
@@ -36345,6 +36358,227 @@ function renderEsdBasics(domain, tool, favId) {
     app.querySelectorAll("select[data-unit]").forEach((sl) => {
       sl.onchange = () => { state.ru = sl.value; setPref(C, "ru", sl.value); paint(); };
     });
+  }
+
+  paint();
+}
+
+// ---------- IEC cable reference ----------
+// The standard conductor sizes and their maximum resistance. Source, read this session as text from the iTeh sample of IEC 60228:2004 (Ed. 3) and
+// checked against the rendered pages 11 to 13: Table 1 (class 1 solid: plain and metal-coated annealed copper, aluminium), Table 2 (class 2 stranded:
+// minimum number of wires, circular Cu/Al, and the maximum resistances), Table 3 (class 5 flexible copper: maximum wire diameter, plain and metal-coated),
+// all at 20 °C in Ω/km; 1400 and 1800 mm² are non-preferred; 1200 mm² and up the wire count is not specified (Milliken segments). Class 6 (Table 4) is not
+// in the sample: Bayka's conductor resistance page (a cable maker) lists classes 5 and 6 with the same maximum resistances, used here. The 2023 edition
+// (Ed. 4, tables renumbered 3 to 6) was not read. Derived: the resistance of a length, one conductor and there and back; the drop and loss at a current;
+// the nearest AWG by area, d = 0.127 × 92^((36 − n)/39) mm (as in Wire sizing), kcmil past 4/0 (1 kcmil = 0.506 707 mm²); pure copper 1/58 Ω·mm²/m.
+const IC_NOTE = "IEC 60228 sets the sizes of cable conductors in mm² and, for each, the most resistance per km the conductor may have at 20 °C. That limit, not the area, is what a maker must meet: a real 1.5 mm² conductor may hold a little less copper. Solid (class 1) and stranded (class 2) cables are for fixed wiring; flexible ones (classes 5 and 6) are made of many fine wires and resist a little more. A tin coating on the wires adds a little too. North America sizes wire in AWG (American Wire Gauge: the bigger the number, the thinner the wire) up to 4/0, about 107 mm², and larger cables in kcmil: thousands of circular mils, a circular mil being the area of a circle 1/1000 inch across. 1 kcmil = 0.5067 mm².";
+const IC_S2 = ["0.5", "0.75", "1", "1.5", "2.5", "4", "6", "10", "16", "25", "35", "50", "70", "95", "120", "150", "185", "240", "300", "400", "500", "630", "800", "1000", "1200", "1400", "1600", "1800", "2000", "2500"];
+const IC_T = {   // class.material: [first size index in IC_S2, the maximum resistances in Ω/km as printed]
+  "1.cu": [0, ["36.0", "24.5", "18.1", "12.1", "7.41", "4.61", "3.08", "1.83", "1.15", "0.727", "0.524", "0.387", "0.268", "0.193", "0.153", "0.124", "0.101", "0.0775", "0.0620", "0.0465"]],
+  "1.sn": [0, ["36.7", "24.8", "18.2", "12.2", "7.56", "4.70", "3.11", "1.84", "1.16"]],
+  "1.al": [7, ["3.08", "1.91", "1.20", "0.868", "0.641", "0.443", "0.320", "0.253", "0.206", "0.164", "0.125", "0.100", "0.0778", "0.0605", "0.0469", "0.0367", "0.0291", "0.0247"]],
+  "2.cu": [0, ["36.0", "24.5", "18.1", "12.1", "7.41", "4.61", "3.08", "1.83", "1.15", "0.727", "0.524", "0.387", "0.268", "0.193", "0.153", "0.124", "0.0991", "0.0754", "0.0601", "0.0470", "0.0366", "0.0283", "0.0221", "0.0176", "0.0151", "0.0129", "0.0113", "0.0101", "0.0090", "0.0072"]],
+  "2.sn": [0, ["36.7", "24.8", "18.2", "12.2", "7.56", "4.70", "3.11", "1.84", "1.16", "0.734", "0.529", "0.391", "0.270", "0.195", "0.154", "0.126", "0.100", "0.0762", "0.0607", "0.0475", "0.0369", "0.0286", "0.0224", "0.0177", "0.0151", "0.0129", "0.0113", "0.0101", "0.0090", "0.0072"]],
+  "2.al": [7, ["3.08", "1.91", "1.20", "0.868", "0.641", "0.443", "0.320", "0.253", "0.206", "0.164", "0.125", "0.100", "0.0778", "0.0605", "0.0469", "0.0367", "0.0291", "0.0247", "0.0212", "0.0186", "0.0165", "0.0149", "0.0127"]],
+  "5.cu": [0, ["39.0", "26.0", "19.5", "13.3", "7.98", "4.95", "3.30", "1.91", "1.21", "0.780", "0.554", "0.386", "0.272", "0.206", "0.161", "0.129", "0.106", "0.0801", "0.0641", "0.0486", "0.0384", "0.0287"]],
+  "5.sn": [0, ["40.1", "26.7", "20.0", "13.7", "8.21", "5.09", "3.39", "1.95", "1.24", "0.795", "0.565", "0.393", "0.277", "0.210", "0.164", "0.132", "0.108", "0.0817", "0.0654", "0.0495", "0.0391", "0.0292"]],
+};
+const IC_WIRES = [7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 19, 19, 19, 37, 37, 37, 37, 61, 61, 61, 91, 91, 91];   // class 2, circular, minimum wires, 0.5 to 1000 mm²
+const IC_DMAX = ["0.21", "0.21", "0.21", "0.26", "0.26", "0.31", "0.31", "0.41", "0.41", "0.41", "0.41", "0.41", "0.51", "0.51", "0.51", "0.51", "0.51", "0.51", "0.51", "0.51", "0.61", "0.61"];   // class 5, mm
+const IC_LUNITS = { m: 1, ft: 0.3048 };
+const IC_AUNITS = { "mm²": 1, kcmil: 0.506707 };
+const IC_A40 = (Math.PI * 0.127 * 0.127 * 92 * 92) / 4;   // 4/0 AWG, 107.2 mm²
+// The AWG · kcmil picker: 20 AWG to 4/0, then the usual kcmil sizes; areas from the AWG formula, 1 kcmil = 0.506 707 mm².
+// It lists only the gauges the table in use covers (see awgList).
+const IC_AWG = ["20", "19", "18", "17", "16", "15", "14", "13", "12", "11", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1", "1/0", "2/0", "3/0", "4/0",
+  "250k", "300k", "350k", "400k", "500k", "600k", "750k", "1000k", "1250k", "1500k", "1750k", "2000k"];
+const icAwgLabel = (v) => (v.endsWith("k") ? `${v.slice(0, -1)} kcmil` : `AWG ${v}`);
+function icAwgArea(v) {
+  if (v.endsWith("k")) return parseFloat(v) * 0.506707;
+  const n = v.endsWith("/0") ? 1 - parseInt(v, 10) : parseInt(v, 10), d = 0.127 * Math.pow(92, (36 - n) / 39);
+  return (Math.PI * d * d) / 4;
+}
+const IC_CLASS = { 1: "Class 1, solid", 2: "Class 2, stranded", 5: "Class 5 or 6, flexible" };
+const IC_MAT = { cu: "plain copper", sn: "tinned copper", al: "aluminium" };
+
+function renderIecCable(domain, tool, favId) {
+  const C = "iec-cable";
+  const state = {
+    cls: pref(C, "cls", "2", ["1", "2", "5"]), mat: pref(C, "mat", "cu", ["cu", "sn", "al"]), size: pref(C, "size", "1.5", IC_S2),
+    lu: pref(C, "lu", "m", Object.keys(IC_LUNITS)), len: 10, cur: 10, awg: pref(C, "awg", "", ["", ...IC_AWG]),
+  };
+  { const l = pref(C, "len", null), c = pref(C, "cur", null); if (typeof l === "number" && l > 0) state.len = l; if (c === -1) state.cur = NaN; else if (typeof c === "number" && c >= 0) state.cur = c; }
+  const fmt = boxFmt;
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const LU = () => IC_LUNITS[state.lu];
+  // Imperial: per 1000 ft when the length is in feet; areas in kcmil when picked (an IEC size shows as printed in mm²).
+  const imp = () => state.lu === "ft";
+  const AU = () => (imp() ? "kcmil" : "mm²");                                     // one system: feet go with kcmil, metres with mm²
+  const perLen = () => (imp() ? "1000 ft" : "km");
+  const rLen = (k) => (imp() ? n3(k.rkm * 0.3048) : k.txt);
+  const sizeTxt = (sz) => (imp() ? n3(+sz / IC_AUNITS.kcmil) : sz);
+  const areaTxt = (a) => `${n3(a / IC_AUNITS[AU()])} ${AU()}`;
+  const ohms = (v) => siFormat(v, "Ω", 3);
+  const hasCur = () => !Number.isNaN(state.cur);
+  const key = () => `${state.cls}.${state.mat}`;
+  const sizes = () => { const [a, t] = IC_T[key()]; return IC_S2.slice(a, a + t.length); };
+  const nearest = (list, area, f) => list.reduce((b, x) => (Math.abs(Math.log(f(x) / area)) < Math.abs(Math.log(f(b) / area)) ? x : b), list[0]);
+  // A picked AWG sets the nearest size of the table in use; a class or material without the size in its table moves to the nearest size it has.
+  function fit() {
+    if (state.cls === "5" && state.mat === "al") state.mat = "cu";
+    const s = sizes();
+    if (state.awg && !awgList().includes(state.awg)) state.awg = "";             // a gauge the new table doesn't cover is dropped
+    if (state.awg) state.size = nearest(s, icAwgArea(state.awg), Number);
+    else if (!s.includes(state.size)) state.size = nearest(s, +state.size, Number);
+  }
+  // The gauges the table in use covers: an area within 10 % of its smallest and largest sizes (20 AWG, 0.52 mm², is in; 21 AWG, 0.41 mm², is not).
+  function awgList() {
+    const s = sizes(), lo = +s[0] / 1.1, hi = +s[s.length - 1] * 1.1;
+    return IC_AWG.filter((v) => { const a = icAwgArea(v); return a >= lo && a <= hi; });
+  }
+  // The gauge shown: the one picked, else the nearest to the size, or none ("—") for a size more than 10 % past either end of the list.
+  function awgShown() {
+    if (state.awg) return state.awg;
+    const L = awgList(), a = +state.size;
+    return a > icAwgArea(L[L.length - 1]) * 1.1 || a < icAwgArea(L[0]) / 1.1 ? "" : nearest(L, a, icAwgArea);
+  }
+  fit();
+  function awg(area) {                                                            // the nearest AWG by area, or kcmil past 4/0
+    const d = 2 * Math.sqrt(area / Math.PI), n = Math.round(36 - (39 * Math.log(d / 0.127)) / Math.log(92));
+    if (area > IC_A40) return { name: `${n3(area / 0.506707)} kcmil`, area };
+    const dn = 0.127 * Math.pow(92, (36 - n) / 39);
+    return { name: `AWG ${n > 0 ? n : `${1 - n}/0`}`, area: (Math.PI * dn * dn) / 4 };
+  }
+  function problem() {
+    if (!(state.len > 0)) return "Enter the cable length, above 0.";
+    if (hasCur() && !(state.cur >= 0)) return "Enter the current, 0 or more, or leave it empty.";
+    return "";
+  }
+  function calc() {
+    const [a, t] = IC_T[key()], i = IC_S2.indexOf(state.size), txt = t[i - a], rkm = parseFloat(txt);
+    const one = (rkm * state.len) / 1000, loop = 2 * one;
+    return { txt, rkm, one, loop, drop: hasCur() ? state.cur * loop : NaN, loss: hasCur() ? state.cur * state.cur * loop : NaN, i, w: awg(+state.size), pure: 1000 / (58 * +state.size) };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5";
+  const lbl = (id, x, y, t, c, anchor) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600"${anchor ? ` text-anchor="${anchor}"` : ""}>${t}</text>`;
+  // The conductor's cross-section (solid, the class 2 wire count, or many fine wires; not to scale) and a length of cable with its resistance.
+  function section() {
+    const cx = 62, cy = 64, R = 34, i = IC_S2.indexOf(state.size);
+    let o = `<circle cx="${cx}" cy="${cy}" r="${R + 5}" fill="${GREY}" fill-opacity="0.15" stroke="${GREY}" stroke-width="1.2"/>`;
+    if (state.cls === "1") return o + `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${BLUE}" fill-opacity="0.35" stroke="${BLUE}" stroke-width="1.4"/>`;
+    if (state.cls === "2" && i >= 24) {                                           // Milliken: segments
+      o += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${BLUE}" fill-opacity="0.35" stroke="${BLUE}" stroke-width="1.4"/>`;
+      for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3; o += `<path d="M${cx} ${cy} L${(cx + R * Math.cos(a)).toFixed(1)} ${(cy + R * Math.sin(a)).toFixed(1)}" stroke="${BLUE}" stroke-width="1.2"/>`; }
+      return o;
+    }
+    const rings = state.cls === "5" ? 6 : { 7: 1, 19: 2, 37: 3, 61: 4, 91: 5 }[IC_WIRES[i]], r = R / (2 * rings + 1);
+    for (let q = -rings; q <= rings; q++) for (let s = Math.max(-rings, -q - rings); s <= Math.min(rings, -q + rings); s++) {
+      const x = cx + 2 * r * (q + s / 2), y = cy + 2 * r * s * 0.866;
+      o += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r * 0.92).toFixed(2)}" fill="${BLUE}" fill-opacity="0.35" stroke="${BLUE}" stroke-width="${state.cls === "5" ? 0.6 : 1}"/>`;
+    }
+    return o;
+  }
+  function diagram() {
+    const k = problem() ? null : calc();
+    let o = section();
+    o += `<rect x="128" y="56" width="182" height="16" rx="8" fill="${GREY}" fill-opacity="0.15" stroke="${GREY}" stroke-width="1.2"/><path d="M118 64 H128 M310 64 H320" stroke="${BLUE}" stroke-width="3"/>`;
+    o += `<path d="M128 88 H310 M128 84 V92 M310 84 V92" stroke="${BLUE}" stroke-width="1"/>`;
+    o += lbl("dL", 219, 104, state.len > 0 ? `${n3(state.len / LU())} ${state.lu}` : "", BLUE, "middle");
+    o += lbl("dR", 219, 46, k ? ohms(k.one) : "", GREEN, "middle");
+    o += lbl("dS", 20, 14, `${sizeTxt(state.size)} ${AU()} · class ${state.cls === "5" ? "5/6" : state.cls}`, BLUE);
+    o += lbl("dK", 310, 14, k ? `${rLen(k)} Ω/${perLen()}` : "", GREEN, "end");
+    o += lbl("", 62, 116, IC_MAT[state.mat], GREY, "middle");
+    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, k) => `<div class="notation-row"><span>${label}</span><span data-res="${k}">${value}</span></div>`;
+  const trioCell = (label, value, k, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${k}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), L = `${n3(state.len / LU())} ${state.lu}`;
+    const sub = `${IC_MAT[state.mat][0].toUpperCase()}${IC_MAT[state.mat].slice(1)} · ` + (state.awg ? `from ${icAwgLabel(state.awg)}, ${areaTxt(icAwgArea(state.awg))}`
+      : `${k.w.name}${k.w.name.startsWith("AWG") ? ` (${areaTxt(k.w.area)})` : ""}`);
+    const tbl = { 1: "Table 1", 2: "Table 2", 5: "Table 3" }[state.cls];
+    let rws = row("IEC 60228:2004", `${tbl}, ${state.mat === "sn" ? "metal-coated" : state.mat === "al" ? "aluminium" : "plain"}`, "tbl");
+    rws += row("Construction", state.cls === "1" ? "one solid wire" : state.cls === "5" ? `wires ≤ ${imp() ? `${n3(+IC_DMAX[k.i] / 0.0254)} mil` : `${IC_DMAX[k.i]} mm`} each` : k.i >= 24 ? "Milliken segments" : `${IC_WIRES[k.i]} wires or more`, "cons");
+    if (!imp()) rws += row("Per 1000 ft", `${n3(k.rkm * 0.3048)} Ω`, "kft");
+    if (state.mat !== "al") rws += row("Pure copper, full area", imp() ? `${n3(k.pure * 0.3048)} Ω/1000 ft` : `${n3(k.pure)} Ω/km`, "pure");
+    rws += row(`There and back, 2 × ${L}`, ohms(k.loop), "loop");
+    if (hasCur()) rws += row(`Loss at ${n3(state.cur)} A, I² × R`, siFormat(k.loss, "W", 3), "loss");
+    if (state.size === "1400" || state.size === "1800") rws += row("Size", "non-preferred", "np");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label" data-res="head">Conductor at ${imp() ? "68 °F" : "20 °C"}</span></div>
+          <div class="result-trio">${trioCell(`Max. per ${perLen()}`, `${rLen(k)} Ω`, "t1", GREEN)}${trioCell(`Over ${L}`, ohms(k.one), "t2", GREEN)}${trioCell("Drop, 2 × L", hasCur() ? siFormat(k.drop, "V", 3) : "–", "t3")}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${IC_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => { Object.assign(state, { cls: "2", mat: "cu", size: "1.5", lu: "m", len: 10, cur: 10, awg: "" }, st); fit(); paint(); };
+  useExamples([
+    { title: "1.5 mm² stranded, 10 m at 10 A", note: "12.1 Ω/km: 121 mΩ each way, 2.42 V lost there and back.", apply: example({}) },
+    { title: "2.5 mm² solid, 20 m at 16 A", note: "7.41 Ω/km: 4.74 V there and back, 2.1 % of 230 V.", apply: example({ cls: "1", size: "2.5", len: 20, cur: 16 }) },
+    { title: "A 0.75 mm² flexible tinned lead", note: "26.7 Ω/km, against 24.5 for solid plain copper of the same size.", apply: example({ cls: "5", mat: "sn", size: "0.75", len: 2, cur: 3 }) },
+    { title: "95 mm² aluminium, 50 m at 150 A", note: "0.320 Ω/km (copper 95 mm²: 0.193): 4.8 V there and back.", apply: example({ mat: "al", size: "95", len: 50, cur: 150 }) },
+    { title: "240 mm²: past 4/0 AWG", note: "Larger than 4/0 (107 mm²): 474 kcmil, 0.0754 Ω/km.", apply: example({ size: "240", cur: NaN }) },
+    { title: "1.5 mm² over 50 ft", note: "50 ft is 15.2 m: 184 mΩ each way, 3.69 Ω per 1000 ft.", apply: example({ lu: "ft", len: 50 * 0.3048, cur: NaN }) },
+    { title: "From 14 AWG", note: "14 AWG is 2.08 mm²: the nearest IEC size is 2.5 mm², 7.41 Ω/km.", apply: example({ awg: "14" }) },
+  ]);
+
+  function paint() {
+    fit();
+    const sel = (k, units, cur) => `<select data-unit="${k}">${Object.keys(units).map((u) => `<option ${u === cur ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const field = (k, label, v, unitHTML, ph) => `<div class="field"><label data-res="l-${k}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${k}" value="${Number.isNaN(v) ? "" : fmt(v)}"${ph ? ` placeholder="${ph}"` : ""} />${unitHTML}</div></div>`;
+    const sizeField = `<div class="field"><label>Cross-section</label><div class="field-row"><select data-size="1" style="flex:1;font-size:20px;text-align:left">${sizes().map((s) => `<option value="${s}" ${s === state.size ? "selected" : ""}>${sizeTxt(s)}</option>`).join("")}</select>${sel("area", IC_AUNITS, AU())}</div></div>`;
+    const awgField = `<div class="field"><label>AWG · kcmil</label><div class="field-row"><select data-awg="1" style="flex:1;font-size:20px;text-align:left">${awgShown() ? "" : '<option value="" selected>—</option>'}${awgList().map((v) => `<option value="${v}" ${v === awgShown() ? "selected" : ""}>${v.endsWith("k") ? `${v.slice(0, -1)} kcmil` : v}</option>`).join("")}</select></div></div>`;
+    const mats = state.cls === "5" ? [["cu", "Copper"], ["sn", "Tinned"]] : [["cu", "Copper"], ["sn", "Tinned"], ["al", "Aluminium"]];
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "IEC 60228 conductor sizes and resistance")}
+
+      ${pillRow([["1", "Solid · 1"], ["2", "Stranded · 2"], ["5", "Flexible · 5, 6"]], state.cls, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs · conductor</div>
+      ${pillRow(mats, state.mat, domain.bg)}
+      <div class="field-pair">${sizeField}${field("len", "Length", state.len / LU(), sel("len", IC_LUNITS, state.lu))}</div>
+      <div class="field-pair">${field("cur", "Current", state.cur, '<span class="unit-fixed">A</span>', "optional")}${awgField}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["R = R(km) × L ÷ 1000, there and back 2 R", "drop = I × 2R · loss = I² × 2R", "Ω/1000 ft = Ω/km × 0.3048", "1 kcmil = 0.5067 mm²", "AWG: d = 0.127 × 92^((36 − n) ÷ 39) mm"],
+        "IEC 60228:2004, the maximum resistance of each conductor at 20 °C: Table 1 class 1 solid, Table 2 class 2 stranded (with its minimum number of wires), Table 3 class 5 flexible copper (with its largest wire); plain or metal-coated (tinned) copper, aluminium for classes 1 and 2 from 10 mm². Class 6 has the same resistances as class 5 (Bayka). Resistances are at 20 °C: they rise about 0.4 % per °C. The nearest AWG is by area; past 4/0 the size is given in kcmil. Current ratings depend on the cable and how it's laid: see Wire sizing."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => {
+      if (IC_CLASS[v]) { state.cls = v; setPref(C, "cls", v); } else { state.mat = v; setPref(C, "mat", v); }
+      fit(); setPref(C, "mat", state.mat); setPref(C, "size", state.size); setPref(C, "awg", state.awg);
+      paint();
+    });
+    app.querySelector("select[data-size]").onchange = (e) => { state.size = e.target.value; state.awg = ""; setPref(C, "size", state.size); setPref(C, "awg", ""); paint(); };
+    app.querySelector("select[data-awg]").onchange = (e) => { state.awg = e.target.value; setPref(C, "awg", state.awg); fit(); setPref(C, "size", state.size); paint(); };
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const k = el.dataset.key;
+      el.oninput = () => {
+        const t = el.value.trim(), v = t === "" ? NaN : parseFloat(t);
+        if (k === "len") { state.len = v * LU(); if (v > 0) setPref(C, "len", state.len); }
+        else { state.cur = t === "" ? NaN : v; if (t === "") setPref(C, "cur", -1); else if (v >= 0) setPref(C, "cur", v); }
+        show();
+      };
+    });
+    app.querySelector('select[data-unit="area"]').onchange = (e) => { state.lu = e.target.value === "kcmil" ? "ft" : "m"; setPref(C, "lu", state.lu); paint(); };
+    app.querySelector('select[data-unit="len"]').onchange = (e) => { state.lu = e.target.value; setPref(C, "lu", state.lu); paint(); };
   }
 
   paint();

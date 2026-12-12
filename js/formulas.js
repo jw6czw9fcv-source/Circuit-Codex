@@ -897,6 +897,12 @@ const FORMULAS = [
     note: "IEC 61000-4-2 contact 2 / 4 / 6 / 8 kV: first peak 7.5 / 15 / 22.5 / 30 A, 4 / 8 / 12 / 16 A at 30 ns (onsemi AND8308); gun 150 pF, 330 \u03a9. The 30 ns clamp at 8 kV equals the 16 A TLP figure (ST AN5241, TI SSZB130).",
   },
   {
+    tool: "IEC cable reference",
+    domain: "pcb",
+    formulas: ["R = R(\u03a9/km) \u00d7 L \u00f7 1000", "drop = I \u00d7 2R", "1 kcmil = 0.5067 mm\u00b2"],
+    note: "IEC 60228:2004 maximum conductor resistance at 20 \u00b0C: 1.5 mm\u00b2 copper 12.1 \u03a9/km solid or stranded, 13.3 flexible; 2.5 mm\u00b2 7.41 and 7.98; tinned wires a little more; aluminium from 10 mm\u00b2.",
+  },
+  {
     tool: "Trace width",
     domain: "pcb",
     formulas: ["ΔT = 215.3 · I² · W^−1.15 · Th^−1 (outer)", "R = ρ · L / (W · Th)"],

@@ -182,6 +182,7 @@ will key on, since that is the id the app already holds for each tool.
 - Vias & layout → [Planar (PCB) inductor](#planar-inductor)
 - Vias & layout → [Decoupling capacitor](#decoupling)
 - Cabling → [Wire sizing](#wire-gauge)
+- Cabling → [IEC cable reference](#iec-cable)
 - Cabling → [Wire & cable colors](#cable-colors)
 - Electrical safety → [Fuse sizing](#fuse-sizing)
 - Electrical safety → [Resettable fuse (PTC) sizing](#ptc-sizing)
@@ -10059,7 +10060,9 @@ One copper wire on one run, on one screen:
   picked by hand is exact; the others show their nearest gauge, the one on
   the other side and how much more or less copper each has. The line under
   Output gives the diameter, the cross-section, the circular mils and the
-  resistance per metre (or foot) at 20 °C.
+  resistance per metre (or foot) at 20 °C. A second line names the nearest IEC 60228
+  size and the most resistance the standard allows it, stranded and
+  flexible (from IEC cable reference).
 - **Its voltage drop** over the run, large: in volts, as a share of the
   supply, the power turned to heat in the wire, and the temperature the wire
   runs at.
@@ -10196,6 +10199,172 @@ The review made these changes:
 - Copper's resistivity is the IACS 1/58 Ω·mm²/m, not 1.68 × 10⁻⁸ Ω·m.
 - Lengths can be in feet; aluminium was dropped.
 - It added six run examples, 17 cases and this section.
+
+[↑ Index](#index)
+
+---
+
+<a id="iec-cable"></a>
+## IEC cable reference
+
+`calc: iec-cable` · PCB & interconnect › Cabling
+
+### What it shows
+
+The standard metric conductor sizes of IEC 60228, from 0.5 to 2500 mm²,
+and the most resistance each may have at 20 °C. Then the resistance of a
+length of it, and the voltage it drops at a current.
+
+- **Class pills:**
+  - *Solid · 1*: one solid wire;
+  - *Stranded · 2*: wires twisted together, for fixed wiring;
+  - *Flexible · 5, 6*: many fine wires, for cords and leads.
+- **Material pills:** plain copper, tinned copper, or aluminium (classes 1
+  and 2 only, from 10 mm²).
+- **Boxes:**
+  - *Cross-section*: the sizes of the table in use, shown in mm² (as the
+    standard prints them) or in kcmil;
+  - *Length*, in m or ft. In feet, the resistance per length reads per
+    1000 ft too;
+  - *Current*, optional: leave it empty to see only the resistance;
+  - *AWG · kcmil*: the gauges the table in use covers, from 20 AWG at
+    most up to 2000 kcmil. Picking one sets the nearest IEC size. Otherwise
+    it shows the gauge nearest to the size, or "—" for a size more than
+    10 % past either end of the list.
+- **Three results:**
+  - *Max. per km* (green): the standard's limit for that size, or per
+    1000 ft when the length is in feet;
+  - *Over* the length (green): one conductor's resistance;
+  - *Drop, 2 × L*: the voltage lost there and back at the current.
+- **The line under them:** the material and the nearest AWG (or the size
+  in kcmil past 4/0). When an AWG was picked, it shows that gauge and its
+  area instead.
+- **Rows:**
+  - which table of the standard the figure comes from;
+  - the construction: one wire, the least number of wires for class 2,
+    or the largest wire for class 5;
+  - the resistance per 1000 ft (per km, as printed, when in feet);
+  - pure copper of the full area, for comparison;
+  - there and back, and the loss at the current;
+  - "non-preferred" for 1400 and 1800 mm².
+- **A drawing:** the conductor's cross-section (one wire, the class 2
+  strand count, many fine wires, or Milliken segments from 1200 mm²) and
+  the length with its resistance.
+
+Wire sizing names the nearest IEC 60228 size too, in a line under its
+output.
+
+Examples:
+- 1.5 mm² stranded, 10 m at 10 A;
+- 2.5 mm² solid, 20 m at 16 A on 230 V;
+- a 0.75 mm² flexible tinned lead;
+- 95 mm² aluminium, 50 m at 150 A;
+- 240 mm², past 4/0;
+- 1.5 mm² over 50 ft;
+- from 14 AWG.
+
+### The terms
+
+- **IEC 60228:** the international standard for the conductors inside
+  insulated cables. It names the sizes in mm². For each size it sets a
+  *maximum* resistance at 20 °C, not an exact area. A maker meets the limit
+  however it builds the conductor, so a "1.5 mm²" conductor may hold a
+  little less copper than 1.5 mm².
+- **Class:** how the conductor is built. Classes 1 and 2 are for fixed
+  wiring; classes 5 and 6 are flexible, class 6 with still finer wires.
+  Fine wires leave more gaps and are longer for their twist, so a flexible
+  conductor is allowed a little more resistance: 13.3 against 12.1 Ω/km
+  at 1.5 mm².
+- **Metal-coated (tinned):** each copper wire is coated, usually with tin,
+  which solders easily and resists corrosion. The coating conducts worse,
+  so the limit is a little higher.
+- **Milliken conductor:** a very large conductor made of 4 to 6 insulated
+  segments, to cut the skin effect at mains frequency.
+- **AWG and kcmil:** the North American sizes. AWG numbers fall as the
+  wire grows, up to 4/0 (107 mm²). Past it, cables are sized in kcmil
+  (formerly MCM): thousands of circular mils. A circular mil is the area
+  of a circle one mil (1/1000 inch) across, so a wire's area in circular
+  mils is its diameter in mils, squared. 1 kcmil = 0.5067 mm²; 250 kcmil
+  is about 127 mm².
+
+### How it works
+
+    R = R(Ω/km) × L ÷ 1000          one conductor
+    drop = I × 2R,  loss = I² × 2R  there and back
+    Ω/1000 ft = Ω/km × 0.3048,  1 kcmil = 0.5067 mm²
+    AWG n: d = 0.127 × 92^((36 − n) ÷ 39) mm
+
+- **The resistance** is read from the table for the class, the material
+  and the size. It is the standard's limit, so a real cable is at or under
+  it.
+- **The nearest AWG** is the one closest by ratio of area, both scales
+  being near-geometric. Past 4/0 the size is given in kcmil.
+- **Picking an AWG** takes its area from the formula (kcmil × 0.5067 for
+  kcmil sizes) and picks the IEC size closest to it by ratio.
+- **Which gauges are offered:** those whose area is within 10 % of the
+  table's smallest and largest sizes. So 20 AWG (0.52 mm²) is in and
+  21 AWG (0.41 mm²) is out; aluminium starts at 7 AWG (10.5 mm²); solid
+  copper stops at 750 kcmil (380 mm²), flexible at 1250 kcmil (633 mm²).
+  Switching to a table that doesn't cover the gauge picked drops it, and
+  the size moves to the nearest one the table has. Thinner wires are in
+  Wire sizing.
+- **Pure copper** is 1/58 Ω·mm²/m (the IACS figure, as in Wire sizing).
+  For plain copper the limit is 2 to 16 % above it, most for the small
+  flexible sizes; tinned copper goes up to 19 %.
+
+### Sources, and what was actually read
+
+- **IEC 60228:2004 (Ed. 3),** the sample that iTeh Standards publishes.
+  Read as text and checked against the rendered pages 11 to 13:
+  - Table 1, class 1 solid conductors: plain and metal-coated copper,
+    aluminium;
+  - Table 2, class 2 stranded conductors: the least number of wires, and
+    plain, metal-coated and aluminium resistances;
+  - Table 3, class 5 flexible copper: the largest wire and the plain and
+    metal-coated resistances.
+
+  The Python twin checks every figure in the app against that text.
+- **Bayka, "Conductor resistance"** (a German cable maker's page): its
+  classes 5 + 6 columns, the same values as Table 3. The sample stops
+  before Table 4 (class 6), so the class 6 figures come from Bayka.
+- **The 2023 edition (Ed. 4)** was not read; its sample stops before the
+  tables, which it renumbers 3 to 6. The tool is labelled 2004.
+
+### Assumptions and limits
+
+- **At 20 °C.** Copper's resistance rises about 0.4 % per °C: a cable at
+  70 °C is about 20 % above these figures. Wire sizing works the drop out
+  at the wire's temperature.
+- **DC resistance.** At mains frequency large conductors also have skin
+  and proximity effects, which this tool does not add.
+- **No current rating.** How much current a cable can carry depends on its
+  insulation and how it is laid, which IEC 60228 doesn't cover. See Wire
+  sizing for single wires and bundles in free air.
+- **Aluminium alloy:** a solid alloy conductor is about 1.162 × the
+  aluminium figure (the standard's note to 5.1.2); this isn't offered.
+
+### How it was checked
+
+293 cases:
+- the opening screen (with the note), the pills and the pickers;
+- every size of all eight tables (class, material);
+- every AWG and kcmil, eight on the other tables, and the gauges each
+  table offers;
+- switching class or material moving the size or the material, keeping
+  a gauge the new table covers and dropping one it doesn't;
+- lengths in m and ft (down to 1 cm, where the drop is in nV), currents
+  up to 4 kA, and no current;
+- imperial: per 1000 ft in feet, sizes and areas in kcmil, remembered;
+- refused inputs, unit round trips, the remembered state and the seven
+  examples.
+
+The Python twin first parses the three tables from the sample's text and
+compares them value by value with the app's. Then it checks Bayka's class
+5 + 6 columns, the nearest AWG at 0.5, 1.5, 2.5 and 107 mm², and each
+example's note against the tool.
+
+Two random batches of 180 cases mixed classes, materials, sizes, gauges,
+lengths, units and currents. Both passed.
 
 [↑ Index](#index)
 
