@@ -891,6 +891,12 @@ const FORMULAS = [
     note: "Littelfuse Fuseology Design Guide: load a fuse to 75 % of its rating at 25 \u00b0C, less by the rerating curve when hot; the pulse I\u00b2t must stay under 48 / 38 / 29 / 22 % of the melting I\u00b2t for 100 / 1,000 / 10,000 / 100,000 pulses; fuseholders at 60 %.",
   },
   {
+    tool: "ESD protection basics",
+    domain: "pcb",
+    formulas: ["clamp \u2248 V(16 A TLP) + (I30 \u2212 16 A) \u00d7 RDYN", "f(\u22123 dB) = 1 \u00f7 (\u03c0 \u00d7 50 \u03a9 \u00d7 C)", "VRWM \u2265 signal"],
+    note: "IEC 61000-4-2 contact 2 / 4 / 6 / 8 kV: first peak 7.5 / 15 / 22.5 / 30 A, 4 / 8 / 12 / 16 A at 30 ns (onsemi AND8308); gun 150 pF, 330 \u03a9. The 30 ns clamp at 8 kV equals the 16 A TLP figure (ST AN5241, TI SSZB130).",
+  },
+  {
     tool: "Trace width",
     domain: "pcb",
     formulas: ["ΔT = 215.3 · I² · W^−1.15 · Th^−1 (outer)", "R = ρ · L / (W · Th)"],

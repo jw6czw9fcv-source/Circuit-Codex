@@ -763,6 +763,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "padstack") return renderPadstack(domain, tool, favId);
   if (calcId === "clearance") return renderClearance(domain, tool, favId);
   if (calcId === "fuse-sizing") return renderFuseSizing(domain, tool, favId);
+  if (calcId === "esd-basics") return renderEsdBasics(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -36186,6 +36187,163 @@ function renderFuseSizing(domain, tool, favId) {
         if (sl.dataset.unit === "i") { state.iu = sl.value; setPref(C, "iu", sl.value); } else { state.tu = sl.value; setPref(C, "tu", sl.value); }
         paint();
       };
+    });
+  }
+
+  paint();
+}
+
+// ---------- ESD protection basics ----------
+// An ESD diode on a line, against the IEC 61000-4-2 levels. Sources, read this session as text: onsemi AND8308/D, "IEC 61000-4-2 Current Waveform"
+// table, levels 1 to 4: 2, 4, 6, 8 kV contact; first peak 7.5, 15, 22.5, 30 A; 4, 8, 12, 16 A at 30 ns; 2, 4, 6, 8 A at 60 ns; VRWM below VBR. ST AN5241
+// Rev 2, Table 2 (air 2, 4, 8, 15 kV), 4.1 "The Vrm of the ESD protection must be higher than the signal voltage amplitude", bidirectional for signals of
+// both signs; 4.2 the 30 ns voltage as the clamping voltage, "corresponds to 16 A TLP response", Vcl = Vbr + Ipp × Rd; 4.1 HSP053-4M5, 0.35 pF, "-3 dB
+// cut-off frequency of 18 GHz" (in a 50 Ω line); 5.2 a few ohms in series (Z-R-Z). TI SLVA711 (2015), the 150 pF capacitor discharged through 330 Ω.
+// TI SSZB130E (2025) 2.1 to 2.6: VRWM, polarity, clamping voltage at 16 A TLP approximating an 8 kV strike. TI ESD451 data sheet (SLVSH27B, Dec 2025),
+// DPL package: VRWM ±5.5 V, VBR 7 to 9 V, VCLAMP 7.6 / 8.2 / 10.4 V at 1 / 5 / 16 A TLP, RDYN 0.19 Ω (fit between 10 and 20 A), CL 0.5 pF; order code
+// ESD451DPLR. Derived here: the clamp at the level's 30 ns current, V(16 A) + (I − 16 A) × RDYN, not below VRWM; the diode's capacitance on a 50 Ω line
+// driven and loaded by 50 Ω, f(−3 dB) = 1 / (π × 50 Ω × C) (ST's 0.35 pF gives 18.2 GHz against its measured 18 GHz); the data's fundamental is half
+// the bit rate; the gun's energy ½ C V².
+const ED_NOTE = "A charged finger or tool touching a connector sends a few nanoseconds of tens of amps into the line. IEC 61000-4-2 tests this with a gun: 150 pF charged to the level's voltage, discharged through 330 Ω. An ESD diode across the line stays off below its working voltage VRWM, then conducts and clamps the line, so the chip behind it sees the clamp voltage instead of kilovolts. Its capacitance loads the signal: keep it small on fast lines.";
+const ED_LEVELS = { 1: [2, 2, 7.5, 4, 2], 2: [4, 4, 15, 8, 4], 3: [6, 8, 22.5, 12, 6], 4: [8, 15, 30, 16, 8] };   // contact kV, air kV, first peak, 30 ns, 60 ns (A)
+const ED_RUNITS = { "kb/s": 1e3, "Mb/s": 1e6, "Gb/s": 1e9 };
+
+function renderEsdBasics(domain, tool, favId) {
+  const C = "esd-basics";
+  const state = {
+    lvl: pref(C, "lvl", "4", Object.keys(ED_LEVELS)), pol: pref(C, "pol", "pos", ["pos", "both"]), ru: pref(C, "ru", "Mb/s", Object.keys(ED_RUNITS)),
+    vs: 3.3, rate: 480e6, vrwm: 5.5, v16: 10.4, rd: 0.19, c: 0.5,
+  };
+  { for (const [k, ok] of [["vs", (v) => v >= 0], ["vrwm", (v) => v > 0], ["v16", (v) => v > 0], ["rd", (v) => v >= 0], ["c", (v) => v > 0]]) { const v = pref(C, k, null); if (typeof v === "number" && ok(v)) state[k] = v; }
+    const r = pref(C, "rate", null); if (r === -1) state.rate = NaN; else if (typeof r === "number" && r > 0) state.rate = r; }
+  const fmt = boxFmt;
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const RU = () => ED_RUNITS[state.ru];
+  const hz = (f) => (f >= 1e9 - 1e-3 ? `${n3(f / 1e9)} GHz` : f >= 1e6 - 1e-6 ? `${n3(f / 1e6)} MHz` : `${n3(f / 1e3)} kHz`);
+  const hasRate = () => !Number.isNaN(state.rate);
+
+  function problem() {
+    if (!(state.vs >= 0)) return "Enter the signal's highest voltage, 0 or more.";
+    if (hasRate() && !(state.rate > 0)) return "Enter the data rate above 0, or leave it empty.";
+    if (!(state.vrwm > 0)) return "Enter the diode's working voltage VRWM, above 0.";
+    if (!(state.v16 > 0)) return "Enter the diode's clamp at 16 A TLP, above 0.";
+    if (!(state.rd >= 0)) return "Enter the dynamic resistance, 0 or more.";
+    if (!(state.c > 0)) return "Enter the diode's capacitance, above 0.";
+    return "";
+  }
+  function calc() {
+    const [kv, air, pk, i30, i60] = ED_LEVELS[state.lvl];
+    const raw = state.v16 + (i30 - 16) * state.rd, clamp = Math.max(raw, state.vrwm);
+    const f3 = 1 / (Math.PI * 50 * state.c * 1e-12), fund = hasRate() ? state.rate / 2 : NaN;
+    return { kv, air, pk, i30, i60, clamp, floored: raw < state.vrwm, f3, fund, energy: 0.5 * 150e-12 * (kv * 1e3) ** 2,
+      vOk: state.vrwm >= state.vs - 1e-9, bwOk: !hasRate() || f3 >= fund };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E08585";
+  const lbl = (id, x, y, t, c, anchor) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600"${anchor ? ` text-anchor="${anchor}"` : ""}>${t}</text>`;
+  // The IEC gun (150 pF, 330 Ω) touching the connector; the ESD diode from the line to ground; the chip behind it.
+  function diagram() {
+    const k = problem() ? null : calc(), bi = state.pol === "both";
+    let o = `<path d="M40 40 H70 M120 40 H262 M40 40 V62 M40 70 V100 H190 M190 40 V56 M190 84 V100 M115 100 V106 M107 106 H123 M110 109 H120 M113 112 H117" stroke="${WIRE}" stroke-width="1.4"/>`;
+    o += `<path d="M30 62 H50 M30 70 H50" stroke="${BLUE}" stroke-width="1.8"/>`;
+    o += `<path d="M70 40 L74 34 L80 46 L86 34 L92 46 L98 34 L104 46 L110 34 L116 46 L120 40" stroke="${BLUE}" stroke-width="1.4"/>`;
+    o += `<circle cx="140" cy="40" r="3" fill="none" stroke="${GREY}" stroke-width="1.2"/>`;
+    const tri = (y0, y1) => `<path d="M182 ${y0} H198 L190 ${y1} Z" fill="${BLUE}" fill-opacity="0.25" stroke="${BLUE}" stroke-width="1.3"/>`;
+    o += bi ? tri(56, 70) + `<path d="M182 84 H198 L190 70 Z" fill="${BLUE}" fill-opacity="0.25" stroke="${BLUE}" stroke-width="1.3"/><path d="M180 70 H200 M180 70 L178 66 M200 70 L202 74" stroke="${BLUE}" stroke-width="1.3"/>`
+      : `<path d="M182 84 H198 L190 62 Z" fill="${BLUE}" fill-opacity="0.25" stroke="${BLUE}" stroke-width="1.3"/><path d="M180 62 H200 M180 62 L178 58 M200 62 L202 66" stroke="${BLUE}" stroke-width="1.3"/><path d="M190 56 V62" stroke="${WIRE}" stroke-width="1.4"/>`;
+    o += `<rect x="262" y="26" width="48" height="28" rx="3" fill="${BLUE}" fill-opacity="0.12" stroke="${BLUE}" stroke-width="1.3"/>`;
+    o += lbl("", 286, 44, "IC", BLUE, "middle") + lbl("", 52, 79, "150 pF", BLUE) + lbl("", 95, 28, "330 Ω", BLUE, "middle") + lbl("", 140, 58, "pin", GREY, "middle");
+    o += lbl("dV", 20, 14, `${k ? k.kv : ED_LEVELS[state.lvl][0]} kV contact`, BLUE);
+    o += lbl("dC", 210, 96, `${n3(state.c)} pF`, BLUE);
+    o += lbl("dI", 210, 74, k ? `${k.i30} A at 30 ns` : "", GREEN);
+    o += lbl("dVc", 226, 32, k ? `${n3(k.clamp)} V` : "", GREEN, "middle");
+    o += lbl("dW", 310, 14, `${bi ? "bidirectional" : "unidirectional"} · ${n3(state.vrwm)} V`, GREY, "end");
+    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const trioCell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc();
+    let sub = hasRate() ? "Fits: VRWM over the signal, −3 dB above the data" : "Fits: VRWM over the signal", subColour = "";
+    if (!k.vOk) { sub = `VRWM ${n3(state.vrwm)} V is under the ${n3(state.vs)} V signal: it would conduct`; subColour = RED; }
+    else if (!k.bwOk) { sub = `${n3(state.c)} pF cuts the data: −3 dB under its ${hz(k.fund)} fundamental`; subColour = RED; }
+    let rws = row(`First peak, ${k.kv} kV contact`, `${n3(k.pk)} A`, "pk");
+    rws += row("Current at 60 ns", `${k.i60} A`, "i60");
+    rws += row(`Same level in air (level ${state.lvl})`, `${k.air} kV`, "air");
+    rws += row("Gun energy, ½ × 150 pF × V²", `${n3(k.energy * 1e3)} mJ`, "en");
+    rws += row(k.floored ? "Clamp, held at VRWM" : `V(16 A) + (${k.i30} − 16) A × RDYN`, `${n3(k.clamp)} V`, "cl");
+    rws += row("Diode needed", state.pol === "both" ? "bidirectional" : "unidirectional or bi", "need");
+    rws += row("VRWM over the signal", `${n3(state.vrwm)} V ${k.vOk ? "≥" : "<"} ${n3(state.vs)} V`, "vchk", k.vOk ? "" : RED);
+    if (hasRate()) rws += row("Data fundamental, rate ÷ 2", hz(k.fund), "fund", k.bwOk ? "" : RED);
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">On the line</span></div>
+          <div class="result-trio">${trioCell("Clamp, 30 ns", `${n3(k.clamp)} V`, "t1", GREEN)}${trioCell("Current, 30 ns", `${k.i30} A`, "t2")}${trioCell("−3 dB, 50 Ω", hz(k.f3), "t3", k.bwOk ? GREEN : RED)}</div>
+          <div class="result-sub" data-res="sub"${subColour ? ` style="color:${subColour}"` : ""}>${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${ED_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => { Object.assign(state, { lvl: "4", pol: "pos", ru: "Mb/s", vs: 3.3, rate: 480e6, vrwm: 5.5, v16: 10.4, rd: 0.19, c: 0.5 }, st); paint(); };
+  useExamples([
+    { title: "TI ESD451DPLR on a 480 Mb/s line", note: "10.4 V at 16 A TLP; 0.5 pF: −3 dB at 12.7 GHz, far above 240 MHz.", apply: example({}) },
+    { title: "A 10 Gb/s lane, a 0.35 pF diode", note: "−3 dB at 18.2 GHz (ST measured 18 GHz for its 0.35 pF part).", apply: example({ ru: "Gb/s", rate: 10e9, c: 0.35 }) },
+    { title: "A 10 pF diode on a 5 Gb/s lane", note: "−3 dB at 637 MHz, under the 2.5 GHz fundamental: too slow.", apply: example({ ru: "Gb/s", rate: 5e9, c: 10 }) },
+    { title: "Audio swinging ±5 V", note: "Both signs: a bidirectional diode, VRWM 5.5 V over 5 V.", apply: example({ pol: "both", vs: 5, rate: NaN }) },
+    { title: "A 12 V line, a 5.5 V diode", note: "VRWM 5.5 V under 12 V: the diode would conduct the signal.", apply: example({ vs: 12, rate: NaN }) },
+    { title: "Level 2: 4 kV contact", note: "8 A at 30 ns: 10.4 V − 8 A × 0.19 Ω = 8.88 V.", apply: example({ lvl: "2" }) },
+    { title: "Level 1: 2 kV contact", note: "4 A at 30 ns: 8.12 V (ESD451: 8.2 V at 5 A TLP).", apply: example({ lvl: "1" }) },
+  ]);
+
+  function paint() {
+    const sel = (key, units, cur) => `<select data-unit="${key}">${Object.keys(units).map((u) => `<option ${u === cur ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const field = (key, label, v, unitHTML, ph) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${Number.isNaN(v) ? "" : fmt(v)}"${ph ? ` placeholder="${ph}"` : ""} />${unitHTML}</div></div>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "An ESD diode against IEC 61000-4-2")}
+
+      ${pillRow(Object.keys(ED_LEVELS).map((l) => [l, `${ED_LEVELS[l][0]} kV`]), state.lvl, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs · the signal</div>
+      ${pillRow([["pos", "0 to +V"], ["both", "Both signs ±V"]], state.pol, domain.bg)}
+      <div class="field-pair">${field("vs", "Signal, highest", state.vs, fixed("V"))}${field("rate", "Data rate", hasRate() ? state.rate / RU() : NaN, sel("rate", ED_RUNITS, state.ru), "optional")}</div>
+      <div class="field-pair">${field("vrwm", "Diode VRWM", state.vrwm, fixed("V"))}${field("v16", "Clamp, 16 A TLP", state.v16, fixed("V"))}</div>
+      <div class="field-pair">${field("rd", "RDYN", state.rd, fixed("Ω"))}${field("c", "Capacitance", state.c, fixed("pF"))}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["clamp ≈ V(16 A TLP) + (I30 − 16 A) × RDYN", "f(−3 dB) = 1 ÷ (π × 50 Ω × C)", "VRWM ≥ the signal; f(−3 dB) ≥ rate ÷ 2"],
+        "IEC 61000-4-2 levels as onsemi AND8308 and ST AN5241 give them: 2, 4, 6, 8 kV contact (2, 4, 8, 15 kV air), first peaks 7.5 to 30 A, 4 to 16 A at 30 ns; the gun is 150 pF through 330 Ω (TI SLVA711). The clamp the chip sees is read at 30 ns, which is the 16 A TLP figure at 8 kV (ST AN5241, TI SSZB130); other levels move it by RDYN. VRWM must be above the signal, and a signal of both signs needs a bidirectional diode. The capacitance on a 50 Ω line gives the −3 dB point (ST: 0.35 pF, 18 GHz); keep it above the data's fundamental, half the bit rate. A few ohms in series before the chip help it share less of the strike (ST's Z-R-Z)."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => {
+      if (ED_LEVELS[v]) { state.lvl = v; setPref(C, "lvl", v); } else { state.pol = v; setPref(C, "pol", v); }
+      paint();
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const t = el.value.trim(), v = t === "" ? NaN : parseFloat(t);
+        if (key === "rate") { state.rate = t === "" ? NaN : v * RU(); if (t === "") setPref(C, "rate", -1); else if (v > 0) setPref(C, "rate", state.rate); }
+        else { state[key] = v; if (key === "vs" || key === "rd" ? v >= 0 : v > 0) setPref(C, key, v); }
+        show();
+      };
+    });
+    app.querySelectorAll("select[data-unit]").forEach((sl) => {
+      sl.onchange = () => { state.ru = sl.value; setPref(C, "ru", sl.value); paint(); };
     });
   }
 

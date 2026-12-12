@@ -186,6 +186,7 @@ will key on, since that is the id the app already holds for each tool.
 - Electrical safety → [Fuse sizing](#fuse-sizing)
 - Electrical safety → [Resettable fuse (PTC) sizing](#ptc-sizing)
 - Electrical safety → [TVS diode selection](#tvs-selection)
+- Electrical safety → [ESD protection basics](#esd-basics)
 - Electrical safety → [Clearance & creepage](#clearance)
 - Electrical safety → [IP ratings](#ip-ratings)
 - Manufacturing & fabrication → [Copper weight converter](#copper-weight)
@@ -10578,6 +10579,168 @@ conduct at the line's own voltage; so when even the chosen part clamps too high,
 gives each type's printed VC at its IPPM. The cases: the opening screen and the picker; twelve line voltages across the series; surges at and over IPPM; a part limit under the
 clamp; starting temperatures from −40 to 149 °C; bidirectional parts (SMBJ5.0CA's VBR, the doubled leakage, an over-rated surge); the packagings; remembered choices; six refusals;
 the four examples.
+
+[↑ Index](#index)
+
+---
+
+<a id="esd-basics"></a>
+## ESD protection basics
+
+`calc: esd-basics` · PCB & interconnect › Electrical safety
+
+### What it shows
+
+What an IEC 61000-4-2 ESD strike puts into a line, and whether an ESD
+diode from its data sheet suits that line: the voltage it clamps to, and
+whether it stays out of the way of the signal.
+
+- **Level pills:** the four IEC 61000-4-2 contact levels, 2, 4, 6 and 8 kV
+  (levels 1 to 4).
+- **Signal pills:** a signal from 0 to +V, or one that swings both signs.
+- **Boxes:**
+  - *Signal, highest*: the line's highest voltage, V;
+  - *Data rate*, optional (kb/s, Mb/s, Gb/s): leave it empty for a slow
+    or analog line;
+  - the diode's *VRWM*, its *clamp at 16 A TLP*, its *RDYN* and its
+    *capacitance*, all from its data sheet. They open on TI's ESD451DPLR.
+- **Three results:**
+  - *Clamp, 30 ns* (green): the voltage the chip behind the diode sees;
+  - *Current, 30 ns*: the strike's current at that moment;
+  - *−3 dB, 50 Ω* (green, red when too low): where the diode's
+    capacitance starts to cut the signal.
+- **The line under them:** "Fits" when the diode suits the line. In red,
+  when its VRWM is under the signal or its capacitance cuts the data.
+- **Rows:**
+  - the level's first peak and its current at 60 ns;
+  - the same level's air-discharge voltage;
+  - the gun's energy;
+  - how the clamp was found;
+  - the diode type the signal needs;
+  - the VRWM check, and the data's fundamental.
+- **A drawing:** the IEC gun (150 pF, 330 Ω) touching the connector pin;
+  the diode from the line to ground (unidirectional or bidirectional, as
+  the signal needs); the chip behind it.
+
+Examples:
+- TI's ESD451DPLR on a 480 Mb/s line (USB 2.0 High Speed);
+- a 0.35 pF diode on a 10 Gb/s lane, and a 10 pF diode that is too slow
+  for 5 Gb/s;
+- audio swinging ±5 V, and a 12 V line given a 5.5 V diode;
+- the same diode at 4 kV and 2 kV.
+
+### The terms
+
+- **ESD (electrostatic discharge):** a charged person or tool touching
+  a connector. The current rises in under a nanosecond to tens of amps and
+  is gone within about 100 ns.
+- **IEC 61000-4-2:** the system-level ESD test. A gun charges 150 pF to
+  the level's voltage and discharges it through 330 Ω, either touching the
+  part (*contact*) or through a spark as it approaches (*air*). Level 4,
+  8 kV contact and 15 kV air, is the usual level for consumer products.
+- **HBM (human body model):** the much milder component-level test (JS-001,
+  often 2 kV) that the chip's own internal protection is built for. It
+  isn't enough at a connector.
+- **VRWM (working voltage):** the highest voltage at which the diode stays
+  off, with only a tiny leakage. It must be above the signal, or the diode
+  conducts the signal itself.
+- **Unidirectional / bidirectional:** a unidirectional diode conducts
+  forward below 0 V, so it suits signals that stay positive. A signal of
+  both signs (analog audio) needs a bidirectional one.
+- **TLP (transmission line pulse):** a 100 ns square current pulse used to
+  measure a diode's clamp. At 16 A it matches the current an 8 kV strike
+  has at 30 ns.
+- **RDYN (dynamic resistance):** the slope of the clamp voltage against
+  current while the diode conducts.
+- **Clamp voltage:** the voltage across the diode while it conducts the
+  strike. It's what the chip sees, so lower is better.
+
+### How it works
+
+    clamp ≈ V(16 A TLP) + (I30 − 16 A) × RDYN     (not below VRWM)
+    f(−3 dB) = 1 ÷ (π × 50 Ω × C)
+    fits when VRWM ≥ the signal and f(−3 dB) ≥ data rate ÷ 2
+
+The IEC 61000-4-2 levels:
+
+| Level | Contact | Air | First peak | At 30 ns | At 60 ns |
+|---|---|---|---|---|---|
+| 1 | 2 kV | 2 kV | 7.5 A | 4 A | 2 A |
+| 2 | 4 kV | 4 kV | 15 A | 8 A | 4 A |
+| 3 | 6 kV | 8 kV | 22.5 A | 12 A | 6 A |
+| 4 | 8 kV | 15 kV | 30 A | 16 A | 8 A |
+
+- **The clamp at 30 ns** is the usual clamp figure, and at 8 kV it equals
+  the data sheet's 16 A TLP figure. At the lower levels the current at
+  30 ns is smaller, so the clamp drops by RDYN for each amp less. It isn't
+  allowed to fall below VRWM, where the diode would have stopped
+  conducting. The ESD451 check: 10.4 V − 12 A × 0.19 Ω = 8.12 V at 4 A,
+  and its data sheet gives 8.2 V at 5 A TLP.
+- **The capacitance** sits across the line. On a 50 Ω line, with 50 Ω at
+  each end, the source sees 25 Ω in parallel with C, so the −3 dB point is
+  1 ÷ (2π × 25 Ω × C). The ST check: its 0.35 pF part was measured at
+  18 GHz, and the formula gives 18.2 GHz.
+- **The data's fundamental** is half the bit rate (a 1010… pattern). The
+  diode fits when its −3 dB point is above it. That is the minimum: a
+  clean edge needs harmonics above the fundamental too, so more margin is
+  better.
+- **The gun's energy** is ½ × 150 pF × V²: 4.8 mJ at 8 kV.
+
+### Sources, and what was actually read
+
+All read as text:
+- **onsemi AND8308/D,** "Interpreting Data Sheet Parameters for ESD
+  Devices": the IEC 61000-4-2 current table (levels 1 to 4, first peak, at
+  30 ns and 60 ns) and the meaning of VRWM, VBR and capacitance.
+- **ST AN5241 Rev 2,** "Fundamentals of ESD protection at system level":
+  - Table 2, the contact and air levels;
+  - 4.1: VRWM above the signal, bidirectional for both signs, and the
+    HSP053-4M5's 0.35 pF and 18 GHz;
+  - 4.2: the clamp read at 30 ns, equal to 16 A TLP at 8 kV, and
+    Vcl = Vbr + Ipp × Rd;
+  - 5.1 and 5.2: latch-up of snap-back diodes, and a few ohms in series.
+- **TI SLVA711 (2015):** the gun, 150 pF through 330 Ω.
+- **TI SSZB130E (2025),** System-Level ESD Protection Guide: 2.1 to 2.6,
+  VRWM, polarity and the clamp at 16 A TLP for an 8 kV strike.
+- **TI ESD451 data sheet (SLVSH27B, December 2025):** the DPL package's
+  figures (VRWM ±5.5 V, clamp 7.6 / 8.2 / 10.4 V at 1 / 5 / 16 A TLP,
+  RDYN 0.19 Ω, 0.5 pF) and its order code, ESD451DPLR.
+
+The IEC 61000-4-2 standard itself was not read; its figures here are as
+onsemi and ST quote them. Toshiba's TVS note refused the download.
+
+### Assumptions and limits
+
+- **Air discharge has no current table here.** Its current depends on how
+  fast the gun approaches; only its voltage is shown.
+- **Snap-back diodes:** a diode whose holding voltage is under the line's
+  voltage can latch on after a strike. ST's 5.1 explains the check
+  (holding voltage and current against the line); the tool doesn't make it.
+- **The chip's own limit isn't checked.** Most chips don't publish a TLP
+  curve, so ST advises adding a few ohms in series before the chip and
+  testing.
+- **50 Ω line:** for a 90 Ω differential pair, each line is about 45 Ω,
+  which moves the −3 dB point by about 10 %.
+- **Surges are different.** Lightning and switching surges (IEC 61000-4-5,
+  8/20 µs) last thousands of times longer: see TVS diode selection.
+
+### How it was checked
+
+67 cases:
+- the opening screen (with the note), the pills and the picker;
+- every level with both signal types;
+- six clamp and RDYN pairs at two levels, and a clamp held at VRWM;
+- eight signal and VRWM pairs, on and just past the limit;
+- twelve capacitances against data rates from kb/s to 20 Gb/s;
+- no data rate, refused inputs, unit round trips, the remembered state and
+  the seven examples.
+
+The Python twin first checks the onsemi table's steps (3.75, 2 and 1 A per
+kV), ST's air levels and its 18 GHz, the ESD451's 10.4 V and its 8.2 V at
+5 A, and each example's note against the tool.
+
+Two random batches of 180 cases mixed levels, signal types, rate units,
+voltages, clamps, RDYN, capacitances and data rates. Both passed.
 
 [↑ Index](#index)
 
