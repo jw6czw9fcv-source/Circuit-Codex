@@ -146,8 +146,6 @@ will key on, since that is the id the app already holds for each tool.
 - Battery → [Battery types & sizes](#battery-types--sizes)
 - Battery → [Button cell sizes](#button-cell-sizes)
 - Battery → [Battery pack builder](#battery-pack-builder)
-- Thermal management → [Heat sink sizing](#heat-sink)
-- Thermal management → [Power derating](#power-derating)
 - Motors → [Torque & power conversion](#torque-power)
 - Motors → [RPM ↔ frequency conversion](#rpm-frequency)
 - Motors → [Back-EMF / Lenz's law](#back-emf)
@@ -182,6 +180,8 @@ will key on, since that is the id the app already holds for each tool.
 - Vias & layout → [Padstack calculator](#padstack)
 - Vias & layout → [Planar (PCB) inductor](#planar-inductor)
 - Vias & layout → [Decoupling capacitor](#decoupling)
+- Thermal management → [Heat sink sizing](#heat-sink)
+- Thermal management → [Power derating](#power-derating)
 - Cabling → [Wire sizing](#wire-gauge)
 - Cabling → [IEC cable reference](#iec-cable)
 - Cabling → [Wire & cable colors](#cable-colors)
@@ -14652,7 +14652,7 @@ watt above the air.
 <a id="heat-sink"></a>
 ## Heat sink sizing
 
-`calc: heat-sink` · Power electronics › Thermal management
+`calc: heat-sink` · PCB & interconnect › Thermal management
 (also takes in the planned Thermal resistance (θJA / θJC))
 
 ### What it computes
@@ -14791,7 +14791,7 @@ bigger heatsink.
 <a id="power-derating"></a>
 ## Power derating
 
-`calc: power-derating` · Power electronics › Thermal management
+`calc: power-derating` · PCB & interconnect › Thermal management
 
 ### What it computes
 

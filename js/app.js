@@ -601,9 +601,11 @@ let CURRENT_CALC = null;
 let MANUAL_LINK_SHOWN = false;
 
 function renderTool(rawKey, calcId) {
-  // A link to a tool since merged into another opens that one.
+  // A link to a tool since merged into another opens that one; a link from
+  // before a tool or its group moved (its position no longer holds it) opens
+  // the tool where it is now.
   const into = calcId && findByCalc(calcId);
-  if (into && into.tool.calc !== calcId) { location.replace(`#${toolRoute(into)}`); return; }
+  if (into && (into.tool.calc !== calcId || into.key !== decodeURIComponent(rawKey))) { location.replace(`#${toolRoute(into)}`); return; }
   CURRENT_CALC = calcId;
   MANUAL_LINK_SHOWN = false;
   TOOL_EXAMPLES = null;
@@ -2575,7 +2577,10 @@ function renderSmdCode(domain, tool, favId) {
       legacy.set(`${d.id}:${sec.title}:${t.name}`, favoriteId(d, sec, t));
       // Tools merged into this one: their calc ids and their names.
       (t.merged || []).forEach((c) => legacy.set(`calc:${c}`, favoriteId(d, sec, t)));
-      (t.mergedNames || []).forEach((n) => legacy.set(`${d.id}:${sec.title}:${n}`, favoriteId(d, sec, t)));
+      (t.mergedNames || []).forEach((n) => {
+        legacy.set(`${d.id}:${sec.title}:${n}`, favoriteId(d, sec, t));
+        if (t.wasDomain) legacy.set(`${t.wasDomain}:${t.wasSection || sec.title}:${n}`, favoriteId(d, sec, t));
+      });
     }
   })));
   const migrated = [];
