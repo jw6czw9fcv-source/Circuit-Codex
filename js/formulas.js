@@ -903,6 +903,12 @@ const FORMULAS = [
     note: "IEC 60228:2004 maximum conductor resistance at 20 \u00b0C: 1.5 mm\u00b2 copper 12.1 \u03a9/km solid or stranded, 13.3 flexible; 2.5 mm\u00b2 7.41 and 7.98; tinned wires a little more; aluminium from 10 mm\u00b2.",
   },
   {
+    tool: "Battery pack builder",
+    domain: "power",
+    formulas: ["V = S \u00d7 V cell", "Ah = P \u00d7 Ah cell", "Wh = V \u00d7 Ah", "R = S \u00d7 R cell \u00f7 P"],
+    note: "10S3P of Samsung INR18650-35E (3.6 V, 3.35 Ah): 36 V, 10.1 Ah, 362 Wh, 30 cells; I max 3 \u00d7 8 A = 24 A.",
+  },
+  {
     tool: "Trace width",
     domain: "pcb",
     formulas: ["ΔT = 215.3 · I² · W^−1.15 · Th^−1 (outer)", "R = ρ · L / (W · Th)"],

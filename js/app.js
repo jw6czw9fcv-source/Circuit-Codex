@@ -765,6 +765,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "fuse-sizing") return renderFuseSizing(domain, tool, favId);
   if (calcId === "esd-basics") return renderEsdBasics(domain, tool, favId);
   if (calcId === "iec-cable") return renderIecCable(domain, tool, favId);
+  if (calcId === "battery-pack") return renderBatteryPack(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -36579,6 +36580,197 @@ function renderIecCable(domain, tool, favId) {
     });
     app.querySelector('select[data-unit="area"]').onchange = (e) => { state.lu = e.target.value === "kcmil" ? "ft" : "m"; setPref(C, "lu", state.lu); paint(); };
     app.querySelector('select[data-unit="len"]').onchange = (e) => { state.lu = e.target.value; setPref(C, "lu", state.lu); paint(); };
+  }
+
+  paint();
+}
+
+// ---------- Battery pack builder ----------
+// Series × parallel cells into a pack, from four real cells. Sources, read this session:
+// - Samsung SDI "Technical Report of INR18650-35E" (June 2015, Rapid Online's copy; marked tentative specification): nominal 3.60 V (0.2C), CC-CV to
+//   4.20 V, cut-off 2.50 V, weight max 50.0 g, discharging current (not for cycle) max 8000 mA, capacity (0.2C) typical 3450 / min 3350 mAh; page 7,
+//   storage table: initial AC-IR 19.8 mΩ, DC-IR 34.5 mΩ (axis "[mΩ]").
+// - Lithium Werks "26650 Lithium Ion Power Cell", specs for ANR26650M1B (part 300832-001, © 2021): 3.3 V, 2.6 Ah typical (2.5 Ah min), impedance
+//   (1 kHz AC) typical < 10 mΩ, max continuous discharge 52 A, minimum voltage 2 V, charge to 3.6 V, mass 76.0 g. (A123's own MD100113-02 sheet,
+//   also read: 3.3 V, 2.5/2.4 Ah, 6 mΩ, 50 A, 76 g; no cut-off.)
+// - Energizer NH15-2300 (HR6) product datasheet NH15-2300GL1220: 1.2 V, 2300 mAh at 0.2C, 27 g typical, internal resistance 30 mΩ charged / 40 mΩ half
+//   discharged; Energizer NiMH Handbook (ver 2.2): open-circuit about 1.4 V charged, discharge cut-off 0.9 V per cell, maximum discharge rate 4C.
+// - Yuasa NP7-12L technical data sheet (RS copy): 12 V block, 7 Ah at the 20 h rate to 1.75 V/cell, 2.2 kg, cyclic charge 14.5 V/block, max discharge
+//   70 A for 1 min, internal resistance 25 mΩ.
+// S = the series count whose nominal voltage is nearest the one asked for; P = enough strings for the capacity and for the current. Both proposed until
+// typed over; a change to what drives them hands them back.
+const BP_NOTE = "Cells in series (S) add their voltages; strings of them in parallel (P) add their capacity and current. A pack is named by both: 4S2P is two strings of four cells, eight cells. Nominal voltage is the average over a discharge; full is the charge voltage, cut-off the lowest the maker allows. Energy (Wh) is volts × amp-hours. Use cells of one type and batch, and for lithium a battery management system (BMS) that watches each series cell.";
+const BP_CELLS = {
+  li: { pill: "Li-ion", maker: "Samsung SDI", code: "INR18650-35E", kind: "Li-ion 18650", v: 3.6, full: 4.2, cut: 2.5, ah: 3.35, imax: 8, ilab: "Max. discharge",
+    r: 0.0345, rlab: "DC", g: 50, unit: "cell" },
+  lfp: { pill: "LiFePO4", maker: "Lithium Werks", code: "ANR26650M1B", kind: "LiFePO4 26650", v: 3.3, full: 3.6, cut: 2.0, ah: 2.5, imax: 52, ilab: "Max. continuous",
+    r: 0.01, rlab: "AC 1 kHz", g: 76, unit: "cell" },
+  nimh: { pill: "NiMH", maker: "Energizer", code: "NH15-2300", kind: "NiMH AA", v: 1.2, full: 1.4, cut: 0.9, ah: 2.3, imax: 9.2, ilab: "Max. rate, 4C",
+    r: 0.04, rlab: "half charged", g: 27, unit: "cell" },
+  pb: { pill: "Lead-acid", maker: "Yuasa", code: "NP7-12L", kind: "AGM lead-acid", v: 12, full: 14.5, cut: 10.5, ah: 7, imax: 70, ilab: "Max. for 1 min",
+    r: 0.025, rlab: "", g: 2200, unit: "block" },
+};
+const BP_CUNITS = { mAh: 1e-3, Ah: 1, Wh: null };
+
+function renderBatteryPack(domain, tool, favId) {
+  const C = "battery-pack";
+  const state = {
+    cell: pref(C, "cell", "li", Object.keys(BP_CELLS)), cu: pref(C, "cu", "Ah", Object.keys(BP_CUNITS)),
+    vt: 36, need: 10, cur: 10, s: null, p: null,                                    // need: in Ah, or in Wh when cu is Wh; s, p: typed counts or null
+  };
+  for (const k of ["vt", "need"]) { const v = pref(C, k, null); if (typeof v === "number" && v > 0) state[k] = v; }
+  { const c = pref(C, "cur", null); if (c === -1) state.cur = NaN; else if (typeof c === "number" && c >= 0) state.cur = c; }
+  for (const k of ["s", "p"]) { const v = pref(C, k, null); if (Number.isInteger(v) && v >= 1) state[k] = v; }
+  if (state.cu === "Wh" && !(pref(C, "need", null) > 0)) state.need = 360;
+  const fmt = boxFmt;
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const cell = () => BP_CELLS[state.cell];
+  const hasCur = () => !Number.isNaN(state.cur);
+  const okInt = (v) => v === null || (Number.isInteger(v) && v >= 1);
+  // The proposals: S nearest the voltage asked for; P for the capacity (Wh through S's nominal voltage) and for the current.
+  const sProp = () => Math.max(1, Math.round(state.vt / cell().v));
+  const S = () => (state.s !== null ? state.s : sProp());
+  const needAh = () => (state.cu === "Wh" ? state.need / (S() * cell().v) : state.need);          // need is held in Ah for mAh and Ah
+  const pCap = () => Math.max(1, Math.ceil(needAh() / cell().ah - 1e-9));
+  const pCur = () => (hasCur() ? Math.max(1, Math.ceil(state.cur / cell().imax - 1e-9)) : 1);
+  const P = () => (state.p !== null ? state.p : Math.max(pCap(), pCur()));
+
+  function problem() {
+    if (!(state.vt > 0)) return "Enter the pack voltage you need, above 0.";
+    if (!(state.need > 0)) return "Enter the capacity you need, above 0.";
+    if (hasCur() && !(state.cur >= 0)) return "Enter the current, 0 or more, or leave it empty.";
+    if (!okInt(state.s) || !okInt(state.p)) return "S and P are whole numbers of cells, 1 or more.";
+    return "";
+  }
+  function calc() {
+    const c = cell(), s = S(), p = P(), ah = p * c.ah, v = s * c.v, r = (s * c.r) / p, imax = p * c.imax;
+    return { c, s, p, n: s * p, ah, v, full: s * c.full, cut: s * c.cut, wh: v * ah, r, imax, mass: s * p * c.g,
+      drop: hasCur() ? state.cur * r : NaN, loss: hasCur() ? state.cur * state.cur * r : NaN, over: hasCur() && state.cur > imax + 1e-9,
+      short: needAh() > ah + 1e-9, by: pCur() > pCap() ? "current" : "capacity" };
+  }
+  const mass = (g) => (g >= 1000 ? `${n3(g / 1000)} kg` : `${n3(g)} g`);
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5", AMBER = "#E0A85E";
+  const lbl = (id, x, y, t, c, anchor) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600"${anchor ? ` text-anchor="${anchor}"` : ""}>${t}</text>`;
+  // US battery symbols: up to 5 columns of the series string (a gap with dots past 5) and up to 3 strings (dots past 3), joined by bus bars.
+  function diagram() {
+    const err = problem(), k = err ? null : calc();
+    const s = k ? k.s : state.s !== null && okInt(state.s) ? state.s : state.vt > 0 ? sProp() : 1, p = k ? k.p : state.p !== null && okInt(state.p) ? state.p : 1;
+    const cols = Math.min(s, 5), rows = Math.min(p, 3), x0 = 70, x1 = 262, y0 = 34, dy = 26;
+    const step = (x1 - x0) / cols;
+    let o = "";
+    const ys = [...Array(rows).keys()].map((i) => y0 + i * dy + (3 - rows) * dy / 2);
+    for (const y of ys) {
+      let prev = x0, w = "";
+      for (let j = 0; j < cols; j++) {
+        const cx = x0 + step * (j + 0.5);
+        if (s > 5 && j === 3) { w += `M${prev} ${y} H${cx - 10} `; prev = cx + 10; o += `<text x="${cx}" y="${y + 4}" fill="${GREY}" font-size="12" text-anchor="middle">⋯</text>`; continue; }
+        w += `M${prev} ${y} H${cx - 4} `; prev = cx + 4;
+        o += `<path d="M${cx - 4} ${y - 10} V${y + 10}" stroke="${BLUE}" stroke-width="1.4"/><path d="M${cx + 4} ${y - 5} V${y + 5}" stroke="${BLUE}" stroke-width="3"/>`;
+      }
+      o += `<path d="${w}M${prev} ${y} H${x1}" stroke="${GREY}" stroke-width="1.2"/>`;
+    }
+    const top = ys[0], bot = ys[ys.length - 1];
+    o += `<path d="M${x0} ${top} V${bot} M${x1} ${top} V${bot} M${x0} ${(top + bot) / 2} H46 M${x1} ${(top + bot) / 2} H284" stroke="${GREY}" stroke-width="1.2"/>`;
+    o += `<circle cx="44" cy="${(top + bot) / 2}" r="3" fill="none" stroke="${GREY}" stroke-width="1.2"/><circle cx="286" cy="${(top + bot) / 2}" r="3" fill="none" stroke="${GREY}" stroke-width="1.2"/>`;
+    o += lbl("", 30, (top + bot) / 2 + 4, "+", GREY, "middle") + lbl("", 300, (top + bot) / 2 + 4, "−", GREY, "middle");
+    if (p > 3) o += lbl("", 166, bot + 16, "⋮", GREY, "middle");
+    o += lbl("dS", x0, 14, `${s} in series`, BLUE);
+    o += lbl("dP", x1, 14, `${p} in parallel`, BLUE, "end");
+    o += lbl("dV", 166, 118, k ? `${n3(k.v)} V · ${n3(k.ah)} Ah · ${n3(k.wh)} Wh` : "", GREEN, "middle");
+    return `<svg width="330" height="124" viewBox="0 0 330 124" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, k) => `<div class="notation-row"><span>${label}</span><span data-res="${k}">${value}</span></div>`;
+  const trioCell = (label, value, k, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${k}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  const warn = (t) => `<span style="color:${AMBER}">${t}</span>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), c = k.c, u = c.unit === "block" ? "blocks" : "cells";
+    const sub = `${k.n} ${k.n === 1 ? c.unit : u} · ${n3(k.ah)} Ah · ${n3(k.cut)} to ${n3(k.full)} V`;
+    let rws = row("Cell", `${c.maker} ${c.code}`, "cell");
+    rws += row(`${c.kind}, per ${c.unit}`, `${n3(c.v)} V · ${n3(c.ah)} Ah · ${mass(c.g)}`, "per");
+    rws += row(state.s !== null ? "S, yours" : `S, nominal nearest ${n3(state.vt)} V`, `${k.s} × ${n3(c.v)} V`, "sw");
+    rws += row(state.p !== null ? "P, yours" : `P, set by the ${k.by}`, `${k.p} × ${n3(c.ah)} Ah`, "pw");
+    if (k.short) rws += row("Capacity asked", warn(`${n3(needAh())} Ah: P is short`), "short");
+    rws += row(`${c.ilab}, × P`, k.over ? warn(`${n3(k.imax)} A, under ${n3(state.cur)} A`) : `${n3(k.imax)} A`, "imax");
+    rws += row(`Resistance, S × ${siFormat(c.r, "Ω", 3)}${c.rlab ? ` ${c.rlab}` : ""} ÷ P`, siFormat(k.r, "Ω", 3), "res");
+    if (hasCur()) rws += row(`At ${n3(state.cur)} A: drop · loss`, `${siFormat(k.drop, "V", 3)} · ${siFormat(k.loss, "W", 3)}`, "drop");
+    rws += row(`Mass, ${u} only`, mass(k.mass), "mass");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Pack</span></div>
+          <div class="result-trio">${trioCell("Cells", `${k.s}S${k.p}P`, "t1", GREEN)}${trioCell("Nominal", `${n3(k.v)} V`, "t2", GREEN)}${trioCell("Energy", `${n3(k.wh)} Wh`, "t3", GREEN)}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${BP_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    // the proposed counts follow while they are not typed over
+    for (const [k, f] of [["s", S], ["p", P]]) {
+      const el = app.querySelector(`input[data-key="${k}"]`), lab = app.querySelector(`[data-res="l-${k}"]`);
+      if (state[k] === null && document.activeElement !== el && !problem()) el.value = String(f());
+      lab.textContent = `${k === "s" ? "Series" : "Parallel"}${state[k] !== null ? " · yours" : ""}`;
+    }
+  }
+
+  const example = (st) => () => { Object.assign(state, { cell: "li", cu: "Ah", vt: 36, need: 10, cur: 10, s: null, p: null }, st); paint(); };
+  useExamples([
+    { title: "36 V, 10 Ah from 18650s", note: "10S3P: 30 cells, 36 V, 10.1 Ah, 362 Wh, 1.5 kg; good for 24 A.", apply: example({}) },
+    { title: "24 V LiFePO4, typed as 8S", note: "7S would be nearest (23.1 V); 8S gives 26.4 V, 28.8 V full.", apply: example({ cell: "lfp", vt: 24, need: 5, cur: 40, s: 8 }) },
+    { title: "Four NiMH AA for 4.8 V", note: "4S1P: 4.8 V, 2.3 Ah, 11 Wh; 3.6 to 5.6 V over the charge.", apply: example({ cell: "nimh", vt: 4.8, need: 2, cur: 1 }) },
+    { title: "Two 12 V blocks for 24 V", note: "2S1P: 24 V, 7 Ah, 168 Wh, 4.4 kg; 21 to 29 V.", apply: example({ cell: "pb", vt: 24, need: 7, cur: 5 }) },
+    { title: "30 A from 18650s", note: "The current sets P: 30 A ÷ 8 A per cell takes 4 strings.", apply: example({ vt: 14.4, need: 3, cur: 30 }) },
+    { title: "500 Wh at 48 V", note: "13S (46.8 V) needs 10.7 Ah: 13S4P, 52 cells, 627 Wh.", apply: example({ vt: 48, cu: "Wh", need: 500, cur: NaN }) },
+  ]);
+
+  function paint() {
+    const sel = (k, units, cur) => `<select data-unit="${k}">${Object.keys(units).map((u) => `<option ${u === cur ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const field = (k, label, v, unitHTML, ph) => `<div class="field"><label data-res="l-${k}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${k}" value="${v === null || Number.isNaN(v) ? "" : fmt(v)}"${ph ? ` placeholder="${ph}"` : ""} />${unitHTML}</div></div>`;
+    const ok = !problem();
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Series and parallel cells into a pack")}
+
+      ${pillRow(Object.entries(BP_CELLS).map(([k, c]) => [k, c.pill]), state.cell, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs · the pack you need</div>
+      <div class="field-pair">${field("vt", "Voltage", state.vt, '<span class="unit-fixed">V</span>')}${field("need", "Capacity", state.cu === "Wh" ? state.need : state.need / BP_CUNITS[state.cu], sel("cap", BP_CUNITS, state.cu))}</div>
+      <div class="field-pair">${field("cur", "Current", state.cur, '<span class="unit-fixed">A</span>', "optional")}${field("s", "Series", state.s !== null ? state.s : ok ? S() : null, "")}${field("p", "Parallel", state.p !== null ? state.p : ok ? P() : null, "")}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["S = round(V ÷ V cell) · P = max(⌈Ah ÷ Ah cell⌉, ⌈I ÷ I max⌉)", "V = S × V cell · Ah = P × Ah cell · Wh = V × Ah", "R = S × R cell ÷ P · drop = I × R", "I max = P × I max cell · mass = S × P × m"],
+        "Cells from their makers' sheets: Samsung SDI INR18650-35E (3.6 V, 4.2 V full, 2.5 V cut-off, 3.35 Ah minimum, 8 A max discharge, 34.5 mΩ DC, 50 g); Lithium Werks ANR26650M1B (3.3 V, 3.6 V, 2 V, 2.5 Ah minimum, 52 A continuous, < 10 mΩ at 1 kHz, 76 g); Energizer NH15-2300 (1.2 V, 2.3 Ah, 40 mΩ half charged, 27 g; 1.4 V charged, 0.9 V cut-off and 4C from Energizer's NiMH handbook); Yuasa NP7-12L (12 V block, 14.5 V cyclic charge, 10.5 V at 1.75 V per cell, 7 Ah at 20 h, 70 A for 1 minute, 25 mΩ, 2.2 kg). Capacity falls at high current and in the cold; the resistance and mass are the cells' only, without wiring, BMS or case."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => { state.cell = v; state.s = null; state.p = null; setPref(C, "cell", v); setPref(C, "s", -1); setPref(C, "p", -1); paint(); });
+    show();
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const k = el.dataset.key;
+      el.oninput = () => {
+        const t = el.value.trim(), v = t === "" ? NaN : parseFloat(t);
+        if (k === "s" || k === "p") { state[k] = t === "" ? null : v; if (t === "" || (Number.isInteger(v) && v >= 1)) setPref(C, k, t === "" ? -1 : v); }
+        else if (k === "cur") { state.cur = t === "" ? NaN : v; if (t === "") setPref(C, "cur", -1); else if (v >= 0) setPref(C, "cur", v); state.p = null; setPref(C, "p", -1); }
+        else if (k === "vt") { state.vt = v; if (v > 0) setPref(C, "vt", v); state.s = null; setPref(C, "s", -1); }
+        else { state.need = state.cu === "Wh" ? v : v * BP_CUNITS[state.cu]; if (v > 0) setPref(C, "need", state.need); state.p = null; setPref(C, "p", -1); }
+        show();
+      };
+    });
+    app.querySelector('select[data-unit="cap"]').onchange = (e) => {
+      const to = e.target.value, from = state.cu, vS = S() * cell().v;
+      if (from === "Wh" && to !== "Wh") state.need = state.need / vS;
+      else if (from !== "Wh" && to === "Wh") state.need = state.need * vS;
+      state.cu = to; setPref(C, "cu", to); setPref(C, "need", state.need); paint();
+    };
   }
 
   paint();

@@ -145,6 +145,7 @@ will key on, since that is the id the app already holds for each tool.
 - Battery → [Internal resistance](#internal-resistance)
 - Battery → [Battery types & sizes](#battery-types--sizes)
 - Battery → [Button cell sizes](#button-cell-sizes)
+- Battery → [Battery pack builder](#battery-pack-builder)
 - Thermal management → [Heat sink sizing](#heat-sink)
 - Thermal management → [Power derating](#power-derating)
 - Motors → [Torque & power conversion](#torque-power)
@@ -10039,6 +10040,172 @@ The review made these changes:
 - IEC and ANSI designations were added; LR1130's IEC name is LR54, and the
   silver-oxide cells' are SR44, SR60, SR66 and SR69. The search covers them.
 - The filter is remembered; it added the first cases (4) and this section.
+
+[↑ Index](#index)
+
+---
+
+<a id="battery-pack"></a>
+## Battery pack builder
+
+`calc: battery-pack` · Power electronics › Battery
+
+### What it shows
+
+How many cells, in series and in parallel, make the pack you need. It then
+gives the pack's voltages, capacity, energy, current, resistance and mass,
+all from the cell maker's data sheet.
+
+- **Cell pills:** four real cells, one of each common chemistry:
+  - *Li-ion*: Samsung SDI INR18650-35E, an 18650 lithium-ion cell;
+  - *LiFePO4*: Lithium Werks (formerly A123) ANR26650M1B, a 26650
+    lithium iron phosphate cell;
+  - *NiMH*: Energizer NH15-2300, an AA nickel-metal hydride cell;
+  - *Lead-acid*: Yuasa NP7-12L, a 12 V 7 Ah sealed (AGM) block.
+- **Boxes:**
+  - *Voltage*: the pack voltage you need;
+  - *Capacity*, in mAh, Ah or Wh;
+  - *Current*, optional: the most the load draws;
+  - *Series* and *Parallel*: the counts the tool proposes. Type over one to
+    try your own; the label then says "yours". A change to what sets it (the
+    voltage for S; the capacity or current for P) or a new cell hands it
+    back.
+- **Three results:** the pack as SxP (10S3P), its nominal voltage and its
+  energy in Wh. The line under them gives the number of cells, the capacity,
+  and the voltage from cut-off to full.
+- **Rows:**
+  - the cell, with its maker and order code, and its own figures;
+  - S, and the voltage it is nearest; P, and whether the capacity or the
+    current set it;
+  - "P is short" in amber when typed counts give less capacity than asked;
+  - the most current, from the maker's own figure × P, in amber when the
+    load draws more;
+  - the resistance of the cells, and its drop and loss at the current;
+  - the mass of the cells.
+- **A drawing:** the battery symbols, S across and P down, joined into one
+  pack. Past 5 in series or 3 in parallel, dots stand for the rest.
+
+Examples:
+- 36 V, 10 Ah from 18650s (an e-bike pack);
+- 24 V of LiFePO4, typed as 8S;
+- four NiMH AA cells for 4.8 V;
+- two 12 V blocks for 24 V;
+- 30 A from 18650s, where the current sets P;
+- 500 Wh at 48 V, asked in Wh.
+
+### The terms
+
+- **Series (S):** cells joined plus to minus. Their voltages add; the
+  capacity stays that of one cell.
+- **Parallel (P):** strings joined plus to plus. Their capacities and
+  currents add; the voltage stays that of one string.
+- **SxP:** a pack's name. 4S2P is two strings of four cells: eight cells.
+  The tool builds the strings first and joins them in parallel; packs that
+  join cells in parallel first (2P4S) hold the same cells and give the same
+  figures.
+- **Nominal voltage:** the cell's average voltage over a discharge, as its
+  maker states it: 3.6 V for this Li-ion cell, 3.3 V for LiFePO4, 1.2 V
+  for NiMH, 12 V for the lead-acid block.
+- **Full and cut-off:** the voltage a charger stops at, and the lowest the
+  maker lets a cell fall to. A pack swings between them, S times over;
+  the load and any regulator must work over that whole range.
+- **Capacity (Ah, mAh):** the charge a cell gives out from full to cut-off,
+  at the rate its maker measured it.
+- **Energy (Wh):** volts × amp-hours. Pack energy is what sets runtime,
+  whatever the S and P.
+- **BMS (battery management system):** the circuit that watches each series
+  cell of a lithium pack, stops charge and discharge at the cell limits, and
+  balances the cells. Every lithium pack needs one.
+
+### How it works
+
+    S = round(V asked ÷ V cell)              at least 1
+    P = max(⌈Ah asked ÷ Ah cell⌉, ⌈I ÷ I max cell⌉)
+    V = S × V cell, full and cut-off likewise
+    Ah = P × Ah cell,  Wh = V × Ah
+    I max = P × I max cell
+    R = S × R cell ÷ P,  drop = I × R,  loss = I² × R
+    mass = S × P × m cell
+
+- **S** is the whole number of cells whose nominal voltage is nearest the
+  one asked for. It may land a little under or over: 48 V of Li-ion is 13S,
+  46.8 V. Type 14 to get 50.4 V instead.
+- **P** is the larger of the two counts: enough capacity, and enough
+  strings for the current. The rows say which one set it.
+- **Capacity in Wh** is turned into Ah through S's nominal voltage, so it
+  follows S.
+- **The capacity** is the maker's *minimum* where the sheet gives one
+  (3.35 Ah, not the 3.45 Ah typical, for the 35E; 2.5 Ah, not 2.6 Ah, for
+  the 26650), so the pack holds at least what the tool says.
+- **The most current** is the figure each maker states, which differ in
+  kind; the row label names it: 8 A "max. discharge" for the 35E (not for
+  cycling, the sheet notes); 52 A continuous for the 26650; 4C (9.2 A),
+  Energizer's highest rate for NiMH; 70 A for one minute for the lead-acid
+  block.
+- **The resistance** is the cell's figure from its sheet: 34.5 mΩ DC
+  (Samsung's DC-IR) for the 35E, the 1 kHz AC impedance (< 10 mΩ, used as
+  10 mΩ) for the 26650, 40 mΩ half charged for the NiMH, 25 mΩ for the
+  block. Series resistances add; parallel strings divide them.
+
+### Sources, and what was actually read
+
+- **Samsung SDI, "Technical Report of INR18650-35E"** (June 2015, a
+  distributor's copy; marked as a tentative specification). Read as text
+  and on the rendered pages: 3.60 V nominal, CC-CV charge to 4.20 V, cut-off
+  2.50 V, 3350 mAh minimum (3450 typical) at 0.2C, 8000 mA maximum
+  discharge, 50.0 g maximum, and the storage table's initial DC-IR of
+  34.5 mΩ (19.8 mΩ AC).
+- **Lithium Werks, "26650 Lithium Ion Power Cell"** (© 2021), the specs for
+  the ANR26650M1B: 3.3 V, 2.6 Ah typical (2.5 Ah minimum), impedance at
+  1 kHz typically under 10 mΩ, 52 A maximum continuous discharge, 2 V
+  minimum voltage, 3.6 V charge, 76.0 g. A123's older MD100113-02 sheet for
+  the same cell was read too (2.5 Ah, 50 A, 6 mΩ); it gives no cut-off.
+- **Energizer NH15-2300 data sheet** (NH15-2300GL1220): 1.2 V, 2300 mAh
+  at 0.2C, 27 g, 30 mΩ charged and 40 mΩ half discharged. It states no end
+  voltage or full voltage; those come from **Energizer's Nickel Metal
+  Hydride Handbook** (ver. 2.2): about 1.4 V open circuit when charged, a
+  0.9 V per cell discharge cut-off, and 4C as the highest discharge rate.
+- **Yuasa NP7-12L data sheet** (a distributor's copy, read on the rendered
+  page): 12 V, 7 Ah at the 20-hour rate to 1.75 V per cell, 6.4 Ah at
+  10 hours, 2.2 kg, 14.5 V cyclic charge (13.65 V float), 70 A for one
+  minute, 25 mΩ. The cut-off is the rate's 1.75 V per cell: 10.5 V a block.
+
+### Assumptions and limits
+
+- **Capacity falls at high current and in the cold.** The capacities are
+  at gentle rates (0.2C, or 20 hours for lead-acid). The Yuasa block gives
+  6.4 Ah at 10 hours against 7 Ah at 20; Energizer's handbook sees little
+  loss below 1C for NiMH, but a lower voltage above it.
+- **The cells only.** The resistance and mass leave out the nickel strip,
+  wiring, BMS and case, which add to both.
+- **Matched cells.** A pack needs cells of one type and batch, at the same
+  charge when joined. Mixing old and new cells overloads the weakest.
+- **The full voltage** is the charge voltage (cyclic, for lead-acid).
+  A lead-acid pack kept on float sits at 13.65 V a block instead; NiMH is
+  charged by current, not voltage, so its 1.4 V is the rested charged
+  voltage, and a charging cell reads higher.
+- **Pick your own cells:** the four here show the method. A real design uses
+  the data sheet of the cell bought, with the same formulas.
+
+### How it was checked
+
+135 cases:
+- the opening screen (with the note), the pills and the capacity units;
+- each cell at the opening figures, and at 13 pack voltages from 1.2 to
+  400 V;
+- each cell at nine pairs of capacity and current, where the capacity or
+  the current sets P, both sides of an edge (3.35 against 3.36 Ah);
+- capacity in mAh and in Wh, and Wh following a typed S;
+- typed counts, and each way one is handed back; a short P and a current
+  over the limit; the drawing's dots past 5S and 3P;
+- refused inputs, the remembered state and the six examples.
+
+The Python twin first checks every cell figure against the data sheets'
+text (the Yuasa figures against what was read from its rendered page), and
+each example's note against the tool.
+
+Two random batches of 180 cases mixed cells, units, voltages, capacities,
+currents, typed counts, reopening and examples. Both passed.
 
 [↑ Index](#index)
 
