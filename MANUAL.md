@@ -14690,7 +14690,9 @@ The thermal chain from a part's junction to the air, three ways, by pill:
 - **Drawing:** the chain as a circuit, the power as a source driving into
   the junction, θJC, θCS and θSA in series to the ambient, with the
   temperature of each node; the unknown in green.
-- **Units:** power in mW or W. **Remembered:** the pill and the unit.
+- **Units:** power in mW or W; the Tj limit and the ambient in °C or °F, one picker
+  moving both, and every temperature shown follows it. The θ figures stay in °C/W,
+  as data sheets give them. **Remembered:** the pill and both units.
 
 Examples: a 7805 dissipating 3.6 W (from the Linear regulator tool's
 12 V to 5 V at 500 mA) in a TO-220 with grease, the same insulated with
@@ -14802,11 +14804,13 @@ drawing is the derating curve (power allowed against ambient), the ambient's poi
 - **Pills:** **Knee curve** (resistors and many passives: the rated power up to a knee temperature, falling linearly to zero at a maximum) and **Per °C** (semiconductors:
   the power at 25 °C less a factor per degree above).
 - **Inputs:** knee curve, the rated power, the knee and maximum temperatures; per °C, the rating at 25 °C and the derating factor in mW/°C; both, the ambient and, optionally,
-  your dissipation. The power boxes share one unit, mW or W.
+  your dissipation. The power boxes share one unit, mW or W; the temperature boxes share °C or °F, and
+  every temperature shown follows it. The derating factor stays in mW/°C and "Rating at 25 °C" keeps its
+  data-sheet name.
 - **Big result:** the power allowed at the ambient, with what is left of the rating, or whether your dissipation fits and up to what ambient.
 - **Cells:** the share of the rating, the hottest ambient for your dissipation, the margin. **Rows:** the knee and maximum (or θJA and TJmax), the slope, and per °C the
   junction temperature at your dissipation.
-- **Remembered:** the pill and the power unit.
+- **Remembered:** the pill, the power unit and °C or °F.
 
 Examples: a Vishay CRCW1206 at 100 °C (162 mW), the same 1206 dissipating 0.2 W (fine to 87 °C), a 2N3904 at 85 °C (325 mW), the 2N3904 dissipating 400 mW (to 70 °C).
 

@@ -12114,10 +12114,13 @@ function renderHeatSink(domain, tool, favId) {
   const state = {
     mode: pref(C, "mode", "sink", Object.keys(HS_MODES)),
     pUnit: pref(C, "pUnit", "W", Object.keys(HS_P_UNITS)),
+    tu: pref(C, "tu", "C", ["C", "F"]),   // °C or °F for every temperature; θ stays in °C/W, as data sheets give it
     si: { p: 3.6, tj: 125, ta: 25, jc: 1.7, cs: 1.0, sa: 11 },
   };
   const val = (v, u, d = 3) => siFormat(Number(v.toPrecision(d)), u, d).replace(/^-/, "−");
-  const deg = (t) => `${Math.round(t)} °C`;
+  const tF = () => state.tu === "F", TU = () => (tF() ? "°F" : "°C");
+  const tOut = (c) => (tF() ? c * 1.8 + 32 : c), tIn = (v) => (tF() ? (v - 32) / 1.8 : v);
+  const deg = (t) => `${Math.round(tOut(t))} ${TU()}`;
   const ohm = (r) => `${Number(r.toPrecision(3))} °C/W`;
   const fmt = boxFmt;
   const scale = (k) => (k === "p" ? HS_P_UNITS[state.pUnit] : 1);
@@ -12206,7 +12209,7 @@ function renderHeatSink(domain, tool, favId) {
     const chosenRow = chosen ? row(chosen[0], chosen[2], "fits") : "";
     if (m === "tj") {
       const tc = s.ta + s.p * (s.cs + s.sa), ts = s.ta + s.p * s.sa;
-      return `${head("Junction", deg(r.tj), r.tj > 125 ? warn("over 125 °C, the usual limit") : "under 125 °C, the usual limit", "tj")}
+      return `${head("Junction", deg(r.tj), r.tj > 125 ? warn(`over ${deg(125)}, the usual limit`) : `under ${deg(125)}, the usual limit`, "tj")}
         <div class="field notation-box">
           ${chosenRow}
           ${row("Case (tab)", deg(tc), "tc")}
@@ -12233,15 +12236,15 @@ function renderHeatSink(domain, tool, favId) {
   };
   useExamples([
     { title: "7805: 3.6 W in a TO-220", note: "θJC 1.7 °C/W (tab), grease: a 25.1 °C/W sink or better; even the smallest listed will do.",
-      apply: example("sink", { p: 3.6, tj: 125, ta: 25, jc: 1.7, cs: 1.0 }, { pUnit: "W" }) },
+      apply: example("sink", { p: 3.6, tj: 125, ta: 25, jc: 1.7, cs: 1.0 }, { pUnit: "W", tu: "C" }) },
     { title: "Same, insulated, 50 °C box", note: "Mica and grease and a 50 °C box leave 17.5 °C/W: the small 19.7 °C/W clip-on is too weak.",
-      apply: example("sink", { p: 3.6, tj: 125, ta: 50, jc: 1.7, cs: 1.6 }, { pUnit: "W" }) },
+      apply: example("sink", { p: 3.6, tj: 125, ta: 50, jc: 1.7, cs: 1.6 }, { pUnit: "W", tu: "C" }) },
     { title: "7 W on an SK 104 38.1 mm", note: "1.7 + 1.0 + 11 °C/W from 25 °C: the junction at 121 °C.",
-      apply: example("tj", { p: 7, ta: 25, jc: 1.7, cs: 1.0, sa: 11 }, { pUnit: "W" }) },
+      apply: example("tj", { p: 7, ta: 25, jc: 1.7, cs: 1.0, sa: 11 }, { pUnit: "W", tu: "C" }) },
     { title: "Most power, SK 104, mica", note: "125 °C from 50 °C through 1.7 + 3.4 + 11 °C/W: 4.66 W at most.",
-      apply: example("pmax", { tj: 125, ta: 50, jc: 1.7, cs: 3.4, sa: 11 }, { pUnit: "W" }) },
+      apply: example("pmax", { tj: 125, ta: 50, jc: 1.7, cs: 3.4, sa: 11 }, { pUnit: "W", tu: "C" }) },
     { title: "50 W in a TO-220", note: "100 °C over 50 W allows 2 °C/W; θJC and the grease take 2.7: no heatsink is enough.",
-      apply: example("sink", { p: 50, tj: 125, ta: 25, jc: 1.7, cs: 1.0 }, { pUnit: "W" }) },
+      apply: example("sink", { p: 50, tj: 125, ta: 25, jc: 1.7, cs: 1.0 }, { pUnit: "W", tu: "C" }) },
   ]);
 
   function paint() {
@@ -12249,18 +12252,19 @@ function renderHeatSink(domain, tool, favId) {
     const field = (key, label, unitHTML) => `
         <div class="field">
           <label>${label}</label>
-          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${boxFmt(s[key] / scale(key))}" />${unitHTML}</div>
+          <div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${boxFmt(key === "tj" || key === "ta" ? tOut(s[key]) : s[key] / scale(key))}" />${unitHTML}</div>
         </div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const tSel = `<select data-tunit="1">${["°C", "°F"].map((u) => `<option ${u === TU() ? "selected" : ""}>${u}</option>`).join("")}</select>`;
     const pSel = `<select data-punit="1">${Object.keys(HS_P_UNITS).map((u) => `<option ${u === state.pUnit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
     // A preset picker shows the entry whose value is in the field, or Custom;
     // the value itself is in the field beside it.
     const preset = (id, list, v) => `<select id="${id}"><option value="">Custom</option>${list.map(([n, t], i) => `<option value="${i}" ${t === v ? "selected" : ""}>${n}</option>`).join("")}</select>`;    let fields = "";
     fields += m === "pmax"
-      ? `<div class="field-pair">${field("tj", "Tj limit", fixed("°C"))}${field("ta", "Ambient", fixed("°C"))}</div>`
+      ? `<div class="field-pair">${field("tj", "Tj limit", tSel)}${field("ta", "Ambient", tSel)}</div>`
       : m === "tj"
-        ? `<div class="field-pair">${field("p", "Power", pSel)}${field("ta", "Ambient", fixed("°C"))}</div>`
-        : `<div class="field-pair">${field("p", "Power", pSel)}${field("tj", "Tj limit", fixed("°C"))}${field("ta", "Ambient", fixed("°C"))}</div>`;
+        ? `<div class="field-pair">${field("p", "Power", pSel)}${field("ta", "Ambient", tSel)}</div>`
+        : `<div class="field-pair">${field("p", "Power", pSel)}${field("tj", "Tj limit", tSel)}${field("ta", "Ambient", tSel)}</div>`;
     fields += `<div class="field-pair">${field("jc", "θJC", fixed("°C/W"))}${field("cs", "θCS", fixed("°C/W"))}<div class="field"><label>Interface</label>${preset("hs-if", HS_INTERFACES, s.cs)}</div></div>`;
     if (m !== "sink") fields += `<div class="field-pair">${field("sa", "θSA", fixed("°C/W"))}<div class="field"><label>Heatsink</label>${preset("hs-sink", HS_SINKS, s.sa)}</div></div>`;
     app.innerHTML = `
@@ -12287,7 +12291,7 @@ function renderHeatSink(domain, tool, favId) {
     app.querySelectorAll("input[data-key]").forEach((el) => {
       el.oninput = () => {
         const k = el.dataset.key;
-        state.si[k] = parseFloat(el.value) * scale(k);
+        state.si[k] = k === "tj" || k === "ta" ? tIn(parseFloat(el.value)) : parseFloat(el.value) * scale(k);
         // The preset pickers follow a typed value.
         const pick = (id, list, v) => { const sel = document.getElementById(id); if (sel) { const i = list.findIndex(([, t]) => t === v); sel.value = i < 0 ? "" : String(i); } };
         if (k === "cs") pick("hs-if", HS_INTERFACES, state.si.cs);
@@ -12303,6 +12307,10 @@ function renderHeatSink(domain, tool, favId) {
     onPreset("hs-sink", HS_SINKS, "sa");
     app.querySelectorAll("select[data-punit]").forEach((el) => {
       el.onchange = () => { state.pUnit = el.value; setPref(C, "pUnit", el.value); paint(); };
+    });
+    // Both temperature boxes share one °C/°F; the values stay as they are, shown in the other unit.
+    app.querySelectorAll("select[data-tunit]").forEach((el) => {
+      el.onchange = () => { state.tu = el.value === "°F" ? "F" : "C"; setPref(C, "tu", state.tu); paint(); };
     });
   }
 
@@ -31286,6 +31294,7 @@ function renderPowerDerating(domain, tool, favId) {
   const C = "power-derating";
   const state = {
     mode: pref(C, "mode", "knee", Object.keys(PDR_MODES)), uP: pref(C, "uP", "W", Object.keys(PDR_P)),
+    tu: pref(C, "tu", "C", ["C", "F"]),   // °C or °F for every temperature; the factor stays in mW/°C, as data sheets give it
     Pr: 0.25, Tk: 70, Tm: 155, P25: 0.625, k: 5, T: 85, Pa: NaN,
   };
   const knee = () => state.mode === "knee";
@@ -31296,7 +31305,9 @@ function renderPowerDerating(domain, tool, favId) {
   };
   const fmt = boxFmt;
   const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
-  const degC = (t) => `${n3(t)} °C`;
+  const tF = () => state.tu === "F", TU = () => (tF() ? "°F" : "°C");
+  const tOut = (c) => (tF() ? c * 1.8 + 32 : c), tIn = (v) => (tF() ? (v - 32) / 1.8 : v);
+  const degC = (t) => `${n3(tOut(t))} ${TU()}`;
 
   // ---------------- the numbers ----------------
   function problem() {
@@ -31387,13 +31398,13 @@ function renderPowerDerating(domain, tool, favId) {
   const example = (st) => () => { Object.assign(state, st); paint(); };
   useExamples([
     { title: "A Vishay CRCW1206 at 100 °C", note: "Rated 0.25 W to 70 °C, none at 155 °C: 162 mW left at 100 °C.",
-      apply: example({ mode: "knee", uP: "W", Pr: 0.25, Tk: 70, Tm: 155, T: 100, Pa: NaN }) },
+      apply: example({ tu: "C", mode: "knee", uP: "W", Pr: 0.25, Tk: 70, Tm: 155, T: 100, Pa: NaN }) },
     { title: "Will 0.2 W survive in it?", note: "The same 1206 dissipating 0.2 W: fine up to 87 °C ambient, not at 100 °C.",
-      apply: example({ mode: "knee", uP: "W", Pr: 0.25, Tk: 70, Tm: 155, T: 100, Pa: 0.2 }) },
+      apply: example({ tu: "C", mode: "knee", uP: "W", Pr: 0.25, Tk: 70, Tm: 155, T: 100, Pa: 0.2 }) },
     { title: "A 2N3904 at 85 °C", note: "625 mW at 25 °C, 5 mW/°C less above: 325 mW at 85 °C (200 °C/W, TJ 150 °C).",
-      apply: example({ mode: "factor", uP: "mW", P25: 0.625, k: 5, T: 85, Pa: NaN }) },
+      apply: example({ tu: "C", mode: "factor", uP: "mW", P25: 0.625, k: 5, T: 85, Pa: NaN }) },
     { title: "The 2N3904 dissipating 400 mW", note: "Its junction reaches 150 °C at 70 °C ambient: keep the air under that.",
-      apply: example({ mode: "factor", uP: "mW", P25: 0.625, k: 5, T: 50, Pa: 0.4 }) },
+      apply: example({ tu: "C", mode: "factor", uP: "mW", P25: 0.625, k: 5, T: 50, Pa: 0.4 }) },
   ]);
 
   function paint() {
@@ -31401,11 +31412,12 @@ function renderPowerDerating(domain, tool, favId) {
     const box = (name, key, v, unit) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${unit}</div></div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
     const psel = () => sel('data-u="p"', Object.keys(PDR_P).map((x) => [x, x]), state.uP);
+    const tsel = () => sel('data-u="t"', [["°C", "°C"], ["°F", "°F"]], TU());
     const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
     const f = PDR_P[state.uP];
     const inputs = knee()
-      ? pair(box("Rated power", "Pr", state.Pr / f, psel()), box("Knee temperature", "Tk", state.Tk, fixed("°C"))) + pair(box("Maximum temperature", "Tm", state.Tm, fixed("°C")), box("Ambient", "T", state.T, fixed("°C")))
-      : pair(box("Rating at 25 °C", "P25", state.P25 / f, psel()), box("Derating factor", "k", state.k, fixed("mW/°C"))) + box("Ambient", "T", state.T, fixed("°C"));
+      ? pair(box("Rated power", "Pr", state.Pr / f, psel()), box("Knee temperature", "Tk", tOut(state.Tk), tsel())) + pair(box("Maximum temperature", "Tm", tOut(state.Tm), tsel()), box("Ambient", "T", tOut(state.T), tsel()))
+      : pair(box("Rating at 25 °C", "P25", state.P25 / f, psel()), box("Derating factor", "k", state.k, fixed("mW/°C"))) + box("Ambient", "T", tOut(state.T), tsel());
     app.innerHTML = `
       ${calcHeader(tool, favId, "The power a part may dissipate when it runs hot")}
 
@@ -31434,11 +31446,13 @@ function renderPowerDerating(domain, tool, favId) {
       el.oninput = () => {
         const v = parseFloat(el.value);
         if (key === "Pa") state.Pa = el.value.trim() === "" ? NaN : v * PDR_P[state.uP];
-        else state[key] = key === "Pr" || key === "P25" ? v * PDR_P[state.uP] : v;
+        else state[key] = key === "Pr" || key === "P25" ? v * PDR_P[state.uP] : key === "Tk" || key === "Tm" || key === "T" ? tIn(v) : v;
         show();
       };
     });
     // the power boxes share their unit: either picker changes both (the boxes show three figures, the value stays exact)
+    // The temperature boxes share one °C/°F; the values stay, shown in the other unit.
+    app.querySelectorAll('select[data-u="t"]').forEach((el) => { el.onchange = () => { state.tu = el.value === "°F" ? "F" : "C"; setPref(C, "tu", state.tu); paint(); }; });
     app.querySelectorAll('select[data-u="p"]').forEach((el) => {
       el.onchange = () => {
         state.uP = el.value; setPref(C, "uP", state.uP);
