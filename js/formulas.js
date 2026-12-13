@@ -703,7 +703,7 @@ const FORMULAS = [
   },
   {
     tool: "Heat sink sizing",
-    domain: "power",
+    domain: "pcb",
     formulas: ["Tj = Ta + P × (θJC + θCS + θSA)", "θSA = (Tj − Ta) / P − θJC − θCS", "Tj = Ta + P × θJA  (no heatsink)"],
     note: "θ in °C/W: junction to case (datasheet), case to sink (interface), sink to air (heatsink rating). P is the power the part dissipates.",
   },
@@ -771,7 +771,7 @@ const FORMULAS = [
   },
   {
     tool: "Power derating",
-    domain: "power",
+    domain: "pcb",
     formulas: ["Knee: P = P_r (T_m − T) / (T_m − T_k)", "Per °C: P = P25 − k (T − 25)", "θJA = 1 / k,  TJmax = 25 + P25 / k"],
     note: "The power a part may dissipate at an ambient temperature, from its datasheet's knee curve (resistors: Vishay CRCW, full power to 70 °C, none at 155 °C) or its derating factor (semiconductors: onsemi 2N3904, 5 mW/°C above 25 °C), and the hottest ambient a dissipation allows.",
   },
@@ -907,6 +907,12 @@ const FORMULAS = [
     domain: "power",
     formulas: ["V = S \u00d7 V cell", "Ah = P \u00d7 Ah cell", "Wh = V \u00d7 Ah", "R = S \u00d7 R cell \u00f7 P"],
     note: "10S3P of Samsung INR18650-35E (3.6 V, 3.35 Ah): 36 V, 10.1 Ah, 362 Wh, 30 cells; I max 3 \u00d7 8 A = 24 A.",
+  },
+  {
+    tool: "Power density",
+    domain: "pcb",
+    formulas: ["P = \u03a3 C (\u0394T \u00f7 L)^0.25 \u0394T A + 2A \u03b5\u03c3 (Ts\u2074 \u2212 Ta\u2074)", "C = 1.42 upright; 1.32 top, 0.59 underside flat", "TI: \u0394T = P \u00f7 (2A \u00d7 10 W/m\u00b2K)"],
+    note: "2 W on a 100 \u00d7 80 mm board, upright in 25 \u00b0C air: 0.025 W/cm\u00b2, 11.7 \u00b0C rise (TI's h = 10 rule: 12.5 \u00b0C).",
   },
   {
     tool: "Trace width",

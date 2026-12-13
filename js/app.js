@@ -768,6 +768,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "esd-basics") return renderEsdBasics(domain, tool, favId);
   if (calcId === "iec-cable") return renderIecCable(domain, tool, favId);
   if (calcId === "battery-pack") return renderBatteryPack(domain, tool, favId);
+  if (calcId === "power-density") return renderPowerDensity(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -36776,6 +36777,179 @@ function renderBatteryPack(domain, tool, favId) {
       else if (from !== "Wh" && to === "Wh") state.need = state.need * vS;
       state.cu = to; setPref(C, "cu", to); setPref(C, "need", state.need); paint();
     };
+  }
+
+  paint();
+}
+
+// ---------- Power density (board heat in still air) ----------
+// A board dissipating P evenly over its area, cooled from both faces by natural convection and radiation. Sources, read this session:
+// - R. E. Simons, "Simplified Formula for Estimating Natural Convection Heat Transfer Coefficient on a Flat Plate", Electronics Cooling,
+//   Aug 2001 (after McAdams, Heat Transmission, 1954): h = C (ΔT/L)^n, n = 0.25, C = 1.42 vertical, 1.32 horizontal heated side up,
+//   0.59 heated side down; laminar, no nearby surfaces. Its Figure 1 (100 mm plate, 25 °C air) reads ≈ 6.4 W/m²K vertical at 65 °C, so
+//   ΔT in K and L in m.
+// - D. Jaffer, "Natural Convection Heat Transfer from an Isothermal Plate" (arXiv 2201.02612v4): the upward characteristic length is the
+//   area-to-perimeter ratio, and a square plate's side is 4 × that ratio; so L = 4A/p for a flat board (its side, if square).
+// - R. Wilcoxon, "A Simple Method for Estimating Radiation Heat Transfer", Electronics Cooling, Feb 2024: h_rad from the Stefan-Boltzmann law;
+//   used here exactly, h_rad = εσ(Ts⁴ − Ta⁴)/(Ts − Ta), to surroundings at the air temperature.
+// - TI SNVA419C (AN-2020, Apr 2013): h = 0.001 W/(cm²·°C) for natural convection, both faces: board area = 155 in²°C/W ÷ (2 θSA);
+//   Table 2 takes ε = 0.9 for the board.
+// - TI SLPA015 (Keller, Jan 2020): 1 W into 1 sq in of 2-oz copper, top and bottom counted together, rises 100 °C; 125 °C for 1-oz copper.
+const PWD_SIGMA = 5.670374419e-8;   // W/(m²·K⁴), Stefan-Boltzmann (CODATA, exact)
+const PWD_EPS = 0.9;                // solder-masked board (TI SNVA419 Table 2)
+const PWD_C = { vertical: [1.42, 1.42], flat: [1.32, 0.59] };   // [one face, the other]: McAdams via Simons Table 1
+const PWD_MODES = { vertical: "Vertical", flat: "Flat" };
+const PWD_SYS = { mm: { len: "mm", f: 1e-3, area: "cm²", fa: 1e-4 }, in: { len: "in", f: 0.0254, area: "in²", fa: 0.0254 * 0.0254 } };   // lengths and density; temperature has its own °C/°F
+const PWD_NOTE = "Power density is the board's power divided by its area. With no fan, a board sheds heat from both faces: by convection (air warmed at the surface rises away) and by radiation. Both grow with the rise above the air, so the rise is where they carry off all the power. It assumes copper planes spread the heat over the whole board; a part on a small pour runs hotter than this average.";
+
+// The rise ΔT (K) at which both faces carry away P: convection Σ C (ΔT/L)^0.25 ΔT A plus radiation 2A εσ(Ts⁴ − Ta⁴).
+function pwdSolve(P, A, L, mode, taC) {
+  const [c1, c2] = PWD_C[mode], ta = taC + 273.15;
+  const conv = (d) => (c1 + c2) * Math.pow(d / L, 0.25) * d * A;
+  const rad = (d) => 2 * A * PWD_EPS * PWD_SIGMA * (Math.pow(ta + d, 4) - Math.pow(ta, 4));
+  const f = (d) => conv(d) + rad(d);
+  let lo = 0, hi = 1;
+  while (f(hi) < P && hi < 1e6) hi *= 2;
+  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (f(m) < P) lo = m; else hi = m; }
+  const d = (lo + hi) / 2;
+  return { d, conv: conv(d), rad: rad(d), hc1: c1 * Math.pow(d / L, 0.25), hc2: c2 * Math.pow(d / L, 0.25),
+    hr: d > 0 ? (PWD_EPS * PWD_SIGMA * (Math.pow(ta + d, 4) - Math.pow(ta, 4))) / d : 4 * PWD_EPS * PWD_SIGMA * Math.pow(ta, 3) };
+}
+
+function renderPowerDensity(domain, tool, favId) {
+  const C = "power-density";
+  const state = { mode: pref(C, "mode", "vertical", Object.keys(PWD_MODES)), u: pref(C, "u", "mm", Object.keys(PWD_SYS)), tu: pref(C, "tu", "C", ["C", "F"]), p: 2, w: 0.1, h: 0.08, ta: 25 };
+  for (const k of ["p", "w", "h"]) { const v = pref(C, k, null); if (typeof v === "number" && v > 0) state[k] = v; }
+  { const v = pref(C, "ta", null); if (typeof v === "number" && v >= -55 && v <= 125) state.ta = v; }
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const SY = () => PWD_SYS[state.u], tF = () => state.tu === "F", TU = () => (tF() ? "°F" : "°C");
+  const tOut = (c) => (tF() ? c * 1.8 + 32 : c);           // a temperature shown
+  const dOut = (k) => (tF() ? k * 1.8 : k);                // a rise shown
+  const temp = (c) => `${n3(tOut(c))} ${TU()}`, rise = (k) => `${n3(dOut(k))} ${TU()}`;
+  const len = (m) => `${n3(m / SY().f)} ${SY().len}`;
+
+  function problem() {
+    if (!(state.p > 0)) return "Enter the board's power, above 0.";
+    if (!(state.w > 0) || !(state.h > 0)) return "Enter the board's width and length, above 0.";
+    if (!(state.ta >= -55 && state.ta <= 125)) return tF() ? "Enter an ambient from −67 to 257 °F." : "Enter an ambient from −55 to 125 °C.";
+    return "";
+  }
+  function calc() {
+    const A = state.w * state.h, L = state.mode === "vertical" ? state.h : (4 * A) / (2 * (state.w + state.h));
+    const s = pwdSolve(state.p, A, L, state.mode, state.ta);
+    const ain = A / (0.0254 * 0.0254);
+    return { A, L, ...s, ts: state.ta + s.d, dens: state.p / A, h: (s.conv + s.rad) / (2 * A * s.d),
+      ti419: state.p / (2 * A * 10), ti015: [100 * state.p / (2 * ain), 125 * state.p / (2 * ain)] };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5";
+  const lbl = (id, x, y, t, c, anchor) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600"${anchor ? ` text-anchor="${anchor}"` : ""}>${t}</text>`;
+  const arrow = (x, y1, y2) => { const s = y2 < y1 ? 1 : -1; return `<path d="M${x} ${y1} V${y2} M${x - 3} ${y2 + 4 * s} L${x} ${y2} L${x + 3} ${y2 + 4 * s}" stroke="${GREY}" stroke-width="1.2" fill="none"/>`; };
+  // The board edge-on: upright with air rising up both faces, or flat with a strong plume above and a weak one below.
+  function diagram() {
+    const err = problem(), k = err ? null : calc();
+    let o = "";
+    if (state.mode === "vertical") {
+      o += `<rect x="162" y="24" width="6" height="76" fill="${BLUE}" opacity="0.85"/>`;
+      for (const x of [140, 190]) for (const y of [92, 66, 40]) o += arrow(x, y, y - 14);
+      o += `<path d="M150 24 H156 M150 100 H156 M153 24 V100" stroke="${GREY}" stroke-width="1"/>`;
+      o += lbl("dL", 122, 66, state.h > 0 ? len(state.h) : "", BLUE, "end");
+    } else {
+      o += `<rect x="95" y="58" width="140" height="6" fill="${BLUE}" opacity="0.85"/>`;
+      for (const x of [120, 165, 210]) o += arrow(x, 50, 26);
+      for (const x of [130, 200]) o += arrow(x, 72, 84);
+      o += lbl("dL", 165, 104, state.w > 0 && state.h > 0 ? `${len(state.w)} × ${len(state.h)}` : "", BLUE, "middle");
+    }
+    o += lbl("dP", 20, 18, state.p > 0 ? `${n3(state.p)} W` : "", BLUE);
+    o += lbl("dA", 20, 118, state.ta >= -55 && state.ta <= 125 ? `Air ${temp(state.ta)}` : "", BLUE);
+    o += lbl("dT", 310, 18, k ? `Board ${temp(k.ts)}` : "", GREEN, "end");
+    o += lbl("dD", 310, 118, k ? `${n3(state.p / (k.A / SY().fa))} W/${SY().area}` : "", GREEN, "end");
+    return `<svg width="330" height="124" viewBox="0 0 330 124" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, k) => `<div class="notation-row"><span>${label}</span><span data-res="${k}">${value}</span></div>`;
+  const trioCell = (label, value, k) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${k}" style="color:${GREEN}">${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), shc = (v) => `${n3(v)} W/m²K`;
+    const sub = `${PWD_MODES[state.mode]} · both faces · h ${shc(k.h)}`;
+    let rws = row("Area, one face · both", `${n3(k.A / SY().fa)} · ${n3((2 * k.A) / SY().fa)} ${SY().area}`, "area");
+    rws += state.mode === "vertical"
+      ? row("Convection, each face", shc(k.hc1), "hc")
+      : row("Convection, top · under", `${n3(k.hc1)} · ${shc(k.hc2)}`, "hc");
+    rws += row(`Radiation, ε ${PWD_EPS}`, shc(k.hr), "hr");
+    rws += row("Heat by convection · radiation", `${Math.round((100 * k.conv) / state.p)} % · ${Math.round((100 * k.rad) / state.p)} %`, "split");
+    rws += row("TI SNVA419, h 10 W/m²K", rise(k.ti419), "ti419");
+    rws += row("TI SLPA015, 2 oz · 1 oz copper", `${n3(dOut(k.ti015[0]))} · ${rise(k.ti015[1])}`, "ti015");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Board in still air</span></div>
+          <div class="result-trio">${trioCell(`Density, W/${SY().area}`, n3(state.p / (k.A / SY().fa)), "t1")}${trioCell("Rise", rise(k.d), "t2")}${trioCell("Board", temp(k.ts), "t3")}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${PWD_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => { Object.assign(state, { mode: "vertical", u: "mm", tu: "C", p: 2, w: 0.1, h: 0.08, ta: 25 }, st); paint(); };
+  useExamples([
+    { title: "2 W on a 100 × 80 mm board", note: "Upright: 0.025 W/cm², 11.7 °C rise; TI's h = 10 rule gives 12.5 °C.", apply: example({}) },
+    { title: "The same board lying flat", note: "The underside cools poorly: 13.7 °C rise, against 11.7 °C upright.", apply: example({ mode: "flat" }) },
+    { title: "TI's 15.29 cm² for 1 W", note: "39.1 mm square: TI's h = 10 gives 32.7 °C; still air gives 24.7 °C.", apply: example({ p: 1, w: 0.0391, h: 0.0391 }) },
+    { title: "3 W on a 4 × 3 in board, °F", note: "0.25 W/in²: 30.6 °F rise, the board at 108 °F in 77 °F air.", apply: example({ u: "in", tu: "F", p: 3, w: 0.1016, h: 0.0762 }) },
+    { title: "10 W on a 100 mm square, flat", note: "0.1 W/cm²: 44.8 °C rise; radiation carries 61 % of it.", apply: example({ mode: "flat", p: 10, w: 0.1, h: 0.1 }) },
+    { title: "In a 50 °C cabinet", note: "The same 2 W board: 10.4 °C rise, to 60.4 °C; radiation helps more when hot.", apply: example({ ta: 50 }) },
+  ]);
+
+  function paint() {
+    const s = SY();
+    const sel = (k, opts, cur) => `<select data-unit="${k}">${opts.map((u) => `<option ${u === cur ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const field = (k, label, v, unitHTML) => `<div class="field"><label data-res="l-${k}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${k}" value="${boxFmt(v)}" />${unitHTML}</div></div>`;
+    const lsel = (k) => sel(k, ["mm", "in"], state.u);
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Board heat in still air, both faces")}
+
+      ${pillRow(Object.entries(PWD_MODES), state.mode, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs · the board</div>
+      <div class="field-pair">${field("p", "Power", state.p, '<span class="unit-fixed">W</span>')}${field("ta", "Ambient air", tOut(state.ta), sel("t", ["°C", "°F"], TU()))}</div>
+      <div class="field-pair">${field("w", "Width", state.w / s.f, lsel("w"))}${field("h", state.mode === "vertical" ? "Height, upright" : "Length", state.h / s.f, lsel("h"))}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["P = Σ C (ΔT ÷ L)^0.25 ΔT A + 2A εσ (Ts⁴ − Ta⁴)", "C: 1.42 upright · 1.32 top, 0.59 underside", "L = height upright · 4A ÷ p flat", "TI: ΔT = P ÷ (2A × 10 W/m²K)"],
+        "Convection after McAdams, as Simons gives it in Electronics Cooling (2001): laminar, with nothing near the board. Radiation by the Stefan-Boltzmann law at ε 0.9 (TI SNVA419). The two TI rules are shown for comparison: SNVA419's h = 10 W/m²K, and SLPA015's 100 °C per watt per square inch of 2-oz copper (125 for 1 oz), top and bottom counted together."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (v) => { state.mode = v; setPref(C, "mode", v); paint(); });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const k = el.dataset.key;
+      el.oninput = () => {
+        const t = el.value.trim(), v = t === "" ? NaN : parseFloat(t);
+        if (k === "p") { state.p = v; if (v > 0) setPref(C, "p", v); }
+        else if (k === "ta") { state.ta = tF() ? (v - 32) / 1.8 : v; if (state.ta >= -55 && state.ta <= 125) setPref(C, "ta", state.ta); }
+        else { state[k] = v * SY().f; if (v > 0) setPref(C, k, state[k]); }
+        show();
+      };
+    });
+    // Either length picker switches both lengths and the density (mm and W/cm², or in and W/in²); temperature has its own °C/°F.
+    app.querySelectorAll("select[data-unit]").forEach((el) => {
+      el.onchange = () => {
+        if (el.dataset.unit === "t") { state.tu = el.value === "°F" ? "F" : "C"; setPref(C, "tu", state.tu); }
+        else { state.u = el.value; setPref(C, "u", state.u); }
+        paint();
+      };
+    });
   }
 
   paint();

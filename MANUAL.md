@@ -182,6 +182,7 @@ will key on, since that is the id the app already holds for each tool.
 - Vias & layout → [Decoupling capacitor](#decoupling)
 - Thermal management → [Heat sink sizing](#heat-sink)
 - Thermal management → [Power derating](#power-derating)
+- Thermal management → [Power density](#power-density)
 - Cabling → [Wire sizing](#wire-gauge)
 - Cabling → [IEC cable reference](#iec-cable)
 - Cabling → [Wire & cable colors](#cable-colors)
@@ -14843,6 +14844,173 @@ junction then runs at T + P θJA.
 38 cases, the expected values from a Python implementation that replays each case's taps and typing, itself checked against the two datasheets' consistency. The cases: the
 opening screen and the picker; ambients under, at and past the knee and the maximum; another knee; dissipations that fit, that do not, over the rating and none; per °C at 25 °C,
 under it, at and past TJmax, the case rating, dissipations; mW and its linking; a cleared dissipation; remembered choices; seven refusals; the four examples.
+
+[↑ Index](#index)
+
+---
+
+<a id="power-density"></a>
+## Power density
+
+`calc: power-density` · PCB & interconnect › Thermal management
+
+### What it shows
+
+How hot a board runs with no fan. You give its power, size and the air
+temperature. The tool gives its power density and how far it rises above
+the air, cooling from both faces.
+
+- **Pills:** *Vertical* (the board stands upright, as in a card cage or on
+  a wall) or *Flat* (lying down, as on a desk). An upright board cools
+  better: air rises along both faces. Flat, the top face cools well and
+  the underside poorly, since the warm air is trapped under it.
+- **Boxes:**
+  - *Power*: all the watts the board turns into heat;
+  - *Ambient air*: the air around it;
+  - *Width* and *Height, upright* (or *Length* when flat).
+- **Units:** either length picker switches both lengths and the
+  density together: mm and W/cm², or inches and W/in². The temperature
+  has its own °C or °F picker, which the lengths don't change.
+- **Three results:** the power density, the board's rise above the air,
+  and the board's temperature. The line under them gives the orientation
+  and the overall heat transfer coefficient.
+- **Rows:**
+  - the board's area, one face and both;
+  - the convection coefficient of each face;
+  - the radiation coefficient;
+  - how the heat divides between convection and radiation;
+  - for comparison, the rise by TI's two rules of thumb.
+- **A drawing:** the board edge-on, with the air rising past it.
+
+Examples:
+- 2 W on a 100 × 80 mm board, upright;
+- the same board lying flat;
+- TI's 15.29 cm² for 1 W, checked here;
+- 3 W on a 4 × 3 in board, in °F;
+- 10 W on a 100 mm square, flat;
+- the 2 W board in a 50 °C cabinet.
+
+### The terms
+
+- **Power density:** the power divided by the board's area (one face),
+  in W/cm² or W/in². It says how hard the board must work to shed its heat.
+- **Natural convection:** air warmed at the surface gets lighter and rises
+  away, drawing cooler air in. No fan is needed, but it carries off far less
+  heat than a fan does.
+- **Radiation:** every surface gives off heat as infrared light, more the
+  hotter it is. In still air, a board sheds about as much heat this way as
+  by convection.
+- **Heat transfer coefficient (h, W/m²K):** the watts each square metre
+  of surface sheds for each degree it is above the air. Convection and
+  radiation each have one; they add.
+- **Emissivity (ε):** how well a surface radiates, from 0 (a mirror) to
+  1 (a perfect black surface). TI takes 0.9 for a board.
+- **Laminar:** smooth, unmixed air flow. Simons notes that turbulent
+  natural convection is unlikely in most electronics cooling.
+
+### How it works
+
+    P = Σ C (ΔT ÷ L)^0.25 ΔT A + 2A εσ (Ts⁴ − Ta⁴)
+    C = 1.42 each face upright; 1.32 top, 0.59 underside flat
+    L = height upright; 4A ÷ p flat (the side, for a square)
+    ε = 0.9,  σ = 5.670374419 × 10⁻⁸ W/(m²K⁴)
+    TI SNVA419: ΔT = P ÷ (2A × 10 W/m²K)
+    TI SLPA015: ΔT = 100 °C·in²/W × P ÷ copper area (125 for 1 oz)
+
+- **The rise** is the ΔT at which convection from both faces and radiation
+  together carry off all the power. Both grow faster than ΔT, so the tool
+  solves for it step by step (by bisection).
+- **Convection** uses McAdams' simplified formula for air, h = C (ΔT/L)^¼,
+  with ΔT in K and L in metres. The constant depends on how the face is
+  turned: 1.42 for a vertical face, 1.32 for a face looking up, 0.59 for a
+  face looking down.
+- **L, the characteristic length:** an upright board's height (the
+  distance the air travels up it). For a flat board, 4 × area ÷ perimeter,
+  which is the side of a square board: the McAdams constants were measured
+  on square plates.
+- **Radiation** is the Stefan-Boltzmann law from both faces, at ε 0.9, to
+  surroundings at the air temperature.
+- **The density** is the power over the area of one face; the two faces
+  both cool it.
+- **TI SNVA419** takes a fixed h of 10 W/m²K for both effects together,
+  from both faces.
+- **TI SLPA015** takes 100 °C per watt per square inch of copper, counting
+  top and bottom together, so a full pour on both faces is twice the
+  board's area. It is 125 °C for 1-oz copper.
+
+The models agree on mid-size boards: a 100 × 80 mm board upright sheds
+10.7 W/m²K overall, against TI's 10. A small board does better: convection
+grows as the board gets shorter. On TI's own 39 mm example, still air gives
+24.7 °C against TI's 32.7 °C.
+
+### Sources, and what was actually read
+
+- **R. E. Simons, "Simplified Formula for Estimating Natural Convection
+  Heat Transfer Coefficient on a Flat Plate",** Electronics Cooling, August
+  2001, after McAdams' *Heat Transmission* (1954). Table 1 gives the
+  constants. The article warns that the formula holds for laminar flow with
+  nothing near the board. It also says the formula reads 3 to 6 % low against
+  the full correlation, and 13 to 15 % low for the underside. Its Figure 1
+  (a 100 mm plate in 25 °C air) shows about 6.4 W/m²K for a vertical face
+  at 65 °C, which confirms ΔT in K and L in metres.
+- **D. Jaffer, "Natural Convection Heat Transfer from an Isothermal
+  Plate"** (arXiv 2201.02612v4): for a face looking up, the characteristic
+  length is the area-to-perimeter ratio, a quarter of a square plate's
+  side. So 4A/p carries the square-plate constants over to rectangles.
+- **R. Wilcoxon, "A Simple Method for Estimating Radiation Heat Transfer",**
+  Electronics Cooling, February 2024: radiation written as a heat transfer
+  coefficient from the Stefan-Boltzmann law. The tool uses the exact law.
+- **TI SNVA419C, "AN-2020 Thermal Design By Insight, Not Hindsight"**
+  (2013): read as text, with pages 6, 10 and 11 rendered. It gives h =
+  0.001 W/(cm²·°C), 15.29 cm² for 1 W at θSA 32.7 °C/W, and ε 0.9 in
+  Table 2. That table also has two errors, so its own h is not used:
+  - its Grashof number subtracts the fourth powers of the temperatures,
+    where the difference belongs;
+  - its radiation coefficient divides by the board temperature (338 K)
+    instead of the rise (40 K), giving 0.78 W/m²K where about 6.6 is right.
+- **TI SLPA015, "Accurate Thermal Calculations on the Back of a Napkin"**
+  (Keller, 2020): the 100 °C rule, 125 °C for 1-oz copper, and five
+  evaluation boards measured with a thermal camera. Some of its own sums
+  slip: one adds 52.7 °C for a rise it worked out as 47.0, another divides
+  by 3.8 sq in for an area it gave as 3.3.
+
+### Assumptions and limits
+
+- **The heat is spread evenly.** It assumes solid copper planes carry the
+  heat across the whole board, as both TI notes require. A hot part on a
+  small or cut pour runs hotter than this average: see Thermal vias and
+  Heat sink sizing for the part itself.
+- **Nothing near the board.** A case, a neighbouring board or a wall
+  slows the air; boards close together in a rack run hotter.
+- **The underside of a flat board** is the least certain figure: the
+  simplified formula reads it 13 to 15 % low.
+- **Radiation to the air temperature.** Inside a closed box the walls are
+  warmer than the room, and the board radiates less.
+- **Still air only.** A fan, even a slow one, changes everything; TI says
+  airflow can halve the board area needed.
+- **The parts on the board** add their weight to the board's own rise;
+  the part's junction is this board temperature plus its own
+  junction-to-board rise.
+
+### How it was checked
+
+78 cases:
+- the opening screen (with the note), the pills and the pickers;
+- both orientations at ten powers from 10 mW to 1 kW, and at nine board
+  sizes from 10 mm square to 1 m square, short and wide and tall and thin;
+- seven ambients from −55 to 125 °C;
+- the units: either length picker moving both lengths and the density,
+  °F leaving the lengths alone and inches leaving °C, °F typed and turned
+  back, a typed width surviving a round trip;
+- refused inputs, the remembered state and the six examples.
+
+The Python twin first checks the constants against the sources' saved text:
+Simons' Table 1, the TI notes' figures, and Jaffer's characteristic length.
+Then it checks Simons' Figure 1 values and each example's note against
+the tool.
+
+Two random batches of 180 cases mixed orientations, units, powers, sizes,
+ambients, reopening and examples. Both passed.
 
 [↑ Index](#index)
 
