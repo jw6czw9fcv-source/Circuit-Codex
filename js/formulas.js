@@ -915,6 +915,12 @@ const FORMULAS = [
     note: "2 W on a 100 \u00d7 80 mm board, upright in 25 \u00b0C air: 0.025 W/cm\u00b2, 11.7 \u00b0C rise (TI's h = 10 rule: 12.5 \u00b0C).",
   },
   {
+    tool: "Enclosure heat",
+    domain: "pcb",
+    formulas: ["\u0394T = P \u00f7 (k A)", "k: painted steel 5.51, stainless 4.71", "aluminium 11.9, plastic 3.52 W/m\u00b2K", "A: the faces in air"],
+    note: "3 W in a Hammond 1591XXSBK (ABS) on a table in 25 °C air: 0.0269 m² in air, 31.7 °C rise, 56.7 °C inside.",
+  },
+  {
     tool: "Trace width",
     domain: "pcb",
     formulas: ["ΔT = 215.3 · I² · W^−1.15 · Th^−1 (outer)", "R = ρ · L / (W · Th)"],

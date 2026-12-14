@@ -183,6 +183,7 @@ will key on, since that is the id the app already holds for each tool.
 - Thermal management → [Heat sink sizing](#heat-sink)
 - Thermal management → [Power derating](#power-derating)
 - Thermal management → [Power density](#power-density)
+- Thermal management → [Enclosure heat](#enclosure-heat)
 - Cabling → [Wire sizing](#wire-gauge)
 - Cabling → [IEC cable reference](#iec-cable)
 - Cabling → [Wire & cable colors](#cable-colors)
@@ -15015,6 +15016,190 @@ the tool.
 
 Two random batches of 180 cases mixed orientations, units, powers, sizes,
 ambients, reopening and examples. Both passed.
+
+[↑ Index](#index)
+
+---
+
+<a id="enclosure-heat"></a>
+## Enclosure heat
+
+`calc: enclosure-heat` · PCB & interconnect › Thermal management
+
+### What it shows
+
+How warm the air gets inside a closed box with no fan and no vents. You
+give the watts the parts inside turn into heat, the box's size, what it is
+made of and how it is mounted. The tool gives the rise above the room and
+the inside air temperature. The other way round, it gives the most power
+the box can shed for an inside limit you choose.
+
+- **Pills, top:** *Rise* (power in, inside temperature out) or *Most
+  power* (inside limit in, watts out).
+- **Pills, under the drawing:** how the box is mounted, which decides the
+  faces that shed heat:
+  - *Free air*: all six faces, as for a box hanging or on stand-offs;
+  - *Mounted*: one face covered, on a table or screwed to a wall or panel;
+  - *Two faces*: the base and one long side, as for a cabinet standing on
+    the floor against a wall;
+  - *Corner*: the base, one long side and one end.
+- **Picker beside "Your inputs":** real boxes, maker and full order code.
+  Picking one fills its outside size and material. Typing another size
+  makes it your own box again; changing the material keeps it (Hammond
+  sells the 1590 boxes painted too, as 1590BBK and so on).
+- **Boxes:**
+  - *Power inside* (or *Inside limit*) and *Ambient air*;
+  - *Length*, *Width* and *Height*: the base is length × width, and the
+    height stands off it. For a box on a wall, the height is how far it
+    sticks out from the wall;
+  - *Material*: painted steel, stainless steel, aluminium or plastic.
+- **Units:** any length picker switches all three lengths, the areas and
+  the heat per area together: mm with m² and W/m², or inches with ft² and
+  W/ft². The temperature has its own °C or °F picker, which the lengths
+  don't change. The k figures stay in W/m²K, as Rittal prints them.
+- **Three results:** the rise and the inside air (or the most power and
+  the rise allowed), and the heat per area of the faces in air. The line
+  under them gives k × A, the watts the walls carry for each degree.
+- **Rows:**
+  - the area of the faces in air, and of the whole box;
+  - k for the material chosen;
+  - for comparison, the same answer from AutomationDirect's other k figure
+    (its heat-exchanger page) and from its chart fit;
+  - the listed box, with its outside size.
+- **A drawing:** the box end-on, heat leaving each face in the air, and the
+  covered faces hatched.
+
+Examples:
+- 3 W in a Hammond 1591XXSBK (ABS) on a table;
+- the same 3 W in a 1590BB (die-cast aluminium);
+- 5 W in a 1554J2GY (polycarbonate) on a wall, in 40 °C air;
+- AutomationDirect's own 30 × 24 × 12 in cabinet, in °F, all faces;
+- the same cabinet on its wall;
+- the most a 1590XX can shed at 70 °C inside, in 40 °C air.
+
+### The terms
+
+- **Sealed:** no vents and no fan. The air inside only stirs by itself,
+  so all the heat must pass through the walls.
+- **k, the heat transfer coefficient (W/m²K):** the watts each square
+  metre of wall passes for each degree the inside air is above the room.
+  It lumps together the three steps: parts to inside air, through the
+  wall, and the outside surface to the room by convection and radiation.
+- **Effective surface (A):** the outside area that sheds heat. A face on
+  a table, a wall or another cabinet sheds little, so it is left out.
+- **Convection and radiation:** the outside of the box warms the air
+  touching it, which rises away (convection), and gives off infrared
+  (radiation). A dark, painted surface radiates well; bare, shiny metal
+  hardly radiates at all.
+- **NEMA 12:** a US enclosure rating for indoor use, protected against
+  dust and dripping water.
+
+### How it works
+
+    ΔT = P ÷ (k A)            P = k A ΔT   (Most power)
+    A = a·(L × W) + b·(L × H) + c·(W × H)
+        free air 2, 2, 2 · mounted 1, 2, 2 · two faces 1, 1, 2 · corner 1, 1, 1
+    k = painted steel 5.51 · stainless 4.71 · aluminium 11.9 · plastic 3.52 W/m²K
+    AutomationDirect p. 9: k = 4.26 (painted steel, plastic) · 1.94 (stainless, bare aluminium)
+    AutomationDirect fit: ΔT = 4.08 (P ÷ A) + 1.1 °F, A the whole box in ft²
+
+- **The rise** is the power divided by k × A: the walls pass k × A watts
+  for each degree, so the inside warms until they pass all of it.
+- **The k values** are AutomationDirect's for the cooling load, printed in
+  BTU/(h·ft²·°F): 0.97, 0.83, 2.1 and 0.62. One BTU/(h·ft²·°F) is
+  5.678 W/m²K, so painted steel is 5.51, which is Rittal's 5.5 for sheet
+  steel.
+- **The faces counted** follow AutomationDirect's rule: a face against a
+  wall or floor sheds heat at a lower rate, so for heat leaving the box it
+  is left out. That is the cautious side.
+- **The comparison rows** give the same answer with AutomationDirect's two
+  other figures, so the spread shows. They agree for painted steel and
+  plastic within about 30 %. For aluminium they don't: 11.9 W/m²K on one
+  page, 1.94 for bare aluminium on another, six times apart.
+
+Which aluminium figure is closer is not settled by the sources, so the
+tool shows both. As a guide from physics (not from these sources): a
+painted surface near room temperature radiates about 5.4 W/m²K by the
+Stefan-Boltzmann law (4εσT³ at ε 0.9), and still-air convection adds a
+few more. The heat then crosses the inside air the same way, in series.
+That makes about 5 W/m²K overall, which is the painted steel figure. Bare
+metal radiates far less, so a bare box should sit below it, nearer the
+p. 9 figure. A black or painted 1590 (the BK versions) behaves like painted
+steel: choose *Painted steel* for it.
+
+### Sources, and what was actually read
+
+- **Rittal, Technical System Catalogue Climate Control** (its online
+  e-book, page 6, read as text): "QS = A k ΔT", A the effective
+  heat-dissipating enclosure surface, k = 5.5 W/m²K for sheet steel, after
+  IEC 890. Pages 4 and 5 (as text) and 7 and 8 (through a fetch summary)
+  hold no surface formulas.
+- **AutomationDirect, "Enclosures Thermal Management"** (the selection
+  guide PDF, read as text):
+  - page tENT-3: QX = kAΔT, the four k values, and which faces to leave
+    out (wall-mount, freestanding, against a wall, in a corner);
+  - page tENT-5: the worked example, 0.97 × 19 ft² × 11 °F = 202 BTU/h,
+    for the Wiegmann N12302412 (30 in high, 24 wide, 12 deep). The tool
+    gives 59.4 W = 202.7 BTU/h for it;
+  - page tENT-9: 0.22 W/°F per ft² for painted steel and non-metallic
+    boxes, 0.10 for stainless steel and bare aluminum, and its example,
+    0.22 × 19 ft² = 4.2 W/°F;
+  - page tENT-10 (heaters): 5.5, 3.7, 12 and 3.5 W/m²K, a third set that
+    differs again for stainless steel.
+- **AutomationDirect support note, "Enclosure environment"** (section
+  3.1.2, read through a fetch summary, so only its formula is used): DT =
+  4.08 (Q/A) + 1.1, in °F, W and ft² of the whole outside. Its example,
+  1200 W on 55.6 ft², works out to 89.2 °F; the note prints 90.
+- **Hammond drawings** (PDFs from hammfg.com, rendered and read off the
+  drawing): 1590B 112.40 × 60.50 × 31.00 mm, 1590BB 119.50 × 94.00 ×
+  34.00, 1590XX 145.20 × 121.20 × 39.30, all die-cast aluminium; 1591XXSBK
+  112.52 × 84.62 × 44.00, FR-ABS; 1554J2GY 160.00 × 90.00 × 60.50,
+  polycarbonate. Hammond's part pages refused automated reading, so they
+  were not used.
+- **IEC TR 60890:2022** (the free preview from VDE Verlag): only the
+  contents and the scope could be read. Its Table 3, the surface factors
+  by installation type, is not in the preview, and no figure from it is
+  used.
+- **Not read:** Polycase's temperature-rise page refused the request.
+
+### Assumptions and limits
+
+- **The inside air, on average.** The top of the box runs warmer than
+  the bottom, and each part runs hotter than the air around it. Add the
+  part's own rise (see Heat sink sizing and Power derating).
+- **Still air, indoors.** Sun on the box adds heat, and AutomationDirect
+  doubles its heater figure for a box outdoors.
+- **Sealed.** Vents or a fan change the picture entirely.
+- **The figures were made for cabinets.** Rittal's and AutomationDirect's
+  k values are for industrial cabinets; a small box, with its own finish
+  and stand-offs, may differ. Treat the answer as a first estimate, and
+  measure a prototype.
+- **The k of a plastic box** includes the plastic wall itself: a thick
+  wall passes less.
+
+### How it was checked
+
+96 cases:
+- the opening screen (with the note), the pills and the pickers;
+- each listed box, in both modes;
+- every material on every mounting;
+- nine powers from 10 mW to 1 kW, six sizes from 50 × 35 × 20 mm to
+  2 × 0.8 × 0.6 m, six inside limits and ambients, five ambients;
+- the units: one length picker moving all three lengths and the areas,
+  °F leaving the lengths alone and inches leaving °C, both temperature
+  boxes following °F, a typed length surviving a round trip;
+- the box picker: a typed size making it your own box, the same size
+  keeping it, a material change keeping it, the cabinet setting its wall
+  mounting;
+- refused inputs, the remembered state and the six examples.
+
+The Python twin first checks every figure against the saved text of the
+AutomationDirect guide. Then it reproduces the guide's two worked
+examples: 202.7 BTU/h on page 5, and 0.22 × 19 ft² × 14 °F on page 9.
+Last, it checks each example's note against the tool.
+
+Two random batches of 180 cases mixed modes, mountings, materials, boxes,
+units, sizes, temperatures, reopening and examples. Both passed.
 
 [↑ Index](#index)
 

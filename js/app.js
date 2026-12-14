@@ -769,6 +769,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "iec-cable") return renderIecCable(domain, tool, favId);
   if (calcId === "battery-pack") return renderBatteryPack(domain, tool, favId);
   if (calcId === "power-density") return renderPowerDensity(domain, tool, favId);
+  if (calcId === "enclosure-heat") return renderEnclosureHeat(domain, tool, favId);
   if (calcId === "crystal-load") return renderCrystalLoad(domain, tool, favId);
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
@@ -36964,6 +36965,244 @@ function renderPowerDensity(domain, tool, favId) {
         paint();
       };
     });
+  }
+
+  paint();
+}
+
+// ---------- Enclosure heat (a sealed box in still air) ----------
+// The heat of the parts inside a closed box leaves through its walls: Q = k A ΔT. Sources, read this session:
+// - Rittal, Technical System Catalogue Climate Control (eBook page 6): "QS = A k ΔT", A the effective heat-dissipating enclosure
+//   surface, k = 5.5 W/m²K for sheet steel, after IEC 890.
+// - AutomationDirect, "Enclosures Thermal Management" (ENT_Thermal_Management_Selection.pdf, read as text):
+//   tENT-3: "QX = kAΔT", k in BTU/(h·ft²·°F): painted carbon steel 0.97, stainless steel 0.83, aluminum 2.1, polycarbonate, fiberglass,
+//   PVC, ABS 0.62; faces against a wall or floor are left out (wall-mount, freestanding, against a wall, in a corner).
+//   tENT-9 (heat exchangers): 0.22 W/(°F·ft²) for painted steel and non-metallic enclosures, 0.10 for stainless steel and bare aluminum;
+//   shown for comparison. tENT-5's worked example (0.97 × 19 ft² × 11 °F = 202 BTU/h) is a reference case.
+// - AutomationDirect support note "Enclosure environment" 3.1.2, no cooling devices: DT = 4.08 (Q/A) + 1.1, DT in °F, Q in W, A the
+//   whole exterior in ft²; shown for comparison.
+// - Hammond drawings (rendered): 1590B 112.40 × 60.50 × 31.00, 1590BB 119.50 × 94.00 × 34.00, 1590XX 145.20 × 121.20 × 39.30 mm,
+//   die-cast aluminium; 1591XXS 112.52 × 84.62 × 44.00 mm, FR-ABS; 1554J 160.00 × 90.00 × 60.50 mm, polycarbonate (1554J2GY).
+//   Wiegmann N12302412: AutomationDirect's examples, "30in high x 24in wide x 12in deep", wall-mount, k of painted carbon steel.
+const EH_BTU = (1055.05585262 / 3600 / 0.09290304) * 1.8;   // 1 BTU/(h·ft²·°F) = 5.678 W/(m²·K)
+const EH_P9 = 1.8 / 0.09290304;                              // 1 W/(°F·ft²) = 19.38 W/(m²·K)
+const EH_MATS = {
+  steel: { name: "Painted steel", btu: 0.97, p9: 0.22 },
+  stainless: { name: "Stainless", btu: 0.83, p9: 0.1 },
+  alu: { name: "Aluminium", btu: 2.1, p9: 0.1 },
+  plastic: { name: "Plastic", btu: 0.62, p9: 0.22 },
+};
+// How many of each face pair are in the air: [L·W (the base and its top), L·H (the long sides), W·H (the ends)].
+const EH_MOUNTS = {
+  free: { name: "Free air", f: [2, 2, 2] },
+  one: { name: "Mounted", f: [1, 2, 2] },   // on a table, or screwed to a wall or panel: the base face covered
+  two: { name: "Two faces", f: [1, 1, 2] },   // e.g. standing on the floor against a wall
+  corner: { name: "Corner", f: [1, 1, 1] },
+};
+const EH_BOXES = [
+  { id: "1590B", maker: "Hammond", what: "die-cast aluminium", l: 0.1124, w: 0.0605, h: 0.031, mat: "alu" },
+  { id: "1590BB", maker: "Hammond", what: "die-cast aluminium", l: 0.1195, w: 0.094, h: 0.034, mat: "alu" },
+  { id: "1590XX", maker: "Hammond", what: "die-cast aluminium", l: 0.1452, w: 0.1212, h: 0.0393, mat: "alu" },
+  { id: "1591XXSBK", maker: "Hammond", what: "FR-ABS", l: 0.11252, w: 0.08462, h: 0.044, mat: "plastic" },
+  { id: "1554J2GY", maker: "Hammond", what: "polycarbonate", l: 0.16, w: 0.09, h: 0.0605, mat: "plastic" },
+  { id: "N12302412", maker: "Wiegmann", what: "NEMA 12 wall-mount steel", l: 0.762, w: 0.6096, h: 0.3048, mat: "steel", mount: "one" },
+];
+const EH_MODES = { rise: "Rise", power: "Most power" };
+const EH_SYS = { mm: { len: "mm", f: 1e-3, area: "m²", fa: 1 }, in: { len: "in", f: 0.0254, area: "ft²", fa: 0.09290304 } };
+const EH_NOTE = "A sealed box sheds its heat through its walls: from the parts to the air inside, through the wall, then from the outside to the room. The makers fold all of that into one figure per material, k, in watts per square metre per degree. A face on a table or a wall is left out. The answer is the inside air on average: the top runs warmer, and each part runs hotter than the air around it.";
+
+function renderEnclosureHeat(domain, tool, favId) {
+  const C = "enclosure-heat";
+  const first = EH_BOXES[3];
+  const state = { mode: pref(C, "mode", "rise", Object.keys(EH_MODES)), u: pref(C, "u", "mm", Object.keys(EH_SYS)), tu: pref(C, "tu", "C", ["C", "F"]),
+    box: pref(C, "box", first.id, ["", ...EH_BOXES.map((b) => b.id)]), mat: pref(C, "mat", first.mat, Object.keys(EH_MATS)),
+    mount: pref(C, "mount", "one", Object.keys(EH_MOUNTS)), p: 3, ta: 25, tmax: 60, l: first.l, w: first.w, h: first.h };
+  for (const k of ["p", "l", "w", "h"]) { const v = pref(C, k, null); if (typeof v === "number" && v > 0) state[k] = v; }
+  { const v = pref(C, "ta", null); if (typeof v === "number" && v >= -55 && v <= 125) state.ta = v; }
+  { const v = pref(C, "tmax", null); if (typeof v === "number" && v >= -55 && v <= 150) state.tmax = v; }
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const SY = () => EH_SYS[state.u], tF = () => state.tu === "F", TU = () => (tF() ? "°F" : "°C");
+  const tOut = (c) => (tF() ? c * 1.8 + 32 : c), dOut = (k) => (tF() ? k * 1.8 : k);
+  const temp = (c) => `${n3(tOut(c))} ${TU()}`, rise = (k) => `${n3(dOut(k))} ${TU()}`;
+  const len = (m) => `${n3(m / SY().f)}`;
+  const boxOf = () => EH_BOXES.find((b) => b.id === state.box);
+
+  function problem() {
+    if (state.mode === "rise" && !(state.p > 0)) return "Enter the power inside, above 0.";
+    if (!(state.l > 0) || !(state.w > 0) || !(state.h > 0)) return "Enter the length, width and height, above 0.";
+    if (!(state.ta >= -55 && state.ta <= 125)) return tF() ? "Enter an ambient from −67 to 257 °F." : "Enter an ambient from −55 to 125 °C.";
+    if (state.mode === "power") {
+      if (!(state.tmax >= -55 && state.tmax <= 150)) return tF() ? "Enter an inside limit from −67 to 302 °F." : "Enter an inside limit from −55 to 150 °C.";
+      if (!(state.tmax > state.ta)) return "The inside limit must be above the ambient.";
+    }
+    return "";
+  }
+  function calc() {
+    const { l, w, h } = state, f = EH_MOUNTS[state.mount].f, m = EH_MATS[state.mat];
+    const A = f[0] * l * w + f[1] * l * h + f[2] * w * h, Aall = 2 * (l * w + l * h + w * h), Aft = Aall / 0.09290304;
+    const k = m.btu * EH_BTU, k9 = m.p9 * EH_P9;
+    if (state.mode === "rise") {
+      const P = state.p;
+      return { A, Aall, k, k9, P, d: P / (k * A), d9: P / (k9 * A), dfit: (4.08 * (P / Aft) + 1.1) / 1.8 };
+    }
+    const d = state.tmax - state.ta, dF = d * 1.8;
+    return { A, Aall, k, k9, d, P: k * A * d, P9: k9 * A * d, Pfit: Math.max(0, ((dF - 1.1) * Aft) / 4.08) };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5";
+  const lbl = (id, x, y, t, c, anchor) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600"${anchor ? ` text-anchor="${anchor}"` : ""}>${t}</text>`;
+  const arrow = (x1, y1, x2, y2) => {
+    const a = Math.atan2(y2 - y1, x2 - x1), p = (s) => `${x2 - 5 * Math.cos(a + s)} ${y2 - 5 * Math.sin(a + s)}`;
+    return `<path d="M${x1} ${y1} L${x2} ${y2} M${p(0.5)} L${x2} ${y2} L${p(-0.5)}" stroke="${GREY}" stroke-width="1.2" fill="none"/>`;
+  };
+  const hatch = (x1, y1, x2, y2) => {   // a wall or table: a line with short ticks on its far side
+    let o = `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${GREY}" stroke-width="1.5"/>`;
+    if (y1 === y2) for (let x = x1 + 4; x < x2; x += 8) o += `<path d="M${x} ${y1} l-5 6" stroke="${GREY}" stroke-width="1"/>`;
+    else for (let y = y1 + 4; y < y2; y += 8) o += `<path d="M${x1} ${y} l-6 5" stroke="${GREY}" stroke-width="1"/>`;
+    return o;
+  };
+  // The box end-on: heat leaving every face in the air; the base, and a side in the two-surface mountings, against a hatched surface.
+  function diagram() {
+    const err = problem(), k = err ? null : calc(), x0 = 130, x1 = 220, y0 = 34, y1 = 92;
+    let o = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="3" stroke="${BLUE}" stroke-width="2" fill="${BLUE}" fill-opacity="0.12"/>`;
+    const mt = state.mount;
+    o += arrow(175, y0 - 3, 175, y0 - 20) + arrow(x1 + 3, 63, x1 + 22, 63);
+    if (mt === "free") o += arrow(175, y1 + 3, 175, y1 + 18) + arrow(x0 - 3, 63, x0 - 22, 63);
+    else {
+      o += hatch(x0 - 14, y1 + 1, x1 + 14, y1 + 1);
+      if (mt === "one") o += arrow(x0 - 3, 63, x0 - 22, 63);
+      else o += hatch(x0 - 1, y0 - 14, x0 - 1, y1 + 1);
+      if (mt === "corner") o += lbl("", x0 - 14, y0 - 2, "+ one end", GREY, "end");
+    }
+    const P = state.mode === "rise" ? (state.p > 0 ? `${n3(state.p)} W` : "") : k ? `${n3(k.P)} W` : "";
+    o += lbl("dP", 175, 67, P, state.mode === "rise" ? BLUE : GREEN, "middle");
+    o += lbl("dA", 12, 18, state.ta >= -55 && state.ta <= 125 ? `Air ${temp(state.ta)}` : "", BLUE);
+    const inside = state.mode === "rise" ? (k ? `Inside ${temp(state.ta + k.d)}` : "") : state.tmax >= -55 && state.tmax <= 150 ? `Inside ${temp(state.tmax)}` : "";
+    o += lbl("dT", 318, 18, inside, state.mode === "rise" ? GREEN : BLUE, "end");
+    o += lbl("dL", 318, 118, state.l > 0 && state.w > 0 && state.h > 0 ? `${len(state.l)} × ${len(state.w)} × ${len(state.h)} ${SY().len}` : "", BLUE, "end");
+    o += lbl("dM", 12, 118, EH_MATS[state.mat].name, BLUE);
+    return `<svg width="330" height="124" viewBox="0 0 330 124" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, k) => `<div class="notation-row"><span>${label}</span><span data-res="${k}">${value}</span></div>`;
+  const trioCell = (label, value, k) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${k}" style="color:${GREEN}">${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), s = SY(), m = EH_MATS[state.mat], perA = n3(k.P / (k.A / s.fa));
+    const trio = state.mode === "rise"
+      ? trioCell("Rise", rise(k.d), "t1") + trioCell("Inside air", temp(state.ta + k.d), "t2")
+      : trioCell("Most power", `${n3(k.P)} W`, "t1") + trioCell("Rise allowed", rise(k.d), "t2");
+    let rws = row("Faces in air · all", `${n3(k.A / s.fa)} · ${n3(k.Aall / s.fa)} ${s.area}`, "area");
+    rws += row(`k, ${m.name.toLowerCase()}`, `${n3(k.k)} W/m²K`, "k");
+    rws += row(`AutomationDirect p. 9, k ${n3(k.k9)}`, state.mode === "rise" ? rise(k.d9) : `${n3(k.P9)} W`, "p9");
+    rws += row("AutomationDirect fit, all faces", state.mode === "rise" ? rise(k.dfit) : `${n3(k.Pfit)} W`, "fit");
+    const b = boxOf();
+    if (b) rws += row(`${b.maker} ${b.id}`, `${len(b.l)} × ${len(b.w)} × ${len(b.h)} ${s.len}`, "part");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">${state.mode === "rise" ? "Sealed box, inside air" : "Sealed box, heat it can shed"}</span></div>
+          <div class="result-trio">${trio}${trioCell(`Per area, W/${s.area}`, perA, "t3")}</div>
+          <div class="result-sub" data-res="sub">k A ${n3(k.k * k.A)} W/K · ${EH_MOUNTS[state.mount].name.toLowerCase()}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${EH_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const sel = document.getElementById("eh-box");
+    if (sel) sel.value = state.box;
+  }
+
+  const pick = (id) => { const b = EH_BOXES.find((x) => x.id === id); return { box: id, l: b.l, w: b.w, h: b.h, mat: b.mat }; };
+  const example = (st) => () => { Object.assign(state, { mode: "rise", u: "mm", tu: "C", mount: "one", p: 3, ta: 25, tmax: 60 }, pick("1591XXSBK"), st); paint(); };
+  useExamples([
+    { title: "3 W in a Hammond 1591XXSBK", note: "ABS, on a table in 25 °C air: 31.7 °C rise, the air inside at 56.7 °C.", apply: example({}) },
+    { title: "The same 3 W in a 1590BB", note: "Die-cast aluminium: 9.77 °C by the main k; the p. 9 bare figure gives 60.1 °C.", apply: example(pick("1590BB")) },
+    { title: "5 W in a 1554J2GY on a wall, 40 °C", note: "Polycarbonate: 31.8 °C rise, the air inside at 71.8 °C.", apply: example({ ...pick("1554J2GY"), p: 5, ta: 40 }) },
+    { title: "AutomationDirect's cabinet, all faces", note: "104 °F inside, 90 °F air: 75.6 W; its own p. 9 figure gives 58.5 W.", apply: example({ ...pick("N12302412"), mode: "power", u: "in", tu: "F", mount: "free", ta: 32.22222222222222, tmax: 40 }) },
+    { title: "The same cabinet on its wall", note: "The back left out, 14 ft² in air: 55.7 W; the p. 9 figure gives 43.1 W.", apply: example({ ...pick("N12302412"), mode: "power", u: "in", tu: "F", ta: 32.22222222222222, tmax: 40 }) },
+    { title: "A 1590XX at 70 °C in 40 °C air", note: "Die-cast on a table: 13.8 W by the main k, 2.24 W by the p. 9 bare figure.", apply: example({ ...pick("1590XX"), mode: "power", ta: 40, tmax: 70 }) },
+  ]);
+
+  function paint() {
+    const s = SY();
+    const sel = (k, opts, cur) => `<select data-unit="${k}">${opts.map((u) => `<option ${u === cur ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const pickSel = (k, entries, cur) => `<select data-sel="${k}">${entries.map(([v, t]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const field = (k, label, v, unitHTML) => `<div class="field"><label data-res="l-${k}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${k}" value="${boxFmt(v)}" />${unitHTML}</div></div>`;
+    const selField = (k, label, html) => `<div class="field"><label data-res="l-${k}">${label}</label>${html}</div>`;   // the picker is the field: it fills its half
+    const lsel = (k) => sel(k, ["mm", "in"], state.u), tsel = () => sel("t", ["°C", "°F"], TU());
+    const first = state.mode === "rise" ? field("p", "Power inside", state.p, '<span class="unit-fixed">W</span>') : field("tmax", "Inside limit", tOut(state.tmax), tsel());
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "A sealed box in still air: the inside temperature")}
+
+      ${pillRow(Object.entries(EH_MODES), state.mode, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="mode-pills" id="eh-mount">
+        ${Object.entries(EH_MOUNTS).map(([v, m]) => `<button class="pill ${state.mount === v ? "active" : ""}" data-mount="${v}" style="${state.mount === v ? `background:${domain.bg};color:#8FC1F5` : ""}">${m.name}</button>`).join("")}
+      </div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        <select id="eh-box" class="label-select"><option value="">Your own box</option>${EH_BOXES.map((b) => `<option value="${b.id}">${b.maker} ${b.id}</option>`).join("")}</select>
+      </div>
+      <div class="field-pair">${first}${field("ta", "Ambient air", tOut(state.ta), tsel())}</div>
+      <div class="field-pair">${field("l", "Length", state.l / s.f, lsel("l"))}${field("w", "Width", state.w / s.f, lsel("w"))}</div>
+      <div class="field-pair">${field("h", "Height", state.h / s.f, lsel("h"))}${selField("mat", "Material", pickSel("mat", Object.entries(EH_MATS).map(([v, m]) => [v, m.name]), state.mat))}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["ΔT = P ÷ (k A)", "A: the faces in air; a face on a table or wall is left out", "k: painted steel 5.51 · stainless 4.71", "aluminium 11.9 · plastic 3.52 W/m²K", "AutomationDirect fit: ΔT = 4.08 P ÷ A + 1.1 °F (A in ft², all faces)"],
+        "Q = k A ΔT is the method Rittal gives after IEC 890 (k 5.5 W/m²K for sheet steel). The k values are AutomationDirect's, from its cooling selection. Its heat-exchanger page gives 4.26 W/m²K for painted steel and plastic and 1.94 for stainless and bare aluminium; that row and its chart fit are shown for comparison."
+      )}
+      ${calcFooter("")}
+    `;
+    show();
+    wireCalc(favId, () => paint(), (v) => { state.mode = v; setPref(C, "mode", v); paint(); });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const k = el.dataset.key;
+      el.oninput = () => {
+        const t = el.value.trim(), v = t === "" ? NaN : parseFloat(t);
+        if (k === "p") { state.p = v; if (v > 0) setPref(C, "p", v); }
+        else if (k === "ta") { state.ta = tF() ? (v - 32) / 1.8 : v; if (state.ta >= -55 && state.ta <= 125) setPref(C, "ta", state.ta); }
+        else if (k === "tmax") { state.tmax = tF() ? (v - 32) / 1.8 : v; if (state.tmax >= -55 && state.tmax <= 150) setPref(C, "tmax", state.tmax); }
+        else {
+          state[k] = v * SY().f; if (v > 0) setPref(C, k, state[k]);
+          // A typed size that no longer matches the listed box makes it your own.
+          const b = boxOf();
+          if (b && !(Math.abs(state[k] / b[k] - 1) < 1e-9)) { state.box = ""; setPref(C, "box", ""); }
+        }
+        show();
+      };
+    });
+    // Either length picker switches all three lengths and the area (mm and m², or in and ft²); temperature has its own °C/°F.
+    app.querySelectorAll("select[data-unit]").forEach((el) => {
+      el.onchange = () => {
+        if (el.dataset.unit === "t") { state.tu = el.value === "°F" ? "F" : "C"; setPref(C, "tu", state.tu); }
+        else { state.u = el.value; setPref(C, "u", state.u); }
+        paint();
+      };
+    });
+    app.querySelectorAll("#eh-mount .pill").forEach((btn) => {
+      btn.onclick = () => { state.mount = btn.dataset.mount; setPref(C, "mount", state.mount); paint(); };
+    });
+    app.querySelectorAll("select[data-sel]").forEach((el) => {
+      el.onchange = () => { const k = el.dataset.sel; state[k] = el.value; setPref(C, k, el.value); paint(); };
+    });
+    const boxSel = document.getElementById("eh-box");
+    boxSel.onchange = () => {
+      const b = EH_BOXES.find((x) => x.id === boxSel.value);
+      state.box = boxSel.value; setPref(C, "box", state.box);
+      if (b) {
+        Object.assign(state, { l: b.l, w: b.w, h: b.h, mat: b.mat }, b.mount ? { mount: b.mount } : {});
+        for (const k of ["l", "w", "h", "mat", "mount"]) setPref(C, k, state[k]);
+      }
+      paint();
+    };
   }
 
   paint();
