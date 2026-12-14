@@ -175,12 +175,12 @@ will key on, since that is the id the app already holds for each tool.
 - Impedance → [Propagation delay](#prop-delay)
 - Impedance → [Crosstalk](#crosstalk)
 - Impedance → [Laminate materials](#laminates)
-- Vias & layout → [Thermal vias](#thermal-vias)
 - Vias & layout → [Via impedance (R, L, C)](#via-rlc)
 - Vias & layout → [Padstack calculator](#padstack)
 - Vias & layout → [Planar (PCB) inductor](#planar-inductor)
 - Vias & layout → [Decoupling capacitor](#decoupling)
 - Thermal management → [Heat sink sizing](#heat-sink)
+- Thermal management → [Thermal vias](#thermal-vias)
 - Thermal management → [Power derating](#power-derating)
 - Thermal management → [Power density](#power-density)
 - Thermal management → [Enclosure heat](#enclosure-heat)
@@ -16068,7 +16068,7 @@ so a 1.8, 3.3 or 5 V pin drives it fully, and its gate takes up to 8 V.
 <a id="thermal-vias"></a>
 ## Thermal vias
 
-`calc: thermal-vias` · PCB & interconnect › Vias & layout
+`calc: thermal-vias` · PCB & interconnect › Thermal management
 
 ### What it computes
 

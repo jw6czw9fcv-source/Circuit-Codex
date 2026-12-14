@@ -180,11 +180,11 @@ const DOMAINS = [
       {
         title: "Vias & layout",
         tools: [
-          { name: "Thermal vias", calc: "thermal-vias" }, { name: "Via impedance (R, L, C)", calc: "via-rlc" }, { name: "Padstack calculator", calc: "padstack" }, { name: "BGA land pattern", opens: "land-pattern", pick: "bga" },
+          { name: "Via impedance (R, L, C)", calc: "via-rlc" }, { name: "Padstack calculator", calc: "padstack" }, { name: "BGA land pattern", opens: "land-pattern", pick: "bga" },
           { name: "Planar (PCB) inductor", calc: "planar-inductor" }, { name: "Decoupling capacitor", calc: "decoupling" },
         ],
       },
-      { title: "Thermal management", tools: [{ name: "Heat sink sizing", wasDomain: "power", calc: "heat-sink", mergedNames: ["Thermal resistance (θJA / θJC)"] },{ name: "Power derating", wasDomain: "power", calc: "power-derating" }, { name: "Power density", wasDomain: "power", calc: "power-density" }, { name: "Enclosure heat", calc: "enclosure-heat" }] },
+      { title: "Thermal management", tools: [{ name: "Heat sink sizing", wasDomain: "power", calc: "heat-sink", mergedNames: ["Thermal resistance (θJA / θJC)"] }, { name: "Thermal vias", wasSection: "Vias & layout", calc: "thermal-vias" }, { name: "Power derating", wasDomain: "power", calc: "power-derating" }, { name: "Power density", wasDomain: "power", calc: "power-density" }, { name: "Enclosure heat", calc: "enclosure-heat" }] },
       { title: "Cabling", tools: [{ name: "Wire sizing", was: "Wire gauge (AWG/SWG)", calc: "wire-gauge", merged: ["cable-resistance-drop"], mergedNames: ["Cable resistance / voltage drop", "Cable current capacity"] }, { name: "IEC cable reference", calc: "iec-cable" }, { name: "Wire & cable colors", calc: "cable-colors" }] },
       { title: "Electrical safety", tools: [{ name: "Fuse sizing", was: "Fuse/breaker sizing", calc: "fuse-sizing" }, { name: "Resettable fuse (PTC) sizing", calc: "ptc-sizing" }, { name: "TVS diode selection", calc: "tvs-selection" }, { name: "ESD protection basics", calc: "esd-basics" }, { name: "Clearance & creepage", was: "Clearance & creepage distance", calc: "clearance" }, { name: "IP ratings", was: "IP-Ratings", calc: "ip-ratings" }] },
       { title: "Manufacturing & fabrication", tools: [{ name: "Copper weight converter", calc: "copper-weight" }, { name: "Annular ring calculator", calc: "annular-ring" }, { name: "Via aspect ratio calculator", calc: "via-aspect" }, { name: "Flex PCB bend radius", calc: "flex-bend" }, { name: "IPC-7351 land pattern", calc: "land-pattern" }] },
