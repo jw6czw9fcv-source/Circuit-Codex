@@ -36986,11 +36986,17 @@ function renderPowerDensity(domain, tool, favId) {
 //   Wiegmann N12302412: AutomationDirect's examples, "30in high x 24in wide x 12in deep", wall-mount, k of painted carbon steel.
 const EH_BTU = (1055.05585262 / 3600 / 0.09290304) * 1.8;   // 1 BTU/(h·ft²·°F) = 5.678 W/(m²·K)
 const EH_P9 = 1.8 / 0.09290304;                              // 1 W/(°F·ft²) = 19.38 W/(m²·K)
+// k (W/m²K) and the comparison figure, AutomationDirect p. 9 (null: none). Aluminium follows its finish, not the metal: IEC TR 60890:2022
+// 5.1 takes metal "coated (both sides, inside and outside)" as one case, so painted or anodised aluminium gets painted steel's figure;
+// bare aluminium gets p. 9's 0.10 W/(°F·ft²), the one published figure for it. AutomationDirect's p. 3 value, 2.1 BTU/(h·ft²·°F) =
+// 11.9 W/m²K, is not used: in still air the outer surface of a bare die-cast box (ε 0.14, measured in an SFU thesis) sheds only
+// 5–8 W/m²K by itself, and the overall k is lower still.
 const EH_MATS = {
-  steel: { name: "Painted steel", btu: 0.97, p9: 0.22 },
-  stainless: { name: "Stainless", btu: 0.83, p9: 0.1 },
-  alu: { name: "Aluminium", btu: 2.1, p9: 0.1 },
-  plastic: { name: "Plastic", btu: 0.62, p9: 0.22 },
+  steel: { name: "Painted steel", k: 0.97 * EH_BTU, k9: 0.22 * EH_P9 },
+  stainless: { name: "Stainless", k: 0.83 * EH_BTU, k9: 0.1 * EH_P9 },
+  alu: { name: "Aluminium, painted", k: 0.97 * EH_BTU, k9: 0.22 * EH_P9 },
+  alubare: { name: "Aluminium, bare", k: 0.1 * EH_P9, k9: null },
+  plastic: { name: "Plastic", k: 0.62 * EH_BTU, k9: 0.22 * EH_P9 },
 };
 // How many of each face pair are in the air: [L·W (the base and its top), L·H (the long sides), W·H (the ends)].
 const EH_MOUNTS = {
@@ -37000,9 +37006,9 @@ const EH_MOUNTS = {
   corner: { name: "Corner", f: [1, 1, 1] },
 };
 const EH_BOXES = [
-  { id: "1590B", maker: "Hammond", what: "die-cast aluminium", l: 0.1124, w: 0.0605, h: 0.031, mat: "alu" },
-  { id: "1590BB", maker: "Hammond", what: "die-cast aluminium", l: 0.1195, w: 0.094, h: 0.034, mat: "alu" },
-  { id: "1590XX", maker: "Hammond", what: "die-cast aluminium", l: 0.1452, w: 0.1212, h: 0.0393, mat: "alu" },
+  { id: "1590B", maker: "Hammond", what: "die-cast aluminium", l: 0.1124, w: 0.0605, h: 0.031, mat: "alubare" },
+  { id: "1590BB", maker: "Hammond", what: "die-cast aluminium", l: 0.1195, w: 0.094, h: 0.034, mat: "alubare" },
+  { id: "1590XX", maker: "Hammond", what: "die-cast aluminium", l: 0.1452, w: 0.1212, h: 0.0393, mat: "alubare" },
   { id: "1591XXSBK", maker: "Hammond", what: "FR-ABS", l: 0.11252, w: 0.08462, h: 0.044, mat: "plastic" },
   { id: "1554J2GY", maker: "Hammond", what: "polycarbonate", l: 0.16, w: 0.09, h: 0.0605, mat: "plastic" },
   { id: "N12302412", maker: "Wiegmann", what: "NEMA 12 wall-mount steel", l: 0.762, w: 0.6096, h: 0.3048, mat: "steel", mount: "one" },
@@ -37040,13 +37046,13 @@ function renderEnclosureHeat(domain, tool, favId) {
   function calc() {
     const { l, w, h } = state, f = EH_MOUNTS[state.mount].f, m = EH_MATS[state.mat];
     const A = f[0] * l * w + f[1] * l * h + f[2] * w * h, Aall = 2 * (l * w + l * h + w * h), Aft = Aall / 0.09290304;
-    const k = m.btu * EH_BTU, k9 = m.p9 * EH_P9;
+    const k = m.k, k9 = m.k9;
     if (state.mode === "rise") {
       const P = state.p;
-      return { A, Aall, k, k9, P, d: P / (k * A), d9: P / (k9 * A), dfit: (4.08 * (P / Aft) + 1.1) / 1.8 };
+      return { A, Aall, k, k9, P, d: P / (k * A), d9: k9 ? P / (k9 * A) : null, dfit: (4.08 * (P / Aft) + 1.1) / 1.8 };
     }
     const d = state.tmax - state.ta, dF = d * 1.8;
-    return { A, Aall, k, k9, d, P: k * A * d, P9: k9 * A * d, Pfit: Math.max(0, ((dF - 1.1) * Aft) / 4.08) };
+    return { A, Aall, k, k9, d, P: k * A * d, P9: k9 ? k9 * A * d : null, Pfit: Math.max(0, ((dF - 1.1) * Aft) / 4.08) };
   }
 
   // ---------------- the drawing ----------------
@@ -37097,7 +37103,7 @@ function renderEnclosureHeat(domain, tool, favId) {
       : trioCell("Most power", `${n3(k.P)} W`, "t1") + trioCell("Rise allowed", rise(k.d), "t2");
     let rws = row("Faces in air · all", `${n3(k.A / s.fa)} · ${n3(k.Aall / s.fa)} ${s.area}`, "area");
     rws += row(`k, ${m.name.toLowerCase()}`, `${n3(k.k)} W/m²K`, "k");
-    rws += row(`AutomationDirect p. 9, k ${n3(k.k9)}`, state.mode === "rise" ? rise(k.d9) : `${n3(k.P9)} W`, "p9");
+    if (k.k9) rws += row(`AutomationDirect p. 9, k ${n3(k.k9)}`, state.mode === "rise" ? rise(k.d9) : `${n3(k.P9)} W`, "p9");
     rws += row("AutomationDirect fit, all faces", state.mode === "rise" ? rise(k.dfit) : `${n3(k.Pfit)} W`, "fit");
     const b = boxOf();
     if (b) rws += row(`${b.maker} ${b.id}`, `${len(b.l)} × ${len(b.w)} × ${len(b.h)} ${s.len}`, "part");
@@ -37119,11 +37125,11 @@ function renderEnclosureHeat(domain, tool, favId) {
   const example = (st) => () => { Object.assign(state, { mode: "rise", u: "mm", tu: "C", mount: "one", p: 3, ta: 25, tmax: 60 }, pick("1591XXSBK"), st); paint(); };
   useExamples([
     { title: "3 W in a Hammond 1591XXSBK", note: "ABS, on a table in 25 °C air: 31.7 °C rise, the air inside at 56.7 °C.", apply: example({}) },
-    { title: "The same 3 W in a 1590BB", note: "Die-cast aluminium: 9.77 °C by the main k; the p. 9 bare figure gives 60.1 °C.", apply: example(pick("1590BB")) },
+    { title: "The same 3 W in a 1590BB", note: "Bare die-cast aluminium: 60.1 °C rise, the air inside at 85.1 °C.", apply: example(pick("1590BB")) },
     { title: "5 W in a 1554J2GY on a wall, 40 °C", note: "Polycarbonate: 31.8 °C rise, the air inside at 71.8 °C.", apply: example({ ...pick("1554J2GY"), p: 5, ta: 40 }) },
     { title: "AutomationDirect's cabinet, all faces", note: "104 °F inside, 90 °F air: 75.6 W; its own p. 9 figure gives 58.5 W.", apply: example({ ...pick("N12302412"), mode: "power", u: "in", tu: "F", mount: "free", ta: 32.22222222222222, tmax: 40 }) },
     { title: "The same cabinet on its wall", note: "The back left out, 14 ft² in air: 55.7 W; the p. 9 figure gives 43.1 W.", apply: example({ ...pick("N12302412"), mode: "power", u: "in", tu: "F", ta: 32.22222222222222, tmax: 40 }) },
-    { title: "A 1590XX at 70 °C in 40 °C air", note: "Die-cast on a table: 13.8 W by the main k, 2.24 W by the p. 9 bare figure.", apply: example({ ...pick("1590XX"), mode: "power", ta: 40, tmax: 70 }) },
+    { title: "A painted 1590XX, 70 °C in 40 °C air", note: "On a table: 6.37 W painted (as 1590XXBK); bare, it sheds 2.24 W.", apply: example({ ...pick("1590XX"), mode: "power", ta: 40, tmax: 70, mat: "alu" }) },
   ]);
 
   function paint() {
@@ -37156,8 +37162,8 @@ function renderEnclosureHeat(domain, tool, favId) {
       <div data-res="result">${resultHTML()}</div>
 
       ${formulaSection(
-        ["ΔT = P ÷ (k A)", "A: the faces in air; a face on a table or wall is left out", "k: painted steel 5.51 · stainless 4.71", "aluminium 11.9 · plastic 3.52 W/m²K", "AutomationDirect fit: ΔT = 4.08 P ÷ A + 1.1 °F (A in ft², all faces)"],
-        "Q = k A ΔT is the method Rittal gives after IEC 890 (k 5.5 W/m²K for sheet steel). The k values are AutomationDirect's, from its cooling selection. Its heat-exchanger page gives 4.26 W/m²K for painted steel and plastic and 1.94 for stainless and bare aluminium; that row and its chart fit are shown for comparison."
+        ["ΔT = P ÷ (k A)", "A: the faces in air; a face on a table or wall is left out", "k: painted steel or aluminium 5.51", "stainless 4.71 · bare aluminium 1.94", "plastic 3.52 W/m²K", "AutomationDirect fit: ΔT = 4.08 P ÷ A + 1.1 °F (A in ft², all faces)"],
+        "Q = k A ΔT is the method Rittal gives after IEC 890 (k 5.5 W/m²K for sheet steel). The k values are AutomationDirect's (cooling selection; bare aluminium from its heat-exchanger page). Painted or anodised aluminium takes painted steel's figure, as IEC TR 60890 treats coated metals alike. The heat-exchanger figures and the chart fit are shown for comparison."
       )}
       ${calcFooter("")}
     `;

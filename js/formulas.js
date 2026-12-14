@@ -917,7 +917,7 @@ const FORMULAS = [
   {
     tool: "Enclosure heat",
     domain: "pcb",
-    formulas: ["\u0394T = P \u00f7 (k A)", "k: painted steel 5.51, stainless 4.71", "aluminium 11.9, plastic 3.52 W/m\u00b2K", "A: the faces in air"],
+    formulas: ["\u0394T = P \u00f7 (k A)", "k: painted steel or aluminium 5.51", "stainless 4.71, bare aluminium 1.94", "plastic 3.52 W/m\u00b2K", "A: the faces in air"],
     note: "3 W in a Hammond 1591XXSBK (ABS) on a table in 25 °C air: 0.0269 m² in air, 31.7 °C rise, 56.7 °C inside.",
   },
   {
