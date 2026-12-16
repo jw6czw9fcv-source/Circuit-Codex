@@ -752,6 +752,12 @@ const FORMULAS = [
     note: "A colour picked on a wheel or typed as #RRGGBB, made by an RGB LED (Broadcom ASMB-UTF0-0D20B): its chromaticity from the sRGB definition (W3C CSS Color 4), each die's PWM duty for that mix, and each die's series resistor.",
   },
   {
+    tool: "Quiescent current",
+    domain: "power",
+    formulas: ["Time = capacity \u00f7 Iq", "1 year = 8766 h"],
+    note: "Iq, the current a regulator draws for itself with no load, from ten maker datasheets (TPS7A02 25 nA to LM7805 8 mA), and how long it alone takes to empty a CR2032, an 18650 or a 12 V, 7 Ah block.",
+  },
+  {
     tool: "4-20 mA loop",
     domain: "tools",
     formulas: ["I = 4 mA + 16 mA \u00d7 (x \u2212 x4) / (x20 \u2212 x4)", "Vr = I \u00d7 Rs", "Vsupply \u2265 Vmin + Vdrop + 20 mA \u00d7 (Rs + Rwire)"],

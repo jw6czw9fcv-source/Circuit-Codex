@@ -752,6 +752,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "rc-snubber") return renderRcSnubber(domain, tool, favId);
   if (calcId === "relay-driver") return renderRelayDriver(domain, tool, favId);
   if (calcId === "loop-4-20") return renderLoop420(domain, tool, favId);
+  if (calcId === "quiescent-current") return renderQuiescentCurrent(domain, tool, favId);
   if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
@@ -33046,6 +33047,228 @@ function renderRelayDriver(domain, tool, favId) {
         show();
       };
     });
+  }
+
+  paint();
+}
+
+// ---------- Quiescent current (what a regulator draws for itself) ----------
+// Iq from each maker's datasheet, read this session (typ at 25 °C, max as given), and how long it alone takes to empty a battery: t = C ÷ Iq.
+// - TI TPS7A02 (SBVS277C, Sep 2022): IGND 25 nA typ, 46 max at IOUT = 0, TJ 25 °C; 25 nA in dropout; shutdown 3 nA (10 max); 1.5–6.0 V in,
+//   200 mA; orderable TPS7A0233DBVR.
+// - Microchip MCP1700 (DS21826B, RS copy): Iq 1.6 µA typ, 4 max, IL = 0, VIN = VR + 1 V; 2.3–6.0 V, 250 mA; MCP1700T-3302E/TT. No enable pin.
+// - Holtek HT73xx-1 (Rev. 1.20, Dec 2018, Endrich copy): ISS 2.5 µA typ, 4.0 max, IOUT = 0, VIN = VOUT + 2 V, 25 °C; VIN VOUT + 2 to 30 V,
+//   250 mA; HT7333-1, SOT89. No enable pin.
+// - Diodes AP2112 (DS39724 Rev. 2-2): AP2112-3.3 IQ 55 µA typ, 80 max at VIN 4.3 V, IOUT 0; standby 0.01 µA (1.0 max); 600 mA;
+//   AP2112K-3.3TRG1. Input 2.5–6.0 V.
+// - TI LM317 (SLVS044Z, Apr 2025): no Iq; minimum load current 3.5 mA typ, 10 max at VIN − VOUT = 40 V over temperature, carried by the divider;
+//   1.5 A; LM317DCYR.
+// - Advanced Monolithic Systems AMS1117 (ds1117): quiescent current -3.3 5 mA typ, 11 max at VIN − VOUT = 1.5 V; 1 A; input to 15 V; AMS1117-3.3.
+// - TI LM340/LM7805 (SNOSBT0L, Sep 2016): IQ 8 mA max at 25 °C (8.5 over temperature), no typical; 7.5 V in for regulation, to 35 V; LM7805CT/NOPB.
+// - TI TPS62840 (SLVSEC6D, Mar 2020): no-load operating input current 60 nA typ (switching, VOUT 1.8 V), no maximum on that line; shutdown 25 nA
+//   (300 max); 1.8–6.5 V, 750 mA; TPS62840DLCR.
+// - TI TPS54331 (SLVS839H, Oct 2023): operating non-switching supply current 110 µA typ, 190 max; shutdown 1 µA (4 max); 3.5–28 V, 3 A; TPS54331DR.
+// - TI LM2596 (SNVS124G, Mar 2023): IQ 5 mA typ, 10 max (feedback lifted to 12 V: not switching); standby 80 µA (200 max); to 40 V, 3 A;
+//   LM2596S-5.0/NOPB.
+// A boost (TPS61023) is left out: its Iq into VOUT reaches the battery multiplied by VOUT/VIN. The cells are the ones the app's battery tools
+// already cite: Energizer CR2032 235 mAh to 2.0 V (about 1 % a year self-discharge), Panasonic NCR18650B 3200 mAh minimum, Samsung SDI
+// INR18650-35E 3350 mAh minimum, Yuasa NP7-12L 7 Ah at the 20 h rate.
+const QC_TYPES = { lin: "Linear", buck: "Buck" };
+const QC_PARTS = [
+  { id: "tps7a02", type: "lin", maker: "TI", code: "TPS7A0233DBVR", short: "TPS7A02", out: "3.3 V, 200 mA", vin: "1.5 to 6 V", typ: 25e-9, max: 46e-9, at: "no load, 25 °C", sd: "3 nA (10 max)" },
+  { id: "mcp1700", type: "lin", maker: "Microchip", code: "MCP1700T-3302E/TT", short: "MCP1700", out: "3.3 V, 250 mA", vin: "2.3 to 6 V", typ: 1.6e-6, max: 4e-6, at: "no load, 4.3 V in", sd: null },
+  { id: "ht7333", type: "lin", maker: "Holtek", code: "HT7333-1", short: "HT7333-1", out: "3.3 V, 250 mA", vin: "5.3 to 30 V", typ: 2.5e-6, max: 4e-6, at: "no load, 5.3 V in", sd: null },
+  { id: "ap2112", type: "lin", maker: "Diodes", code: "AP2112K-3.3TRG1", short: "AP2112K", out: "3.3 V, 600 mA", vin: "2.5 to 6 V", typ: 55e-6, max: 80e-6, at: "no load, 4.3 V in", sd: "0.01 µA (1 max)" },
+  { id: "lm317", type: "lin", maker: "TI", code: "LM317DCYR", short: "LM317", out: "adjustable, 1.5 A", vin: "3 to 40 V across", typ: 3.5e-3, max: 10e-3, at: "40 V across, hot or cold", sd: null, minload: true, pin: "ADJ" },
+  { id: "ams1117", type: "lin", maker: "AMS", code: "AMS1117-3.3", short: "AMS1117", out: "3.3 V, 1 A", vin: "up to 15 V", typ: 5e-3, max: 11e-3, at: "1.5 V in to out", sd: null },
+  { id: "lm7805", type: "lin", maker: "TI", code: "LM7805CT/NOPB", short: "LM7805", out: "5 V, 1.5 A", vin: "7.5 to 35 V", typ: null, max: 8e-3, at: "25 °C; 8.5 mA hot", sd: null },
+  { id: "tps62840", type: "buck", maker: "TI", code: "TPS62840DLCR", short: "TPS62840", out: "1.8 V set, 750 mA", vin: "1.8 to 6.5 V", typ: 60e-9, max: null, at: "no load, switching", sd: "25 nA (300 max)" },
+  { id: "tps54331", type: "buck", maker: "TI", code: "TPS54331DR", short: "TPS54331", out: "adjustable, 3 A", vin: "3.5 to 28 V", typ: 110e-6, max: 190e-6, at: "no load, not switching", sd: "1 µA (4 max)" },
+  { id: "lm2596", type: "buck", maker: "TI", code: "LM2596S-5.0/NOPB", short: "LM2596", out: "5 V, 3 A", vin: "up to 40 V", typ: 5e-3, max: 10e-3, at: "not switching", sd: "80 µA (200 max)" },
+];
+const QC_CELLS = [
+  { id: "cr2032", maker: "Energizer", code: "CR2032", ah: 0.235, rated: "235 mAh to 2.0 V", sd: 0.01 },
+  { id: "ncr18650b", maker: "Panasonic", code: "NCR18650B", ah: 3.2, rated: "3200 mAh, min." },
+  { id: "35e", maker: "Samsung SDI", code: "INR18650-35E", ah: 3.35, rated: "3350 mAh, min." },
+  { id: "np712", maker: "Yuasa", code: "NP7-12L", ah: 7, rated: "7 Ah, 20 h rate" },
+];
+const QC_CAP = { mAh: 1e-3, Ah: 1 };
+const QC_NOTE = "Quiescent current (Iq) is what a regulator draws for itself: the current into its input that never reaches the output, with no load. It flows for as long as the regulator is on, so in a device that sleeps most of the time it can decide the battery life. Typical is a typical part at 25 °C; the maximum is the limit the maker guarantees. The time shown is the battery feeding Iq alone: any load, the cell's own self-discharge and its cut-off voltage all come on top.";
+
+function renderQuiescentCurrent(domain, tool, favId) {
+  const C = "quiescent-current";
+  const ids = (t) => QC_PARTS.filter((p) => p.type === t).map((p) => p.id);
+  const state = { type: pref(C, "type", "lin", Object.keys(QC_TYPES)), lin: pref(C, "lin", "ap2112", ids("lin")), buck: pref(C, "buck", "tps62840", ids("buck")),
+    batt: pref(C, "batt", "ncr18650b", ["", ...QC_CELLS.map((c) => c.id)]), cu: pref(C, "cu", "mAh", Object.keys(QC_CAP)), cap: 3.2, big: false };
+  { const v = pref(C, "cap", null); if (typeof v === "number" && v > 0 && v <= 1e4) state.cap = v; }
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const part = () => QC_PARTS.find((p) => p.id === state[state.type]);
+  const cell = () => QC_CELLS.find((c) => c.id === state.batt);
+  const amp = (a) => (a < 1e-6 ? `${n3(a * 1e9)} nA` : a < 1e-3 ? `${n3(a * 1e6)} µA` : `${n3(a * 1e3)} mA`);
+  // From 1000 years "yr", from 9995 (five digits once rounded) in thousands and from 9.995 million in millions, so a trio cell (101 px at 375) keeps its width.
+  const dur = (h) => {
+    const y = h / 8766;
+    if (h < 72) return `${n3(h)} h`;
+    if (h / 24 < 365.25) return `${n3(h / 24)} days`;
+    return y < 999.5 ? `${n3(y)} years` : y < 9995 ? `${n3(y)} yr` : y < 9.995e6 ? `${n3(y / 1000)}k yr` : `${n3(y / 1e6)}M yr`;
+  };
+  const capText = () => `${n3(state.cap / QC_CAP[state.cu])} ${state.cu}`;
+  const problem = () => (state.cap > 0 && state.cap <= 1e4 ? "" : state.cap > 1e4 ? "Enter a capacity up to 10 000 Ah." : "Enter the battery capacity, above 0.");
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5";
+  const lbl = (id, x, y, t, c, anchor, size) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="${size || 11}" font-weight="600"${anchor ? ` text-anchor="${anchor}"` : ""}>${t}</text>`;
+  const wire = (d) => `<path d="${d}" stroke="${GREY}" stroke-width="1.5" fill="none"/>`;
+  // The cell feeding the regulator, nothing on its output: all it gives is the regulator's own current, down its ground (or ADJ) pin.
+  function circuit() {
+    const p = part(), c = cell(), ok = !problem(), first = p.typ || p.max;
+    // The ground hangs on a 10 px stem below the return wire, clear of it.
+    let o = wire("M50 46 V34 H130 M210 34 H268 M50 64 V98 H170 V64 M110 98 v10 M98 108 h24 M102 112 h16 M106 116 h8");
+    o += `<circle cx="272" cy="34" r="3.5" stroke="${GREY}" stroke-width="1.5" fill="none"/>` + lbl("", 272, 22, "no load", GREY, "middle", 10);
+    o += [46, 58].map((y) => `<path d="M38 ${y} H62" stroke="${BLUE}" stroke-width="2"/>`).join("") + [52, 64].map((y) => `<path d="M44 ${y} H56" stroke="${BLUE}" stroke-width="2"/>`).join("");
+    o += lbl("", 30, 44, "+", BLUE, "middle");
+    o += `<rect x="130" y="20" width="80" height="44" rx="3" stroke="${BLUE}" stroke-width="2" fill="${BLUE}" fill-opacity="0.12"/>`;
+    o += lbl("dP", 170, 46, p.short, BLUE, "middle") + lbl("", 134, 31, "IN", GREY, "", 9) + lbl("", 206, 31, "OUT", GREY, "end", 9) + lbl("", 170, 60, p.pin || "GND", GREY, "middle", 9);
+    o += `<path d="M180 70 V90 M176 84 L180 90 L184 84" stroke="${GREY}" stroke-width="1.2" fill="none"/>`;
+    o += lbl("dI", 188, 84, `${p.minload ? "Least load" : "Iq"} ${p.typ ? "" : "≤ "}${amp(first)}`, BLUE);
+    o += lbl("dB", 12, 18, c ? c.code : "Your cell", BLUE) + lbl("dC", 68, 58, ok ? (state.cap >= 10 ? `${n3(state.cap)} Ah` : capText()) : "", BLUE);
+    o += lbl("dT", 318, 108, ok ? `Lasts ${dur(state.cap / first)}` : "", GREEN, "end");
+    return o;
+  }
+  // Every part of the kind on screen on this cell, one bar each on a log time scale: solid to the time at the maximum Iq, light on to the
+  // time at the typical one, the part picked in green. Times in different units (26.7 days, 6.64 years) can't be misread as bars.
+  const QC_TICKS = [[1 / 60, "1 min"], [1, "1 h"], [24, "1 day"], [730.5, "1 mo"], [8766, "1 yr"], [87660, "10 yr"], [876600, "100 yr"],
+    [8766e3, "1k yr"], [8766e4, "10k yr"], [8766e5, "100k yr"], [8766e6, "1M yr"], [8766e7, "10M yr"]];
+  function chart(big) {
+    const ps = QC_PARTS.filter((p) => p.type === state.type), ok = !problem(), c = cell();
+    const rh = big ? 30 : 15, fs = big ? 12 : 10, top = big ? 24 : 18, x0 = big ? 84 : 70, h = top + ps.length * rh + 18;
+    let o = lbl("", 8, top - 7, ok ? `Lasts on ${c ? c.code : "your cell"}: max solid, typical light` : "Enter a capacity to compare", GREY, "", big ? 11 : 10);
+    if (!ok) return { o, h };
+    const ts = ps.flatMap((p) => [p.typ, p.max].filter(Boolean).map((i) => state.cap / i));
+    // The scale ends where the longest time label still fits after its bar, so every label sits beside its bar, never on it.
+    const x1 = 326 - Math.max(...ps.map((p) => dur(state.cap / (p.typ || p.max)).length)) * fs * 0.58;
+    const lo = Math.log10(Math.min(...ts) / 1.6), hi = Math.log10(Math.max(...ts) * 1.15);
+    const X = (t) => x0 + ((Math.log10(t) - lo) / (hi - lo)) * (x1 - x0), yb = top + ps.length * rh;
+    let last = -1e9;
+    for (const [t, l] of QC_TICKS) {
+      const lt = Math.log10(t);
+      if (lt < lo || lt > hi || X(t) - last < (big ? 34 : 28)) continue;
+      last = X(t);
+      o += `<path d="M${X(t)} ${top - 2} V${yb}" stroke="${GREY}" stroke-width="0.6" stroke-dasharray="2 3"/>` + lbl("", X(t), yb + 12, l, GREY, "middle", 9);
+    }
+    ps.forEach((p, i) => {
+      const y = top + i * rh + 2, bh = rh - 4, col = p.id === state[state.type] ? GREEN : BLUE;
+      o += lbl("", 8, y + bh / 2 + fs * 0.35, p.short, col, "", fs);
+      if (p.typ) o += `<rect x="${x0}" y="${y}" width="${Math.max(1, X(state.cap / p.typ) - x0)}" height="${bh}" rx="2" fill="${col}" fill-opacity="0.35"/>`;
+      if (p.max) o += `<rect x="${x0}" y="${y}" width="${Math.max(1, X(state.cap / p.max) - x0)}" height="${bh}" rx="2" fill="${col}" fill-opacity="0.9"/>`;
+      const t = state.cap / (p.typ || p.max);
+      o += lbl(`c-${p.id}`, X(t) + 4, y + bh / 2 + fs * 0.35, dur(t), col, "", fs);
+    });
+    return { o, h };
+  }
+  function diagram() {
+    const big = state.big, ch = chart(big), top = big ? 0 : 124, H = top + ch.h;
+    // The icon in the top right corner, clear of the chart's labels.
+    const icon = `<g data-res="cbtn"><title>${big ? "Show the circuit too" : "Enlarge the chart"}</title><rect x="296" y="0" width="34" height="24" fill="none"/><path d="${big
+      ? "M312 4 V10 H318 M318 4 L312 10 M310 18 V12 H304 M304 18 L310 12"
+      : "M311 4 H318 V11 M318 4 L309 13 M311 18 H304 V11 M304 18 L313 9"}" stroke="${GREY}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>`;
+    return `<svg width="330" height="${H}" viewBox="0 0 330 ${H}" fill="none"${big ? ' data-big="1"' : ""}>${big ? "" : circuit()}<g transform="translate(0 ${top})">${ch.o}</g>${icon}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, k) => `<div class="notation-row"><span>${label}</span><span data-res="${k}">${value}</span></div>`;
+  const trioCell = (label, value, k) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${k}" style="color:${GREEN}">${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const p = part(), c = cell(), cap = state.cap;
+    const trio = trioCell(p.minload ? "Least load" : "Iq, typical", p.typ ? amp(p.typ) : "—", "t1")
+      + trioCell("Lasts, typical", p.typ ? dur(cap / p.typ) : "—", "t2") + trioCell("Lasts, at max", p.max ? dur(cap / p.max) : "—", "t3");
+    const sub = p.minload ? "No Iq: it needs this least load, usually the divider" : !p.typ ? `No typical given: ${amp(p.max)} is the maximum`
+      : !p.max ? `No maximum given · ${capText()} ÷ ${amp(p.typ)}` : `${capText()} ÷ ${amp(p.typ)}`;
+    let rws = row(`${p.maker} ${p.code}`, p.out, "part") + row("Input", p.vin, "vin");
+    rws += row(p.minload ? "Least load, typical · max" : "Iq, typical · max", `${p.typ ? amp(p.typ) : "not given"} · ${p.max ? amp(p.max) : "not given"}`, "iq");
+    rws += row("Measured at", p.at, "at") + row("Switched off", p.sd || "no enable pin", "sd");
+    if (c) rws += row(`${c.maker} ${c.code}`, c.rated, "cell");
+    if (c && c.sd) rws += row("Its self-discharge, about 1 %/year", amp((c.sd * c.ah) / 8766), "self");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">${p.minload ? "Battery alone, through its least load" : "Battery alone, through Iq"}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${QC_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const sel = document.getElementById("qc-cell");
+    if (sel) sel.value = state.batt;
+  }
+
+  const example = (type, id, batt) => () => {
+    const c = QC_CELLS.find((x) => x.id === batt);
+    Object.assign(state, { type, [type]: id, batt, cap: c.ah, cu: "mAh" }); paint();
+  };
+  useExamples([
+    { title: "AMS1117-3.3 on an 18650", note: "Panasonic NCR18650B: 26.7 days with no load at all; 12.1 days at the 11 mA maximum.", apply: example("lin", "ams1117", "ncr18650b") },
+    { title: "AP2112K on the same 18650", note: "55 µA: 6.64 years before any load; 4.56 years at the 80 µA maximum.", apply: example("lin", "ap2112", "ncr18650b") },
+    { title: "TPS7A02 on a CR2032", note: "25 nA even in dropout: 1070 years on paper. The cell's own self-discharge, 268 nA, is 11 times more.", apply: example("lin", "tps7a02", "cr2032") },
+    { title: "LM2596 on a 12 V, 7 Ah block", note: "Yuasa NP7-12L: 58.3 days at 5 mA, before any load; 29.2 days at the 10 mA maximum.", apply: example("buck", "lm2596", "np712") },
+    { title: "TPS54331 on the same block", note: "110 µA when not switching: 7.26 years; 4.2 years at the 190 µA maximum.", apply: example("buck", "tps54331", "np712") },
+    { title: "LM7805 on the same block", note: "Only a maximum is given, 8 mA: the block lasts at least 36.5 days.", apply: example("lin", "lm7805", "np712") },
+  ]);
+
+  function paint() {
+    const f = QC_CAP[state.cu];
+    const partSel = `<select data-sel="part">${QC_PARTS.filter((p) => p.type === state.type).map((p) => `<option value="${p.id}" ${p.id === state[state.type] ? "selected" : ""}>${p.short}</option>`).join("")}</select>`;
+    const capSel = `<select data-unit="cap">${Object.keys(QC_CAP).map((u) => `<option ${u === state.cu ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "A regulator's own draw, and the battery it empties")}
+
+      ${pillRow(Object.entries(QC_TYPES), state.type, domain.bg)}
+
+      <div class="diagram-box" role="button" tabindex="0" aria-label="Circuit and chart: tap to enlarge the chart or to show the circuit" style="cursor:pointer">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        <select id="qc-cell" class="label-select"><option value="">Your own cell</option>${QC_CELLS.map((c) => `<option value="${c.id}">${c.maker} ${c.code}</option>`).join("")}</select>
+      </div>
+      <div class="field-pair">
+        <div class="field"><label>Regulator</label>${partSel}</div>
+        <div class="field"><label>Battery capacity</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="cap" value="${boxFmt(state.cap / f)}" />${capSel}</div></div>
+      </div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["Time = capacity ÷ Iq", "1 year = 8766 h (365.25 days)", "Self-discharge ≈ 1 %/year × capacity ÷ 8766 h"],
+        "Iq is each maker's figure from its datasheet: typical at 25 °C and the guaranteed maximum, at the conditions shown. A boost converter is not listed: the current it draws from its output reaches the battery multiplied by Vout/Vin."
+      )}
+      ${calcFooter("")}
+    `;
+    show();
+    wireCalc(favId, () => paint(), (v) => { state.type = v; setPref(C, "type", v); paint(); });
+    const dbox = app.querySelector(".diagram-box"), flip = () => { state.big = !state.big; show(); };
+    dbox.onclick = flip;
+    dbox.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
+    const capIn = app.querySelector('input[data-key="cap"]');
+    capIn.oninput = () => {
+      const t = capIn.value.trim(), v = t === "" ? NaN : parseFloat(t);
+      state.cap = v * QC_CAP[state.cu]; if (v > 0 && state.cap <= 1e4) setPref(C, "cap", state.cap);
+      // A typed capacity that is not the listed cell's makes it your own.
+      const c = cell();
+      if (c && !(Math.abs(state.cap / c.ah - 1) < 1e-9)) { state.batt = ""; setPref(C, "batt", ""); }
+      show();
+    };
+    app.querySelector('select[data-unit="cap"]').onchange = (e) => { state.cu = e.target.value; setPref(C, "cu", state.cu); paint(); };
+    app.querySelector('select[data-sel="part"]').onchange = (e) => { state[state.type] = e.target.value; setPref(C, state.type, e.target.value); paint(); };
+    const cellSel = document.getElementById("qc-cell");
+    cellSel.onchange = () => {
+      const c = QC_CELLS.find((x) => x.id === cellSel.value);
+      state.batt = cellSel.value; setPref(C, "batt", state.batt);
+      if (c) { state.cap = c.ah; setPref(C, "cap", c.ah); }
+      paint();
+    };
   }
 
   paint();

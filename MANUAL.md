@@ -141,6 +141,7 @@ will key on, since that is the id the app already holds for each tool.
 - Regulators → [Constant current](#constant-current)
 - Regulators → [Inrush limiter (NTC)](#inrush-limiter)
 - Battery → [Battery runtime](#battery-runtime)
+- Battery → [Quiescent current](#quiescent-current)
 - Battery → [Battery C-rate](#battery-c-rate)
 - Battery → [Internal resistance](#internal-resistance)
 - Battery → [Battery types & sizes](#battery-types--sizes)
@@ -9832,6 +9833,140 @@ The review made these changes:
   arrow its comment had promised.
 - It added five examples from the CR2032 and NCR18650B datasheets, the first
   cases (10) and this section.
+
+[↑ Index](#index)
+
+---
+
+<a id="quiescent-current"></a>
+## Quiescent current
+
+`calc: quiescent-current` · Power electronics › Battery
+
+### What it computes
+
+The quiescent current (Iq) of ten real regulators, from their makers'
+datasheets, and how long that current alone takes to empty a battery. Two
+pills pick the kind: **Linear** (seven parts, from TI's TPS7A02 at 25 nA to the
+LM7805 at 8 mA) and **Buck** (three switching step-down converters). Each list
+is sorted by Iq. The cell picker in the "Your inputs" heading offers four
+cells the app's battery tools already cite, or your own capacity in mAh or Ah.
+
+The answer is three figures: the typical Iq, how long the battery lasts on
+the typical Iq, and how long on the maximum the maker guarantees. Below them:
+the part's full order code and what it supplies, its input range, both Iq
+figures, the conditions they were measured at, what it draws when switched
+off, the cell's rating and, for the CR2032, its own self-discharge as a
+current. The drawing shows the cell, the regulator with nothing on its
+output, and Iq flowing down its ground pin (ADJ on the LM317).
+
+Under the circuit, a bar chart puts every part of the kind on screen on the
+same cell, on one logarithmic time scale marked in hours, days, months and
+years: solid to the time at the maximum Iq, light on to the time at the
+typical one, the part picked in green. Times in different units (26.7 days
+for the AMS1117's 5 mA, 6.64 years for the AP2112K's 55 µA) can be misread
+as numbers; as bars they cannot. Tap the drawing to see the chart alone and
+larger, and again to bring the circuit back.
+
+Terms:
+- **Iq, quiescent current:** the current a regulator draws for itself, into
+  its input and out of its ground pin, that never reaches the output. TI
+  calls it ground current (IGND) on LDOs; Holtek calls it ISS.
+- **Typical** is a typical part at 25 °C. **Maximum** is the limit the maker
+  guarantees, sometimes over temperature.
+- **Switched off:** the current with the enable (EN) pin turned off, called
+  shutdown or standby current. A part with no enable pin is on whenever it
+  has an input.
+- **Self-discharge:** the charge a cell loses by itself on the shelf.
+  Energizer gives about 1 % a year for the CR2032: 235 mAh × 1 % ÷ 8766 h is
+  a steady 268 nA.
+
+Examples: an AMS1117-3.3 and an AP2112K on an 18650, a TPS7A02 on a CR2032,
+and an LM2596, a TPS54331 and an LM7805 on a 12 V, 7 Ah lead-acid block.
+
+### Source
+
+Each part's Iq line was read in its maker's datasheet:
+
+| Part (order code) | Maker, datasheet | Iq typ · max | Measured at | Switched off |
+|---|---|---|---|---|
+| TPS7A0233DBVR | TI, SBVS277C (Sep 2022) | 25 · 46 nA | IOUT 0, 25 °C (25 nA in dropout too) | 3 nA (10 max) |
+| MCP1700T-3302E/TT | Microchip, DS21826B (RS copy) | 1.6 · 4 µA | IL 0, VIN = VR + 1 V | no enable pin |
+| HT7333-1 | Holtek, HT73xx-1 Rev. 1.20 (Endrich copy) | 2.5 · 4.0 µA | IOUT 0, VIN = VOUT + 2 V, 25 °C | no enable pin |
+| AP2112K-3.3TRG1 | Diodes, DS39724 Rev. 2-2 | 55 · 80 µA | VIN 4.3 V, IOUT 0 | 0.01 µA (1.0 max) |
+| LM317DCYR | TI, SLVS044Z (Apr 2025) | least load 3.5 · 10 mA | VIN − VOUT 40 V, full temperature range | — |
+| AMS1117-3.3 | Advanced Monolithic Systems, ds1117 | 5 · 11 mA | VIN − VOUT 1.5 V | — |
+| LM7805CT/NOPB | TI, SNOSBT0L (Sep 2016) | max 8 mA only | IO ≤ 1 A, 25 °C (8.5 mA over temperature) | — |
+| TPS62840DLCR | TI, SLVSEC6D (Mar 2020) | 60 nA, no max | no load, switching, VOUT 1.8 V | 25 nA (300 max) |
+| TPS54331DR | TI, SLVS839H (Oct 2023) | 110 · 190 µA | not switching | 1 µA (4 max) |
+| LM2596S-5.0/NOPB | TI, SNVS124G (Mar 2023) | 5 · 10 mA | feedback lifted to 12 V: not switching | 80 µA (200 max), ON/OFF pin |
+
+The input ranges and output currents come from the same sheets; TI's order
+codes from each sheet's package option addendum. The cells: Energizer
+CR2032 (235 mAh to 2.0 V, about 1 % a year), Panasonic NCR18650B (at least
+3200 mAh), Samsung SDI INR18650-35E (at least 3350 mAh) and Yuasa NP7-12L
+(7 Ah at the 20 h rate), as Battery runtime and Battery pack builder cite them.
+
+### Why the formulas are these
+
+    Time = capacity ÷ Iq
+    1 year = 8766 h (365.25 days)
+    Self-discharge current ≈ 1 %/year × capacity ÷ 8766 h
+
+A capacity in ampere-hours is a charge; drawn at a steady current it lasts
+the capacity divided by the current. The answer is in hours up to three
+days, in days up to a year and in years beyond. From 1000 years it reads
+"yr", from 10 000 years in thousands ("14.6k yr") and from 10 million in
+millions ("45.6M yr"), so the figure keeps its place. The capacity runs up
+to 10 000 Ah, more than any battery bank.
+
+**Why the LM317 has no Iq.** It has no ground pin: its 50 µA adjust current
+flows through the output divider, and it needs a least load of 3.5 mA
+(10 mA max) to stay in regulation, which the divider usually carries. With
+nothing else connected, that least load is what the battery feeds, so the
+tool uses it in Iq's place and says so.
+
+**Why no boost converter.** A boost such as TI's TPS61023 draws most of its
+Iq from its output (20 µA into VOUT, 0.9 µA into VIN). That current reaches
+the battery multiplied by Vout ÷ Vin and divided by the efficiency, so it is
+not a plain battery current and is left out rather than shown wrong.
+
+### Assumptions and limits
+
+- **Iq alone.** The time is the battery feeding the regulator with no load.
+  Any load, the cell's self-discharge and its cut-off voltage all come on
+  top: a real device lasts less.
+- **Iq changes with the conditions.** It rises with the load (the TPS7A02's
+  ground current grows to 0.25 % of a 1 to 100 mA load), with temperature, and
+  on some parts in dropout. The figures hold at the conditions in the table.
+- **Typical is not a promise.** Design to the maximum; where a maker gives
+  no maximum (TPS62840's no-load figure) or no typical (LM7805), the tool
+  shows a dash and says which.
+- **The CR2032 and a 3.3 V LDO.** A 3 V coin cell cannot give 3.3 V. The
+  TPS7A02 example still holds because TI gives its 25 nA in dropout as well;
+  pick its lower-voltage versions for a real design.
+
+### What it deliberately does not do
+
+- **Load current and runtime with a load** are Battery runtime's.
+- **A regulator's heat and dropout** are Linear regulator's and the buck
+  and boost tools'.
+- **A whole sleep budget** (MCU, sensors, pull-ups) is not added up here.
+
+### How it was checked
+
+A Python twin checks every Iq, shutdown, input and output figure against
+the text extracted from the ten datasheets, and that each list is sorted by
+Iq. Worked: 3200 mAh at 5 mA is 640 h, 26.7 days; at 11 mA, 12.1 days.
+At 55 µA, 6.64 years; at 80 µA, 4.56 years. 235 mAh at 25 nA is 9.4 million
+hours, 1070 years; the CR2032's 268 nA self-discharge is 11 times that. 7 Ah
+at 5 mA is 58.3 days, at 110 µA 7.26 years, at 8 mA 36.5 days. 90 cases:
+every part on every cell, capacities from 0.3 mAh to 10 000 Ah and the
+refusal past it, the units, the cell picker, the chart's time for each part
+and its enlarged view, refused values, what is remembered and the examples.
+In the browser, every part on every cell and at 0.3 mAh and 10 000 Ah was
+checked at 375 px for text running out of the drawing, overlapping, or
+wrapping.
 
 [↑ Index](#index)
 
