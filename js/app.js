@@ -753,6 +753,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "relay-driver") return renderRelayDriver(domain, tool, favId);
   if (calcId === "loop-4-20") return renderLoop420(domain, tool, favId);
   if (calcId === "quiescent-current") return renderQuiescentCurrent(domain, tool, favId);
+  if (calcId === "lumen-watt") return renderLumenWatt(domain, tool, favId);
   if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
@@ -33274,6 +33275,237 @@ function renderQuiescentCurrent(domain, tool, favId) {
       if (c) { state.cap = c.ah; setPref(C, "cap", c.ah); }
       paint();
     };
+  }
+
+  paint();
+}
+
+// ---------- Lumen/Watt (light out for power in) ----------
+// Sources read this session:
+// - SI Brochure, 9th edition (BIPM), pp. 13–15: the luminous efficacy of monochromatic radiation of frequency 540 × 10^12 Hz, Kcd, is 683 lm/W.
+//   No light gives more lumens per watt of radiation; a lamp's lumens per electrical watt are lower still.
+// - Commission Delegated Regulation (EU) 2019/2015 (energy labelling of light sources), consolidated 01.09.2021, Annex V, Table 7
+//   "Equivalence claims for non-directional light sources": 136 lm 15 W, 249 25, 470 40, 806 60, 1055 75, 1521 100, 2452 150, 3452 200;
+//   values between rows "calculated by linear interpolation between the two adjacent values", the claimed watts rounded to the integer.
+// - Samsung LM301B CRI 80 Product Family Data Sheet Rev. 4.1 (Farnell copy), IF = 65 mA, Ts = 25 °C: order code SPMWHD32AMD5XAR0SL is 5000 K,
+//   flux bin SL 38.0–40.0 lm, forward-voltage rank XA 2.6–2.9 V (bins AY, AZ, A1). No typical is given: the middle of both bins is used.
+// - Cree LED XLamp XM-L2 CLD-DS61 Rev. 15B, TJ = 85 °C, 700 mA: XMLBWT-00-0000-0000U2051 is 6200 K, minimum flux 300 lm (bin U2; order codes
+//   fix only the minimum); Vf 2.72 V typical, 3.15 maximum (page 3, rendered).
+const LW_MODES = { lm: "Find lumens", w: "Find watts" };
+const LW_SRC = [
+  { id: "lm301b", maker: "Samsung", code: "SPMWHD32AMD5XAR0SL", short: "LM301B", what: "5000 K", i: 0.065, vf: 2.75, vlo: 2.6, vhi: 2.9, lm: 39, lmin: 38, lmax: 40,
+    bin: "38 to 40 lm, 2.6 to 2.9 V", at: "65 mA, 25 °C solder point", sub: "bin middles: 39 lm at 2.75 V" },
+  { id: "xml2", maker: "Cree", code: "XMLBWT-00-0000-0000U2051", short: "XM-L2", what: "6200 K", i: 0.7, vf: 2.72, vlo: 2.72, vhi: 3.15, lm: 300, lmin: 300, lmax: 300,
+    bin: "≥ 300 lm, 2.72 V typ.", at: "700 mA, 85 °C junction", sub: "bin floor: 300 lm at 2.72 V" },
+];
+const LW_T7 = [[136, 15], [249, 25], [470, 40], [806, 60], [1055, 75], [1521, 100], [2452, 150], [3452, 200]];
+const LW_PU = { mW: 1e-3, W: 1, kW: 1e3 };
+const LW_NOTE = "Luminous flux, in lumens (lm), is light weighted by the eye's sensitivity, which peaks in green at 555 nm. Efficacy (lm/W) is the light out per watt in. The SI fixes 683 lm/W for 555 nm light: nothing does better, and white light, spread over all the colours, gives far less. An LED's light and forward voltage (Vf) come in bins that its order code fixes, at the maker's test current and temperature; hotter, it gives less. The incandescent figures are the EU's table for the \"equivalent\" watts printed on lamp boxes.";
+
+function renderLumenWatt(domain, tool, favId) {
+  const C = "lumen-watt";
+  const state = { mode: pref(C, "mode", "lm", Object.keys(LW_MODES)), src: pref(C, "src", "lm301b", ["", "inc", ...LW_SRC.map((s) => s.id)]),
+    pu: pref(C, "pu", "W", Object.keys(LW_PU)), eff: 100, p: 10, lm: 806 };
+  { const v = pref(C, "eff", null); if (typeof v === "number" && v >= 0.1 && v <= 683) state.eff = v; }
+  { const v = pref(C, "p", null); if (typeof v === "number" && v >= 1e-3 && v <= 1e6) state.p = v; }
+  { const v = pref(C, "lm", null); if (typeof v === "number" && v >= 0.01 && v <= 1e8) state.lm = v; }
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const led = () => LW_SRC.find((s) => s.id === state.src);
+  const effOf = (s) => s.lm / (s.vf * s.i);
+  const pw = (w) => (w < 0.0009995 ? `${n3(w * 1e6)} µW` : w < 0.9995 ? `${n3(w * 1e3)} mW` : w < 999.5 ? `${n3(w)} W` : w < 9.995e5 ? `${n3(w / 1e3)} kW` : `${n3(w / 1e6)} MW`);
+  const lmF = (v) => (v < 0.9995 ? `${n3(v * 1e3)} mlm` : v < 99.95 ? `${n3(v)} lm` : v < 9999.5 ? `${Math.round(v)} lm` : v < 9.995e6 ? `${n3(v / 1e3)} klm` : `${n3(v / 1e6)} Mlm`);
+  const mA = (a) => (a < 1 ? `${n3(a * 1e3)} mA` : `${n3(a)} A`);
+  // EU Table 7, linear between its rows both ways: watts from lumens, lumens from watts.
+  const t7 = (x, a, b) => {
+    for (let i = 0; i < LW_T7.length - 1; i++) {
+      const p = LW_T7[i], q = LW_T7[i + 1];
+      if (x <= q[a]) return p[b] + ((x - p[a]) * (q[b] - p[b])) / (q[a] - p[a]);
+    }
+    return NaN;
+  };
+  const wOf = (l) => t7(l, 0, 1), lmOf = (w) => t7(w, 1, 0);
+  const problem = () => {
+    if (state.src === "" && !(state.eff >= 0.1 && state.eff <= 683)) return "Enter an efficacy from 0.1 to 683 lm/W.";
+    if (state.mode === "lm") {
+      if (!(state.p >= 1e-3 && state.p <= 1e6)) return "Enter a power from 1 mW to 1 MW.";
+      if (state.src === "inc" && !(state.p >= 15 && state.p <= 200)) return "The EU table runs from 15 to 200 W.";
+    } else {
+      if (!(state.lm >= 0.01 && state.lm <= 1e8)) return "Enter a light from 0.01 to 100 000 000 lm.";
+      if (state.src === "inc" && !(state.lm >= 136 && state.lm <= 3452)) return "The EU table runs from 136 to 3452 lm.";
+    }
+    return "";
+  };
+  function compute() {
+    const s = led(), inc = state.src === "inc";
+    let P, L;
+    if (state.mode === "lm") { P = state.p; L = inc ? lmOf(P) : P * (s ? effOf(s) : state.eff); }
+    else { L = state.lm; P = inc ? wOf(L) : L / (s ? effOf(s) : state.eff); }
+    return { s, inc, P, L, eff: s ? effOf(s) : inc ? L / P : state.eff };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5";
+  const lbl = (id, x, y, t, c, anchor, size) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="${size || 11}" font-weight="600"${anchor ? ` text-anchor="${anchor}"` : ""}>${t}</text>`;
+  const wire = (d) => `<path d="${d}" stroke="${GREY}" stroke-width="1.5" fill="none"/>`;
+  // The supply on the left, an LED behind its constant-current driver (or a lamp, or your source) on the right, its light going out to the right.
+  function circuit() {
+    const ok = !problem(), k = compute(), s = k.s, givenP = state.mode === "lm";
+    // A compact loop on a grid, centred: the cell at x 70, the driver between, the load at x 190, wires 24 px clear of each part.
+    let o = [44, 56].map((y, j) => `<path d="M${j ? 65 : 60} ${y} H${j ? 75 : 80}" stroke="${BLUE}" stroke-width="2"/>`).join("") + lbl("", 56, 42, "+", BLUE, "middle");
+    o += lbl("dP", 54, 62, ok ? pw(k.P) : "", givenP ? BLUE : GREEN, "end");
+    o += wire(`M70 44 V20 H${s ? 96 : 190} ${s ? "M164 20 H190" : ""} V34 M190 54 V76 H70 V56`);
+    if (s) {
+      o += `<rect x="96" y="8" width="68" height="24" rx="3" stroke="${BLUE}" stroke-width="2" fill="${BLUE}" fill-opacity="0.12"/>` + lbl("dD", 130, 24, `CC ${mA(s.i)}`, BLUE, "middle", 10);
+      o += `<path d="M182 34 H198 L190 50 Z M182 50 H198 M190 50 V54" stroke="${BLUE}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`;
+    } else if (state.src === "inc") {
+      o += `<circle cx="190" cy="44" r="10" stroke="${BLUE}" stroke-width="1.8" fill="none"/><path d="M190 34 V38 C183 40 183 48 190 50 V54" stroke="${BLUE}" stroke-width="1.4" fill="none"/>`;
+    } else {
+      o += `<rect x="180" y="34" width="20" height="20" rx="2" stroke="${BLUE}" stroke-width="1.8" fill="none"/>`;
+    }
+    o += `<path d="M203 40 L212 32 M208 32 H212 V36 M203 49 L212 41 M208 41 H212 V45" stroke="${BLUE}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+    const name = s ? `${s.short}${!givenP && ok ? ` ×${Math.ceil(k.L / s.lmin)}` : ""}` : state.src === "inc" ? "Incandescent" : "Your source";
+    o += lbl("dS", 176, 48, name, BLUE, "end");
+    o += lbl("dL", 218, 42, ok ? lmF(k.L) : "", givenP ? GREEN : BLUE) + lbl("dE", 218, 56, ok ? `${n3(k.eff)} lm/W` : "", state.src === "inc" ? GREEN : BLUE, "", 10);
+    return `<g transform="translate(24 0)">${o}</g>`;
+  }  // Every source on one lm/W scale, 0 to the 683 limit: solid to its worst case, light on to its best; the one picked in green.
+  function chart() {
+    const ok = !problem(), k = compute();
+    const rows = LW_SRC.map((s) => ({ id: s.id, name: s.short, lo: s.lmin / (s.vhi * s.i), hi: s.lmax / (s.vlo * s.i), t: n3(effOf(s)) }));
+    rows.push({ id: "inc", name: "Incandescent", lo: 136 / 15, hi: 3452 / 200, t: `${n3(136 / 15)}–${n3(3452 / 200)}` });
+    if (state.src === "" && ok) rows.push({ id: "own", name: "Yours", lo: state.eff, hi: state.eff, t: n3(state.eff) });
+    const rh = 15, fs = 10, top = 18, x0 = 76, x1 = 300, h = top + rows.length * rh + 18, yb = top + rows.length * rh;
+    const X = (v) => x0 + (v / 683) * (x1 - x0);
+    let o = lbl("", 8, top - 7, "lm/W: worst solid, best light; 683 is the limit", GREY, "", 10);
+    const spans = rows.map((r) => { const a = X(r.hi) + 2; return [a, a + 4 + r.t.length * fs * 0.58]; });
+    for (const v of [0, 100, 200, 300, 400, 500, 600, 683]) {
+      const x = X(v), lim = v === 683;
+      let d = "";
+      spans.forEach(([a, b], i) => { if (x < a || x > b) d += `M${x} ${i ? top + i * rh : top - 2} V${top + (i + 1) * rh}`; });
+      if (d) o += `<path d="${d}" stroke="${lim ? GREEN : GREY}" stroke-width="${lim ? 1 : 0.6}" stroke-dasharray="2 3"/>`;
+      o += lbl("", x, yb + 12, String(v), lim ? GREEN : GREY, "middle", 9);
+    }
+    rows.forEach((r, i) => {
+      const y = top + i * rh + 2, bh = rh - 4, col = r.id === (state.src || "own") ? GREEN : BLUE;
+      o += lbl("", 8, y + bh / 2 + fs * 0.35, r.name, col, "", fs);
+      o += `<rect x="${x0}" y="${y}" width="${Math.max(1, X(r.hi) - x0)}" height="${bh}" rx="2" fill="${col}" fill-opacity="0.35"/>`;
+      o += `<rect x="${x0}" y="${y}" width="${Math.max(1, X(r.lo) - x0)}" height="${bh}" rx="2" fill="${col}" fill-opacity="0.9"/>`;
+      o += lbl(`c-${r.id}`, X(r.hi) + 4, y + bh / 2 + fs * 0.35, r.t, col, "", fs);
+    });
+    return { o, h };
+  }
+  function diagram() {
+    const ch = chart(), top = 88, H = top + ch.h;
+    return `<svg width="330" height="${H}" viewBox="0 0 330 ${H}" fill="none">${circuit()}<g transform="translate(0 ${top})">${ch.o}</g></svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, k) => `<div class="notation-row"><span>${label}</span><span data-res="${k}">${value}</span></div>`;
+  const trioCell = (label, value, k, col) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${k}" style="color:${col}">${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = compute(), s = k.s, givenP = state.mode === "lm";
+    const trio = trioCell("Light", lmF(k.L), "t1", givenP ? GREEN : BLUE) + trioCell("Power", pw(k.P), "t2", givenP ? BLUE : GREEN)
+      + trioCell("Efficacy", `${n3(k.eff)} lm/W`, "t3", k.inc ? GREEN : BLUE);
+    let sub;
+    if (k.inc) {
+      const x = givenP ? k.P : k.L, j = givenP ? 1 : 0, at = LW_T7.find((r) => Math.abs(r[j] - x) < 1e-9);
+      const i = LW_T7.findIndex((r) => x <= r[j]), a = LW_T7[Math.max(0, i - 1)], b = LW_T7[i];
+      sub = at ? `EU Table 7: ${at[1]} W gives ${at[0]} lm` : `Between ${a[1]} W, ${a[0]} lm and ${b[1]} W, ${b[0]} lm`;
+    } else sub = `${givenP ? `${pw(k.P)} ×` : `${lmF(k.L)} ÷`} ${n3(k.eff)} lm/W${s ? `, ${s.sub}` : ""}`;
+    let rws = "";
+    if (s) {
+      rws += row(`${s.maker} ${s.code}`, s.what, "part") + row("Each LED, binned", s.bin, "bin") + row("Measured at", s.at, "at");
+      rws += row("Efficacy, worst · best", `${n3(s.lmin / (s.vhi * s.i))} · ${n3(s.lmax / (s.vlo * s.i))} lm/W`, "range");
+      rws += givenP ? row(`LEDs it drives, ${mA(s.i)} each`, n3(k.P / (s.vf * s.i)), "n")
+        : row("LEDs at the bin floor", `${Math.ceil(k.L / s.lmin)}, ${pw(Math.ceil(k.L / s.lmin) * s.vf * s.i)}`, "n");
+    } else if (k.inc) rws += row("Incandescent, EU", "2019/2015, Table 7", "part");
+    else rws += row("Your source", `${n3(state.eff)} lm/W`, "part");
+    if (!k.inc) rws += row("A bulb's light, EU table", k.L < 136 ? "below its 15 W" : k.L > 3452 ? "above its 200 W" : `${Math.round(wOf(k.L))} W`, "eq");
+    rws += row("Of the 683 lm/W limit", `${n3((k.eff / 683) * 100)} %`, "pct");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">${givenP ? "Light from this power" : "Power for this light"}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${LW_NOTE}</div></div>`;
+  }
+  // The efficacy box shows the source's own figure (or the incandescent one at this point) until you type over it.
+  const effBox = () => { const s = led(); if (s) return boxFmt(effOf(s)); if (state.src === "inc") { const k = compute(); return problem() ? "" : boxFmt(k.eff); } return boxFmt(state.eff); };
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const e = app.querySelector('input[data-key="eff"]');
+    if (e && state.src === "inc") e.value = effBox();   // only the bulb's efficacy moves with the power or the light
+    const sel = document.getElementById("lw-src");
+    if (sel) sel.value = state.src;
+  }
+
+  const example = (st) => () => { Object.assign(state, { pu: "W" }, st); paint(); };
+  useExamples([
+    { title: "A 60 W bulb's light from LM301Bs", note: "806 lm takes 3.69 W at 218 lm/W: 22 LEDs at the 38 lm bin floor.", apply: example({ mode: "w", src: "lm301b", lm: 806 }) },
+    { title: "Ten watts of Cree XM-L2", note: "At least 1576 lm, 5.25 LEDs at 700 mA: a 103 W bulb's light.", apply: example({ mode: "lm", src: "xml2", p: 10 }) },
+    { title: "A 100 W incandescent bulb", note: "1521 lm, 15.2 lm/W: 2.23 % of the 683 lm/W limit.", apply: example({ mode: "lm", src: "inc", p: 100 }) },
+    { title: "Your own 100 lm/W lamp at 5 W", note: "500 lm: by the EU table, a 42 W bulb's light.", apply: example({ mode: "lm", src: "", eff: 100, p: 5 }) },
+    { title: "At the limit, 683 lm/W", note: "1 W gives 683 lm: only lossless 555 nm green light could.", apply: example({ mode: "lm", src: "", eff: 683, p: 1 }) },
+  ]);
+
+  function paint() {
+    const f = LW_PU[state.pu];
+    const puSel = `<select data-unit="p">${Object.keys(LW_PU).map((u) => `<option ${u === state.pu ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const valField = state.mode === "lm"
+      ? `<div class="field"><label>Power in</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="p" value="${boxFmt(state.p / f)}" />${puSel}</div></div>`
+      : `<div class="field"><label>Light wanted</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="lm" value="${boxFmt(state.lm)}" /><span class="unit-fixed">lm</span></div></div>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Light out for power in, LED or lamp")}
+
+      ${pillRow(Object.entries(LW_MODES), state.mode, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        <select id="lw-src" class="label-select"><option value="">Your own lm/W</option>${LW_SRC.map((s) => `<option value="${s.id}">${s.maker} ${s.short}</option>`).join("")}<option value="inc">Incandescent, EU</option></select>
+      </div>
+      <div class="field-pair">
+        <div class="field"><label>Efficacy</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="eff" value="${effBox()}" /><span class="unit-fixed">lm/W</span></div></div>
+        ${valField}
+      </div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["lm = W × efficacy", "W = lm ÷ efficacy", "LED: efficacy = Φ ÷ (Vf × If)", "Limit: 683 lm/W at 555 nm (SI)"],
+        "LED figures are each maker's, at its test current and temperature, for the order code shown. Incandescent: EU Regulation 2019/2015, Annex V, Table 7, linear between its rows, as the regulation says."
+      )}
+      ${calcFooter("")}
+    `;
+    show();
+    wireCalc(favId, () => paint(), (v) => { state.mode = v; setPref(C, "mode", v); paint(); });
+    const effIn = app.querySelector('input[data-key="eff"]');
+    // A typed efficacy is your own source.
+    effIn.oninput = () => {
+      const t = effIn.value.trim(), v = t === "" ? NaN : parseFloat(t);
+      state.eff = v; state.src = ""; setPref(C, "src", "");
+      if (v >= 0.1 && v <= 683) setPref(C, "eff", v);
+      show();
+    };
+    const pIn = app.querySelector('input[data-key="p"]');
+    if (pIn) pIn.oninput = () => {
+      const t = pIn.value.trim(), v = t === "" ? NaN : parseFloat(t);
+      state.p = v * LW_PU[state.pu]; if (state.p >= 1e-3 && state.p <= 1e6) setPref(C, "p", state.p);
+      show();
+    };
+    const lIn = app.querySelector('input[data-key="lm"]');
+    if (lIn) lIn.oninput = () => {
+      const t = lIn.value.trim(), v = t === "" ? NaN : parseFloat(t);
+      state.lm = v; if (v >= 0.01 && v <= 1e8) setPref(C, "lm", v);
+      show();
+    };
+    const pu = app.querySelector('select[data-unit="p"]');
+    if (pu) pu.onchange = (e) => { state.pu = e.target.value; setPref(C, "pu", state.pu); paint(); };
+    const srcSel = document.getElementById("lw-src");
+    srcSel.onchange = () => { state.src = srcSel.value; setPref(C, "src", state.src); paint(); };
   }
 
   paint();

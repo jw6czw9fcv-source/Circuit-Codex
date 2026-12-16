@@ -217,6 +217,7 @@ will key on, since that is the id the app already holds for each tool.
 - Reference → [Physical constants](#physical-constants)
 - Reference → [SI units](#si-units)
 - Reference → [4-20 mA loop](#loop-4-20)
+- Reference → [Lumen/Watt](#lumen-watt)
 - Reference → [Serial buses](#serial-buses)
 - Reference → [Schematic symbols](#schematic-symbols)
 
@@ -13969,6 +13970,163 @@ remembered.
   straight line predicts.
 - The NE 43 bands are taken from Beckhoff's summary and TI's AFE882H1; the
   NE 43 document itself was not read.
+
+[↑ Index](#index)
+
+---
+
+<a id="lumen-watt"></a>
+## Lumen/Watt
+
+`calc: lumen-watt` · Tools › Reference
+
+### What it computes
+
+Light out for power in, and power for a light you want. Two pills pick the
+direction: **Find lumens** takes a power in mW, W or kW; **Find watts** takes
+the light wanted in lumens. The source picker in the "Your inputs" heading
+offers two real LEDs at their datasheet bins, an incandescent bulb by the
+EU's equivalence table, or your own efficacy typed in lm/W. The efficacy box
+shows the source's own figure; typing over it makes it your own source.
+
+The answer is three figures: the light, the power and the efficacy. Below
+them, for an LED:
+- its maker and full order code, and its bin;
+- where the maker measured it;
+- its efficacy at the worst and the best corner of its bins;
+- how many LEDs the power drives at the test current, or how many it takes
+  at the bin's lowest light, with their power.
+
+Every source except the bulb itself gets the incandescent bulb that would
+give the same light by the EU table. Every source also gets its fraction of
+683 lm/W, the most any light can give.
+
+The drawing shows the supply, the LED behind a constant-current (CC) driver
+set to the maker's test current, or the bulb, or your source, with its light
+and efficacy. Under it, a bar chart puts every source on one lm/W scale from
+0 to the 683 limit: solid to its worst case, light on to its best, the one
+picked in green. An LED's 218 lm/W next to a bulb's 9 to 17 shows what
+"equivalent" on a lamp box means.
+
+Terms:
+- **Lumen (lm), luminous flux:** light weighted by the eye's sensitivity,
+  which peaks in green at 555 nm. A watt of deep red or blue gives far fewer
+  lumens than a watt of green.
+- **Efficacy (lm/W):** the lumens out per electrical watt in.
+- **683 lm/W:** the SI's fixed luminous efficacy of 540 THz (555 nm) light.
+  Light can give no more lumens per watt; white light, spread over all the
+  colours, gives far less, and a lamp also loses watts as heat.
+- **Bin:** makers sort LEDs by light and forward voltage (Vf) after
+  production. The order code fixes the bins you get.
+- **Constant-current (CC) driver:** an LED's light follows its current, so
+  LEDs are driven at a set current, not a set voltage.
+- **Non-directional:** a lamp that lights all around, as a bulb does, not a
+  spotlight.
+
+Examples:
+- a 60 W bulb's 806 lm from LM301Bs;
+- ten watts of XM-L2;
+- a 100 W incandescent bulb;
+- your own 100 lm/W lamp at 5 W;
+- the 683 lm/W limit.
+
+### Source
+
+- **SI Brochure, 9th edition (BIPM), pp. 13–15:** the luminous efficacy of
+  monochromatic radiation of frequency 540 × 10¹² Hz, Kcd, is 683 lm/W. Read
+  as text.
+- **Commission Delegated Regulation (EU) 2019/2015:** the energy labelling of
+  light sources, consolidated text of 1 September 2021, Annex V. Read on
+  EUR-Lex. Table 7, "Equivalence claims for non-directional light sources",
+  as amended by 2021/340, is below. Between rows, the regulation says both
+  the flux and the claimed watts "shall be calculated by linear
+  interpolation", the watts rounded to the integer.
+
+  | lm | 136 | 249 | 470 | 806 | 1055 | 1521 | 2452 | 3452 |
+  |---|---|---|---|---|---|---|---|---|
+  | W | 15 | 25 | 40 | 60 | 75 | 100 | 150 | 200 |
+
+- **Samsung LM301B CRI 80 Product Family Data Sheet, Rev. 4.1 (Farnell
+  copy):** read at IF = 65 mA and Ts = 25 °C. Order code SPMWHD32AMD5XAR0SL
+  is 5000 K, whole colour bin, flux bin SL (38.0 to 40.0 lm) and Vf rank XA
+  (2.6 to 2.9 V). The flux-bin table on page 6 was rendered and read as
+  printed. Samsung gives no typical, so the middle of both bins is used:
+  39 lm at 2.75 V.
+- **Cree LED XLamp XM-L2, CLD-DS61 Rev. 15B:** order code
+  XMLBWT-00-0000-0000U2051 is 6200 K with a minimum of 300 lm at 700 mA and
+  85 °C junction (bin U2). Cree's order codes fix only the minimum: reels may
+  be brighter. Vf at 700 mA and 85 °C is 2.72 V typical and 3.15 V maximum;
+  page 3 was rendered to place those figures in their columns.
+
+### Why the formulas are these
+
+    lm = W × efficacy        W = lm ÷ efficacy
+    LED: efficacy = Φ ÷ (Vf × If)
+    LEDs driven = W ÷ (Vf × If)      LEDs needed = ⌈lm ÷ Φmin⌉
+
+An LED at its test point turns Vf × If watts into Φ lumens, so its efficacy
+is their ratio. The LM301B's middle is 39 ÷ (2.75 × 0.065) = 218 lm/W. Its
+worst corner (38 lm at 2.9 V) is 202 lm/W and its best (40 lm at 2.6 V)
+237 lm/W. The XM-L2 at 300 lm and 2.72 V gives 158 lm/W, and 136 lm/W at its
+3.15 V maximum. "LEDs needed" counts each LED at its bin's lowest light, so
+the count is enough whichever LEDs arrive.
+
+The bulb has no single efficacy: a bigger bulb runs its filament hotter and
+gives more lumens per watt, from 9.07 lm/W at 15 W to 17.3 at 200 W. So the
+tool reads Table 7 itself, linear between its rows as the regulation says.
+The "bulb's light" row is the claim a lamp box may print for the same
+lumens, rounded to the watt.
+
+### Assumptions and limits
+
+- **At the maker's test point.** An LED driven harder gives more light but
+  fewer lumens per watt, and a hot LED gives less. The LM301B is rated at a
+  25 °C solder point and the XM-L2 at an 85 °C junction, which is closer to
+  a working lamp. The driver's own losses are not counted.
+- **The bins are the bins.** The middle of Samsung's bins is not a promised
+  typical. For Cree only the minimum light is fixed.
+- **The EU table** covers 15 to 200 W (136 to 3452 lm); outside it the bulb
+  is refused and the equivalent reads "below its 15 W" or "above its 200 W".
+  It is for non-directional lamps; spotlights are compared differently, in
+  a 90° cone (Table 4).
+- **Lumens are not brightness on a surface.** Lux, the light per square metre
+  where it lands, depends on the beam and the distance, and is not computed.
+- The ranges run from 1 mW to 1 MW, 0.01 lm to 100 000 000 lm, and 0.1 to
+  683 lm/W.
+
+### What it deliberately does not do
+
+- **An LED's resistor or current** is LED series resistor's.
+- **Colour, and light per wavelength,** are Wavelength ↔ color's and RGB LED
+  mixing's.
+- **Light per area (lux)** would need the beam shape, which no source here
+  gives as a single number.
+
+### How it was checked
+
+A Python twin checks Table 7, the 683 lm/W figure, both LEDs' bins, Vf and
+order codes against the text saved from the regulation, the SI Brochure and
+the two datasheets. Worked examples:
+- 806 lm on LM301Bs: 806 ÷ 218.18 = 3.69 W, and ⌈806 ÷ 38⌉ = 22 LEDs,
+  3.93 W at 0.179 W each. By Table 7, 806 lm is the 60 W bulb.
+- 10 W of XM-L2: 10 × 157.56 = 1576 lm, 5.25 LEDs, and a 103 W bulb
+  (100 + 55 ÷ 931 × 50).
+- A 100 W bulb: 1521 lm, 15.2 lm/W, 2.23 % of the limit.
+- 5 W at 100 lm/W: 500 lm, a 42 W bulb.
+
+123 cases cover:
+- every source in both directions, from 1 mW to 1 MW and 0.01 lm to 100 Mlm;
+- the bulb's efficacy box following the power;
+- your own efficacy;
+- the units;
+- refused values;
+- what is remembered;
+- the examples.
+
+Two batches of 180 random cases were run against the twin. In the browser,
+every source in both directions was checked at 430 and 375 px, with efficacies
+of 0.1, 37.7 and 683 lm/W. No text ran out of the drawing, overlapped,
+wrapped, or overflowed the answer figures.
 
 [↑ Index](#index)
 

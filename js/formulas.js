@@ -758,6 +758,12 @@ const FORMULAS = [
     note: "Iq, the current a regulator draws for itself with no load, from ten maker datasheets (TPS7A02 25 nA to LM7805 8 mA), and how long it alone takes to empty a CR2032, an 18650 or a 12 V, 7 Ah block.",
   },
   {
+    tool: "Lumen/Watt",
+    domain: "tools",
+    formulas: ["lm = W \u00d7 efficacy", "LED: efficacy = \u03a6 \u00f7 (Vf \u00d7 If)", "Limit: 683 lm/W at 555 nm"],
+    note: "Lumens from watts and watts for lumens, for a Samsung LM301B or Cree XM-L2 LED at its datasheet bin, an incandescent bulb by the EU's equivalence table, or your own lm/W.",
+  },
+  {
     tool: "4-20 mA loop",
     domain: "tools",
     formulas: ["I = 4 mA + 16 mA \u00d7 (x \u2212 x4) / (x20 \u2212 x4)", "Vr = I \u00d7 Rs", "Vsupply \u2265 Vmin + Vdrop + 20 mA \u00d7 (Rs + Rwire)"],
