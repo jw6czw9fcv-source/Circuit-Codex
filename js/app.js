@@ -33149,12 +33149,17 @@ function renderQuiescentCurrent(domain, tool, favId) {
     const x1 = 326 - Math.max(...ps.map((p) => dur(state.cap / (p.typ || p.max)).length)) * fs * 0.58;
     const lo = Math.log10(Math.min(...ts) / 1.6), hi = Math.log10(Math.max(...ts) * 1.15);
     const X = (t) => x0 + ((Math.log10(t) - lo) / (hi - lo)) * (x1 - x0), yb = top + ps.length * rh;
+    // Each row's time label spans [a, b]; a grid line is drawn row by row and left out of any row whose label it would cross.
+    const spans = ps.map((p) => { const a = X(state.cap / (p.typ || p.max)) + 2; return [a, a + 4 + dur(state.cap / (p.typ || p.max)).length * fs * 0.58]; });
     let last = -1e9;
     for (const [t, l] of QC_TICKS) {
-      const lt = Math.log10(t);
-      if (lt < lo || lt > hi || X(t) - last < (big ? 34 : 28)) continue;
-      last = X(t);
-      o += `<path d="M${X(t)} ${top - 2} V${yb}" stroke="${GREY}" stroke-width="0.6" stroke-dasharray="2 3"/>` + lbl("", X(t), yb + 12, l, GREY, "middle", 9);
+      const lt = Math.log10(t), x = X(t);
+      if (lt < lo || lt > hi || x - last < (big ? 34 : 28)) continue;
+      last = x;
+      let d = "";
+      spans.forEach(([a, b], i) => { if (x < a || x > b) d += `M${x} ${i ? top + i * rh : top - 2} V${top + (i + 1) * rh}`; });
+      if (d) o += `<path d="${d}" stroke="${GREY}" stroke-width="0.6" stroke-dasharray="2 3"/>`;
+      o += lbl("", x, yb + 12, l, GREY, "middle", 9);
     }
     ps.forEach((p, i) => {
       const y = top + i * rh + 2, bh = rh - 4, col = p.id === state[state.type] ? GREEN : BLUE;
@@ -36756,7 +36761,7 @@ function renderIecCable(domain, tool, favId) {
     if (hasCur()) rws += row(`Loss at ${n3(state.cur)} A, I² × R`, siFormat(k.loss, "W", 3), "loss");
     if (state.size === "1400" || state.size === "1800") rws += row("Size", "non-preferred", "np");
     return `<div class="result-field">
-          <div class="result-head"><span class="label" data-res="head">Conductor at ${imp() ? "68 °F" : "20 °C"}</span></div>
+          <div class="result-head"><span class="label" data-res="head">Conductor at 20 °C</span></div>
           <div class="result-trio">${trioCell(`Max. per ${perLen()}`, `${rLen(k)} Ω`, "t1", GREEN)}${trioCell(`Over ${L}`, ohms(k.one), "t2", GREEN)}${trioCell("Drop, 2 × L", hasCur() ? siFormat(k.drop, "V", 3) : "–", "t3")}</div>
           <div class="result-sub" data-res="sub">${sub}</div>
         </div>
