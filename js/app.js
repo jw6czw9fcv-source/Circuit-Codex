@@ -754,6 +754,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "loop-4-20") return renderLoop420(domain, tool, favId);
   if (calcId === "quiescent-current") return renderQuiescentCurrent(domain, tool, favId);
   if (calcId === "lumen-watt") return renderLumenWatt(domain, tool, favId);
+  if (calcId === "glossary") return renderGlossary(domain, tool, favId);
   if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
@@ -33275,6 +33276,205 @@ function renderQuiescentCurrent(domain, tool, favId) {
       if (c) { state.cap = c.ah; setPref(C, "cap", c.ah); }
       paint();
     };
+  }
+
+  paint();
+}
+
+// ---------- Glossary (the terms the tools use) ----------
+// The app's own plain wording, A to Z, written to agree with the tools that use each term; each entry links to those tools, and every
+// link was checked against that tool's manual section (the term appears there). Not copied from a standard: IEC 60050 was not read.
+// [term, expansion, definition, calc ids], sorted A to Z with the numbers first.
+const GLOSSARY = [
+  ["4–20 mA loop", "Current loop", "An industrial sensor signal sent as a current: 4 mA for zero, 20 mA for full scale, so a broken wire (0 mA) shows.", ["loop-4-20"]],
+  ["555 timer", "NE555", "A timer chip that makes one pulse (monostable) or a running square wave (astable), set by resistors and a capacitor.", ["555-timer"]],
+  ["AC", "Alternating current", "Current that reverses direction again and again, usually as a sine wave: 50 or 60 Hz from the mains.", ["impedance", "rms-calculator"]],
+  ["ADC", "Analog-to-digital converter", "Turns a voltage into a number of N bits: 2ᴺ steps across its reference voltage.", ["adc", "mcu-reference"]],
+  ["Admittance", "Y", "The inverse of impedance, in siemens (S): how easily AC flows. Its real part is conductance, its imaginary part susceptance.", ["smith"]],
+  ["AL value", "Inductance factor", "A core's inductance for one turn, in nH per turn squared: L = AL × N². Makers print it for each ferrite and powder core.", ["toroid-winding", "toroid-table"]],
+  ["Ampere", "A", "The SI unit of current: one coulomb of charge passing each second.", ["si-units", "ohms-law"]],
+  ["Annular ring", "", "The copper ring left around a drilled hole in a pad.", ["annular-ring", "padstack"]],
+  ["ASCII", "", "The 7-bit character code: 128 codes for letters, digits, punctuation and control characters such as CR and LF.", ["ascii-table"]],
+  ["Aspect ratio", "", "A plated hole's length (board thickness) ÷ its diameter; deep, narrow holes plate poorly.", ["via-aspect"]],
+  ["Astable", "", "A circuit that keeps switching between two states by itself: an oscillator.", ["555-timer", "multivibrator"]],
+  ["Attenuator", "Pad", "Resistors in a pi or T that cut a signal by a set number of dB while matching the impedance on both sides.", ["attenuator"]],
+  ["AWG", "American Wire Gauge", "Wire sizes by number: six gauges halve the diameter, three halve the area; 24 AWG is 0.51 mm.", ["wire-gauge"]],
+  ["Back-EMF", "", "The voltage a spinning motor generates against its supply, rising with speed; it is why a stalled motor draws most current.", ["back-emf"]],
+  ["Balun", "Balanced-unbalanced", "A transformer that joins a balanced line or antenna (two equal, opposite sides) to an unbalanced one such as coax.", ["balun"]],
+  ["Bandwidth", "", "The range of frequencies a circuit passes, usually measured between the points where the output is 3 dB down.", ["rlc-filter", "pll-loop-filter"]],
+  ["Baud rate", "", "Symbols sent per second on a serial line; for a UART each symbol is one bit, so 115 200 baud carries 11 520 bytes a second with 10-bit frames.", ["uart-baud"]],
+  ["Beamwidth", "", "The angle between the directions where an antenna's power is half (−3 dB) of its peak.", ["beamwidth"]],
+  ["BJT", "Bipolar junction transistor", "A transistor where a small base current controls a larger collector current, Ic = β × Ib; NPN or PNP.", ["transistor-bias", "transistor-switch", "transistor-example"]],
+  ["Boost converter", "Step-up", "A switching regulator that makes a higher DC voltage than its input, with an inductor, a switch and a diode.", ["boost"]],
+  ["Buck converter", "Step-down", "A switching regulator that makes a lower DC voltage than its input at high efficiency, with a switch, a diode and an inductor.", ["buck"]],
+  ["C-rate", "", "A battery's current as a multiple of its capacity: 1C empties it in one hour, 0.5C in two.", ["c-rate"]],
+  ["Capacitance", "C", "The charge a part stores per volt, in farads (F). A capacitor resists quick changes of the voltage across it.", ["cap-series-parallel", "rc-charge", "cap-stored-energy"]],
+  ["Capacity", "Ah, mAh", "The charge a battery delivers to its cut-off voltage, in ampere-hours: 3200 mAh lasts 32 hours at 100 mA, in theory.", ["battery-runtime", "quiescent-current"]],
+  ["CCM, DCM", "Continuous, discontinuous conduction", "Whether a converter's inductor current stays above zero all cycle (CCM) or falls to zero each cycle (DCM).", ["boost", "flyback"]],
+  ["Characteristic impedance", "Z0", "The ratio of voltage to current of a wave on a line, set by its geometry and dielectric; a line ended in Z0 reflects nothing.", ["coax", "microstrip", "stripline"]],
+  ["Clearance", "", "The shortest distance through air between two conductors.", ["clearance"]],
+  ["CMRR", "Common-mode rejection ratio", "How much better a differential amplifier passes the difference between its inputs than what both inputs share, in dB.", ["opamp-differential"]],
+  ["Common mode", "", "A signal on both wires of a pair at once, against ground, as opposed to the differential signal between them.", ["cm-choke", "balun"]],
+  ["Comparator", "", "A circuit whose output switches high or low depending on which input is higher.", ["opamp-comparator"]],
+  ["Copper weight", "oz", "PCB copper thickness given as ounces per square foot: 1 oz is about 35 µm.", ["copper-weight", "trace-width"]],
+  ["Creepage", "", "The shortest distance between two conductors along the surface of the insulation.", ["clearance"]],
+  ["Crosstalk", "NEXT, FEXT", "Noise one trace couples into a neighbour; near-end (NEXT) at the driver's end, far-end (FEXT) at the receiver's.", ["crosstalk"]],
+  ["CTR", "Current transfer ratio", "An optocoupler's output transistor current ÷ its LED current, in %. It falls with age and temperature.", ["optocoupler"]],
+  ["Cutoff frequency", "fc", "Where a filter's output has fallen 3 dB, to 70.7 % of the voltage it passes; for an RC filter, fc = 1 ÷ (2π R C).", ["rc-filter", "rl-filter", "sallen-key"]],
+  ["DAC", "Digital-to-analog converter", "Turns a number into a voltage, in steps of one LSB.", ["dac"]],
+  ["dB", "Decibel", "A ratio on a log scale: 10 × log of a power ratio, 20 × log of a voltage or current ratio. +3 dB is twice the power, +6 dB twice the voltage.", ["db-ratio", "db-absolute"]],
+  ["dBi", "Decibels over isotropic", "An antenna's gain compared with an ideal one that radiates equally in all directions.", ["beamwidth", "path-loss"]],
+  ["dBm", "Decibels relative to 1 mW", "An absolute power in dB: 0 dBm is 1 mW, 30 dBm is 1 W, −30 dBm is 1 µW.", ["db-absolute", "rf-cascade", "path-loss"]],
+  ["Debounce", "", "Filtering a switch's contact bounce, a burst of on-off edges in the first milliseconds, so it reads as one press.", ["debounce-rc"]],
+  ["Decoupling capacitor", "Bypass", "A capacitor right at a chip's supply pins that feeds its sudden current demands before the supply can.", ["decoupling"]],
+  ["Delta-Y transform", "Δ-Y, π-T", "Swaps three resistors in a triangle (delta) for three in a star (Y) that behave the same from the three corners, to untangle a network.", ["delta-y"]],
+  ["Dielectric constant", "εr, Dk", "Relative permittivity: how much an insulator raises capacitance over vacuum. Signals in it travel √εr times slower.", ["laminates", "microstrip", "coax"]],
+  ["Differential pair", "Zdiff", "Two traces carrying equal and opposite signals; Zdiff is the impedance between them, such as 90 Ω for USB and 100 Ω for Ethernet.", ["diff-microstrip", "diff-stripline"]],
+  ["Dissipation factor", "Df, tan δ", "The share of a signal's energy an insulator turns into heat each cycle; low Df laminates lose less at high frequency.", ["laminates"]],
+  ["Dropout voltage", "", "The least input-to-output difference a linear regulator needs to stay in regulation; an LDO needs little.", ["linear-regulator"]],
+  ["Duty cycle", "D", "The fraction of each period a signal is high, in %.", ["pwm-duty", "555-timer"]],
+  ["E-series", "Preferred values", "The standard steps resistors and capacitors come in (IEC 60063): E12 has 12 values a decade for ±10 %, E24 for ±5 %, E96 for ±1 %.", ["e-series", "resistor-color-code"]],
+  ["Efficacy", "lm/W", "Light out per watt in, in lumens per watt: about 218 for a good white LED, 13 for a 60 W bulb.", ["lumen-watt"]],
+  ["EIRP", "Equivalent isotropic radiated power", "Transmitter power plus antenna gain, minus losses: the power an isotropic antenna would need for the same signal.", ["path-loss"]],
+  ["ENOB", "Effective number of bits", "The bits an ADC really delivers once its noise and distortion count: ENOB = (SINAD − 1.76) ÷ 6.02.", ["adc", "snr"]],
+  ["ESD", "Electrostatic discharge", "A sudden spark of static charge: kilovolts for nanoseconds, from a hand or a cable, that can kill an unprotected pin.", ["esd-basics", "tvs-selection"]],
+  ["ESL", "Equivalent series inductance", "The inductance of a capacitor's body and leads. Above its self-resonant frequency a capacitor acts as an inductor.", ["decoupling"]],
+  ["ESR", "Equivalent series resistance", "The resistance in series inside a capacitor. It heats the part with ripple current and limits how well it smooths.", ["decoupling", "buck"]],
+  ["Farad", "F", "The SI unit of capacitance: one coulomb stored per volt. Real parts run from picofarads to millifarads, supercapacitors to farads.", ["si-units"]],
+  ["Flip-flop", "", "A one-bit memory that changes state on a clock edge or input: SR, D, JK and T types.", ["flip-flops"]],
+  ["Flyback converter", "", "An isolated switching supply whose transformer stores energy while the switch is on and delivers it when it turns off.", ["flyback"]],
+  ["Flyback diode", "Freewheeling diode", "A diode across a relay or motor coil that gives its current a path when the switch opens, so the coil's spike can't kill the switch.", ["relay-driver"]],
+  ["Free-space path loss", "FSPL", "How a radio signal spreads out with distance in open space: 20 log(4π d ÷ λ) dB.", ["path-loss"]],
+  ["Fresnel zone", "", "The ellipse-shaped space around a radio path that must be mostly clear (60 % of the first zone) for full signal.", ["fresnel"]],
+  ["Henry", "H", "The SI unit of inductance: a current changing by one ampere a second induces one volt.", ["si-units"]],
+  ["Hexadecimal", "Hex", "Base 16, digits 0–9 and A–F; one hex digit is four bits, so a byte is two.", ["dec-hex-bin"]],
+  ["hFE, β", "Current gain", "A BJT's collector current ÷ base current. It varies widely from part to part and with current, so designs avoid depending on it.", ["transistor-example", "transistor-bias"]],
+  ["Hysteresis", "", "Two switching thresholds instead of one, so a slow or noisy input can't make an output chatter.", ["opamp-comparator"]],
+  ["I²C", "Inter-Integrated Circuit", "A two-wire bus (SDA data, SCL clock) with open-drain outputs and pull-up resistors; 100 kHz, 400 kHz or 1 MHz.", ["i2c-timing", "i2c-pullup", "serial-buses"]],
+  ["IF", "Intermediate frequency", "The fixed frequency a receiver mixes signals down to, for filtering and gain.", ["if-calculator", "image-frequency"]],
+  ["Image frequency", "", "The unwanted frequency on the other side of the local oscillator that mixes to the same IF; filtered off before the mixer.", ["image-frequency"]],
+  ["Impedance", "Z", "Opposition to AC, in ohms: resistance plus reactance, with a magnitude and a phase.", ["impedance", "smith"]],
+  ["Inductance", "L", "A conductor's opposition to a change of current, in henries (H). A coil stores energy in its magnetic field.", ["air-coil", "toroid-winding", "trace-inductance"]],
+  ["Inrush current", "", "The surge when a supply is switched on and its capacitors charge from empty; an NTC thermistor can limit it.", ["inrush-limiter"]],
+  ["Intermodulation", "IMD", "New frequencies made when two signals pass a nonlinear stage, such as 2f₁ − f₂ and 2f₂ − f₁ close to the signals.", ["intermodulation", "intercept-point"]],
+  ["Internal resistance", "", "The resistance inside a battery that makes its voltage sag under load: V = EMF − I × R.", ["internal-resistance"]],
+  ["IP rating", "Ingress protection", "IEC 60529's two digits: protection against solids (first, 0–6) and water (second, 0–9).", ["ip-ratings"]],
+  ["IP3", "Third-order intercept point", "The power where third-order intermodulation would equal the signal if both kept growing at their small-signal rates; higher is more linear.", ["intercept-point", "rf-cascade"]],
+  ["ISM band", "Industrial, scientific and medical", "Bands set aside for unlicensed use, such as 2.4 GHz, shared by Wi-Fi, Bluetooth and microwave ovens.", ["microwave-bands"]],
+  ["Karnaugh map", "K-map", "A grid of a logic function's truth table, arranged so neighbouring cells differ by one bit, to find its simplest form.", ["karnaugh"]],
+  ["Kirchhoff's laws", "KCL, KVL", "The currents into a node add up to zero (KCL); the voltages around a closed loop add up to zero (KVL).", ["kirchhoff"]],
+  ["Land pattern", "Footprint", "The copper pads a part is soldered to; IPC-7351 sets their size from the part's leads.", ["land-pattern"]],
+  ["LDO", "Low-dropout regulator", "A linear regulator that works with little headroom between input and output.", ["linear-regulator", "quiescent-current"]],
+  ["LDR", "Light-dependent resistor", "A photocell whose resistance falls as light rises: megohms in the dark, hundreds of ohms in sunlight.", ["photocell-ldr"]],
+  ["LED", "Light-emitting diode", "A diode that gives light when current flows forward. Its brightness follows its current, so it needs a resistor or a current source.", ["led-series-resistor", "lumen-watt", "rgb-led-mix"]],
+  ["Load capacitance", "CL", "The capacitance a crystal must see to run at its marked frequency, set by two capacitors and the board's stray capacitance.", ["crystal-load"]],
+  ["Logic gate", "", "A circuit giving one output from logic inputs: AND, OR, NOT, NAND, NOR, XOR, XNOR.", ["logic-gates"]],
+  ["LSB", "Least significant bit", "The smallest step a converter resolves: the reference voltage ÷ 2ᴺ. Also the rightmost bit of a binary number.", ["adc", "dac"]],
+  ["Lumen", "lm", "Light as the eye weighs it, which peaks in green at 555 nm.", ["lumen-watt"]],
+  ["Microstrip", "", "A trace on an outer layer over a ground plane, with air above it.", ["microstrip"]],
+  ["Monostable", "One-shot", "A circuit that gives one pulse of set length when triggered, then waits.", ["555-timer", "multivibrator"]],
+  ["MOSFET", "Metal-oxide-semiconductor FET", "A transistor whose gate voltage controls its channel, with almost no gate current at DC; the usual power switch.", ["mosfet-bias", "mosfet-switch"]],
+  ["Noise figure", "NF", "How much a stage worsens the signal-to-noise ratio, in dB; the first stage's counts most in a chain.", ["rf-cascade"]],
+  ["Ohm's law", "", "Voltage = current × resistance, V = I R; power P = V I = I² R = V² ÷ R.", ["ohms-law"]],
+  ["Op-amp", "Operational amplifier", "A differential amplifier with very high gain, used with feedback resistors that set its gain.", ["opamp-inverting", "opamp-noninverting", "opamp-buffer"]],
+  ["P1dB", "1 dB compression point", "The output power where an amplifier's gain has dropped 1 dB below its small-signal gain.", ["rf-cascade", "intercept-point"]],
+  ["PIV", "Peak inverse voltage (VRRM)", "The highest reverse voltage a diode is rated to block.", ["rectifier-bridge", "rectifier-halfwave"]],
+  ["PLL", "Phase-locked loop", "A loop that locks an oscillator (VCO) to a reference in phase, to multiply or clean up a frequency.", ["pll", "pll-loop-filter"]],
+  ["PoE", "Power over Ethernet", "IEEE 802.3 power over the network cable; classes 0–8 set how much a device may draw, up to 71.3 W at the device.", ["poe-classes"]],
+  ["Power factor", "PF", "Real power ÷ apparent power (V × I); 1 for a resistor, lower when current lags, leads or is distorted.", ["power-factor"]],
+  ["ppm", "Parts per million", "A small ratio: 1 ppm is 0.0001 %. Used for a crystal's frequency error and a part's drift per °C.", ["ppm-converter", "crystal-load"]],
+  ["Propagation delay", "", "The time a signal takes to travel a trace or cable: about 6 to 7 ps per mm on FR-4.", ["prop-delay"]],
+  ["Pull-up resistor", "", "A resistor that holds a line high until something pulls it low; open-drain buses such as I²C need them.", ["i2c-pullup"]],
+  ["PWM", "Pulse-width modulation", "A fixed-frequency square wave whose duty cycle sets an average voltage or power.", ["pwm-duty"]],
+  ["Q factor", "Quality factor", "Energy stored ÷ energy lost per cycle (× 2π). A high Q gives a sharp, narrow resonance; for a band-pass, Q = f₀ ÷ bandwidth.", ["rlc-filter", "air-coil"]],
+  ["Quiescent current", "Iq", "The current a regulator draws for itself with no load; it can decide the battery life of a sleeping device.", ["quiescent-current"]],
+  ["RDS(on)", "On-resistance", "A MOSFET's resistance from drain to source when fully on, at a stated gate voltage; it sets the heat, I² × RDS(on).", ["mosfet-switch"]],
+  ["Reactance", "X", "The part of impedance from inductance or capacitance, which stores energy instead of burning it: XL = 2πfL, XC = 1 ÷ (2πfC).", ["impedance"]],
+  ["Rectifier", "", "Diodes that turn AC into pulsing DC: half-wave uses one, a bridge four, a center tap two with a tapped transformer.", ["rectifier-halfwave", "rectifier-bridge", "rectifier-centertap"]],
+  ["Reflection coefficient", "Γ", "The reflected wave ÷ the incident wave at a mismatch: Γ = (ZL − Z0) ÷ (ZL + Z0); 0 for a match, 1 for an open or short.", ["vswr", "smith"]],
+  ["Resonance", "f₀", "The frequency where an inductor's and a capacitor's reactances cancel: f₀ = 1 ÷ (2π √(L C)).", ["lc-filter", "rlc-filter"]],
+  ["Return loss", "RL", "How far below the incident power the reflection is, in dB; higher is a better match. 20 dB is 1 % reflected.", ["vswr"]],
+  ["Ripple", "", "The AC left on a DC rail after rectification or switching, usually given peak to peak.", ["rectifier-halfwave-cap", "buck"]],
+  ["Rise time", "tr", "The time an edge takes from 10 % to 90 % (or 30 % to 70 % for I²C) of its swing.", ["i2c-pullup", "i2c-timing"]],
+  ["RMS", "Root mean square", "The DC value that would heat a resistor the same. For a sine it is the peak ÷ √2; 230 V mains peaks at 325 V.", ["rms-calculator"]],
+  ["SAW filter", "Surface acoustic wave", "A filter that turns the signal into a sound wave across a crystal surface and back, for sharp, small RF band-pass filters.", ["saw-filter"]],
+  ["Schottky diode", "", "A metal-to-silicon diode: lower forward voltage and faster than a silicon diode, but it leaks more in reverse.", ["rf-diodes", "diode-biasing"]],
+  ["Self-resonant frequency", "SRF", "Where a part's own capacitance and inductance resonate. Above it an inductor behaves as a capacitor, and a capacitor as an inductor.", ["decoupling", "air-coil"]],
+  ["Skin depth", "δ", "At high frequency current crowds to a conductor's surface; the skin depth is how deep its density falls to 37 % (1/e). Copper: about 66 µm at 1 MHz.", ["skin-depth"]],
+  ["Smith chart", "", "A chart of all impedances, normalised to Z0, on which matching networks are drawn as moves along circles.", ["smith"]],
+  ["SNR", "Signal-to-noise ratio", "Signal power ÷ noise power, in dB. An ideal N-bit converter gives 6.02 N + 1.76 dB.", ["snr", "adc"]],
+  ["Snubber", "", "A small resistor and capacitor across a switch or coil that soak up the spike and ringing when it switches.", ["rc-snubber"]],
+  ["SPI", "Serial Peripheral Interface", "A four-wire bus (clock, data out, data in, chip select); CPOL and CPHA set the clock idle level and which edge samples.", ["spi-clock", "serial-buses"]],
+  ["Starting current", "", "The current a motor draws when switched on from standstill, several times its running current, before back-EMF builds.", ["starting-current"]],
+  ["Stripline", "", "A trace buried between two ground planes, fully inside the dielectric.", ["stripline"]],
+  ["Tg", "Glass transition temperature", "The temperature where a laminate's resin softens and starts to expand fast.", ["laminates"]],
+  ["Thermal resistance", "θ, Rth", "Temperature rise per watt, in °C/W: through a package, a heat sink or a via.", ["heat-sink", "thermal-vias"]],
+  ["Thermistor", "NTC, PTC", "A resistor made to change with temperature: an NTC's resistance falls as it warms, a PTC's rises.", ["thermistor", "inrush-limiter"]],
+  ["Thyristor", "SCR", "A switch that a gate pulse turns on and that stays on until its current falls below the holding current. A TRIAC is the two-way kind for AC.", ["thyristor-firing"]],
+  ["Time constant", "τ", "R × C, or L ÷ R: the time a step takes to reach 63.2 % of its final value; five time constants reach 99.3 %.", ["rc-charge"]],
+  ["Tolerance", "", "How far a part's value may be from its nominal one, such as ±1 %.", ["percent-tolerance", "resistor-color-code"]],
+  ["Torque", "", "Turning force, in newton-metres; mechanical power is torque × angular speed.", ["torque-power", "stepper-torque"]],
+  ["Turns ratio", "N", "Primary turns ÷ secondary turns of a transformer: the voltage steps by it, the current by its inverse, the impedance by its square.", ["transformer"]],
+  ["TVS diode", "Transient voltage suppressor", "A diode that clamps surges and ESD: it stays off below its standoff voltage and conducts hard above breakdown.", ["tvs-selection", "esd-basics"]],
+  ["Two's complement", "", "How binary stores negative integers: the top bit counts −2ᴺ⁻¹, so 8 bits hold −128 to 127.", ["dec-hex-bin"]],
+  ["UART", "", "Asynchronous serial: start bit, 5–9 data bits, optional parity, stop bits, at an agreed baud rate with no clock wire.", ["uart-baud", "serial-buses"]],
+  ["VCO", "Voltage-controlled oscillator", "An oscillator whose frequency follows a control voltage; the heart of a PLL.", ["pll"]],
+  ["Velocity factor", "VF", "How fast a signal travels in a cable compared with light in vacuum, 1 ÷ √εr: 0.66 for solid PE coax.", ["velocity-factor", "coax"]],
+  ["Vf", "Forward voltage", "The voltage across a diode or LED while it conducts, at a stated current: about 0.7 V for silicon, 2 to 3.3 V for LEDs.", ["diode-biasing", "led-series-resistor"]],
+  ["Vgs(th)", "Gate threshold voltage", "The gate voltage where a MOSFET just starts to conduct a small current, not where it is fully on.", ["mosfet-switch", "mosfet-bias"]],
+  ["Via", "", "A plated hole joining copper on different layers.", ["via-current", "via-rlc", "thermal-vias"]],
+  ["Virtual ground", "", "An op-amp's inverting input held at ground's voltage by feedback, though not connected to it.", ["opamp-inverting"]],
+  ["Voltage divider", "", "Two resistors in series that give a fraction of a voltage: Vout = Vin × R2 ÷ (R1 + R2), as long as nothing loads the middle.", ["voltage-divider"]],
+  ["VSWR", "Voltage standing wave ratio", "The ratio of the highest to lowest voltage along a mismatched line: 1:1 is a perfect match, 2:1 reflects 11 % of the power.", ["vswr"]],
+  ["Wavelength", "λ", "The distance a wave travels in one cycle, λ = c ÷ f: 12.5 cm at 2.4 GHz in free space.", ["wavelength", "antenna-length"]],
+  ["Wheatstone bridge", "", "Four resistors in a diamond with a meter across the middle; it reads zero when the two ratios match, to measure an unknown resistance.", ["wheatstone-bridge"]],
+  ["Wilkinson divider", "", "A power divider that splits a signal in two equal, in-phase halves, with a resistor that isolates the outputs from each other.", ["power-divider"]],
+  ["Zener diode", "", "A diode made to conduct in reverse at a set breakdown voltage (Vz), used as a voltage reference or clamp.", ["zener-regulation", "zener-transistor"]],
+];
+
+function renderGlossary(domain, tool, favId) {
+  const fold = (s) => searchFold(s.replace(/²/g, "2"));
+  const head = (g) => { const c = fold(g[0])[0]; return /[0-9]/.test(c) ? "0–9" : c.toUpperCase(); };
+  function card(g, i) {
+    return `
+      <div class="formula-card formula-card--static" data-g="${i}">
+        <div class="formula-card-head"><span class="formula-card-title" data-res="t-${i}">${g[0]}${g[1] ? ` · ${g[1]}` : ""}</span></div>
+        <div class="formula-card-note" data-res="d-${i}">${g[2]}</div>
+        <div class="chip-row gl-uses" data-res="u-${i}">${g[3].map(toolChip).join("")}</div>
+      </div>`;
+  }
+  const matches = (g, q) => [g[0], g[1], g[2]].some((s) => fold(s).includes(fold(q)));
+
+  function renderList(q) {
+    const results = document.getElementById("gl-results");
+    const hits = GLOSSARY.map((g, i) => [g, i]).filter(([g]) => !q || matches(g, q));
+    document.querySelector('[data-res="count"]').textContent = q ? `${hits.length} of ${GLOSSARY.length} terms` : `${GLOSSARY.length} terms, A to Z`;
+    let o = "", last = "";
+    hits.forEach(([g, i]) => {
+      const h = head(g);
+      if (h !== last) { o += `<div class="section-label" style="color:#8FC1F5" data-res="h-${h}">${h}</div>`; last = h; }
+      o += card(g, i);
+    });
+    results.innerHTML = hits.length ? o : `<div class="placeholder">${ICONS.search}<div data-res="none">No term for "${q}".</div></div>`;
+  }
+
+  function paint() {
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "The terms the tools use, in plain words")}
+
+      <div class="search-box">
+        ${ICONS.search}
+        <input id="gl-input" type="text" placeholder="Search a term, an abbreviation or a word" autocapitalize="off" spellcheck="false" />
+      </div>
+      <div class="breadcrumb gl-count" data-res="count"></div>
+      <div id="gl-results"></div>
+      ${manualLink()}
+      ${tabbarHTML("")}
+    `;
+    document.getElementById("fav-btn").onclick = () => { toggleFavorite(favId); paint(); };
+    const input = document.getElementById("gl-input");
+    renderList("");
+    input.oninput = () => renderList(input.value.trim());
   }
 
   paint();

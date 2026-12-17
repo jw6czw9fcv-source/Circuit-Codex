@@ -214,6 +214,7 @@ will key on, since that is the id the app already holds for each tool.
 - Converters → [Unit converter](#unit-converter)
 - Converters → [PPM converter](#ppm-converter)
 - Reference → [Formula search](#formula-search)
+- Reference → [Glossary](#glossary)
 - Reference → [Physical constants](#physical-constants)
 - Reference → [SI units](#si-units)
 - Reference → [4-20 mA loop](#loop-4-20)
@@ -13657,6 +13658,90 @@ The review made these changes:
 - **Layout:** each formula fits one line at 375 px; long ones were split.
 - **Text:** the subtitle and the empty-search hint no longer say the list
   is "still growing".
+
+[↑ Index](#index)
+
+---
+
+<a id="glossary"></a>
+## Glossary
+
+`calc: glossary` · Tools › Reference
+
+### What it computes
+
+Nothing: it explains. 144 terms the tools use, A to Z with the numbers
+first. Each card has:
+- the term and its expansion, such as "ENOB · Effective number of bits";
+- a definition of one or two sentences in plain words, often with a typical
+  figure;
+- chips for the tools that use the term. Tap one to open that tool; Back
+  returns here.
+
+The search box filters as you type, through the term, its expansion and its
+definition. Capitals, apostrophes and the superscript in I²C don't matter, so
+"i2c", "ohms" and "vswr" all find their entries. The line under the box
+gives the count, such as "3 of 144 terms". The search is not remembered.
+
+The terms cover:
+- basics and passive parts (dB, ESR, Q factor, skin depth);
+- semiconductors and analog (Vgs(th), RDS(on), CMRR, hysteresis);
+- digital and data (ENOB, LSB, two's complement, I²C, SPI);
+- RF (VSWR, return loss, IP3, noise figure, Fresnel zone);
+- PCB, wiring and protection (creepage, annular ring, Dk, TVS);
+- power, batteries and motors (dropout, C-rate, back-EMF, snubber, PoE);
+- light (lumen, efficacy).
+
+### Source
+
+The definitions are the app's own wording, written to agree with the tools
+that use each term and with their manual sections. They are not copied from
+a standard; IEC 60050 (the International Electrotechnical Vocabulary) was
+not read for them. The figures in them come from the tools' own sources,
+for example:
+- 24 AWG is 0.51 mm (NBS Handbook 100's formula, as in Wire sizing);
+- an ideal N-bit converter gives 6.02 N + 1.76 dB (as in SNR estimation);
+- PoE class 8 gives 71.3 W at the device (IEEE 802.3bt, as in PoE classes);
+- I²C rise time is measured from 0.3 to 0.7 Vdd (NXP UM10204, as in I2C bus timing);
+- a 60 W bulb is 806 lm (EU 2019/2015, as in Lumen/Watt).
+
+### Why it is built this way
+
+A glossary is only useful if its words mean what the tools mean by them.
+So each term links to the tools that use it, and the build checks every
+link: the tool must exist, and its manual section must use the term. The
+first check found one wrong link, thermal resistance to Enclosure heat,
+which works in W/m²K, not °C/W; it was removed.
+
+### Assumptions and limits
+
+- **Short on purpose.** One or two sentences each; the tool and its manual
+  section give the rest.
+- **The terms the app uses**, not a full electronics dictionary. New tools
+  add their terms here.
+- **English only.**
+
+### What it deliberately does not do
+
+- **Formulas** are Formula search's; **units and their symbols** are SI
+  units'; **constants** are Physical constants'.
+
+### How it was checked
+
+The Python twin sorts the list, checks the 220 links (every tool exists and
+its manual section uses the term), and writes 158 cases:
+- the opening list, every term and every letter heading;
+- a search for each of the 144 terms: the count, the first card, the first
+  three hits' titles, definitions and tool chips, and terms that must be
+  hidden;
+- lower case, I2C for I²C, apostrophes, spaces, a Greek Γ, numbers, and a
+  search that finds nothing;
+- emptying the search, and that it is not remembered.
+
+Two batches of 180 random searches (fragments of terms and definitions, odd
+characters, empty) were run against the twin. In the browser at 375 px no
+chip ran out of its card and no title was cut. Tapping a chip opened its
+tool, and Back returned to the glossary.
 
 [↑ Index](#index)
 
