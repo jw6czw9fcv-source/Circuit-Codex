@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=7df1550a4a" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=98e1a11903" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -23884,9 +23884,9 @@ the phone.</p>
 <section class="tool" id="glossary" style="--accent:#9AA0A8">
   <div class="crumb">Tools › Reference</div>
   <h2>Glossary</h2>
-  <figure class="shot"><img src="manual/img/glossary.jpg?h=0e816393f2" loading="lazy" alt="Glossary as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/glossary.jpg?h=5ac0a56c71" loading="lazy" alt="Glossary as it appears in the app" width="430" height="932"></figure>
   <h3>What it computes</h3>
-<p>Nothing: it explains. 144 terms the tools use, A to Z with the numbers
+<p>Nothing: it explains. 145 terms the tools use, A to Z with the numbers
 first. Each card has:
 - the term and its expansion, such as "ENOB · Effective number of bits";
 - a definition of one or two sentences in plain words, often with a typical
@@ -23896,7 +23896,7 @@ first. Each card has:
 <p>The search box filters as you type, through the term, its expansion and its
 definition. Capitals, apostrophes and the superscript in I²C don't matter, so
 "i2c", "ohms" and "vswr" all find their entries. The line under the box
-gives the count, such as "3 of 144 terms". The search is not remembered.</p>
+gives the count, such as "3 of 145 terms". The search is not remembered.</p>
 <p>The terms cover:
 - basics and passive parts (dB, ESR, Q factor, skin depth);
 - semiconductors and analog (Vgs(th), RDS(on), CMRR, hysteresis);
@@ -23904,7 +23904,8 @@ gives the count, such as "3 of 144 terms". The search is not remembered.</p>
 - RF (VSWR, return loss, IP3, noise figure, Fresnel zone);
 - PCB, wiring and protection (creepage, annular ring, Dk, TVS);
 - power, batteries and motors (dropout, C-rate, back-EMF, snubber, PoE);
-- light (lumen, efficacy).</p>
+- light (lumen, efficacy);
+- schematics (reference designator).</p>
 <h3>Source</h3>
 <p>The definitions are the app's own wording, written to agree with the tools
 that use each term and with their manual sections. They are not copied from
@@ -23936,10 +23937,10 @@ which works in W/m²K, not °C/W; it was removed.</p>
   units'; <strong>constants</strong> are Physical constants'.</li>
 </ul>
 <h3>How it was checked</h3>
-<p>The Python twin sorts the list, checks the 220 links (every tool exists and
-its manual section uses the term), and writes 158 cases:
+<p>The Python twin sorts the list, checks the 221 links (every tool exists and
+its manual section uses the term), and writes 159 cases:
 - the opening list, every term and every letter heading;
-- a search for each of the 144 terms: the count, the first card, the first
+- a search for each of the 145 terms: the count, the first card, the first
   three hits' titles, definitions and tool chips, and terms that must be
   hidden;
 - lower case, I2C for I²C, apostrophes, spaces, a Greek Γ, numbers, and a
@@ -24602,7 +24603,7 @@ itself gives 1200 m for a 22 AWG cable).</p>
 <section class="tool" id="schematic-symbols" style="--accent:#9AA0A8">
   <div class="crumb">Tools › Reference</div>
   <h2>Schematic symbols</h2>
-  <figure class="shot"><img src="manual/img/schematic-symbols.jpg?h=ccb3dca397" loading="lazy" alt="Schematic symbols as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/schematic-symbols.jpg?h=b2e6990cb5" loading="lazy" alt="Schematic symbols as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
 <p>The common parts in the two symbol systems in use, side by side: the US
 symbols of <strong>IEEE Std 315</strong>, which this app draws everywhere, and the
@@ -24614,11 +24615,35 @@ schematics follow. The pills choose a group:
   MOSFET;
 - <strong>Power &amp; I/O:</strong> cell, battery, ground, switch, push-button, relay coil,
   lamp;
-- <strong>Logic:</strong> op-amp, AND, OR, NOT, NAND, NOR, XOR.</p>
+- <strong>Logic:</strong> op-amp, AND, OR, NOT, NAND, NOR, XOR;
+- <strong>Designators</strong> (on a second row): the reference designator letters, see
+  below.</p>
 <p>Under each drawing is where it comes from: the IEEE 315 clause (or the
 MIL-STD-806B paragraph for the US logic gates) and the IEC 60617 symbol
 number. "Same in both" marks the parts both systems draw alike. The group
 is remembered.</p>
+<p><strong>Designators.</strong> A reference designator names one part on a drawing: a
+class letter for its kind, then a number, as in R1, C4, U3. The list gives
+39 entries, A to Z. Each row has:
+- the US letter, with the part's US drawing under it where this tool has one
+  (R, C, L, T, Y, F, D, DS, Q, BT, S, K, AR);
+- what the letter covers, such as "Transistor, SCR (thyristor),
+  phototransistor" for Q;
+- the IEC 81346-2 code for the same part. In big type is the two-letter
+  code of the 2009 edition. Under it, in small type, is the 2019 edition's
+  three-letter code where it is known (as "2019 RAC"), or a second code
+  for another use of the part (as "QA power, SCR" under the transistor's
+  KF).</p>
+<p>The two systems sort parts differently. IEEE 315 goes by what the part
+<strong>is</strong>: a diode used as a fuse is still D or CR, and an IC is U. IEC 81346-2
+goes by what the part is <strong>for</strong>:
+- R restricts a flow: a resistor and a diode are both RA;
+- K processes signals: a transistor, an IC, a microprocessor, an optocoupler
+  and a relay are all KF;
+- Q switches power: a power transistor, a thyristor and a contactor are QA;
+- C stores: a capacitor is CA.</p>
+<p>So a US U1 or Q1 becomes KF1 (QA1 for a power transistor), and D1 becomes
+RA1.</p>
 <h3>Sources</h3>
 <ul>
 <li><strong>IEEE Std 315-1975 (reaffirmed 1993), ANSI Y32.2-1975, "Graphic Symbols
@@ -24647,9 +24672,45 @@ is remembered.</p>
   portal shows without a subscription were used.</li>
 <li><strong>TI SDYZ001A, "Overview of IEEE Standard 91-1984"</strong>: the qualifying
   symbols &amp; (AND), ≥1 (OR), =1 (exclusive OR).</li>
-<li>A French table of IEC 60617 symbols (Techniques de l'Ingénieur, D 45)
-  confirmed the make contact's number, S00227 (07-02-01).</li>
+<li><strong>IEEE 315, Section 22, "Class Designation Letters"</strong>, read as printed in
+  the same copy. The letters are those of its list 22.4, with the item names
+  shortened. The 1986 supplement bound in that copy, IEEE 315A, lists
+  Section 22 as "No changes". The rules in the note:</li>
+<li>22.2.1: the letter goes by what the part physically is;</li>
+<li>22.2.4 and 22.2.5: A and U only when no more specific letter fits, and
+    IC packages, potted modules and printed circuit boards replaced as one
+    item are U;</li>
+<li>its footnotes: TP (test point) and WT (wiring tie point) are not class
+    letters, though they are in common use.</li>
+<li><strong>BS EN 81346-2:2009</strong> (the European adoption of IEC 81346-2:2009),
+  "Industrial systems, installations and equipment and industrial products
+  — Structuring principles and reference designations — Part 2:
+  Classification of objects and codes for classes", read in full. The
+  two-letter codes are from its Table 2, which lists example components for
+  each subclass, among them:</li>
+<li>KF: transistor, analogue and binary integrated circuits,
+    microprocessor, optocoupler, relays, delay line, electronic tube;</li>
+<li>RA: diode, inductor, resistor;</li>
+<li>QA: power transistor, thyristor, contactor, circuit-breaker;</li>
+<li>PF: LED, signal lamp;</li>
+<li>FC: fuse;</li>
+<li>FA: surge arrester;</li>
+<li>XD and XG: connector, plug connector, terminal, terminal strip.</li>
 </ul>
+<p>Its Table 1 keeps A for objects with "two or more purposes or tasks".
+- <strong>IEC 81346-2:2019</strong>, the current edition. Its free preview (the
+  iTeh sample) was read: Table 1, every entry class (the 2019 edition no
+  longer uses A, I or O), and Table 2 for classes B and C. Those agree with
+  2009 where both cover a part: microphone BX, capacitor CA, inductor CB
+  (2009 lists the inductor under RA too, and the coil under CB),
+  temperature BT. The three-letter codes on the small line come from two
+  secondary lists that agree with each other:
+  - Wikipedia's "IEC 81346" table of IEC 81346-2:2019 components;
+  - FaseCAD's IEC 81346 guide.</p>
+<p>Both are drawn from the CCI classification; the standard's own Table 3
+  was not read.
+- A French table of IEC 60617 symbols (Techniques de l'Ingénieur, D 45)
+  confirmed the make contact's number, S00227 (07-02-01).</p>
 <h3>What it means</h3>
 <ul>
 <li><strong>Two systems.</strong> IEEE 315 grew from US practice; IEC 60617 is the
@@ -24679,6 +24740,21 @@ is remembered.</p>
   inputs marked; its own "operational amplifier" (17.1) is a shape from
   analog computing that schematics no longer use.</li>
 <li>Only the common parts are shown; both standards hold many more symbols.</li>
+<li><strong>Designators:</strong></li>
+<li>Where 2009 and 2019 differ, both show: the push-button is SF in 2009
+    and SJB in the 2019 lists, and the power supply is TA in 2009 and TCB
+    in 2019.</li>
+<li>The 2019 lists give no code for a transistor, an IC, an LED, a crystal
+    or a voltage regulator, so those rows show the 2009 code alone.</li>
+<li>A dash: no class in 2009 names the part (attenuator, crystal, balun).</li>
+<li>The voltage regulator's RB is read from its definition, "stabilizing a
+    flow of electrical energy" (its only example is a UPS); the thermistor
+    is BT when it senses temperature.</li>
+<li>Older European drawings use IEC 113-2's single letters (1971), with V
+    for every semiconductor.</li>
+<li>The list leaves out IEEE 315's mechanical, hydraulic, telephone, radio
+    and microwave classes (CP, DC, EQ, H, HP, HS, HT, HY, MG, MP, MT, PU,
+    RE, SQ, SR, TR).</li>
 </ul>
   <p class="back"><a href="#index">↑ Index</a> · <a href="./#/tool/tools%3A3%3A7/schematic-symbols">Open the tool</a></p>
 </section>

@@ -33391,6 +33391,7 @@ const GLOSSARY = [
   ["RDS(on)", "On-resistance", "A MOSFET's resistance from drain to source when fully on, at a stated gate voltage; it sets the heat, I² × RDS(on).", ["mosfet-switch"]],
   ["Reactance", "X", "The part of impedance from inductance or capacitance, which stores energy instead of burning it: XL = 2πfL, XC = 1 ÷ (2πfC).", ["impedance"]],
   ["Rectifier", "", "Diodes that turn AC into pulsing DC: half-wave uses one, a bridge four, a center tap two with a tapped transformer.", ["rectifier-halfwave", "rectifier-bridge", "rectifier-centertap"]],
+  ["Reference designator", "R1, C4, U3", "The name of one part on a schematic: a class letter for its kind (R resistor, Q transistor, U IC), then a number.", ["schematic-symbols"]],
   ["Reflection coefficient", "Γ", "The reflected wave ÷ the incident wave at a mismatch: Γ = (ZL − Z0) ÷ (ZL + Z0); 0 for a match, 1 for an open or short.", ["vswr", "smith"]],
   ["Resonance", "f₀", "The frequency where an inductor's and a capacitor's reactances cancel: f₀ = 1 ÷ (2π √(L C)).", ["lc-filter", "rlc-filter"]],
   ["Return loss", "RL", "How far below the incident power the reflection is, in dB; higher is a better match. 20 dB is 1 % reflected.", ["vswr"]],
@@ -34334,7 +34335,7 @@ function renderPllLoopFilter(domain, tool, favId) {
 // omitted ... where confusion would not result". MIL-STD-806B 5.1 AND, 5.2 OR, 5.3 the small circle, 5.4 and 5.5 with it at the output, 5.6 EXCLUSIVE
 // OR, 5.14 amplifier (inverters). TI SDYZ001A (IEEE 91-1984): & AND, >=1 OR, =1 exclusive OR. IEC 60617 has no plain NPN entry: S00664 is the NPN with
 // its collector on the envelope, and the NPN here is S00663's PNP drawn with the emitter arrow out (derived).
-const SYM_GROUPS = [["passive", "Passive"], ["active", "Active"], ["power", "Power & I/O"], ["logic", "Logic"]];
+const SYM_GROUPS = [["passive", "Passive"], ["active", "Active"], ["power", "Power & I/O"], ["logic", "Logic"], ["des", "Designators"]];
 const SYM_NOTE = "Two symbol systems are in use. The US one, IEEE Std 315 (ANSI Y32.2), draws a resistor as a zigzag; the international one, IEC 60617, which European and most Asian schematics follow, draws it as a rectangle. Many symbols are the same in both: the diode, the inductor's humps, the crystal, the ground. Logic gates differ most: US schematics use distinctive shapes (a D for AND, a shield for OR), IEC uses rectangles marked with what the gate does: & for AND, ≥1 for OR (at least one input), =1 for exclusive OR (exactly one), 1 for a buffer. A small circle on an input or output means it is inverted, active low. This app draws the US symbols.";
 const SYM_ROWS = (() => {
   const BLUE = "#8FC1F5", WIRE = "#5A6169";
@@ -34402,11 +34403,80 @@ const SYM_ROWS = (() => {
   ];
 })();
 
+// ---------- Designators (in Schematic symbols) ----------
+// IEEE Std 315-1975 (reaffirmed 1993) Section 22.4, the class designation letters, read as printed (the 315A-1986 supplement: Section 22 "No
+// changes"); 22.2.1 the letter follows the part's physical class, not the function it serves (a diode used as a fuse: fuse symbol, D or CR);
+// 22.2.4-22.2.5 A and U only when no more specific letter fits, and IC packages, potted modules and PCBs replaced as one item are U; TP and WT
+// are "not a class letter". IEC column: BS EN 81346-2:2009 (IEC 81346-2:2009) Table 2, read in full: KF transistor, analogue and binary IC,
+// microprocessor, optocoupler, relay, delay line, electronic tube; RA resistor, diode, inductor (CB coil); QA power transistor, thyristor,
+// contactor, circuit-breaker; PF LED, signal lamp; FC fuse; FA surge arrester; XD/XG connectors. Under it the 2019 three-letter code, as
+// Wikipedia's "IEC 81346" and FaseCAD list it (both from the CCI classification; Table 3 not read; the 2019 preview's Table 1 and Table 2 B, C
+// were read and agree).
+const DES_ROWS = [
+  ["a", "A", "Plug-in assembly, separable module", "A", "2019: not used", ""],
+  ["ar", "AR", "Amplifier (not rotating), repeater", "TF", "2019 TFA", "amp"],
+  ["at", "AT", "Attenuator, pad, resistive termination", "—", "", ""],
+  ["b", "B", "Motor, blower, synchro", "MA", "2019 MAA", ""],
+  ["bt", "BT", "Battery, cell, solar cell", "GB", "2019 GBA", "bat"],
+  ["c", "C", "Capacitor", "CA", "2019 CAA", "cap"],
+  ["cb", "CB", "Circuit breaker", "QA", "2019 QAB", ""],
+  ["dcr", "D or CR", "Diode, rectifier, varactor, photodiode", "RA", "2019 RAA", "dio"],
+  ["dvr", "D or VR", "Breakdown (zener) diode, overvoltage absorber", "FA", "2019 FAC", "zen"],
+  ["dl", "DL", "Delay line", "KF", "", ""],
+  ["ds", "DS", "Lamp, LED, display, indicator, signal light", "PF", "EA lamp, PH display", "led"],
+  ["e", "E", "Antenna, terminal, ferrite bead, other parts", "TF", "XD terminal", ""],
+  ["f", "F", "Fuse", "FC", "2019 FCA", "fuse"],
+  ["fl", "FL", "Filter", "RF", "2019 RFB", ""],
+  ["g", "G", "Generator, oscillator", "GF", "GA rotating", ""],
+  ["hr", "HR", "Heater, heating resistor", "EB", "", ""],
+  ["j", "J", "Jack, receptacle (the fixed connector half)", "XG", "XD power", ""],
+  ["k", "K", "Relay, contactor", "KF", "QA contactor", "coil"],
+  ["l", "L", "Inductor, coil, winding, solenoid", "CB", "2019 CBA", "ind"],
+  ["ls", "LS", "Loudspeaker, buzzer, bell, siren", "PJ", "2019 PJA", ""],
+  ["m", "M", "Meter, instrument, counter, timer", "PG", "2019 PGA", ""],
+  ["mk", "MK", "Microphone", "BX", "", ""],
+  ["p", "P", "Plug (the movable connector half)", "XG", "XD power", ""],
+  ["ps", "PS", "Power supply", "TA", "2019 TCB", ""],
+  ["q", "Q", "Transistor, SCR (thyristor), phototransistor", "KF", "QA power, SCR", "npn"],
+  ["r", "R", "Resistor, potentiometer, rheostat, shunt", "RA", "2019 RAC", "res"],
+  ["rt", "RT", "Thermistor", "BT", "as a sensor", ""],
+  ["rv", "RV", "Varistor (symmetrical)", "FA", "2019 FAB", ""],
+  ["s", "S", "Switch, push-button, thermostat", "SF", "2019 SJA, SJB", "sw"],
+  ["t", "T", "Transformer, autotransformer", "TA", "2019 TAA", "xfm"],
+  ["tb", "TB", "Terminal board, terminal strip", "XD", "2019 XDA", ""],
+  ["tc", "TC", "Thermocouple, thermopile", "BT", "", ""],
+  ["u", "U", "Integrated circuit (IC), optocoupler", "KF", "", ""],
+  ["v", "V", "Electron tube (valve)", "KF", "", ""],
+  ["vr", "VR", "Voltage regulator (not a tube)", "RB", "by definition", ""],
+  ["w", "W", "Wire, cable, coax, waveguide, bus bar", "WD", "WG signal", ""],
+  ["x", "X", "Socket, fuseholder, lampholder", "XD", "", ""],
+  ["y", "Y", "Crystal (quartz), tuning-fork resonator", "—", "", "xtal"],
+  ["z", "Z", "Network, balun, phase shifter, tuner", "—", "", ""],
+];
+const DES_NOTE = "A reference designator names one part on a drawing: a class letter, then a number, as in R1, C4, U3. The US letters are IEEE Std 315's (Section 22) and go by what the part is: a diode used as a fuse is still D or CR, and an IC or a potted module is U. TP (test point) is common but is not a class letter. The IEC column is IEC 81346-2, which goes by what the part is for: R restricts (resistor and diode, RA), K processes signals (transistor, IC, relay, KF), Q switches power (QA), X connects; so an IC is KF, not U. The big code is the 2009 edition's; under it, the 2019 edition's three-letter code where known. A dash: no class names the part.";
+// ---------- end Designators ----------
+
 function renderSchematicSymbols(domain, tool, favId) {
   const C = "schematic-symbols";
   const state = { grp: pref(C, "grp", "passive", SYM_GROUPS.map(([k]) => k)) };
   const svg = (d) => `<svg width="110" height="44" viewBox="0 0 100 40" fill="none">${d}</svg>`;
+  // Designators: the US class letter with the part's US drawing where this tool has one, what the letter covers, and the IEC 81346-2 code.
+  function desTable() {
+    const sym = (id) => { const r = SYM_ROWS.find((s) => s.id === id); return r ? `<svg width="80" height="32" viewBox="0 0 100 40" fill="none">${r.dUS}</svg>` : ""; };
+    const rows = DES_ROWS.map(([k, us, parts, iec, sub, id]) => `
+      <div style="display:grid;grid-template-columns:84px 1fr 64px;align-items:center;gap:4px;padding:6px 0;border-top:1px solid var(--card-border);">
+        <div><div style="font-weight:700;font-size:16px;" data-res="l-${k}">${us}</div>${sym(id)}</div>
+        <div style="font-size:14px;" data-res="p-${k}">${parts}</div>
+        <div style="text-align:center;"><div style="font-weight:700;font-size:16px;" data-res="e-${k}">${iec}</div>${sub ? `<div style="font-size:11px;color:var(--text-muted);" data-res="x-${k}">${sub}</div>` : ""}</div>
+      </div>`).join("");
+    return `<div class="field notation-box">
+        <div style="display:grid;grid-template-columns:84px 1fr 64px;gap:4px;font-size:12px;font-weight:600;color:${domain.color};padding-bottom:4px;"><div>US letter</div><div>Part</div><div style="text-align:center;">IEC 81346-2</div></div>
+        ${rows}
+        <div class="cx-note" data-res="note">${DES_NOTE}</div>
+      </div>`;
+  }
   function table() {
+    if (state.grp === "des") return desTable();
     const rows = SYM_ROWS.filter((r) => r.g === state.grp).map((r) => `
       <div style="display:grid;grid-template-columns:1fr 114px 114px;align-items:center;gap:4px;padding:6px 0;border-top:1px solid var(--card-border);">
         <div><div style="font-weight:600;" data-res="n-${r.id}">${r.name}</div>${r.same ? `<div style="font-size:12px;color:var(--text-muted);" data-res="s-${r.id}">same in both</div>` : ""}</div>
@@ -34423,7 +34493,7 @@ function renderSchematicSymbols(domain, tool, favId) {
     app.innerHTML = `
       ${calcHeader(tool, favId, "US and IEC symbols side by side")}
 
-      ${pillRow(SYM_GROUPS, state.grp, domain.bg)}
+      <div class="pill-stack">${pillRow(SYM_GROUPS.slice(0, 4), state.grp, domain.bg)}${pillRow(SYM_GROUPS.slice(4), state.grp, domain.bg)}</div>
 
       <div data-res="symbols">${table()}</div>
 
