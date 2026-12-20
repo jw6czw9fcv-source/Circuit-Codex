@@ -757,6 +757,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "glossary") return renderGlossary(domain, tool, favId);
   if (calcId === "signal-generator") return renderSignalGenerator(domain, tool, favId);
   if (calcId === "two-tone") return renderTwoTone(domain, tool, favId);
+  if (calcId === "dtmf") return renderDtmf(domain, tool, favId);
   if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
@@ -33732,6 +33733,203 @@ function renderTwoTone(domain, tool, favId) {
     play.onclick = () => {
       if (SG_AUDIO) sgStop(); else ttStart(state, !problem());
       play.classList.toggle("on", !!SG_AUDIO); play.textContent = playLabel();
+    };
+  }
+
+  paint();
+}
+
+// ---------- DTMF generator (telephone keypad tones from the phone's audio output) ----------
+// ITU-T Q.23 (Blue Book 1988, read in full): low group 697, 770, 852, 941 Hz; high group 1209, 1336, 1477, 1633 Hz; Figure 1/Q.23 puts
+// 1 2 3 A on 697 Hz, 4 5 6 B on 770, 7 8 9 C on 852, * 0 # D on 941, the columns 1209 / 1336 / 1477 / 1633; each frequency within ± 1.8 %;
+// distortion products at least 20 dB down; the sending levels are not standardized. ITU-T Q.24 (Blue Book 1988, read in full), Table A-1: five
+// administrations' receiver values: signal operation min. 40 ms for all; non-operation max. 24 / 23 / 20 / 25 / 20 ms; pause min. 30 / 40 / 40 /
+// 70 / 30 ms; signalling velocity min. 120 / 93 / 100 / 125 / 120 ms per digit; level difference max. 5 dB / +4 to −8 dB (high vs low) / 6 / 10 / 9 dB.
+const DT_LOW = [697, 770, 852, 941], DT_HIGH = [1209, 1336, 1477, 1633];
+const DT_KEYS = ["123A", "456B", "789C", "*0#D"];
+const DT_TWIST = { 0: "Twist 0 dB", 4: "Twist +4 dB", "-8": "Twist −8 dB" };
+// NTT, AT&T, Danish, Australian, Brazilian (Q.24 Table A-1): [non-operation max ms, pause min ms, ms per digit min, twist low dB, twist high dB]
+const DT_Q24 = [["NTT", 24, 30, 120, -5, 5], ["AT&T", 23, 40, 93, -8, 4], ["Danish", 20, 40, 100, -6, 6], ["Australian", 25, 70, 125, -10, 10], ["Brazilian", 20, 30, 120, -9, 9]];
+const DT_NOTE = "Tap a key to send it, or type a number and tap Dial to send it digit by digit. DTMF (dual-tone multi-frequency) is how a push-button telephone dials: each key sends two tones at once, one from the low group (its row) and one from the high group (its column), and a DTMF decoder at the other end finds the pair. The tone time is how long each key sounds, the pause the silence before the next; a receiver needs both long enough. Twist is the high tone's level against the low one's. The Q.24 row counts how many of the five receiver tables in ITU-T Q.24 would take these settings: a tone of 40 ms or more, the table's minimum pause and time per digit, and its twist limit. Test a decoder at the limits to see where it stops. The volume slider sets the peak of both tones together in dBFS; full scale is shared with the Signal generator. Never connect the phone to a telephone line: use the decoder's audio input.";
+
+function dtKey(k) { const r = DT_KEYS.findIndex((row) => row.includes(k)); return r < 0 ? null : { lo: DT_LOW[r], hi: DT_HIGH[DT_KEYS[r].indexOf(k)] }; }
+// Sends keys one after another: both oscillators run, their gains open for each tone and close for each pause (2 ms ramps, no clicks).
+function dtSend(keys, s, onKey, onEnd) {
+  sgStop();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || !keys.length) return false;
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* not offered */ }
+  const ctx = new AC(), gain = ctx.createGain(), merge = ctx.createChannelMerger(2);
+  const oscs = [ctx.createOscillator(), ctx.createOscillator()], gains = [ctx.createGain(), ctx.createGain()];
+  oscs.forEach((o, i) => { gains[i].gain.value = 0; o.connect(gains[i]); gains[i].connect(gain); });
+  gain.connect(merge, 0, 0); gain.connect(merge, 0, 1); merge.connect(ctx.destination);
+  const p = Math.pow(10, s.lvl / 20), t = Math.pow(10, Number(s.tw) / 20), aL = p / (1 + t), aH = (p * t) / (1 + t);
+  const T = s.ton / 1000, P = s.pau / 1000, t0 = ctx.currentTime + 0.05;
+  keys.forEach((k, i) => {
+    const f = dtKey(k), a = t0 + i * (T + P);
+    oscs[0].frequency.setValueAtTime(f.lo, a); oscs[1].frequency.setValueAtTime(f.hi, a);
+    gains[0].gain.setTargetAtTime(aL, a, 0.002); gains[1].gain.setTargetAtTime(aH, a, 0.002);
+    gains[0].gain.setTargetAtTime(0, a + T, 0.002); gains[1].gain.setTargetAtTime(0, a + T, 0.002);
+  });
+  SG_AUDIO = { ctx, osc: oscs[0], oscs, gains, gain, merge, dtmf: true };
+  oscs.forEach((o) => o.start());
+  if (ctx.resume) ctx.resume();
+  const me = SG_AUDIO, timers = keys.map((k, i) => setTimeout(() => { if (SG_AUDIO === me) onKey(k); }, 50 + i * (s.ton + s.pau)));
+  timers.push(setTimeout(() => { if (SG_AUDIO === me) { sgStop(); onEnd(); } }, 50 + keys.length * (s.ton + s.pau)));
+  me.timers = timers;
+  window.addEventListener("hashchange", sgStop, { once: true });
+  document.addEventListener("visibilitychange", sgHidden);
+  return true;
+}
+
+function renderDtmf(domain, tool, favId) {
+  const C = "dtmf", FSK = "signal-generator";
+  const state = { key: "5", num: "", tw: pref(C, "tw", "0", Object.keys(DT_TWIST)), lvl: -6, fs: 2, ton: 100, pau: 100, playing: "" };
+  { const v = pref(C, "key", null); if (typeof v === "string" && dtKey(v)) state.key = v; }
+  { const v = pref(C, "num", null); if (typeof v === "string" && /^[0-9*#A-D]{0,40}$/.test(v)) state.num = v; }
+  { const v = pref(C, "lvl", null); if (typeof v === "number" && v >= -60 && v <= 0) state.lvl = Math.round(v); }
+  { const v = pref(FSK, "fspp", null); if (typeof v === "number" && v >= 0.02 && v <= 2) state.fs = v; }
+  for (const k of ["ton", "pau"]) { const v = pref(C, k, null); if (typeof v === "number" && v >= 10 && v <= 2000) state[k] = v; }
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const neg = (s) => s.replace(/^-/, "−");
+  const volt = (v, q = "") => (v < 9.995e-4 ? `${n3(v * 1e6)} µV${q}` : v < 0.9995 ? `${n3(v * 1e3)} mV${q}` : `${n3(v)} V${q}`);
+  const db = (v) => neg(n3(v));
+  const ms = (v) => (v < 999.5 ? `${n3(v)} ms` : `${n3(v / 1000)} s`);
+  const problem = () => {
+    if (!(state.ton >= 10 && state.ton <= 2000)) return "Enter a tone time from 10 to 2000 ms.";
+    if (!(state.pau >= 10 && state.pau <= 2000)) return "Enter a pause from 10 to 2000 ms.";
+    if (!(state.fs >= 0.02 && state.fs <= 2)) return "Enter a full scale from 0.02 to 2 Vpp.";
+    return "";
+  };
+  const numBad = () => !/^[0-9*#A-D]*$/.test(state.num);
+  // Which Q.24 tables take these settings: the tone at least 40 ms, the table's pause and time per digit, its twist limit.
+  function q24() {
+    const tw = Number(state.tw);
+    if (state.ton <= 20) return "none: every table ignores a tone this short";
+    if (state.ton < 40) return "none sure: under the 40 ms all of them take";
+    const no = DT_Q24.filter(([, , pmin, vmin, tlo, thi]) => !(state.pau >= pmin && state.ton + state.pau >= vmin && tw >= tlo && tw <= thi)).map((r) => r[0]);
+    return no.length ? `${5 - no.length} of 5: not ${no.join(", ")}` : "all 5";
+  }
+  function compute() {
+    const f = dtKey(state.key), p = Math.pow(10, state.lvl / 20), t = Math.pow(10, Number(state.tw) / 20), aL = p / (1 + t), aH = (p * t) / (1 + t);
+    const rms = Math.sqrt((aL * aL + aH * aH) / 2), per = state.ton + state.pau;
+    return { f, aL, aH, vpp: state.fs * p, vL: state.fs * aL, vH: state.fs * aH, vrms: (state.fs / 2) * rms, per, rate: 1000 / per };
+  }
+
+  // ---------------- the keypad (Figure 1/Q.23), the drawing ----------------
+  const GREEN = "#5DCAA5", BLUE = "#8FC1F5";
+  function pad() {
+    const head = `<div class="dt-cell dt-hz">Hz</div>` + DT_HIGH.map((h) => `<div class="dt-cell dt-hz" style="color:${BLUE}">${h}</div>`).join("");
+    const rows = DT_KEYS.map((row, r) => `<div class="dt-cell dt-hz" style="color:${BLUE}">${DT_LOW[r]}</div>`
+      + [...row].map((k) => `<button class="dt-key${k === (state.playing || state.key) ? " on" : ""}" data-dt="${k}">${k}</button>`).join("")).join("");
+    return `<div class="dt-pad">${head}${rows}</div>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, k) => `<div class="notation-row"><span>${label}</span><span data-res="${k}">${value}</span></div>`;
+  const trioCell = (label, value, k) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${k}" style="color:${GREEN}">${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = compute();
+    const trio = trioCell("Low", `${k.f.lo} Hz`, "t1") + trioCell("High", `${k.f.hi} Hz`, "t2") + trioCell("Amplitude", volt(k.vpp, "pp"), "t3");
+    const sub = `Key ${state.key}, ${db(state.lvl)} dBFS peak, twist ${neg(state.tw === "4" ? "+4" : state.tw)} dB`;
+    const nd = state.num.length;
+    const rws = row(`Low tone, ${k.f.lo} Hz`, `${volt(k.vL, "pp")}, ${db(20 * Math.log10(k.aL))} dBFS`, "vL")
+      + row(`High tone, ${k.f.hi} Hz`, `${volt(k.vH, "pp")}, ${db(20 * Math.log10(k.aH))} dBFS`, "vH")
+      + row("Per digit", `${ms(k.per)}, ${n3(k.rate)} digits/s`, "per")
+      + row("Q.24 tables that take it", q24(), "q24")
+      + row("Number", numBad() ? "only 0–9, *, #, A–D" : nd ? `${nd} digit${nd > 1 ? "s" : ""}, ${ms(nd * k.per - state.pau)}` : "none typed", "nd");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">The key's two tones</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${DT_NOTE}</div></div>`;
+  }
+  const dialLabel = () => (state.dialing && SG_AUDIO && SG_AUDIO.dtmf ? "■ Stop" : "▶ Dial");
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = pad();
+    wirePad();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const d = app.querySelector('[data-res="dial"]');
+    if (d) { d.textContent = dialLabel(); d.classList.toggle("on", dialLabel() !== "▶ Dial"); }
+  }
+  const lit = (k) => app.querySelectorAll(".dt-key").forEach((b) => b.classList.toggle("on", b.dataset.dt === k));
+  function send(keys, dialing) {
+    state.dialing = dialing;
+    const ok = dtSend(keys, state, (k) => { state.playing = k; lit(k); }, () => { state.playing = ""; state.dialing = false; lit(state.key); show(); });
+    if (!ok) state.dialing = false;
+    const d = app.querySelector('[data-res="dial"]');
+    if (d) { d.textContent = dialLabel(); d.classList.toggle("on", dialLabel() !== "▶ Dial"); }
+  }
+  function wirePad() {
+    app.querySelectorAll(".dt-key").forEach((b) => {
+      b.onclick = () => {
+        state.key = b.dataset.dt; setPref(C, "key", state.key);
+        if (!problem()) send([state.key], false);
+        show();
+      };
+    });
+  }
+
+  const example = (st) => () => { Object.assign(state, { lvl: 0, fs: 2, tw: "0", ton: 100, pau: 100, num: "" }, st); paint(); };
+  useExamples([
+    { title: "Key 5 at full scale", note: "770 Hz and 1336 Hz, 1 Vpp each, 2 Vpp together; all 5 Q.24 tables take it.", apply: example({ key: "5" }) },
+    { title: "A fast dialer: 50 ms and 50 ms", note: "100 ms per digit, 10 digits/s: only AT&T and Danish take it.", apply: example({ key: "1", ton: 50, pau: 50 }) },
+    { title: "Twist at −8 dB, AT&T's limit", note: "Key 9: the 1477 Hz tone 8 dB under 852 Hz; NTT and Danish refuse it.", apply: example({ key: "9", tw: "-8" }) },
+    { title: "A 30 ms tone", note: "Under the 40 ms every Q.24 table takes, over the 20 to 25 ms they ignore.", apply: example({ key: "0", ton: 30 }) },
+  ]);
+
+  function paint() {
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Telephone keypad tones, ITU-T Q.23")}
+
+      <div class="diagram-box">${pad()}</div>
+
+      <div class="field dt-dial"><label>Number</label><div class="field-row"><input type="text" inputmode="tel" autocomplete="off" data-key="num" value="${state.num.replace(/"/g, "&quot;")}" placeholder="0–9 * # A–D" /><button class="play-btn dt-dial-btn" data-res="dial">${dialLabel()}</button></div></div>
+
+      <div class="field vol-field"><label>Volume <span data-res="vol" style="color:#8FC1F5">${db(state.lvl)} dBFS</span></label>
+        <input type="range" class="vol-slider" min="-60" max="0" step="1" data-key="lvl" value="${state.lvl}" /></div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        <select id="dt-tw" class="label-select">${Object.entries(DT_TWIST).map(([k, v]) => `<option value="${k}" ${k === state.tw ? "selected" : ""}>${v}</option>`).join("")}</select>
+      </div>
+      <div class="field-pair">
+        <div class="field"><label>Tone</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="ton" value="${boxFmt(state.ton)}" /><span class="unit-fixed">ms</span></div></div>
+        <div class="field"><label>Pause</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="pau" value="${boxFmt(state.pau)}" /><span class="unit-fixed">ms</span></div></div>
+        <div class="field"><label>Full scale</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="fs" value="${boxFmt(state.fs)}" /><span class="unit-fixed">Vpp</span></div></div>
+      </div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["Key = one low tone (its row) + one high tone (its column)", "Amplitude (pp) = full scale × 10^(dBFS ÷ 20) = low + high", "Twist t dB: high = low × 10^(t ÷ 20)", "Per digit = tone + pause"],
+        "Frequencies and keypad from ITU-T Q.23 (± 1.8 % allowed); the receiver timings and twist limits from the five tables of ITU-T Q.24, Annex A."
+      )}
+      ${calcFooter("")}
+    `;
+    show();
+    wireCalc(favId, () => paint(), () => {});
+    const num = (el) => { const t = el.value.trim(); return t === "" ? NaN : parseFloat(t); };
+    const nIn = app.querySelector('input[data-key="num"]');
+    nIn.oninput = () => { state.num = nIn.value.toUpperCase().replace(/\s/g, ""); if (!numBad() && state.num.length <= 40) setPref(C, "num", state.num); show(); };
+    for (const k of ["ton", "pau"]) {
+      const el = app.querySelector(`input[data-key="${k}"]`);
+      el.oninput = () => { state[k] = num(el); if (state[k] >= 10 && state[k] <= 2000) setPref(C, k, state[k]); show(); };
+    }
+    const lIn = app.querySelector('input[data-key="lvl"]');
+    lIn.oninput = () => { state.lvl = num(lIn); setPref(C, "lvl", state.lvl); app.querySelector('[data-res="vol"]').textContent = `${db(state.lvl)} dBFS`; show(); };
+    const sIn = app.querySelector('input[data-key="fs"]');
+    sIn.oninput = () => { state.fs = num(sIn); if (state.fs >= 0.02 && state.fs <= 2) setPref(FSK, "fspp", state.fs); show(); };
+    const tw = document.getElementById("dt-tw");
+    tw.onchange = () => { state.tw = tw.value; setPref(C, "tw", state.tw); show(); };
+    const dial = app.querySelector('[data-res="dial"]');
+    dial.onclick = () => {
+      if (state.dialing) { sgStop(); state.playing = ""; state.dialing = false; show(); return; }
+      if (problem() || numBad() || !state.num) return;
+      send([...state.num], true);
     };
   }
 

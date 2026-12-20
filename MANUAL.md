@@ -215,6 +215,7 @@ will key on, since that is the id the app already holds for each tool.
 - Converters → [PPM converter](#ppm-converter)
 - Signal & test → [Signal generator](#signal-generator)
 - Signal & test → [Two-tone generator](#two-tone)
+- Signal & test → [DTMF generator](#dtmf)
 - Reference → [Formula search](#formula-search)
 - Reference → [Glossary](#glossary)
 - Reference → [Physical constants](#physical-constants)
@@ -13756,6 +13757,88 @@ presets at five levels, 16 tone pairs at both ratios, full scales, the
 switch to Custom, the units, every refusal, the volume slider, memory and
 the examples, whose notes are checked against the computed values. Three
 random batches of 180 cases passed against the twin.
+
+[↑ Index](#index)
+
+---
+
+<a id="dtmf"></a>
+## DTMF generator
+
+`calc: dtmf` · Tools › Signal & test
+
+### What it computes
+
+Sends telephone keypad tones (DTMF, dual-tone multi-frequency) from the
+phone's audio output, to test a DTMF decoder or a radio or telephone
+interface, and says whether the timing would be accepted.
+
+- **The keypad:** the 16 keys as Figure 1/Q.23 draws them, the low-group
+  frequencies down the side, the high-group ones across the top. A tap
+  sends that key for the tone time; the last key is the one the output
+  describes.
+- **Dial:** a number of up to 40 keys (0–9, *, #, A–D; small a–d and
+  spaces are taken) sent key by key, each tone then a pause, the key
+  lighting as it sounds; the button stops it.
+- **Inputs:** the twist (0, +4 or −8 dB, the high tone against the low),
+  the volume slider (the two tones' peak together), the tone and pause
+  times (10 to 2000 ms) and the full scale, shared with the Signal
+  generator.
+- **Output:** the low and high frequencies and the amplitude; each tone's
+  Vpp and dBFS, the time per digit and digits per second, how many of the
+  five Q.24 receiver tables take these settings (and which do not), and
+  the number's length and sending time.
+- **Remembered:** the last key, the number, the twist, the volume, the
+  tone and pause times.
+
+Examples: key 5 at full scale, a fast 50 + 50 ms dialer, the twist at
+−8 dB, and a 30 ms tone.
+
+### Source
+
+**ITU-T Recommendation Q.23, Technical features of push-button telephone
+sets** (Blue Book, 1988, read in full, its Figure 1 rendered):
+
+- Low group 697, 770, 852 and 941 Hz; high group 1209, 1336, 1477 and
+  1633 Hz; one of each per key, the "2 (1/4) code".
+- Figure 1: 1 2 3 A on 697 Hz, 4 5 6 B on 770, 7 8 9 C on 852, * 0 # D on
+  941; columns 1209, 1336, 1477, 1633 Hz.
+- Each frequency within ± 1.8 %; distortion products at least 20 dB below
+  the fundamentals; the sending levels not standardized (national plans).
+
+**ITU-T Recommendation Q.24, Multifrequency push-button signal reception**
+(Blue Book, 1988, read in full), Table A-1, values of five administrations
+(NTT, AT&T, Danish, Australian, Brazilian):
+
+- A signal of 40 ms or more is taken by all; one of at most 24, 23, 20,
+  25 and 20 ms is ignored.
+- Pause at least 30, 40, 40, 70 and 30 ms; at least 120, 93, 100, 125 and
+  120 ms per digit.
+- Level difference at most 5 dB, +4 to −8 dB (the high group up to 4 dB
+  more or 8 dB less than the low), 6, 10 and 9 dB.
+- Frequency tolerance for operation 1.5 to 1.8 %, for non-operation 3 to
+  7 %: the tool sends the nominal frequencies only.
+
+The tool reads "taken" as: the tone at least 40 ms, the pause and the time
+per digit at the table's minimum or more, and the twist inside its limit.
+Between a table's non-operation maximum and 40 ms nothing is promised,
+which is what "none sure" says.
+
+### Why the formulas are these
+
+    key = low tone (its row) + high tone (its column)
+    amplitude (pp) = full scale × 10^(dBFS / 20) = V_low + V_high
+    twist t dB:  V_high = V_low × 10^(t / 20)
+    per digit = tone + pause;  digits/s = 1000 / per digit (ms)
+    a number of n keys lasts n × per digit − one pause
+
+### Checks
+
+Python twin of the tool (dt_cases.py) writing 94 reference cases: all 16
+keys, the three twists at three levels, 15 tone and pause pairs at two
+twists against the Q.24 tables, typed numbers, every refusal, the volume
+slider, memory and the examples, whose notes are checked against the
+computed values. Three random batches of 180 cases passed against the twin.
 
 [↑ Index](#index)
 
