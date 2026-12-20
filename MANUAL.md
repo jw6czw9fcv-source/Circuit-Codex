@@ -214,6 +214,7 @@ will key on, since that is the id the app already holds for each tool.
 - Converters → [Unit converter](#unit-converter)
 - Converters → [PPM converter](#ppm-converter)
 - Signal & test → [Signal generator](#signal-generator)
+- Signal & test → [Two-tone generator](#two-tone)
 - Reference → [Formula search](#formula-search)
 - Reference → [Glossary](#glossary)
 - Reference → [Physical constants](#physical-constants)
@@ -13661,6 +13662,100 @@ channels, the kHz unit, every refusal, memory and the examples, whose notes
 are checked against the computed values. Three random batches of 180 cases
 passed against the twin; the first found a square at 0 Hz looping forever,
 now refused before the harmonics are counted.
+
+[↑ Index](#index)
+
+---
+
+<a id="two-tone"></a>
+## Two-tone generator
+
+`calc: two-tone` · Tools › Signal & test
+
+### What it computes
+
+Plays two sine tones at once from the phone's audio output, for
+intermodulation (IMD) tests of amplifiers and other circuits, and shows
+where the distortion products fall.
+
+- **Presets:** SMPTE (60 Hz + 7 kHz, levels 4:1), CCIF (19 + 20 kHz,
+  levels 1:1) and Custom. Typing a frequency or changing the level ratio
+  makes it Custom, which remembers what was typed.
+- **Inputs:** f1 and f2 (Hz or kHz, one picker per box, linked), the level
+  ratio 1:1 or 4:1 in the inputs heading, the volume slider (the peak of
+  both tones together, −60 to 0 dBFS) and the full scale in Vpp, shared
+  with the Signal generator.
+- **The drawing:** a spectrum on a log axis from 20 Hz to 20 kHz. The tones
+  are blue bars, their height their level; the products are green dashed
+  marks numbered by order. Products under a tone's bar (SMPTE's sidebands,
+  60 and 120 Hz from 7 kHz) are drawn as marks either side of it.
+- **Output:** the amplitude of both tones together (Vpp), the crest factor
+  and the RMS; each tone's Vpp and dBFS, the RMS level, and the 2nd- and
+  3rd-order products under 20 kHz.
+- **Remembered:** the preset, Custom's tones and ratio, the unit and the
+  volume; the full scale is the Signal generator's.
+
+Examples: SMPTE and CCIF at full scale, 10 + 11 kHz, and 15 + 17 kHz at
+−12 dBFS, where only three products stay under 20 kHz.
+
+The tool generates the stimulus and says where to look; measuring the
+products takes a spectrum analyzer or an FFT app on the circuit's output.
+
+### Source
+
+**SMPTE RP 120-2005, Measurement of Intermodulation Distortion in Analog
+Audio Systems** (reaffirmed 2010, a SMPTE "Stable" document, read in full):
+
+- The signal is "a low frequency, nominally 60 Hz; and a high frequency,
+  nominally 7000 Hz", the high one 12 dB ± 1 dB below the low, each within
+  ±3 % of nominal. 4:1 in volts is 12.04 dB.
+- The peak amplitude of the complex wave is stated with the result, which
+  is the percentage modulation of the high tone.
+
+**Audio Precision, "More about IMD"** (the maker's article, read in full):
+
+- SMPTE: f1 60 Hz, f2 7 kHz, 4:1; the modulation products' RMS over f2's.
+- CCIF and DFD: two equal-level high tones; the 2nd- and 3rd-order products
+  are referred to twice f2's voltage; DFD reads 6.02 dB below CCIF. Their
+  analyzer puts the tones 80 Hz apart by default.
+
+The 19 + 20 kHz CCIF pair is common practice, called the CCIF twin tone in
+a family of US patents; it was not read in a standard. IEC 60268-3, which
+defines difference-frequency distortion, could not be read (paywalled).
+
+**HP Application Note 150-11, Spectrum Analysis: Distortion Measurement**
+(October 1976, read in full from a scanned copy):
+
+- Second-order products f1 ± f2 (and the harmonics 2f1, 2f2), third-order
+  2f1 ± f2 and 2f2 ± f1; the order is the sum of the multipliers.
+- The intercept point, I = S / (N − 1) + P: two −15 dBm tones with
+  products 56 dB down give a third-order intercept of +13 dBm. The tool
+  does not compute it: the suppression is the measurement.
+
+The Analog Devices tutorial MT-012 could not be fetched (the server did not
+answer) and was not used.
+
+### Why the formulas are these
+
+    amplitude (pp) = full scale × 10^(dBFS / 20)     both tones' peaks added
+    at r:1:  V1 = amplitude × r / (r + 1),  V2 = amplitude / (r + 1)
+    RMS = √(V1² + V2²) / (2√2)                       V in Vpp
+    crest factor = (V1 + V2) / 2 / RMS               2 at 1:1, 1.71 at 4:1
+    products:  order 2: f2 − f1, f1 + f2;  order 3: |2f1 − f2|, 2f2 − f1, 2f1 + f2, 2f2 + f1
+
+The peak is taken as the two tones' peaks added, so the output never clips;
+the real waveform's peak can fall a little short of it when the two crests
+never coincide (60 Hz and 7 kHz, both starting at 0, never peak together).
+A product listed once only; one that lands on a tone (f2 = 2f1 puts 2f1 −
+f2 at 0 and f2 − f1 on f1) is not listed.
+
+### Checks
+
+Python twin of the tool (tt_cases.py) writing 88 reference cases: both
+presets at five levels, 16 tone pairs at both ratios, full scales, the
+switch to Custom, the units, every refusal, the volume slider, memory and
+the examples, whose notes are checked against the computed values. Three
+random batches of 180 cases passed against the twin.
 
 [↑ Index](#index)
 

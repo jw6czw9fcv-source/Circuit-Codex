@@ -756,6 +756,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "lumen-watt") return renderLumenWatt(domain, tool, favId);
   if (calcId === "glossary") return renderGlossary(domain, tool, favId);
   if (calcId === "signal-generator") return renderSignalGenerator(domain, tool, favId);
+  if (calcId === "two-tone") return renderTwoTone(domain, tool, favId);
   if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
@@ -33307,7 +33308,7 @@ function sgStop() {
   try {
     a.gain.gain.cancelScheduledValues(a.ctx.currentTime);
     a.gain.gain.setTargetAtTime(0, a.ctx.currentTime, 0.008);   // fade out, no click
-    setTimeout(() => { try { a.osc.stop(); a.ctx.close(); } catch (e) { /* already closed */ } }, 80);
+    setTimeout(() => { try { (a.oscs || [a.osc]).forEach((o) => o.stop()); a.ctx.close(); } catch (e) { /* already closed */ } }, 80);
   } catch (e) { /* the context is gone */ }
   document.removeEventListener("visibilitychange", sgHidden);
 }
@@ -33506,6 +33507,230 @@ function renderSignalGenerator(domain, tool, favId) {
     const play = app.querySelector('[data-res="play"]');
     play.onclick = () => {
       if (SG_AUDIO) sgStop(); else sgStart(state, !problem());
+      play.classList.toggle("on", !!SG_AUDIO); play.textContent = playLabel();
+    };
+  }
+
+  paint();
+}
+
+// ---------- Two-tone generator (intermodulation tests from the phone's audio output) ----------
+// SMPTE RP 120-2005 (reaffirmed 2010, read in full this session): "a low frequency, nominally 60 Hz; and a high frequency, nominally 7000 Hz",
+// the high one "12 dB ± 1 dB below" the low (4:1 in volts); the peak of the complex wave is stated with the result; the result is the percentage
+// modulation of the 7 kHz tone. Audio Precision, "More about IMD" (read in full): CCIF / DFD use "two equal-level high-frequency tones"; the 2nd and
+// 3rd order products are referred to "2x the voltage of f2"; DFD reads 6.02 dB lower than CCIF. The 19 + 20 kHz CCIF pair is common practice (named
+// so in US patents), not a standard text read here. HP Application Note 150-11 (October 1976, read in full from a scanned copy): 2nd order products
+// f2 ± f1 (and the harmonics 2f1, 2f2), 3rd order 2f1 ± f2 and 2f2 ± f1; a product's order is the sum of the multipliers.
+const TT_PRESETS = { smpte: "SMPTE", ccif: "CCIF", custom: "Custom" };
+const TT_SET = { smpte: { f1: 60, f2: 7000, r: "4" }, ccif: { f1: 19000, f2: 20000, r: "1" } };
+const TT_RATIO = { 1: "Levels 1:1", 4: "Levels 4:1" };
+const TT_NOTE = "Tap Play: both tones come out together, on both channels, into the amplifier or circuit you test. Intermodulation distortion (IMD) is what a non-linear circuit adds when two tones pass through it: new tones at sums and differences of theirs, which were not in the input. Their order is the sum of the multipliers: f2 − f1 and f1 + f2 are 2nd order, 2f1 − f2 and 2f2 − f1 3rd order. The tool lists where they fall under 20 kHz; look there with a spectrum analyzer or an FFT app on the circuit's output: the lower they are, the cleaner the circuit. SMPTE puts a strong 60 Hz and a 7 kHz four times smaller; the 60 Hz shows up as sidebands around 7 kHz. CCIF puts two equal tones 1 kHz apart near the top of the band. The volume slider sets the peak of the two tones together in dBFS, decibels below full scale; each tone's share follows the level ratio. The crest factor is that peak over the RMS: 2 for two equal tones, against 1.41 for one sine. Full scale is the peak-to-peak voltage your phone gives at 0 dBFS and full volume, shared with the Signal generator. Never connect the phone to a circuit at mains potential.";
+
+// Two oscillators, each with its own gain, into one master gain and both channels. SG_AUDIO and sgStop are the Signal generator's: one sound at a time.
+function ttApply(s, ok) {
+  const a = SG_AUDIO;
+  if (!a || !a.tones) return;
+  const t = a.ctx.currentTime, p = Math.pow(10, s.lvl / 20), r = Number(s.r);
+  if (ok) { a.oscs[0].frequency.setTargetAtTime(s.f1, t, 0.005); a.oscs[1].frequency.setTargetAtTime(s.f2, t, 0.005); }
+  a.gains[0].gain.setTargetAtTime(ok ? (p * r) / (r + 1) : 0, t, 0.01);
+  a.gains[1].gain.setTargetAtTime(ok ? p / (r + 1) : 0, t, 0.01);
+}
+function ttStart(s, ok) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return false;
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* not offered */ }
+  const ctx = new AC(), gain = ctx.createGain(), merge = ctx.createChannelMerger(2);
+  const oscs = [ctx.createOscillator(), ctx.createOscillator()], gains = [ctx.createGain(), ctx.createGain()];
+  oscs.forEach((o, i) => { o.frequency.value = ok ? (i ? s.f2 : s.f1) : 1000; gains[i].gain.value = 0; o.connect(gains[i]); gains[i].connect(gain); });
+  gain.connect(merge, 0, 0); gain.connect(merge, 0, 1); merge.connect(ctx.destination);
+  SG_AUDIO = { ctx, osc: oscs[0], oscs, gains, gain, merge, tones: true };
+  ttApply(s, ok);
+  oscs.forEach((o) => o.start());   // both from the same instant: both sines start at 0
+  if (ctx.resume) ctx.resume();
+  window.addEventListener("hashchange", sgStop, { once: true });
+  document.addEventListener("visibilitychange", sgHidden);
+  return true;
+}
+
+function renderTwoTone(domain, tool, favId) {
+  const C = "two-tone", FSK = "signal-generator";   // the full scale is the Signal generator's: the same phone, measured once
+  const state = { preset: pref(C, "preset", "smpte", Object.keys(TT_PRESETS)), fu: pref(C, "fu", "Hz", Object.keys(SG_FU)), lvl: -6, fs: 2, f1: 60, f2: 7000, r: "4" };
+  { const v = pref(C, "lvl", null); if (typeof v === "number" && v >= -60 && v <= 0) state.lvl = Math.round(v); }
+  { const v = pref(FSK, "fspp", null); if (typeof v === "number" && v >= 0.02 && v <= 2) state.fs = v; }
+  if (state.preset === "custom") {
+    for (const k of ["f1", "f2"]) { const v = pref(C, k, null); if (typeof v === "number" && v >= 1 && v <= SG_TOP) state[k] = v; }
+    state.r = pref(C, "r", "4", Object.keys(TT_RATIO));
+  } else Object.assign(state, TT_SET[state.preset]);
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const neg = (s) => s.replace(/^-/, "−");
+  const hz = (v) => (v < 999.5 ? `${n3(v)} Hz` : `${n3(v / 1e3)} kHz`);
+  const hzList = (fs) => (fs.every((v) => v >= 999.5) ? `${fs.map((v) => n3(v / 1e3)).join(", ")} kHz` : fs.every((v) => v < 999.5) ? `${fs.map(n3).join(", ")} Hz` : fs.map(hz).join(", "));
+  const volt = (v, q = "") => (v < 9.995e-4 ? `${n3(v * 1e6)} µV${q}` : v < 0.9995 ? `${n3(v * 1e3)} mV${q}` : `${n3(v)} V${q}`);
+  const db = (v) => neg(n3(v));
+  const inF = (f) => f >= 1 && f <= SG_TOP;
+  const problem = () => {
+    if (!inF(state.f1)) return "Enter f1 from 1 Hz to 20 kHz.";
+    if (!inF(state.f2)) return "Enter f2 from 1 Hz to 20 kHz.";
+    if (!(state.f2 > state.f1)) return "f2 must be above f1.";
+    if (!(state.fs >= 0.02 && state.fs <= 2)) return "Enter a full scale from 0.02 to 2 Vpp.";
+    return "";
+  };
+  // The intermodulation products of orders 2 and 3 (HP AN 150-11), each once, under 20 kHz, not on a tone.
+  function products() {
+    const { f1, f2 } = state, raw = [[2, f2 - f1], [2, f1 + f2], [3, Math.abs(2 * f1 - f2)], [3, 2 * f2 - f1], [3, 2 * f1 + f2], [3, 2 * f2 + f1]], out = [];
+    for (const [o, f] of raw) {
+      if (!(f > 0 && f <= SG_TOP) || Math.abs(f - f1) < 1e-9 || Math.abs(f - f2) < 1e-9 || out.some((p) => Math.abs(p.f - f) < 1e-9)) continue;
+      out.push({ o, f });
+    }
+    return out.sort((a, b) => a.f - b.f);
+  }
+  function compute() {
+    const r = Number(state.r), p = Math.pow(10, state.lvl / 20), a1 = (p * r) / (r + 1), a2 = p / (r + 1), rms = Math.sqrt((a1 * a1 + a2 * a2) / 2);
+    return { a1, a2, vpp: state.fs * p, v1: state.fs * a1, v2: state.fs * a2, vrms: (state.fs / 2) * rms, rmsDb: 20 * Math.log10(rms), cf: p / rms, pr: products() };
+  }
+
+  // ---------------- the drawing: the spectrum ----------------
+  // A log axis from 20 Hz to 20 kHz, as audio analyzers draw it. The tones are bars, their height their level (0 to −60 dBFS); the products are
+  // dashed marks where to look, numbered by order: their level is what the circuit under test adds, not something the tool knows.
+  const GREY = "#8A9099", GREEN = "#5DCAA5", BLUE = "#8FC1F5";
+  const lbl = (id, x, y, t, c, anchor, size) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="${size || 11}" font-weight="600"${anchor ? ` text-anchor="${anchor}"` : ""}>${t}</text>`;
+  function diagram() {
+    const ok = !problem(), W = 330, x0 = 24, x1 = 312, base = 98, top = 30, H = base + 16;
+    const X = (f) => x0 + ((Math.log10(f) - Math.log10(20)) / 3) * (x1 - x0), Ydb = (d) => top + (Math.max(-60, d) / -60) * (base - top);
+    let o = `<path d="M${x0} ${base} H${x1}" stroke="${GREY}" stroke-width="0.8"/>`;
+    for (const [f, t] of [[20, "20"], [100, "100"], [1000, "1k"], [10000, "10k"], [20000, "20k"]]) {
+      o += `<path d="M${X(f).toFixed(1)} ${base} v4" stroke="${GREY}" stroke-width="0.8"/>` + lbl("", X(f).toFixed(1), base + 14, t, GREY, "middle", 10);
+    }
+    o += `<path d="M${x0} ${top} H${x1}" stroke="${GREY}" stroke-width="0.6" stroke-dasharray="2 3"/>` + lbl("", x0 - 3, top + 3.5, "0", GREY, "end", 9);
+    if (ok) {
+      const k = compute(), used = [], t1 = X(state.f1), t2 = X(state.f2);
+      const room = (x) => used.every((u) => Math.abs(u - x) >= 9);
+      const crowd = [[], []];   // products under a tone's bar (SMPTE's sidebands, 60 Hz from 7 kHz): drawn as marks either side of it
+      for (const p of k.pr) {
+        if (p.f < 20) continue;
+        const xv = X(p.f), near = Math.abs(xv - t1) < 5 ? 0 : Math.abs(xv - t2) < 5 ? 1 : -1;
+        if (near >= 0) { if (!crowd[near].includes(p.o)) crowd[near].push(p.o); continue; }
+        const x = xv.toFixed(1);
+        o += `<path d="M${x} ${base} V${base - 26}" stroke="${GREEN}" stroke-width="1.4" stroke-dasharray="3 2"/>`;
+        if (room(xv)) { o += lbl("", x, base - 29, String(p.o), GREEN, "middle", 10); used.push(xv); }
+      }
+      crowd.forEach((os, i) => {
+        if (!os.length) return;
+        const t = i ? t2 : t1;
+        o += `<path d="M${(t - 5).toFixed(1)} ${base} V${base - 26} M${(t + 5).toFixed(1)} ${base} V${base - 26}" stroke="${GREEN}" stroke-width="1.4" stroke-dasharray="3 2"/>`;
+        o += lbl("", (t - 8).toFixed(1), base - 29, os.sort().join(" "), GREEN, "end", 10); used.push(t - 12);
+      });
+      const y1 = Ydb(20 * Math.log10(k.a1)), y2 = Ydb(20 * Math.log10(k.a2));
+      o += `<path d="M${t1.toFixed(1)} ${base} V${y1.toFixed(1)} M${t2.toFixed(1)} ${base} V${y2.toFixed(1)}" stroke="${BLUE}" stroke-width="3"/>`;
+      if (t2 - t1 >= 14) o += lbl("", t1.toFixed(1), y1 - 4, "f1", BLUE, "middle", 10) + lbl("", t2.toFixed(1), y2 - 4, "f2", BLUE, "middle", 10);
+      else o += lbl("", ((t1 + t2) / 2).toFixed(1), Math.min(y1, y2) - 4, "f1 f2", BLUE, "middle", 10);
+    }
+    o += lbl("dT", 8, 14, ok ? `${hz(state.f1)} + ${hz(state.f2)}` : "", BLUE, "start", 12);
+    o += `<path d="M${W - 112} 5 V15" stroke="${GREEN}" stroke-width="1.4" stroke-dasharray="3 2"/>` + lbl("", W - 106, 14, "IMD, by order", GREEN, "start", 12);
+    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, k) => `<div class="notation-row"><span>${label}</span><span data-res="${k}">${value}</span></div>`;
+  const trioCell = (label, value, k) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${k}" style="color:${GREEN}">${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = compute(), p2 = k.pr.filter((p) => p.o === 2).map((p) => p.f), p3 = k.pr.filter((p) => p.o === 3).map((p) => p.f);
+    const trio = trioCell("Amplitude", volt(k.vpp, "pp"), "t1") + trioCell("Crest factor", n3(k.cf), "t2") + trioCell("RMS", volt(k.vrms, "rms"), "t3");
+    const sub = `${state.preset === "custom" ? "Two tones" : TT_PRESETS[state.preset]} at ${state.r}:1, ${db(state.lvl)} dBFS peak`;
+    const rws = row(`f1, ${hz(state.f1)}`, `${volt(k.v1, "pp")}, ${db(20 * Math.log10(k.a1))} dBFS`, "v1")
+      + row(`f2, ${hz(state.f2)}`, `${volt(k.v2, "pp")}, ${db(20 * Math.log10(k.a2))} dBFS`, "v2")
+      + row("RMS level", `${db(k.rmsDb)} dBFS`, "lv")
+      + row("2nd-order IMD", p2.length ? hzList(p2) : "none under 20 kHz", "p2")
+      + row("3rd-order IMD", p3.length ? hzList(p3) : "none under 20 kHz", "p3");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">The two tones together</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${TT_NOTE}</div></div>`;
+  }
+  const playLabel = () => (SG_AUDIO ? "■ Stop" : "▶ Play");
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    ttApply(state, !problem());
+  }
+  // A preset puts its tones and ratio; typing a frequency or changing the ratio makes it Custom, which remembers what was typed.
+  const toCustom = () => {
+    if (state.preset !== "custom") { state.preset = "custom"; setPref(C, "preset", "custom"); app.querySelectorAll(".pill").forEach((p) => p.classList.toggle("active", p.dataset.pill === "custom")); }
+    for (const k of ["f1", "f2"]) if (inF(state[k])) setPref(C, k, state[k]);
+    setPref(C, "r", state.r);
+  };
+
+  const example = (st) => () => { Object.assign(state, { fu: "Hz", lvl: 0, fs: 2 }, st.preset === "custom" ? {} : TT_SET[st.preset], st); paint(); };
+  useExamples([
+    { title: "SMPTE at full scale", note: "60 Hz at 1.6 Vpp and 7 kHz at 400 mVpp: 583 mVrms, crest factor 1.71.", apply: example({ preset: "smpte" }) },
+    { title: "CCIF at full scale", note: "Two 1 Vpp tones, crest factor 2; look at 1 kHz (2nd order) and 18 kHz (3rd).", apply: example({ preset: "ccif" }) },
+    { title: "10 and 11 kHz, equal", note: "2nd order at 1 kHz; 3rd order at 9 and 12 kHz, either side of the tones.", apply: example({ preset: "custom", f1: 10000, f2: 11000, r: "1" }) },
+    { title: "15 and 17 kHz at −12 dBFS", note: "Only 2 kHz, 13 kHz and 19 kHz fall under 20 kHz; 502 mVpp for both together.", apply: example({ preset: "custom", f1: 15000, f2: 17000, r: "1", lvl: -12 }) },
+  ]);
+
+  function paint() {
+    const fu = SG_FU[state.fu];
+    const fuSel = (k) => `<select data-unit="${k}">${Object.keys(SG_FU).map((u) => `<option ${u === state.fu ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Two tones for intermodulation tests")}
+
+      ${pillRow(Object.entries(TT_PRESETS), state.preset, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <button class="play-btn${SG_AUDIO ? " on" : ""}" data-res="play">${playLabel()}</button>
+
+      <div class="field vol-field"><label>Volume <span data-res="vol" style="color:#8FC1F5">${db(state.lvl)} dBFS</span></label>
+        <input type="range" class="vol-slider" min="-60" max="0" step="1" data-key="lvl" value="${state.lvl}" /></div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        <select id="tt-r" class="label-select">${Object.entries(TT_RATIO).map(([k, v]) => `<option value="${k}" ${k === state.r ? "selected" : ""}>${v}</option>`).join("")}</select>
+      </div>
+      <div class="field-pair">
+        <div class="field"><label>f1</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="f1" value="${boxFmt(state.f1 / fu)}" />${fuSel("f1")}</div></div>
+        <div class="field"><label>f2</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="f2" value="${boxFmt(state.f2 / fu)}" />${fuSel("f2")}</div></div>
+      </div>
+      <div class="field-pair">
+        <div class="field"><label>Full scale</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="fs" value="${boxFmt(state.fs)}" /><span class="unit-fixed">Vpp</span></div></div>
+      </div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["Amplitude (pp) = full scale × 10^(dBFS ÷ 20), the two tones' peaks added", "At r:1, f1 gets r ÷ (r + 1) of it, f2 1 ÷ (r + 1)", "RMS = √(V1² + V2²) ÷ (2√2), V in Vpp", "IMD order 2: f2 ± f1; order 3: 2f1 ± f2, 2f2 ± f1"],
+        "Tones from SMPTE RP 120-2005 (60 Hz and 7 kHz, 12 dB apart) and the CCIF practice (two equal tones 1 kHz apart); the product orders from HP Application Note 150-11."
+      )}
+      ${calcFooter("")}
+    `;
+    show();
+    wireCalc(favId, () => paint(), (v) => {
+      state.preset = v; setPref(C, "preset", v);
+      if (v === "custom") {
+        for (const k of ["f1", "f2"]) { const x = pref(C, k, null); if (typeof x === "number" && inF(x)) state[k] = x; }
+        state.r = pref(C, "r", state.r, Object.keys(TT_RATIO));
+      } else Object.assign(state, TT_SET[v]);
+      paint();
+    });
+    const num = (el) => { const t = el.value.trim(); return t === "" ? NaN : parseFloat(t); };
+    for (const k of ["f1", "f2"]) {
+      const el = app.querySelector(`input[data-key="${k}"]`);
+      el.oninput = () => { state[k] = num(el) * SG_FU[state.fu]; toCustom(); show(); };
+      app.querySelector(`select[data-unit="${k}"]`).onchange = (e) => { state.fu = e.target.value; setPref(C, "fu", state.fu); paint(); };
+    }
+    const lIn = app.querySelector('input[data-key="lvl"]');
+    lIn.oninput = () => { state.lvl = num(lIn); setPref(C, "lvl", state.lvl); app.querySelector('[data-res="vol"]').textContent = `${db(state.lvl)} dBFS`; show(); };
+    const sIn = app.querySelector('input[data-key="fs"]');
+    sIn.oninput = () => { state.fs = num(sIn); if (state.fs >= 0.02 && state.fs <= 2) setPref(FSK, "fspp", state.fs); show(); };
+    const rs = document.getElementById("tt-r");
+    rs.onchange = () => { state.r = rs.value; toCustom(); show(); };
+    const play = app.querySelector('[data-res="play"]');
+    play.onclick = () => {
+      if (SG_AUDIO) sgStop(); else ttStart(state, !problem());
       play.classList.toggle("on", !!SG_AUDIO); play.textContent = playLabel();
     };
   }

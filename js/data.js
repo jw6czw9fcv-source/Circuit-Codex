@@ -213,7 +213,7 @@ const DOMAINS = [
         ],
       },
       { title: "Converters", tools: [{ name: "Unit converter", calc: "unit-converter" }, { name: "PPM converter", calc: "ppm-converter" }] },
-      { title: "Signal & test", tools: [{ name: "Signal generator", calc: "signal-generator" }, { name: "Two-tone generator" }, { name: "Oscilloscope" }, { name: "Frequency counter" }] },
+      { title: "Signal & test", tools: [{ name: "Signal generator", calc: "signal-generator" }, { name: "Two-tone generator", calc: "two-tone" }, { name: "Oscilloscope" }, { name: "Frequency counter" }] },
       {
         title: "Reference",
         tools: [
@@ -428,6 +428,7 @@ const TOOL_KEYWORDS = {
   "trace-width": "pcb trace width current ampacity capacity ipc-2152 ipc 2152 ipc-2221 copper oz weight temperature rise heating resistance voltage drop",
   "serial-buses": "serial bus buses interface comparison protocol spi i2c iic twi uart serial rs-232 rs232 eia-232 tia-232 rs-485 rs485 eia-485 can bus controller area network iso 11898 1-wire onewire one wire dallas ds18b20 twisted pair differential termination 120 ohm pull-up wiring distance cable length speed half duplex full duplex",
   "si-units": "si units base derived bipm volt ohm farad henry siemens weber tesla watt joule coulomb hertz radian lumen lux candela kelvin ampere dimensions",
+  "two-tone": "two-tone two tone twin tone generator intermodulation distortion imd smpte rp 120 60 hz 7 khz 4:1 ccif 19 khz 20 khz difference frequency distortion dfd itu-r 2nd order 3rd order products 2f1-f2 sidebands crest factor amplifier linearity test audio test spectrum analyzer fft",
   "signal-generator": "signal generator function generator tone generator audio oscillator test tone sine wave square wave triangle wave sawtooth wave waveform 1 khz 440 hz dbfs full scale peak rms peak to peak harmonics web audio headphone output usb-c audio adapter speaker test amplifier test frequency sweep",
   "rms-calculator": "rms peak average ac voltage current true rms crest form factor pwm pulse duty sawtooth rectified meter",
 };
@@ -567,6 +568,7 @@ const RELATED = {
   "lumen-watt": ["led-series-resistor", "spectrum-chart", "rgb-led-mix"],
   "glossary": ["formula-search", "si-units", "physical-constants"],
   "signal-generator": ["rms-calculator", "db-absolute", "db-ratio"],
+  "two-tone": ["signal-generator", "db-absolute", "rms-calculator"],
   "relay-driver": ["transistor-switch", "rc-snubber", "zener-regulation"],
   "power-derating": ["heat-sink", "resistor-power-rating", "thermal-vias"],
   "starting-current": ["inrush-limiter", "power-factor", "rpm-frequency", "wire-gauge"],
