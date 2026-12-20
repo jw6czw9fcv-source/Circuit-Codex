@@ -33805,10 +33805,10 @@ function renderDtmf(domain, tool, favId) {
   // Which Q.24 tables take these settings: the tone at least 40 ms, the table's pause and time per digit, its twist limit.
   function q24() {
     const tw = Number(state.tw);
-    if (state.ton <= 20) return "none: every table ignores a tone this short";
-    if (state.ton < 40) return "none sure: under the 40 ms all of them take";
+    if (state.ton <= 20) return ["none", "all: tone too short"];
+    if (state.ton < 40) return ["none sure", "unsure: tone under 40 ms"];
     const no = DT_Q24.filter(([, , pmin, vmin, tlo, thi]) => !(state.pau >= pmin && state.ton + state.pau >= vmin && tw >= tlo && tw <= thi)).map((r) => r[0]);
-    return no.length ? `${5 - no.length} of 5: not ${no.join(", ")}` : "all 5";
+    return [no.length ? `${5 - no.length} of 5` : "all 5", no.length === 5 ? "all 5" : no.length ? no.join(", ") : "none"];
   }
   function compute() {
     const f = dtKey(state.key), p = Math.pow(10, state.lvl / 20), t = Math.pow(10, Number(state.tw) / 20), aL = p / (1 + t), aH = (p * t) / (1 + t);
@@ -33834,11 +33834,12 @@ function renderDtmf(domain, tool, favId) {
     const k = compute();
     const trio = trioCell("Low", `${k.f.lo} Hz`, "t1") + trioCell("High", `${k.f.hi} Hz`, "t2") + trioCell("Amplitude", volt(k.vpp, "pp"), "t3");
     const sub = `Key ${state.key}, ${db(state.lvl)} dBFS peak, twist ${neg(state.tw === "4" ? "+4" : state.tw)} dB`;
-    const nd = state.num.length;
+    const nd = state.num.length; const q = q24();
     const rws = row(`Low tone, ${k.f.lo} Hz`, `${volt(k.vL, "pp")}, ${db(20 * Math.log10(k.aL))} dBFS`, "vL")
       + row(`High tone, ${k.f.hi} Hz`, `${volt(k.vH, "pp")}, ${db(20 * Math.log10(k.aH))} dBFS`, "vH")
       + row("Per digit", `${ms(k.per)}, ${n3(k.rate)} digits/s`, "per")
-      + row("Q.24 tables that take it", q24(), "q24")
+      + row("Q.24 tables that take it", q[0], "q24")
+      + row("Refused by", q[1], "q24no")
       + row("Number", numBad() ? "only 0–9, *, #, A–D" : nd ? `${nd} digit${nd > 1 ? "s" : ""}, ${ms(nd * k.per - state.pau)}` : "none typed", "nd");
     return `<div class="result-field">
           <div class="result-head"><span class="label">The key's two tones</span></div>
