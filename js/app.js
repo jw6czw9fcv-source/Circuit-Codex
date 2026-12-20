@@ -758,6 +758,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "signal-generator") return renderSignalGenerator(domain, tool, favId);
   if (calcId === "two-tone") return renderTwoTone(domain, tool, favId);
   if (calcId === "dtmf") return renderDtmf(domain, tool, favId);
+  if (calcId === "oscilloscope") return renderOscilloscope(domain, tool, favId);
   if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
@@ -33932,6 +33933,250 @@ function renderDtmf(domain, tool, favId) {
       if (problem() || numBad() || !state.num) return;
       send([...state.num], true);
     };
+  }
+
+  paint();
+}
+
+// ---------- Oscilloscope (the phone's audio input as a scope) ----------
+// W3C Media Capture and Streams (Candidate Recommendation Draft, 10 December 2026, read: getUserMedia, the constrainable properties):
+// echoCancellation, autoGainControl and noiseSuppression can each be set false "so that the audio is not altered"; mediaDevices is
+// SecureContext only (https). W3C Web Audio API 1.1 (Working Draft, 22 September 2026, read: AnalyserNode): getFloatTimeDomainData
+// writes "the most recent fftSize frames", down-mixed to mono; fftSize a power of two from 32 to 32768. Samples are floats, ±1 = full scale.
+const OS_SRC = { mic: "Mic input", test: "Test 1 kHz" };
+const OS_TDIV = [1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 1e-2, 2e-2];   // seconds per division, 10 across
+const OS_VDIV = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1];   // volts per division, 8 down
+const OS_EDGE = { rise: "Rising edge", fall: "Falling edge" };
+const OS_N = 16384, OS_FS = 48000;   // the analyser's window and the test signal's sample rate (the phone's usual rate)
+const OS_NOTE = "Pick Test 1 kHz to learn the controls: a built-in 1 kHz square at half of full scale, as the calibrator a bench scope has for its probes. Pick Mic input and tap Start to see what the phone hears: the built-in microphone, or a signal fed into a USB-C audio adapter's input (keep it within line level). The screen is 10 divisions across and 8 down: time per division (Time/div) sets how much time it shows, volts per division (Volts/div) how tall the wave is. The trigger holds the wave still: the trace starts where the signal crosses the trigger level (the arrow on the right) going up (rising edge) or down (falling edge). The readouts measure all 16384 samples, not just the screen: frequency from the time between rising crossings, Vpp from the lowest to the highest sample; DC, RMS (with the DC taken out) and duty (the time above the midpoint) over the whole cycles in it. dBFS is the level against the input's full scale, ±1 in the samples. To read volts, set Full scale, the input voltage that reaches ±1: feed a known sine, read its Vpp on a meter or with the Signal generator's figures, and adjust until the scope agrees. The input passes about 20 Hz to 20 kHz, with no DC: a phone is not a probe, so never connect it to mains or anything above line level.";
+
+// One input graph at a time: microphone → analyser. Stopped on leaving the tool or hiding the app.
+let OS_IN = null;
+function osStop() {
+  const a = OS_IN; OS_IN = null;
+  if (!a) return;
+  cancelAnimationFrame(a.raf);
+  try { a.stream.getTracks().forEach((t) => t.stop()); a.ctx.close(); } catch (e) { /* already closed */ }
+  document.removeEventListener("visibilitychange", osHidden);
+}
+function osHidden() { if (document.hidden) { osStop(); const b = document.querySelector('[data-res="run"]'); if (b) { b.classList.remove("on"); b.textContent = "● Start"; } } }
+
+// The test signal: a 1 kHz square, ±0.5 (half of full scale), 48 samples a cycle, the first half high.
+function osTest() {
+  const b = new Float32Array(OS_N);
+  for (let n = 0; n < OS_N; n++) b[n] = n % 48 < 24 ? 0.5 : -0.5;
+  return b;
+}
+// The measurements. Min, max and peak over the whole buffer; the rising crossings of the midpoint (with 10 % hysteresis, interpolated between
+// samples) give the frequency: crossings − 1 periods over their span. Mean (DC), AC RMS and duty (the share of samples above the midpoint) are
+// taken over the whole cycles between the first and last crossing, so a part cycle at either end doesn't bias them; the whole buffer if none.
+function osMeasure(b, fs) {
+  const N = b.length;
+  let mn = Infinity, mx = -Infinity, pk = 0;
+  for (let i = 0; i < N; i++) { const v = b[i]; if (v < mn) mn = v; if (v > mx) mx = v; if (Math.abs(v) > pk) pk = Math.abs(v); }
+  const pp = mx - mn, mid = (mx + mn) / 2, hy = 0.1 * pp, xs = [];
+  if (pp > 1e-4) {
+    let armed = false;
+    for (let i = 1; i < N; i++) {
+      if (b[i] < mid - hy / 2) armed = true;
+      if (armed && b[i - 1] <= mid && b[i] > mid) { xs.push(i - 1 + (mid - b[i - 1]) / (b[i] - b[i - 1])); armed = false; }
+    }
+  }
+  const whole = xs.length >= 2, i0 = whole ? Math.ceil(xs[0]) : 0, i1 = whole ? Math.ceil(xs[xs.length - 1]) : N;
+  let s = 0, q = 0, above = 0;
+  for (let i = i0; i < i1; i++) { s += b[i]; if (b[i] > mid) above++; }
+  const mean = s / (i1 - i0);
+  for (let i = i0; i < i1; i++) { const d = b[i] - mean; q += d * d; }
+  const rms = Math.sqrt(q / (i1 - i0));
+  return { pp, pk, mean, rms, rmsAll: Math.sqrt(rms * rms + mean * mean), f: whole ? ((xs.length - 1) * fs) / (xs[xs.length - 1] - xs[0]) : NaN, duty: pp > 1e-4 ? above / (i1 - i0) : NaN };
+}
+// The window shown: W samples (10 divisions) with the trigger crossing at the centre, as a bench scope sets it by default, half a screen
+// before and after it: live, the most recent such crossing; the test signal, the first. None found: the latest W samples live, the first W
+// for the test signal ("Auto": a scope's auto mode also draws when nothing triggers).
+function osWindow(b, fs, tdiv, level, edge, live) {
+  const N = b.length, W = Math.min(N, Math.round(10 * tdiv * fs)), h = Math.floor(W / 2);
+  const hit = (i) => (edge === "rise" ? b[i - 1] < level && b[i] >= level : b[i - 1] > level && b[i] <= level);
+  if (live) { for (let i = N - W + h; i >= Math.max(1, h); i--) if (hit(i)) return { start: i - h, W, trig: true }; }
+  else { for (let i = Math.max(1, h); i <= N - W + h; i++) if (hit(i)) return { start: i - h, W, trig: true }; }
+  return { start: live ? N - W : 0, W, trig: false };
+}
+function renderOscilloscope(domain, tool, favId) {
+  const C = "oscilloscope";
+  const state = { src: pref(C, "src", "test", Object.keys(OS_SRC)), edge: pref(C, "edge", "rise", Object.keys(OS_EDGE)), td: 2, vd: 7, trg: 0, infs: 2, live: null, err: "" };
+  { const v = pref(C, "td", null); if (Number.isInteger(v) && v >= 0 && v < OS_TDIV.length) state.td = v; }
+  { const v = pref(C, "vd", null); if (Number.isInteger(v) && v >= 0 && v < OS_VDIV.length) state.vd = v; }
+  { const v = pref(C, "trg", null); if (typeof v === "number" && v >= -100 && v <= 100) state.trg = Math.round(v); }
+  { const v = pref(C, "infs", null); if (typeof v === "number" && v >= 0.001 && v <= 100) state.infs = v; }
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const neg = (s) => s.replace(/^-/, "−");
+  const hz = (v) => (v < 999.5 ? `${n3(v)} Hz` : `${n3(v / 1e3)} kHz`);
+  const sec = (t) => (t < 9.995e-4 ? `${n3(t * 1e6)} µs` : t < 0.9995 ? `${n3(t * 1e3)} ms` : `${n3(t)} s`);
+  const volt = (v, q = "") => { const a = Math.abs(v), s = v < 0 ? "−" : ""; return a === 0 ? `0 V${q}` : a < 9.995e-4 ? `${s}${n3(a * 1e6)} µV${q}` : a < 0.9995 ? `${s}${n3(a * 1e3)} mV${q}` : `${s}${n3(a)} V${q}`; };
+  const db = (v) => neg(n3(v));
+  const divV = (v) => (v < 1 ? `${n3(v * 1e3)} mV` : `${n3(v)} V`);
+  const divT = (t) => (t < 1e-3 ? `${n3(t * 1e6)} µs` : `${n3(t * 1e3)} ms`);
+  const problem = () => (!(state.infs >= 0.001 && state.infs <= 100) ? "Enter a full scale from 0.001 to 100 Vpp." : "");
+  const buf = () => (state.src === "test" ? osTest() : state.live);
+  const fsr = () => (state.src === "test" ? OS_FS : OS_IN ? OS_IN.ctx.sampleRate : OS_FS);
+  const trigV = () => (state.trg / 100) * 4 * OS_VDIV[state.vd];   // the trigger level in volts: ±100 % = the top or bottom of the screen
+
+  // ---------------- the screen ----------------
+  const GREY = "#8A9099", GREEN = "#5DCAA5", BLUE = "#8FC1F5";
+  const SW = 300, SH = 192, X0 = 14, Y0 = 18;   // 10 × 8 divisions of 30 × 24 px
+  function screen() {
+    const b = buf(), ok = !problem(), dx = SW / 10, dy = SH / 8;
+    let o = `<rect x="${X0}" y="${Y0}" width="${SW}" height="${SH}" rx="4" fill="none" stroke="${GREY}" stroke-width="0.8"/>`;
+    let g = "";
+    for (let i = 1; i < 10; i++) g += `M${X0 + i * dx} ${Y0}V${Y0 + SH}`;
+    for (let j = 1; j < 8; j++) g += `M${X0} ${Y0 + j * dy}H${X0 + SW}`;
+    o += `<path d="${g}" stroke="${GREY}" stroke-width="0.4" stroke-dasharray="1 3"/>`;
+    o += `<path d="M${X0 + 5 * dx} ${Y0}V${Y0 + SH}M${X0} ${Y0 + 4 * dy}H${X0 + SW}" stroke="${GREY}" stroke-width="0.6"/>`;
+    const vpu = state.infs / 2, ypx = (v) => Y0 + SH / 2 - ((v * vpu) / OS_VDIV[state.vd]) * dy;   // a sample (±1 = full scale) to its height
+    const yc = (y) => Math.max(Y0, Math.min(Y0 + SH, y));
+    let pts = 0, trig = false;
+    if (ok && b) {
+      const w = osWindow(b, fsr(), OS_TDIV[state.td], trigV() / vpu, state.edge, state.src === "mic");
+      trig = w.trig;
+      let d = "";
+      if (w.W <= SW) {   // a point per sample, joined
+        for (let i = 0; i < w.W; i++) { d += `${i ? "L" : "M"}${(X0 + (i * SW) / (w.W - 1)).toFixed(1)} ${yc(ypx(b[w.start + i])).toFixed(1)}`; pts++; }
+      } else {   // more samples than pixels: the lowest and highest sample in each column, so no peak is lost
+        for (let c = 0; c < SW; c++) {
+          const a = w.start + Math.floor((c * w.W) / SW), e = w.start + Math.floor(((c + 1) * w.W) / SW);
+          let lo = Infinity, hi = -Infinity;
+          for (let i = a; i < e; i++) { if (b[i] < lo) lo = b[i]; if (b[i] > hi) hi = b[i]; }
+          d += `${c ? "L" : "M"}${X0 + c} ${yc(ypx(hi)).toFixed(1)}L${X0 + c} ${yc(ypx(lo)).toFixed(1)}`; pts++;
+        }
+      }
+      o += `<path data-res="trace" data-pts="${pts}" d="${d}" stroke="${GREEN}" stroke-width="1.6" fill="none" stroke-linejoin="round"/>`;
+    }
+    // the trigger level: an arrow on the right edge, pointing in
+    const ty = yc(Y0 + SH / 2 - (state.trg / 100) * 4 * dy);
+    o += `<path d="M${X0 + SW + 10} ${ty - 5} L${X0 + SW + 3} ${ty} L${X0 + SW + 10} ${ty + 5} Z" fill="${BLUE}"/>`;
+    const lbl = (id, x, y, t, c, a) => `<text data-res="${id}" x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+    o += lbl("dT", X0, 12, `${divT(OS_TDIV[state.td])}/div`, BLUE, "start");
+    o += lbl("dV", X0 + SW / 2, 12, `${divV(OS_VDIV[state.vd])}/div`, BLUE, "middle");
+    o += lbl("dTr", X0 + SW, 12, ok && b ? (trig ? `Trig'd ${state.edge === "rise" ? "↑" : "↓"}` : "Auto, no trigger") : state.src === "mic" ? "Stopped" : "", trig ? GREEN : GREY, "end");
+    return `<svg width="${X0 + SW + 14}" height="${Y0 + SH + 4}" viewBox="0 0 ${X0 + SW + 14} ${Y0 + SH + 4}" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, k) => `<div class="notation-row"><span>${label}</span><span data-res="${k}">${value}</span></div>`;
+  const trioCell = (label, value, k) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${k}" style="color:${GREEN}">${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem() || state.err;
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const b = buf();
+    if (!b) return `<div class="error-text" data-res="err" style="color:#9AA0A8">Tap Start to listen to the input.</div>`;
+    const m = osMeasure(b, fsr()), vpu = state.infs / 2, has = Number.isFinite(m.f);
+    const trio = trioCell("Frequency", has ? hz(m.f) : "—", "t1") + trioCell("Amplitude", volt(m.pp * vpu, "pp"), "t2") + trioCell("RMS", volt(m.rms * vpu, "rms"), "t3");
+    const sub = `${state.src === "test" ? "Test 1 kHz square" : "Mic input"}, ${n3(fsr() / 1000)} kHz sampling, ${b.length} samples`;
+    const rws = row("Period", has ? sec(1 / m.f) : "no repeating edge", "per")
+      + row("Peak, RMS level", m.pk > 0 ? `${db(20 * Math.log10(m.pk))} dBFS, ${db(20 * Math.log10(m.rmsAll))} dBFS` : "silent", "lv")
+      + row("DC (mean)", volt(m.mean * vpu), "dc")
+      + row("Duty cycle", Number.isFinite(m.duty) ? `${n3(m.duty * 100)} %` : "—", "duty");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">The signal, measured</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${OS_NOTE}</div></div>`;
+  }
+  const runLabel = () => (state.src === "test" ? "Test signal on" : OS_IN ? "■ Stop" : "● Start");
+  let last = 0;
+  function show(full = true) {
+    app.querySelector(".diagram-box").innerHTML = screen();
+    if (full) app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const r = app.querySelector('[data-res="run"]');
+    if (r) { r.textContent = runLabel(); r.classList.toggle("on", !!OS_IN); r.disabled = state.src === "test"; }
+  }
+  function tick() {
+    if (!OS_IN) return;
+    if (!document.body.contains(runBtn)) { osStop(); return; }
+    OS_IN.an.getFloatTimeDomainData(OS_IN.data);
+    state.live = OS_IN.data;
+    const now = performance.now(), full = now - last > 250;   // the readouts four times a second, so they can be read
+    if (full) last = now;
+    show(full);
+    OS_IN.raf = requestAnimationFrame(tick);
+  }
+  let runBtn = null;
+  async function start() {
+    state.err = "";
+    runBtn = app.querySelector('[data-res="run"]');
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) { state.err = "No microphone access here: the browser offers it only on a secure (https) page."; show(); return; }
+    try {
+      const stream = await md.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } });
+      // The permission can take a while: if the tool was left (or switched to the test signal) meanwhile, let go of the microphone at once.
+      if (!document.body.contains(runBtn) || state.src !== "mic" || OS_IN) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();
+      const an = ctx.createAnalyser(); an.fftSize = OS_N; an.smoothingTimeConstant = 0;
+      ctx.createMediaStreamSource(stream).connect(an);
+      if (ctx.resume) ctx.resume();
+      OS_IN = { stream, ctx, an, data: new Float32Array(OS_N), raf: 0 };
+      window.addEventListener("hashchange", osStop, { once: true });
+      document.addEventListener("visibilitychange", osHidden);
+      tick();
+    } catch (e) {
+      if (!document.body.contains(runBtn)) return;
+      state.err = e && e.name === "NotAllowedError" ? "Microphone refused: allow it in the iPhone's Settings for this app or Safari, then tap Start." : "No microphone input found.";
+      show();
+    }
+  }
+
+  const example = (st) => () => { osStop(); Object.assign(state, { src: "test", edge: "rise", td: 2, vd: 7, trg: 0, infs: 2, live: null, err: "" }, st); paint(); };
+  useExamples([
+    { title: "The 1 kHz calibrator", note: "A square at half of full scale: 1 kHz, 1 Vpp, 500 mVrms, duty 50 %; 5 cycles on screen.", apply: example({}) },
+    { title: "Zoom in: 100 µs/div", note: "1 ms of the square over 10 divisions shows one cycle, 48 samples at 48 kHz.", apply: example({ td: 0 }) },
+    { title: "Falling edge, trigger at +50 %", note: "The square drops through +400 mV, 2 divisions up, at the centre of the screen.", apply: example({ edge: "fall", trg: 50 }) },
+    { title: "Full scale 0.2 Vpp", note: "The same samples read 10 times smaller: 100 mVpp, 50 mVrms; 20 mV/div keeps it tall.", apply: example({ infs: 0.2, vd: 4 }) },
+  ]);
+
+  function paint() {
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "The audio input as a scope, 20 Hz to 20 kHz")}
+      ${pillRow(Object.entries(OS_SRC), state.src, domain.bg)}
+
+      <div class="diagram-box">${screen()}</div>
+
+      <button class="play-btn" data-res="run">${runLabel()}</button>
+
+      <div class="field vol-field"><label>Trigger level <span data-res="trg" style="color:#8FC1F5">${volt(trigV())}</span></label>
+        <input type="range" class="vol-slider" min="-100" max="100" step="1" data-key="trg" value="${state.trg}" /></div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        <select id="os-edge" class="label-select">${Object.entries(OS_EDGE).map(([k, v]) => `<option value="${k}" ${k === state.edge ? "selected" : ""}>${v}</option>`).join("")}</select>
+      </div>
+      <div class="field-pair">
+        <div class="field"><label>Time/div</label><select id="os-td" data-key="td">${OS_TDIV.map((t, i) => `<option value="${i}" ${i === state.td ? "selected" : ""}>${divT(t)}</option>`).join("")}</select></div>
+        <div class="field"><label>Volts/div</label><select id="os-vd" data-key="vd">${OS_VDIV.map((v, i) => `<option value="${i}" ${i === state.vd ? "selected" : ""}>${divV(v)}</option>`).join("")}</select></div>
+        <div class="field"><label>Full scale</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="infs" value="${boxFmt(state.infs)}" /><span class="unit-fixed">Vpp</span></div></div>
+      </div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["Volts = sample × input full scale ÷ 2 (sample ±1 = full scale)", "f = (crossings − 1) × sampling rate ÷ samples between first and last", "RMS = √(mean of (v − mean)²), the AC part", "Level = 20 log₁₀(peak or RMS sample) dBFS"],
+        "Input as W3C Media Capture and Streams gives it, with echo cancellation, auto gain and noise suppression off; samples from the W3C Web Audio API's analyser, the latest 16384."
+      )}
+      ${calcFooter("")}
+    `;
+    show();
+    wireCalc(favId, () => paint(), (v) => { if (v === state.src) return; osStop(); state.src = v; state.live = null; state.err = ""; setPref(C, "src", v); paint(); });
+    const num = (el) => { const t = el.value.trim(); return t === "" ? NaN : parseFloat(t); };
+    const t = app.querySelector('input[data-key="trg"]');
+    t.oninput = () => { state.trg = num(t); setPref(C, "trg", state.trg); app.querySelector('[data-res="trg"]').textContent = volt(trigV()); show(false); };
+    for (const k of ["td", "vd"]) {
+      const s = app.querySelector(`select[data-key="${k}"]`);
+      s.onchange = () => { state[k] = Number(s.value); setPref(C, k, state[k]); app.querySelector('[data-res="trg"]').textContent = volt(trigV()); show(false); };
+    }
+    const f = app.querySelector('input[data-key="infs"]');
+    f.oninput = () => { state.infs = num(f); if (state.infs >= 0.001 && state.infs <= 100) setPref(C, "infs", state.infs); show(); };
+    const e = document.getElementById("os-edge");
+    e.onchange = () => { state.edge = e.value; setPref(C, "edge", state.edge); show(false); };
+    app.querySelector('[data-res="run"]').onclick = () => { if (state.src !== "mic") return; if (OS_IN) { osStop(); show(); } else start(); };
   }
 
   paint();

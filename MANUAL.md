@@ -216,6 +216,7 @@ will key on, since that is the id the app already holds for each tool.
 - Signal & test → [Signal generator](#signal-generator)
 - Signal & test → [Two-tone generator](#two-tone)
 - Signal & test → [DTMF generator](#dtmf)
+- Signal & test → [Oscilloscope](#oscilloscope)
 - Reference → [Formula search](#formula-search)
 - Reference → [Glossary](#glossary)
 - Reference → [Physical constants](#physical-constants)
@@ -13839,6 +13840,94 @@ keys, the three twists at three levels, 15 tone and pause pairs at two
 twists against the Q.24 tables, typed numbers, every refusal, the volume
 slider, memory and the examples, whose notes are checked against the
 computed values. Three random batches of 180 cases passed against the twin.
+
+[↑ Index](#index)
+
+---
+
+<a id="oscilloscope"></a>
+## Oscilloscope
+
+`calc: oscilloscope` · Tools › Signal & test
+
+### What it computes
+
+Shows the phone's audio input as a scope trace and measures it: for
+looking at audio signals, checking a generator or an amplifier's output at
+line level, or learning how a scope's controls work.
+
+- **Source:** *Test 1 kHz*, a built-in 1 kHz square at half of full scale
+  (±0.5 in the samples), as the calibrator a bench scope has for its
+  probes; or *Mic input*, which asks for the microphone once and listens
+  until Stop: the built-in microphone, or a signal fed into a USB-C audio
+  adapter's input.
+- **Screen:** 10 divisions across, 8 down; Time/div 100 µs to 20 ms,
+  Volts/div 1 mV to 1 V. The trigger crossing sits at the centre, as a
+  bench scope sets it by default, half a screen before and after it. With
+  more samples than pixels each column draws the lowest and highest sample
+  in it (peak detect), so no spike is lost. Nothing crossing the level:
+  "Auto, no trigger" and the trace untriggered.
+- **Trigger:** the level slider spans the screen, ±4 divisions (the arrow
+  on the right); rising or falling edge.
+- **Full scale:** the input voltage, peak to peak, that reaches ±1 in the
+  samples: the calibration that turns samples into volts.
+- **Readouts (all 16384 samples, not just the screen):** frequency and
+  period, amplitude (Vpp), RMS with the DC removed, the peak and RMS levels
+  in dBFS, the DC (mean) and the duty cycle.
+- **Remembered:** the source, edge, Time/div, Volts/div, trigger level and
+  full scale.
+
+Examples: the calibrator, 100 µs/div, the falling edge at +50 %, and a
+0.2 Vpp full scale.
+
+### Source
+
+**W3C Media Capture and Streams** (Candidate Recommendation Draft,
+10 December 2026; read: getUserMedia, the constrainable properties):
+
+- `echoCancellation`, `autoGainControl` and `noiseSuppression` can each be
+  set false; the spec gives the reason as leaving the audio "not altered".
+  The tool asks for all three off, since each would change the waveform.
+- `mediaDevices` exists only in a secure context (https), so the
+  microphone works on the published app, not on a plain http page.
+
+**W3C Web Audio API 1.1** (Working Draft, 22 September 2026; read: the
+AnalyserNode):
+
+- `getFloatTimeDomainData` writes the most recent `fftSize` frames, down-mixed
+  to mono; `fftSize` is a power of two from 32 to 32768. The tool uses
+  16384, about 0.34 s at 48 kHz, with smoothing off.
+
+What the phone's input passes (about 20 Hz to 20 kHz, no DC, its level at
+0 dBFS) depends on the phone and the adapter, not on these specs: the
+manual and the screen say so instead of giving one figure.
+
+### Why the formulas are these
+
+    volts = sample × full scale / 2        (sample ±1 = full scale)
+    Vpp = (max − min) × full scale / 2
+    rising crossings of the midpoint (max + min)/2, 10 % hysteresis,
+      each interpolated between its two samples:
+    f = (crossings − 1) × sampling rate / samples from first to last
+    over the whole cycles between them:
+      DC = mean;  RMS = √(mean of (v − DC)²);  duty = share above midpoint
+    level = 20 log₁₀(peak or RMS sample) dBFS, RMS here with the DC
+
+The hysteresis keeps noise around the midpoint from counting extra
+crossings; measuring DC, RMS and duty over whole cycles keeps a part cycle
+at either end of the buffer from biasing them.
+
+### Checks
+
+Python twin of the tool (os_cases.py) writing 81 reference cases on the
+test signal: every Time/div and Volts/div, trigger levels on both edges at
+the limits where the square stops crossing, full scales and refusals, the
+idle Mic screen, memory and the examples, whose notes are checked against
+the computed values. Four random batches of 180 passed against the twin.
+The microphone path was run in headless Chrome with a 1 kHz sine at
+half of full scale fed in as the fake microphone: 1 kHz, 1 Vpp,
+354 mVrms, −6.02 dBFS peak, −9.03 dBFS RMS, duty 50 %; Stop and leaving
+the tool released the microphone, also while the permission was pending.
 
 [↑ Index](#index)
 

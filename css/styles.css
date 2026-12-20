@@ -1511,3 +1511,7 @@ a.icon-btn { text-decoration: none; }
 .dt-key.on { color: var(--result-text); border-color: var(--result-text); }
 .dt-dial .field-row { gap: 10px; }
 .dt-dial-btn { width: auto; margin: 0; padding: 7px 16px; font-size: 16px; flex: none; }
+
+/* Oscilloscope: Time/div and Volts/div are the fields themselves, sized like the number beside them; the Start button sits under the screen. */
+#os-td, #os-vd { font-size: 18px; padding: 2px 0; }
+.play-btn:disabled { opacity: 0.55; cursor: default; }
