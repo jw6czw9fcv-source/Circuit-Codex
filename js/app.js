@@ -755,6 +755,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "quiescent-current") return renderQuiescentCurrent(domain, tool, favId);
   if (calcId === "lumen-watt") return renderLumenWatt(domain, tool, favId);
   if (calcId === "glossary") return renderGlossary(domain, tool, favId);
+  if (calcId === "signal-generator") return renderSignalGenerator(domain, tool, favId);
   if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
@@ -33275,6 +33276,237 @@ function renderQuiescentCurrent(domain, tool, favId) {
       state.batt = cellSel.value; setPref(C, "batt", state.batt);
       if (c) { state.cap = c.ah; setPref(C, "cap", c.ah); }
       paint();
+    };
+  }
+
+  paint();
+}
+
+// ---------- Signal generator (the phone's audio output) ----------
+// W3C Web Audio API, Recommendation 17 June 2021, read this session: OscillatorType "sine", "square" ("duty period 0.5"), "sawtooth", "triangle";
+// 1.26.5 the ideal waves, each an odd function with a positive slope at 0 (sin t; ±1; t/π; 2t/π to π/2); "the actual waveforms ... may differ to
+// prevent aliasing"; they "MUST produce the same result as if a PeriodicWave ... with disableNormalization set to false" were used. 1.28.5:
+// normalized "so that the maximum value is 1". 1.28.6 Fourier coefficients b[n]: sine 1 for n = 1; square 2/(nπ)[1 − (−1)^n] (odd n only, 4/(nπ));
+// sawtooth (−1)^(n+1) 2/(nπ); triangle 8 sin(nπ/2)/(πn)² (odd n only). So the level set here is the peak, and harmonic n sits at |b[n]/b[1]|:
+// 1/n (square, odd; sawtooth, all), 1/n² (triangle, odd). RMS of the ideal waves: sine 1/√2, square 1, triangle and sawtooth 1/√3; the browser's
+// band-limited square and sawtooth peak a little above their flat parts, so theirs come out slightly lower. W3C Audio Session API (Editor's Draft,
+// 13 November 2024): navigator.audioSession.type = "playback" where Safari has it; the draft says nothing of the silent switch.
+const SG_WAVES = { sine: "Sine", square: "Square", triangle: "Triangle", sawtooth: "Sawtooth" };
+const SG_RMS = { sine: Math.SQRT1_2, square: 1, triangle: 1 / Math.sqrt(3), sawtooth: 1 / Math.sqrt(3) };
+const SG_FU = { Hz: 1, kHz: 1e3 };
+const SG_CH = { both: "Both channels", left: "Left only", right: "Right only" };
+const SG_TOP = 20000;   // the audio band's top, where the harmonics are counted to
+const SG_LOG = Math.log10(SG_TOP);   // the frequency slider: position 0 to 1000 is 1 Hz to 20 kHz, evenly per decade
+const SG_NOTE = "Tap Play. The frequency slider covers 1 Hz to 20 kHz, each decade the same length; type in the box for an exact value. The drawing packs in more cycles as the frequency rises: 1 at 1 Hz, 9 at 20 kHz. The volume slider sets the level in dBFS, decibels below full scale: 0 dBFS is the biggest wave the phone can play, −6 dBFS about half its height; the phone's volume buttons then scale the whole output. The amplitude is given peak to peak (pp), from the bottom of the wave to its top: twice its peak (pk). The period is the time one cycle takes: 1 ÷ the frequency. RMS is the heating value an AC meter reads: the peak × 0.707 for a sine, × 1 for a square, × 0.577 for a triangle or sawtooth. The RMS level is that RMS in dBFS, as an audio level meter shows it. Harmonics are extra tones at whole multiples of the frequency; a sine has none. Full scale is the peak-to-peak voltage your phone gives at 0 dBFS and full volume, at most 2 Vpp: play a 1 kHz sine at 0 dBFS, read the AC volts and multiply by 2.83. No sound? Check the silent switch. Never connect the phone to a circuit at mains potential.";
+
+// One audio graph at a time, for the whole app: oscillator → gain → a two-input merger (left, right) → the speaker or the adapter.
+let SG_AUDIO = null;
+function sgStop() {
+  const a = SG_AUDIO; SG_AUDIO = null;
+  if (!a) return;
+  try {
+    a.gain.gain.cancelScheduledValues(a.ctx.currentTime);
+    a.gain.gain.setTargetAtTime(0, a.ctx.currentTime, 0.008);   // fade out, no click
+    setTimeout(() => { try { a.osc.stop(); a.ctx.close(); } catch (e) { /* already closed */ } }, 80);
+  } catch (e) { /* the context is gone */ }
+  document.removeEventListener("visibilitychange", sgHidden);
+}
+function sgHidden() { if (document.hidden) { sgStop(); const b = document.querySelector('[data-res="play"]'); if (b) { b.classList.remove("on"); b.textContent = "▶ Play"; } } }
+function sgApply(s, ok) {
+  const a = SG_AUDIO;
+  if (!a) return;
+  const t = a.ctx.currentTime;
+  a.osc.type = s.wave;
+  if (ok) a.osc.frequency.setTargetAtTime(s.f, t, 0.005);
+  a.gain.gain.setTargetAtTime(ok ? Math.pow(10, s.lvl / 20) : 0, t, 0.01);
+  a.gain.disconnect();
+  if (s.ch !== "right") a.gain.connect(a.merge, 0, 0);
+  if (s.ch !== "left") a.gain.connect(a.merge, 0, 1);
+}
+function sgStart(s, ok) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return false;
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* not offered */ }
+  const ctx = new AC(), osc = ctx.createOscillator(), gain = ctx.createGain(), merge = ctx.createChannelMerger(2);
+  gain.gain.value = 0;
+  osc.frequency.value = ok ? s.f : 1000;
+  osc.connect(gain); merge.connect(ctx.destination);
+  SG_AUDIO = { ctx, osc, gain, merge };
+  sgApply(s, ok);
+  osc.start();
+  if (ctx.resume) ctx.resume();
+  window.addEventListener("hashchange", sgStop, { once: true });   // leaving the tool ends the sound
+  document.addEventListener("visibilitychange", sgHidden);
+  return true;
+}
+
+function renderSignalGenerator(domain, tool, favId) {
+  const C = "signal-generator";
+  const state = { wave: pref(C, "wave", "sine", Object.keys(SG_WAVES)), fu: pref(C, "fu", "Hz", Object.keys(SG_FU)), ch: pref(C, "ch", "both", Object.keys(SG_CH)),
+    f: 1000, lvl: -6, fs: 2 };
+  { const v = pref(C, "f", null); if (typeof v === "number" && v >= 1 && v <= SG_TOP) state.f = v; }
+  { const v = pref(C, "lvl", null); if (typeof v === "number" && v >= -60 && v <= 0) state.lvl = Math.round(v); }
+  { const v = pref(C, "fspp", null); if (typeof v === "number" && v >= 0.02 && v <= 2) state.fs = v; }
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const neg = (s) => s.replace(/^-/, "−");
+  const hz = (v) => (v < 999.5 ? `${n3(v)} Hz` : `${n3(v / 1e3)} kHz`);
+  const sec = (t) => (t < 9.995e-4 ? `${n3(t * 1e6)} µs` : t < 0.9995 ? `${n3(t * 1e3)} ms` : `${n3(t)} s`);
+  const volt = (v, q = "") => (v < 9.995e-4 ? `${n3(v * 1e6)} µV${q}` : v < 0.9995 ? `${n3(v * 1e3)} mV${q}` : `${n3(v)} V${q}`);
+  const db = (v) => neg(n3(v));
+  const ord = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
+  const fOfPos = (pos) => Number(Math.pow(10, (pos * SG_LOG) / 1000).toPrecision(3));
+  const posOfF = (f) => Math.round((Math.log10(f) / SG_LOG) * 1000);
+  const problem = () => {
+    if (!(state.f >= 1 && state.f <= SG_TOP)) return "Enter a frequency from 1 Hz to 20 kHz.";
+    if (!(state.fs >= 0.02 && state.fs <= 2)) return "Enter a full scale from 0.02 to 2 Vpp.";
+    return "";
+  };
+  // The harmonics under 20 kHz, with their level below the fundamental: |b[n] / b[1]| from the Web Audio coefficients.
+  function harmonics() {
+    // Only for a frequency in range: at 0 or below, n × f never passes 20 kHz and the loop would never end.
+    if (state.wave === "sine" || !(state.f >= 1 && state.f <= SG_TOP)) return [];
+    const odd = state.wave !== "sawtooth", out = [];
+    for (let n = 2; n * state.f <= SG_TOP; n++) {
+      if (odd && n % 2 === 0) continue;
+      out.push({ n, f: n * state.f, db: 20 * Math.log10(state.wave === "triangle" ? 1 / (n * n) : 1 / n) });
+    }
+    return out;
+  }
+  function compute() {
+    const a = Math.pow(10, state.lvl / 20), k = SG_RMS[state.wave], vpk = (state.fs / 2) * a;
+    return { T: 1 / state.f, vpk, vpp: 2 * vpk, vrms: vpk * k, rmsDb: state.lvl + 20 * Math.log10(k), h: harmonics() };
+  }
+
+  // ---------------- the drawing ----------------
+  const GREY = "#8A9099", GREEN = "#5DCAA5", BLUE = "#8FC1F5";
+  const lbl = (id, x, y, t, c, anchor, size) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="${size || 11}" font-weight="600"${anchor ? ` text-anchor="${anchor}"` : ""}>${t}</text>`;
+  // The ideal wave (as the spec defines it, starting at 0 and rising), its height following the volume (full scale fills the box) and its cycles
+  // following the frequency on a log timebase: 1 cycle at 1 Hz, 9 at 20 kHz, so the wave tightens as the frequency rises.
+  // Dotted lines at the crest and the trough and a double arrow between them mark the amplitude, peak to peak; the frequency is named above.
+  function diagram() {
+    const ok = !problem(), k = compute(), W = 330, x0 = 22, x1 = 296, mid = 62, A = 40;
+    const shape = (u) => {   // u in cycles, the spec's x(t) with t = 2πu
+      const p = ((u % 1) + 1) % 1;
+      if (state.wave === "sine") return Math.sin(2 * Math.PI * p);
+      if (state.wave === "square") return p < 0.5 ? 1 : -1;
+      if (state.wave === "sawtooth") return p <= 0.5 ? 2 * p : 2 * p - 2;
+      return p <= 0.25 ? 4 * p : p <= 0.75 ? 2 - 4 * p : 4 * p - 4;
+    };
+    const a = ok ? Math.pow(10, state.lvl / 20) : 0, cyc = ok ? 1 + (8 * Math.log10(state.f)) / SG_LOG : 2, X = (u) => x0 + (u / cyc) * (x1 - x0), Y = (v) => mid - v * A * a;
+    let d = "";
+    const N = Math.ceil(60 * cyc);
+    for (let i = 0; i <= N; i++) {
+      const u = (cyc * i) / N, y = Y(shape(u));
+      const jump = i > 0 && Math.abs(shape(u) - shape((cyc * (i - 1)) / N)) > 1;   // a vertical edge: square and sawtooth
+      d += `${i ? (jump ? ` L${X(u).toFixed(1)} ${Y(shape((cyc * (i - 1)) / N)).toFixed(1)} L` : " L") : "M"}${X(u).toFixed(1)} ${y.toFixed(1)}`;
+    }
+    let o = `<path d="M${x0 - 10} ${mid} H${x1 + 10}" stroke="${GREY}" stroke-width="0.8"/>`;
+    if (ok) o += `<path d="${d}" stroke="${GREEN}" stroke-width="2" fill="none" stroke-linejoin="round"/>`;
+    // the amplitude, peak to peak: from the trough to the crest, at the right of the wave
+    const ax = x1 + 14, yt = Y(1), yb = Y(-1);
+    if (ok && yb - yt >= 12) {
+      o += `<path d="M${x0} ${yt} H${ax + 4} M${x0} ${yb} H${ax + 4}" stroke="${GREY}" stroke-width="0.7" stroke-dasharray="2 3"/>`;
+      o += `<path d="M${ax} ${yt + 1} V${yb - 1} M${ax - 3.5} ${yt + 6} L${ax} ${yt + 1} L${ax + 3.5} ${yt + 6} M${ax - 3.5} ${yb - 6} L${ax} ${yb - 1} L${ax + 3.5} ${yb - 6}" stroke="${GREEN}" stroke-width="1.4" fill="none" stroke-linejoin="round"/>`;
+    }
+    o += lbl("dA", 8, 14, ok ? `Amplitude ${volt(k.vpp, "pp")}` : "", GREEN, "start", 12);
+    o += lbl("dF", W - 8, 14, ok ? `f = ${hz(state.f)}` : "", BLUE, "end", 12);
+    return `<svg width="${W}" height="${mid + A + 6}" viewBox="0 0 ${W} ${mid + A + 6}" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, k) => `<div class="notation-row"><span>${label}</span><span data-res="${k}">${value}</span></div>`;
+  const trioCell = (label, value, k) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${k}" style="color:${GREEN}">${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = compute();
+    const trio = trioCell("Period", sec(k.T), "t1") + trioCell("Amplitude", volt(k.vpp, "pp"), "t2") + trioCell("RMS", volt(k.vrms, "rms"), "t3");
+    const sub = `${SG_WAVES[state.wave]}, ${hz(state.f)}, ${db(state.lvl)} dBFS peak${state.ch === "both" ? "" : `, ${state.ch} channel`}`;
+    let rws = row("RMS level", `${db(k.rmsDb)} dBFS`, "lv");
+    if (state.wave === "sine") rws += row("Harmonics", "none, a pure tone", "hn");
+    else {
+      rws += row("Harmonics under 20 kHz", k.h.length ? String(k.h.length) : `none: the ${state.wave === "sawtooth" ? "2nd" : "3rd"} is ${hz((state.wave === "sawtooth" ? 2 : 3) * state.f)}`, "hn");
+      k.h.slice(0, 3).forEach((h, i) => { rws += row(`${ord(h.n)} harmonic`, `${hz(h.f)}, ${db(h.db)} dB`, `h${i + 1}`); });
+    }
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">The wave the phone plays</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${SG_NOTE}</div></div>`;
+  }
+  const playLabel = () => (SG_AUDIO ? "■ Stop" : "▶ Play");
+  function show() {
+    const fOk = state.f >= 1 && state.f <= SG_TOP, fsl = app.querySelector('input[data-key="fpos"]');
+    if (fsl && fOk) fsl.value = posOfF(state.f);
+    const fq = app.querySelector('[data-res="fq"]');
+    if (fq) fq.textContent = fOk ? hz(state.f) : "—";
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    sgApply(state, !problem());
+  }
+
+  const example = (st) => () => { Object.assign(state, { fu: "Hz", lvl: 0, fs: 2, ch: "both" }, st); paint(); };
+  useExamples([
+    { title: "A 1 kHz test tone", note: "Sine at 0 dBFS, 2 Vpp full scale: 1 Vpk, 707 mVrms, period 1 ms.", apply: example({ wave: "sine", f: 1000 }) },
+    { title: "A 1 kHz square wave", note: "9 odd harmonics under 20 kHz; the 3rd, 3 kHz, is 9.54 dB down.", apply: example({ wave: "square", f: 1000 }) },
+    { title: "A 440 Hz triangle at −12 dBFS", note: "502 mVpp, 145 mVrms; 22 odd harmonics, the 3rd 19.1 dB down.", apply: example({ wave: "triangle", f: 440, lvl: -12 }) },
+    { title: "A 100 Hz sawtooth", note: "Every harmonic: 199 under 20 kHz, the 2nd 6.02 dB down.", apply: example({ wave: "sawtooth", f: 100 }) },
+    { title: "A square wave at 8 kHz", note: "Its 3rd harmonic, 24 kHz, is past 20 kHz: none left under it.", apply: example({ wave: "square", f: 8000 }) },
+  ]);
+
+  function paint() {
+    const fu = SG_FU[state.fu];
+    const fuSel = `<select data-unit="f">${Object.keys(SG_FU).map((u) => `<option ${u === state.fu ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Test tones from the phone's audio output")}
+
+      ${pillRow(Object.entries(SG_WAVES), state.wave, domain.bg)}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <button class="play-btn${SG_AUDIO ? " on" : ""}" data-res="play">${playLabel()}</button>
+
+      <div class="field vol-field"><label>Frequency <span data-res="fq" style="color:#8FC1F5">${problem() && !(state.f >= 1 && state.f <= SG_TOP) ? "—" : hz(state.f)}</span></label>
+        <input type="range" class="vol-slider" min="0" max="1000" step="1" data-key="fpos" value="${state.f >= 1 && state.f <= SG_TOP ? posOfF(state.f) : 500}" /></div>
+      <div class="field vol-field"><label>Volume <span data-res="vol" style="color:#8FC1F5">${db(state.lvl)} dBFS</span></label>
+        <input type="range" class="vol-slider" min="-60" max="0" step="1" data-key="lvl" value="${state.lvl}" /></div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        <select id="sg-ch" class="label-select">${Object.entries(SG_CH).map(([k, v]) => `<option value="${k}" ${k === state.ch ? "selected" : ""}>${v}</option>`).join("")}</select>
+      </div>
+      <div class="field-pair">
+        <div class="field"><label>Frequency</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="f" value="${boxFmt(state.f / fu)}" />${fuSel}</div></div>
+        <div class="field"><label>Full scale</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="fs" value="${boxFmt(state.fs)}" /><span class="unit-fixed">Vpp</span></div></div>
+      </div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["T = 1 ÷ f", "Amplitude (pp) = full scale × 10^(dBFS ÷ 20); peak = amplitude ÷ 2", "RMS = peak × 0.707 sine, 1 square, 0.577 triangle or sawtooth", "Harmonic n: 1/n square (odd n), sawtooth (all); 1/n² triangle (odd n)"],
+        "The waves are the W3C Web Audio API's (Recommendation, 17 June 2021): each scaled so its swing, trough to crest, is the full scale at 0 dBFS. RMS is the ideal wave's; the band-limited square and sawtooth come out slightly lower."
+      )}
+      ${calcFooter("")}
+    `;
+    show();
+    wireCalc(favId, () => paint(), (v) => { state.wave = v; setPref(C, "wave", v); paint(); });
+    const num = (el) => { const t = el.value.trim(); return t === "" ? NaN : parseFloat(t); };
+    const fIn = app.querySelector('input[data-key="f"]');
+    fIn.oninput = () => { state.f = num(fIn) * SG_FU[state.fu]; if (state.f >= 1 && state.f <= SG_TOP) setPref(C, "f", state.f); show(); };
+    const fsl = app.querySelector('input[data-key="fpos"]');
+    fsl.oninput = () => { state.f = fOfPos(num(fsl)); setPref(C, "f", state.f); fIn.value = boxFmt(state.f / SG_FU[state.fu]); show(); };
+    const lIn = app.querySelector('input[data-key="lvl"]');
+    lIn.oninput = () => { state.lvl = num(lIn); setPref(C, "lvl", state.lvl); app.querySelector('[data-res="vol"]').textContent = `${db(state.lvl)} dBFS`; show(); };
+    const sIn = app.querySelector('input[data-key="fs"]');
+    sIn.oninput = () => { state.fs = num(sIn); if (state.fs >= 0.02 && state.fs <= 2) setPref(C, "fspp", state.fs); show(); };
+    app.querySelector('select[data-unit="f"]').onchange = (e) => { state.fu = e.target.value; setPref(C, "fu", state.fu); paint(); };
+    const ch = document.getElementById("sg-ch");
+    ch.onchange = () => { state.ch = ch.value; setPref(C, "ch", state.ch); show(); };
+    const play = app.querySelector('[data-res="play"]');
+    play.onclick = () => {
+      if (SG_AUDIO) sgStop(); else sgStart(state, !problem());
+      play.classList.toggle("on", !!SG_AUDIO); play.textContent = playLabel();
     };
   }
 

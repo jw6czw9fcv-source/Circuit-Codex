@@ -213,6 +213,7 @@ will key on, since that is the id the app already holds for each tool.
 - Calculators → [RMS calculator](#rms-calculator)
 - Converters → [Unit converter](#unit-converter)
 - Converters → [PPM converter](#ppm-converter)
+- Signal & test → [Signal generator](#signal-generator)
 - Reference → [Formula search](#formula-search)
 - Reference → [Glossary](#glossary)
 - Reference → [Physical constants](#physical-constants)
@@ -13575,6 +13576,91 @@ The review made these changes:
 - **New:** a clock's drift for a frequency.
 - **The rest:** a formula card in Formula search, remembered choices,
   examples, the first cases and this section.
+
+[↑ Index](#index)
+
+---
+
+<a id="signal-generator"></a>
+## Signal generator
+
+`calc: signal-generator` · Tools › Signal & test
+
+### What it computes
+
+Plays a test tone from the phone's audio output and gives what that wave
+is in volts.
+
+- **Waves:** sine, square, triangle and sawtooth, picked with the pills.
+- **Frequency:** a slider from 1 Hz to 20 kHz, each decade the same length,
+  plus a box (Hz or kHz) for an exact value; the slider follows the box.
+- **Volume:** a slider from −60 to 0 dBFS in whole dB.
+- **Full scale:** the peak-to-peak volts the phone gives at 0 dBFS with its
+  volume at maximum, at most 2 Vpp. It does not change the sound; it turns
+  dBFS into volts. Measure it once: a 1 kHz sine at 0 dBFS, the AC volts at
+  the adapter, × 2.83.
+- **Channels:** both, left only or right only.
+- **The drawing:** the wave, its height following the volume, its cycles
+  following the frequency on a log timebase (1 cycle at 1 Hz, 9 at 20 kHz),
+  the amplitude marked peak to peak between dotted lines.
+- **Output:** the period, the amplitude in Vpp and the RMS in Vrms large;
+  the RMS level in dBFS, the harmonics under 20 kHz and the first three of
+  them with their level below the fundamental.
+- **Remembered:** the wave, the frequency and its unit, the volume, the
+  full scale and the channels.
+
+Examples: a 1 kHz test tone, a 1 kHz square, a 440 Hz triangle at
+−12 dBFS, a 100 Hz sawtooth, and an 8 kHz square with no harmonic left
+under 20 kHz.
+
+Where the sound goes is iOS's choice: the speaker, wired headphones or a
+USB-C to 3.5 mm adapter, or Bluetooth. Only the wired output can be
+measured; Bluetooth compresses the audio. The built-in speaker gives little
+bass, so a 20 Hz tone is played but barely heard there.
+
+### Source
+
+**W3C Web Audio API, Recommendation, 17 June 2021** (read: §1.26.5 Basic
+Waveform Phase, §1.28.5 and §1.28.6 on the waveforms):
+
+- The square is "of duty period 0.5"; each wave is normalized so its
+  maximum is 1, which is the tool's full scale at 0 dBFS.
+- Its Fourier coefficients, which give the harmonic levels: square
+  2/(nπ)·[1 − (−1)ⁿ] (odd n only), sawtooth (−1)ⁿ⁺¹·2/(nπ) (every n),
+  triangle 8·sin(nπ/2)/(πn)² (odd n only). Relative to the fundamental:
+  1/n, 1/n and 1/n².
+- The spec says the real oscillator output may differ to prevent
+  aliasing: browsers band-limit the square and sawtooth, so their true RMS
+  is slightly under the ideal wave's the tool shows.
+
+**W3C Audio Session API, Editor's Draft, 13 November 2024:** the tool asks
+for the "playback" type where the browser offers it. The draft does not
+mention the iPhone's silent switch, so the note says to check it.
+
+The volts depend on the phone and the adapter. Apple publishes no output
+voltage, so the full scale is yours to measure; the 2 Vpp cap is Pierre's
+choice for this tool.
+
+### Why the formulas are these
+
+    T = 1 / f
+    amplitude (pp) = full scale × 10^(dBFS / 20),   peak = amplitude / 2
+    RMS = peak × 1/√2 sine, × 1 square, × 1/√3 triangle and sawtooth
+    RMS level = dBFS + 20·log10(RMS / peak)
+    harmonic n = n·f, at 20·log10(1/n) dB square and sawtooth, 20·log10(1/n²) triangle
+
+The RMS factors are the ideal waves' (checked numerically from the spec's
+wave shapes in the cases' twin). A square has odd harmonics only, so at
+8 kHz its 3rd, 24 kHz, is past 20 kHz and none are listed.
+
+### Checks
+
+Python twin of the tool (sg_cases.py) writing 132 reference cases: every
+wave at 11 frequencies, slider positions on both sliders, full scales,
+channels, the kHz unit, every refusal, memory and the examples, whose notes
+are checked against the computed values. Three random batches of 180 cases
+passed against the twin; the first found a square at 0 Hz looping forever,
+now refused before the harmonics are counted.
 
 [↑ Index](#index)
 
