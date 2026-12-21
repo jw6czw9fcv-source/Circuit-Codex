@@ -218,6 +218,7 @@ will key on, since that is the id the app already holds for each tool.
 - Signal & test → [DTMF generator](#dtmf)
 - Signal & test → [Oscilloscope](#oscilloscope)
 - Signal & test → [Frequency counter](#frequency-counter)
+- Links → [Saved links](#saved-links)
 - Reference → [Formula search](#formula-search)
 - Reference → [Glossary](#glossary)
 - Reference → [Physical constants](#physical-constants)
@@ -14001,6 +14002,58 @@ passed against the twin. The microphone path was run in headless Chrome
 with a 1234.5 Hz sine fed in as the fake microphone: every clean gate read
 1234.50 Hz; gates where Chrome's fake capture dropped samples (146 to 1058
 zeros) read up to 1.4 % low, which is why such gates are now skipped.
+
+[↑ Index](#index)
+
+---
+
+<a id="saved-links"></a>
+## Saved links
+
+`calc: saved-links` · Tools › Links
+
+### What it holds
+
+- **Your links:** a name (optional; the site's name is used when left
+  empty) and an address. The address is completed with https:// when no
+  scheme is typed; only http and https addresses with a dotted host are
+  taken, each once. Newest first; ✎ puts a link back in the boxes to change
+  it, × asks "Delete?" and deletes on the second tap. Up to 100 links,
+  kept on the phone only, in the app's storage: clearing the browser's
+  website data removes them.
+- **Chosen references,** 18 in six groups: tutorials, makers' design
+  resources, standards (IPC, IEC, ITU-T, JEDEC, IEEE), parts and
+  datasheets, simulation and CAD, reference data (NIST constants, the BIPM
+  SI Brochure). Each shows its site and what it is for. They can be
+  corrected (✎) and deleted (×, two taps) like your own; a button at the
+  bottom, "Restore: n corrected, n deleted", brings
+  the original list back on a second tap. A reference set back to its own
+  name and address no longer counts as corrected.
+- **Search** filters both by name, address or description.
+
+A link opens in the browser, outside the app.
+
+### How the references were chosen
+
+Electronics references only, each address requested on 20 December 2026
+and listed when it answered (HTTP 200, after its redirects: the IPC is at
+electronics.org now). electronics-tutorials.ws refused the check
+(connection reset) and is listed because it was asked for. Sites that
+refused automated requests (analog.com, st.com, microchip.com,
+digikey.com) were left out rather than listed unchecked; they can be added
+as your own links.
+
+### Checks
+
+Python twin of the screen (sl_cases.py) writing 62 reference cases:
+addresses completed and refused (no dot, other schemes, spaces), names
+trimmed and cut at 80 letters, duplicates, newest first, editing, cancel,
+the two-tap delete (also of the link being edited, or one above it),
+search over both lists, correcting, deleting and restoring the chosen
+references (refused onto another reference's address, a whole group
+deleted, a restore while one is being edited), and what is remembered on
+reopening. Three random batches of 180 step sequences passed against the
+twin.
 
 [↑ Index](#index)
 
