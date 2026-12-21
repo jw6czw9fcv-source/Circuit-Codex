@@ -14014,7 +14014,11 @@ zeros) read up to 1.4 % low, which is why such gates are now skipped.
 
 ### What it holds
 
-- **Your links:** a name (optional; the site's name is used when left
+- **One list,** "Links": your own links and the chosen references
+  together, always alphabetical by name (accents and capitals ignored), so
+  a renamed link moves to its new place. Start a name with its kind
+  ("Parts: DigiKey") and it sits with the others of that kind.
+- **Add a link:** a name (optional; the site's name is used when left
   empty) and an address. The address is completed with https:// when no
   scheme is typed; only http and https addresses with a dotted host are
   taken, each once. ✎ puts a link back in the boxes to change
@@ -14024,14 +14028,17 @@ zeros) read up to 1.4 % low, which is why such gates are now skipped.
 - **Chosen references,** 18 in one list, each name starting with its kind:
   Design, Parts, Reference, Simulator, Standards, Tutorial ("Standards:
   IPC PCB", "Tutorial: SparkFun"), so the alphabetical order gathers each
-  kind together; under the name, the site and what it is for. They can be
+  kind together.
+- **Note:** the line under each name says what the link is for. It is
+  yours to write: the Add form has a Note box (optional, up to 80
+  letters), and ✎ puts any link's note back in it to change, including the
+  chosen references'. An empty note shows the site instead. A long note
+  takes at most two lines. They can be
   corrected (✎) and deleted (×, two taps) like your own; a button at the
   bottom, "Restore: n corrected, n deleted", brings
   the original list back on a second tap. A reference set back to its own
   name and address no longer counts as corrected.
-- **Order:** both lists are always alphabetical by name (accents and
-  capitals ignored), so a renamed link moves to its new place.
-- **Search** filters both by name, address or description.
+- **Search** filters the list by name, address or description.
 
 A link opens in the browser, outside the app.
 
@@ -14047,12 +14054,13 @@ as your own links.
 
 ### Checks
 
-Python twin of the screen (sl_cases.py) writing 64 reference cases:
+Python twin of the screen (sl_cases.py) writing 78 reference cases:
 addresses completed and refused (no dot, other schemes, spaces), names
 trimmed and cut at 80 letters, duplicates, alphabetical order (accents,
 capitals, equal names, a renamed reference moving), editing, cancel,
 the two-tap delete (also of the link being edited, or one above it),
-search over both lists, correcting, deleting and restoring the chosen
+notes (added, cut at 80, changed, cleared, searched, a reference's note
+set back), search, yours mixed in with the references, correcting, deleting and restoring the chosen
 references (refused onto another reference's address, all 18 deleted, a restore while one is being edited), and what is remembered on
 reopening. Three random batches of 180 step sequences passed against the
 twin.

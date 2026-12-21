@@ -34392,48 +34392,48 @@ function renderFrequencyCounter(domain, tool, favId) {
 // refused the check (connection reset) but is listed at the user's request. Sites that refused automated checks (analog.com, st.com,
 // microchip.com, digikey.com) are left out rather than listed unchecked; the user can add them as their own links.
 // One list, shown in alphabetical order (slOrder) like the user's own. Each name starts with its kind (Design, Parts, Reference,
-// Simulator, Standards, Tutorial), so the order gathers each kind together.
+// Simulator, Standards, Tutorial), so the order gathers each kind together; the note under it is kept to one line at 375 px.
 const SL_LIST = [
-  ["Design: KiCad PCB", "https://www.kicad.org/", "Open-source schematics and PCB layout"],
-  ["Design: TI tools", "https://www.ti.com/en-us/design-development/design-simulation-tools", "Texas Instruments calculators, simulators, reference designs"],
-  ["Parts: Farnell", "https://www.farnell.com/", "Distributor: parts, datasheets, stock"],
-  ["Parts: Mouser", "https://www.mouser.com/", "Distributor: parts, datasheets, stock"],
-  ["Parts: Octopart search", "https://octopart.com/", "One part across distributors, with its datasheet"],
-  ["Reference: BIPM SI units", "https://www.bipm.org/en/publications/si-brochure", "The SI Brochure: the official definitions of the units"],
-  ["Reference: NIST constants", "https://physics.nist.gov/cuu/Constants/", "CODATA values of the fundamental physical constants"],
-  ["Simulator: Falstad", "https://www.falstad.com/circuit/", "Draw a circuit and watch it run, in the browser"],
-  ["Simulator: ngspice SPICE", "https://ngspice.sourceforge.io/", "Open-source circuit simulation"],
-  ["Standards: IEC", "https://webstore.iec.ch/", "IEC 60062 colour code, IEC 60617 symbols"],
-  ["Standards: IEEE", "https://standards.ieee.org/", "IEEE 315 symbols, IEEE 802 networks"],
-  ["Standards: IPC PCB", "https://www.electronics.org/", "IPC-2221 board design, IPC-A-610 acceptance"],
-  ["Standards: ITU-T telecom", "https://www.itu.int/en/ITU-T/publications/Pages/recs.aspx", "Free to read; Q.23 for DTMF"],
+  ["Design: KiCad PCB", "https://www.kicad.org/", "Free schematic and PCB design"],
+  ["Design: TI tools", "https://www.ti.com/en-us/design-development/design-simulation-tools", "Calculators and reference designs"],
+  ["Parts: Farnell", "https://www.farnell.com/", "Parts, datasheets, stock"],
+  ["Parts: Mouser", "https://www.mouser.com/", "Parts, datasheets, stock"],
+  ["Parts: Octopart search", "https://octopart.com/", "Compare distributors, datasheets"],
+  ["Reference: BIPM SI units", "https://www.bipm.org/en/publications/si-brochure", "Official definitions of the units"],
+  ["Reference: NIST constants", "https://physics.nist.gov/cuu/Constants/", "CODATA physical constants"],
+  ["Simulator: Falstad", "https://www.falstad.com/circuit/", "Run a circuit in the browser"],
+  ["Simulator: ngspice SPICE", "https://ngspice.sourceforge.io/", "Free open-source SPICE"],
+  ["Standards: IEC", "https://webstore.iec.ch/", "Colour code, schematic symbols"],
+  ["Standards: IEEE", "https://standards.ieee.org/", "IEEE 315 symbols, 802 networks"],
+  ["Standards: IPC PCB", "https://www.electronics.org/", "IPC-2221 design, IPC-A-610"],
+  ["Standards: ITU-T telecom", "https://www.itu.int/en/ITU-T/publications/Pages/recs.aspx", "Free to read; Q.23 DTMF"],
   ["Standards: JEDEC chips", "https://www.jedec.org/", "Semiconductors, memory, packages"],
-  ["Tutorial: All About Circuits", "https://www.allaboutcircuits.com/textbook/", "A free textbook: DC, AC, semiconductors, digital"],
-  ["Tutorial: Electronics Tutorials", "https://www.electronics-tutorials.ws/", "Basic electronics explained: components, AC circuits, op-amps, filters"],
-  ["Tutorial: SparkFun", "https://learn.sparkfun.com/tutorials", "Hands-on guides: sensors, soldering, buses, boards"],
-  ["Tutorial: TI Precision Labs", "https://www.ti.com/en-us/design-development/educational-resources/video/series/precision-labs", "Texas Instruments videos on analog and power design"],
+  ["Tutorial: All About Circuits", "https://www.allaboutcircuits.com/textbook/", "Free textbook: DC, AC, digital"],
+  ["Tutorial: Electronics Tutorials", "https://www.electronics-tutorials.ws/", "Components, AC, op-amps, filters"],
+  ["Tutorial: SparkFun", "https://learn.sparkfun.com/tutorials", "Sensors, soldering, buses"],
+  ["Tutorial: TI Precision Labs", "https://www.ti.com/en-us/design-development/educational-resources/video/series/precision-labs", "Videos: analog and power design"],
 ];// Alphabetical order of names: accents and case ignored, then the exact name, then the order stored.
 function slOrder(a, b) {
   const k = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), x = k(a[0]), y = k(b[0]);
   return x < y ? -1 : x > y ? 1 : a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1];
-}const SL_MAX = 100;
+}const SL_MAX = 100, SL_NOTE = 80;
 
 function renderSavedLinks(domain, tool, favId) {
   const C = "saved-links";
   const mine = [], ids = new Set(SL_LIST.map((_, i) => `c${i}`));
-  { const v = pref(C, "mine", null); if (Array.isArray(v)) v.forEach((x) => { if (x && typeof x.n === "string" && typeof x.u === "string" && slUrl(x.u) === x.u && mine.length < SL_MAX) mine.push({ n: x.n.slice(0, 80), u: x.u }); }); }
-  // The chosen references the user corrected (id → name and address) or deleted (hidden ids); Restore clears both.
+  { const v = pref(C, "mine", null); if (Array.isArray(v)) v.forEach((x) => { if (x && typeof x.n === "string" && typeof x.u === "string" && slUrl(x.u) === x.u && mine.length < SL_MAX) mine.push({ n: x.n.slice(0, 80), u: x.u, d: typeof x.d === "string" ? x.d.slice(0, SL_NOTE) : "" }); }); }
+  // The chosen references the user corrected (id → name, address and note) or deleted (hidden ids); Restore clears both.
   const fix = {}, hide = [];
-  { const v = pref(C, "fix", null); if (v && typeof v === "object" && !Array.isArray(v)) Object.keys(v).forEach((k) => { const x = v[k]; if (ids.has(k) && x && typeof x.n === "string" && typeof x.u === "string" && slUrl(x.u) === x.u) fix[k] = { n: x.n.slice(0, 80), u: x.u }; }); }
+  { const v = pref(C, "fix", null); if (v && typeof v === "object" && !Array.isArray(v)) Object.keys(v).forEach((k) => { const x = v[k]; if (ids.has(k) && x && typeof x.n === "string" && typeof x.u === "string" && slUrl(x.u) === x.u && typeof x.d === "string") fix[k] = { n: x.n.slice(0, 80), u: x.u, d: x.d.slice(0, SL_NOTE) }; }); }
   { const v = pref(C, "hide", null); if (Array.isArray(v)) v.forEach((k) => { if (ids.has(k) && !hide.includes(k)) hide.push(k); }); }
   // edit and del name a row: "3" for the 4th of yours, "c2" for the 3rd chosen reference; "" for none
-  const state = { q: "", name: "", addr: "", edit: "", err: "", del: "", rst: false };
+  const state = { q: "", name: "", addr: "", note: "", edit: "", err: "", del: "", rst: false };
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const host = (u) => new URL(u).hostname.replace(/^www\./, "");
   const fold = (s) => searchFold(s);
   const hit = (q, ...ss) => !q || ss.some((s) => fold(s).includes(fold(q)));
-  const save = () => { setPref(C, "mine", mine.map((x) => ({ n: x.n, u: x.u }))); setPref(C, "fix", fix); setPref(C, "hide", hide); };
-  const cur = (id) => { const [n, u, d] = SL_LIST[Number(id.slice(1))]; return { n: fix[id] ? fix[id].n : n, u: fix[id] ? fix[id].u : u, d, n0: n, u0: u }; };
+  const save = () => { setPref(C, "mine", mine.map((x) => ({ n: x.n, u: x.u, d: x.d }))); setPref(C, "fix", fix); setPref(C, "hide", hide); };
+  const cur = (id) => { const [n, u, d] = SL_LIST[Number(id.slice(1))]; const f = fix[id]; return { n: f ? f.n : n, u: f ? f.u : u, d: f ? f.d : d, n0: n, u0: u, d0: d }; };
   const live = () => [...ids].filter((id) => !hide.includes(id));
 
   function row(id, name, url, note) {
@@ -34441,30 +34441,29 @@ function renderSavedLinks(domain, tool, favId) {
     return `<div class="sl-row"${own ? ` data-mine="${id}"` : ""}>
         <a class="sl-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
           <span class="sl-name" data-res="${own ? `m-${id}` : `c-${id.slice(1)}`}">${esc(name)}</span>
-          <span class="sl-host" data-res="${own ? `h-${id}` : `ch-${id.slice(1)}`}">${esc(host(url))}${note ? ` · ${esc(note)}` : ""}</span>
+          <span class="sl-host" data-res="${own ? `h-${id}` : `ch-${id.slice(1)}`}">${esc(note || host(url))}</span>
         </a>
         <button class="sl-btn" data-edit="${id}" aria-label="Edit">✎</button><button class="sl-btn${sure ? " sl-sure" : ""}" data-del="${id}" aria-label="Delete">${sure ? "Delete?" : "×"}</button>
       </div>`;
   }
   function listHTML() {
     const q = state.q.trim();
-    let o = "", shown = 0;
-    const own = mine.map((x, i) => [x, i]).filter(([x]) => hit(q, x.n, x.u)).sort((a, b) => slOrder([a[0].n, a[1]], [b[0].n, b[1]]));
-    const m = own.length ? `<div class="sl-card">${own.map(([x, i]) => row(String(i), x.n, x.u, "")).join("")}</div>`
-      : `<div class="sl-empty" data-res="mine-empty">${mine.length ? "None of yours match." : "None yet: name it if you like, type its address, tap Add."}</div>`;
-    shown += own.length;
-    const h = live().map((id) => [id, cur(id)]).filter(([, x]) => hit(q, x.n, x.u, x.d)).sort((a, b) => slOrder([a[1].n, Number(a[0].slice(1))], [b[1].n, Number(b[0].slice(1))]));
-    shown += h.length;
-    if (h.length) o += `<div class="section-label" style="color:#9AA0A8">Chosen references</div><div class="sl-card">${h.map(([id, x]) => row(id, x.n, x.u, x.d)).join("")}</div>`;
+    let o = "";
+    // yours and the chosen references in one alphabetical list; on equal names yours first, each in stored order
+    const h = [
+      ...mine.map((x, i) => [String(i), x, i]),
+      ...live().map((id) => [id, cur(id), SL_MAX + Number(id.slice(1))]),
+    ].filter(([, x]) => hit(q, x.n, x.u, x.d)).sort((a, b) => slOrder([a[1].n, a[2]], [b[1].n, b[2]]));
+    const shown = h.length;
+    o += h.length ? `<div class="section-label" style="color:#9AA0A8">Links</div><div class="sl-card">${h.map(([id, x]) => row(id, x.n, x.u, x.d)).join("")}</div>`
+      : `<div class="sl-empty" data-res="empty">${q ? "No link matches." : "No links: add one above."}</div>`;
     const nf = Object.keys(fix).length, nh = hide.length;
     if (nf || nh) o += `<button class="play-btn sl-restore${state.rst ? " on" : ""}" data-res="restore">${state.rst ? `Tap again to restore all ${ids.size}` : `Restore: ${[nf ? `${nf} corrected` : "", nh ? `${nh} deleted` : ""].filter(Boolean).join(", ")}`}</button>`;
-    return { m, o, shown };
+    return { o, shown };
   }
   function show() {
-    const { m, o, shown } = listHTML(), nc = live().length, total = mine.length + nc;
-    app.querySelector("#sl-mine").innerHTML = m;
+    const { o, shown } = listHTML(), nc = live().length, total = mine.length + nc;
     app.querySelector("#sl-list").innerHTML = o;
-    app.querySelector('[data-res="nmine"]').textContent = mine.length ? String(mine.length) : "";
     app.querySelector('[data-res="count"]').textContent = state.q.trim() ? `${shown} of ${total} links` : `${total} links: ${mine.length} yours, ${nc} chosen references`;
     app.querySelector('[data-res="err"]').textContent = state.err;
     app.querySelector('[data-res="add"]').textContent = state.edit ? "Save changes" : "+ Add link";
@@ -34472,7 +34471,7 @@ function renderSavedLinks(domain, tool, favId) {
     app.querySelectorAll("[data-edit]").forEach((e) => {
       e.onclick = () => {
         const id = e.dataset.edit, x = id[0] === "c" ? cur(id) : mine[Number(id)];
-        Object.assign(state, { edit: id, del: "", rst: false, err: "", name: x.n, addr: x.u });
+        Object.assign(state, { edit: id, del: "", rst: false, err: "", name: x.n, addr: x.u, note: x.d });
         fill(); show();
         app.querySelector(".sl-form").scrollIntoView({ block: "center" });   // the boxes are at the top: bring them to the finger
       };
@@ -34500,8 +34499,8 @@ function renderSavedLinks(domain, tool, favId) {
       save(); show();
     };
   }
-  function fill() { app.querySelector('input[data-key="name"]').value = state.name; app.querySelector('input[data-key="addr"]').value = state.addr; }
-  function cancel() { state.edit = ""; state.err = ""; state.name = state.addr = ""; fill(); }
+  function fill() { app.querySelector('input[data-key="name"]').value = state.name; app.querySelector('input[data-key="addr"]').value = state.addr; app.querySelector('input[data-key="note"]').value = state.note; }
+  function cancel() { state.edit = ""; state.err = ""; state.name = state.addr = state.note = ""; fill(); }
   function submit() {
     const u = slUrl(state.addr), e = state.edit, isCur = e[0] === "c";
     if (!u) { state.err = "Enter a web address, like www.example.com."; show(); return; }
@@ -34509,10 +34508,10 @@ function renderSavedLinks(domain, tool, favId) {
       state.err = isCur ? "That address is already among the chosen references." : "That address is already in your links."; show(); return;
     }
     if (!e && mine.length >= SL_MAX) { state.err = `Up to ${SL_MAX} links: delete one first.`; show(); return; }
-    const n = state.name.trim().slice(0, 80) || host(u);
-    if (isCur) { const x = cur(e); if (n === x.n0 && u === x.u0) delete fix[e]; else fix[e] = { n, u }; }
-    else if (e) mine[Number(e)] = { n, u };
-    else mine.unshift({ n, u });
+    const n = state.name.trim().slice(0, 80) || host(u), d = state.note.trim().slice(0, SL_NOTE);
+    if (isCur) { const x = cur(e); if (n === x.n0 && u === x.u0 && d === x.d0) delete fix[e]; else fix[e] = { n, u, d }; }
+    else if (e) mine[Number(e)] = { n, u, d };
+    else mine.unshift({ n, u, d });
     save(); state.del = ""; state.rst = false; cancel(); show();
   }
   function paint() {
@@ -34525,17 +34524,17 @@ function renderSavedLinks(domain, tool, favId) {
       </div>
       <div class="breadcrumb gl-count" data-res="count"></div>
 
-      <div class="section-label" style="color:#8FC1F5">Your links <span class="sl-count" data-res="nmine"></span></div>
+      <div class="section-label" style="color:#8FC1F5">Add a link</div>
       <div class="field-pair sl-form">
         <div class="field"><label>Name</label><div class="field-row"><input type="text" data-key="name" placeholder="optional" autocomplete="off" /></div></div>
         <div class="field"><label>Address</label><div class="field-row"><input type="url" inputmode="url" data-key="addr" placeholder="example.com" autocapitalize="off" autocomplete="off" spellcheck="false" /></div></div>
       </div>
+      <div class="field-pair"><div class="field"><label>Note</label><div class="field-row"><input type="text" data-key="note" maxlength="${SL_NOTE}" placeholder="optional: what it is for" autocomplete="off" /></div></div></div>
       <div class="sl-actions"><button class="play-btn" data-res="add">+ Add link</button><button class="play-btn sl-cancel" data-res="cancel" style="display:none">Cancel</button></div>
       <div class="error-text sl-err" data-res="err"></div>
-      <div id="sl-mine"></div>
 
       <div id="sl-list"></div>
-      <div class="cx-note sl-note" data-res="note">Tap a link to open it in the browser. ✎ puts any link, yours or a chosen one, back in the boxes to correct it; × deletes it on a second tap. A chosen reference you correct or delete comes back with Restore, at the bottom. Your links and changes are kept on this phone only, in the app's storage: they are not sent anywhere, and clearing the browser's website data removes them. The chosen references were checked to answer on 20 December 2026; sites move, so if one fails, search its name.</div>
+      <div class="cx-note sl-note" data-res="note">Tap a link to open it in the browser. The line under its name is its note: yours to write (empty, it shows the site). ✎ puts any link, yours or a chosen one, back in the boxes to correct its name, address or note; × deletes it on a second tap. A chosen reference you correct or delete comes back with Restore, at the bottom. Your links and changes are kept on this phone only, in the app's storage: they are not sent anywhere, and clearing the browser's website data removes them. The chosen references were checked to answer on 20 December 2026; sites move, so if one fails, search its name.</div>
       ${manualLink()}
       ${tabbarHTML("")}
     `;
@@ -34543,9 +34542,10 @@ function renderSavedLinks(domain, tool, favId) {
     const q = document.getElementById("sl-input");
     q.value = state.q;
     q.oninput = () => { state.q = q.value; state.del = ""; state.rst = false; show(); };
-    const nIn = app.querySelector('input[data-key="name"]'), aIn = app.querySelector('input[data-key="addr"]');
+    const nIn = app.querySelector('input[data-key="name"]'), aIn = app.querySelector('input[data-key="addr"]'), dIn = app.querySelector('input[data-key="note"]');
     fill();
     nIn.oninput = () => { state.name = nIn.value; };
+    dIn.oninput = () => { state.note = dIn.value; };
     aIn.oninput = () => { state.addr = aIn.value; if (state.err) { state.err = ""; show(); } };
     aIn.onkeydown = (e) => { if (e.key === "Enter") submit(); };
     app.querySelector('[data-res="add"]').onclick = submit;

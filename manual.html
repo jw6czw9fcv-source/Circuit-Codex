@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=5ac23712a7" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=475ede8fcf" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -25123,10 +25123,14 @@ RA1.</p>
 <section class="tool" id="saved-links" style="--accent:#9AA0A8">
   <div class="crumb">Tools › Links</div>
   <h2>Saved links</h2>
-  <figure class="shot"><img src="manual/img/saved-links.jpg?h=05078b322e" loading="lazy" alt="Saved links as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/saved-links.jpg?h=a9cb2fdb8c" loading="lazy" alt="Saved links as it appears in the app" width="430" height="932"></figure>
   <h3>What it holds</h3>
 <ul>
-<li><strong>Your links:</strong> a name (optional; the site's name is used when left
+<li><strong>One list,</strong> "Links": your own links and the chosen references
+  together, always alphabetical by name (accents and capitals ignored), so
+  a renamed link moves to its new place. Start a name with its kind
+  ("Parts: DigiKey") and it sits with the others of that kind.</li>
+<li><strong>Add a link:</strong> a name (optional; the site's name is used when left
   empty) and an address. The address is completed with https:// when no
   scheme is typed; only http and https addresses with a dotted host are
   taken, each once. ✎ puts a link back in the boxes to change
@@ -25136,14 +25140,17 @@ RA1.</p>
 <li><strong>Chosen references,</strong> 18 in one list, each name starting with its kind:
   Design, Parts, Reference, Simulator, Standards, Tutorial ("Standards:
   IPC PCB", "Tutorial: SparkFun"), so the alphabetical order gathers each
-  kind together; under the name, the site and what it is for. They can be
+  kind together.</li>
+<li><strong>Note:</strong> the line under each name says what the link is for. It is
+  yours to write: the Add form has a Note box (optional, up to 80
+  letters), and ✎ puts any link's note back in it to change, including the
+  chosen references'. An empty note shows the site instead. A long note
+  takes at most two lines. They can be
   corrected (✎) and deleted (×, two taps) like your own; a button at the
   bottom, "Restore: n corrected, n deleted", brings
   the original list back on a second tap. A reference set back to its own
   name and address no longer counts as corrected.</li>
-<li><strong>Order:</strong> both lists are always alphabetical by name (accents and
-  capitals ignored), so a renamed link moves to its new place.</li>
-<li><strong>Search</strong> filters both by name, address or description.</li>
+<li><strong>Search</strong> filters the list by name, address or description.</li>
 </ul>
 <p>A link opens in the browser, outside the app.</p>
 <h3>How the references were chosen</h3>
@@ -25155,12 +25162,13 @@ refused automated requests (analog.com, st.com, microchip.com,
 digikey.com) were left out rather than listed unchecked; they can be added
 as your own links.</p>
 <h3>Checks</h3>
-<p>Python twin of the screen (sl_cases.py) writing 64 reference cases:
+<p>Python twin of the screen (sl_cases.py) writing 78 reference cases:
 addresses completed and refused (no dot, other schemes, spaces), names
 trimmed and cut at 80 letters, duplicates, alphabetical order (accents,
 capitals, equal names, a renamed reference moving), editing, cancel,
 the two-tap delete (also of the link being edited, or one above it),
-search over both lists, correcting, deleting and restoring the chosen
+notes (added, cut at 80, changed, cleared, searched, a reference's note
+set back), search, yours mixed in with the references, correcting, deleting and restoring the chosen
 references (refused onto another reference's address, all 18 deleted, a restore while one is being edited), and what is remembered on
 reopening. Three random batches of 180 step sequences passed against the
 twin.</p>

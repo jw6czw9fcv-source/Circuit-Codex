@@ -1522,14 +1522,13 @@ a.icon-btn { text-decoration: none; }
 .sl-row:first-child { border-top: none; }
 .sl-link { flex: 1; min-width: 0; display: flex; flex-direction: column; text-decoration: none; color: var(--text); }
 .sl-name { font-size: 16px; font-weight: 600; color: #8FC1F5; }
-.sl-host { font-size: 13px; color: var(--text-secondary); line-height: 1.35; }
+.sl-host { font-size: 13px; color: var(--text-secondary); line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .sl-btn { flex: none; background: none; border: 1px solid var(--card-border); border-radius: 8px; color: var(--text-secondary); font-size: 15px; padding: 4px 9px; cursor: pointer; }
 .sl-btn.sl-sure { color: #E5484D; border-color: #E5484D; font-size: 13px; }
 .sl-actions { display: flex; gap: 10px; margin: 0 16px; }
 .sl-actions .play-btn { margin: 0; width: auto; flex: 1; }
 .sl-actions .sl-cancel { flex: none; padding: 11px 18px; }
 .sl-err { margin: 4px 16px 0; min-height: 4px; }
-.sl-count { color: var(--text-secondary); font-weight: 500; }
 .sl-empty { margin: 0 16px 10px; font-size: 14px; color: var(--text-secondary); }
 .sl-restore { font-size: 15px; font-weight: 500; color: var(--text-secondary); padding: 9px 0; }
 .sl-restore.on { color: #E5484D; border-color: #E5484D; }
