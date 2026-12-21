@@ -759,6 +759,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "two-tone") return renderTwoTone(domain, tool, favId);
   if (calcId === "dtmf") return renderDtmf(domain, tool, favId);
   if (calcId === "oscilloscope") return renderOscilloscope(domain, tool, favId);
+  if (calcId === "frequency-counter") return renderFrequencyCounter(domain, tool, favId);
   if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
@@ -34177,6 +34178,209 @@ function renderOscilloscope(domain, tool, favId) {
     const e = document.getElementById("os-edge");
     e.onchange = () => { state.edge = e.value; setPref(C, "edge", state.edge); show(false); };
     app.querySelector('[data-res="run"]').onclick = () => { if (state.src !== "mic") return; if (OS_IN) { osStop(); show(); } else start(); };
+  }
+
+  paint();
+}
+
+// ---------- Frequency counter (the phone's audio input, counted) ----------
+// The same input as the Oscilloscope (W3C Media Capture and Streams: echo cancellation, auto gain and noise suppression off; W3C Web Audio
+// API 1.1 AnalyserNode, the most recent fftSize frames). Each reading is one gate of 32768 samples, the analyser's largest window, read
+// once per gate so the gates don't overlap; the frequency in a gate is counted as osMeasure does: rising crossings of the midpoint with
+// hysteresis, interpolated between samples (reciprocal counting: whole periods over their measured time).
+const FC_SRC = { mic: "Mic input", test: "Test 1 kHz" };
+const FC_FU = { Hz: 1, kHz: 1e3 };
+const FC_GATE = 32768;
+// The test tone: a 1 kHz sine at half of full scale sampled at 48 kHz, plus ±0.01 of uniform noise (about −40 dB), so the readings scatter a
+// little as real ones do. Built by the recurrence s[n+1] = 2 cos(2π/48) s[n] − s[n−1] from two fixed constants and a 32-bit LCG: only exact
+// IEEE arithmetic, so the readings are the same on every phone.
+const FC_C = 0.9914448613738104, FC_S = 0.13052619222005157;   // cos and sin of 2π/48
+let FC_TEST = null;   // the test readings, worked out once: 100 gates of the tone
+function fcTestReads() {
+  if (FC_TEST) return FC_TEST;
+  const out = [], b = new Float64Array(FC_GATE);
+  let s0 = 0, s1 = FC_S, lcg = 1;
+  for (let g = 0; g < 100; g++) {
+    for (let n = 0; n < FC_GATE; n++) {
+      lcg = (1664525 * lcg + 1013904223) % 4294967296;
+      b[n] = 0.5 * s0 + (lcg / 4294967296 - 0.5) * 0.02;
+      const s2 = 2 * FC_C * s1 - s0; s0 = s1; s1 = s2;
+    }
+    const m = osMeasure(b, 48000);
+    out.push({ f: m.f, rms: m.rmsAll });
+  }
+  return (FC_TEST = out);
+}
+const FC_NOTE = "A counter gives one frequency per gate, the time it listens: here 32768 samples, 0.683 s at 48 kHz. In each gate it times whole cycles between the first and last rising crossing and divides (reciprocal counting), each crossing placed between two samples, which is why it shows 6 digits, not just whole hertz. The big figure is the last reading; the strip under it plots the last readings around their mean, in ppm (parts per million: 1 ppm of 1 kHz is 0.001 Hz). Mean, standard deviation (how much the readings scatter) and min–max are over the last N readings. Type a reference, a frequency the signal should have, to see how far off it is. Test 1 kHz is a built-in tone with a little noise; Mic input counts the microphone or a USB-C adapter's input, and skips (and counts) any gate with a gap where the phone dropped samples, as those read low. The phone's own clock sets the accuracy: a crystal of ±20 to 50 ppm is typical, so trust 4 to 5 digits, not 6. The input passes about 20 Hz to 20 kHz; never connect the phone to mains.";
+
+// A gap in the audio: the longest run of exactly-zero samples. An analog input always carries some noise, so 64 zeros in a row (1.3 ms at
+// 48 kHz) means samples were dropped (digital silence), and the cycles lost in it would make the gate read low: such a gate is skipped.
+function fcGap(b) { let run = 0, max = 0; for (let i = 0; i < b.length; i++) { if (b[i] === 0) { if (++run > max) max = run; } else run = 0; } return max; }
+let FC_IN = null;   // the microphone graph, one at a time
+function fcStop() {
+  const a = FC_IN; FC_IN = null;
+  if (!a) return;
+  clearInterval(a.timer);
+  try { a.stream.getTracks().forEach((t) => t.stop()); a.ctx.close(); } catch (e) { /* already closed */ }
+  document.removeEventListener("visibilitychange", fcHidden);
+}
+function fcHidden() { if (document.hidden) { fcStop(); const b = document.querySelector('[data-res="run"]'); if (b) { b.classList.remove("on"); b.textContent = "● Start"; } } }
+
+function renderFrequencyCounter(domain, tool, favId) {
+  const C = "frequency-counter";
+  const state = { src: pref(C, "src", "test", Object.keys(FC_SRC)), fu: pref(C, "fu", "Hz", Object.keys(FC_FU)), n: 10, ref: 1000, reads: [], err: "", rate: 48000, dropped: 0 };
+  { const v = pref(C, "n", null); if (Number.isInteger(v) && v >= 1 && v <= 100) state.n = v; }
+  { const v = pref(C, "ref", null); if (typeof v === "number" && v >= 1 && v <= 24000) state.ref = v; }
+  const n3 = (v) => String(Number(v.toPrecision(3)));
+  const neg = (s) => s.replace(/^-/, "−");
+  const sgn = (s) => (s.startsWith("-") ? "−" + s.slice(1) : "+" + s);
+  const f6 = (v) => `${v.toPrecision(6)} Hz`;
+  const t6 = (t) => (t < 1e-3 ? `${(t * 1e6).toPrecision(6)} µs` : t < 1 ? `${(t * 1e3).toPrecision(6)} ms` : `${t.toPrecision(6)} s`);
+  const p3 = (v) => (Math.abs(v) < 5e-4 ? "0" : n3(v));   // ppm to 3 figures, nothing finer than 0.001 ppm (no "1e-7")
+  const ppm = (v) => { const s = p3(v); return `${s === "0" ? s : sgn(s)} ppm`; };
+  // an offset in Hz to the last digit the mean shows: 1000.00 Hz → 2 decimals
+  const offHz = (v, mean) => { const s = v.toFixed((mean.toPrecision(6).split(".")[1] || "").length); return `${Number(s) === 0 ? s.replace("-", "") : sgn(s)} Hz`; };
+  const problem = () => {
+    if (!(Number.isInteger(state.n) && state.n >= 1 && state.n <= 100)) return "Enter the readings to average, a whole number from 1 to 100.";
+    if (!(state.ref >= 1 && state.ref <= 24000)) return "Enter a reference from 1 Hz to 24 kHz.";
+    return "";
+  };
+  const reads = () => (state.src === "test" ? fcTestReads().slice(0, state.n) : state.reads.slice(-state.n));
+  const rate = () => (state.src === "test" ? 48000 : state.rate);
+  function stats(r) {
+    const fs = r.map((x) => x.f), k = fs.length, mean = fs.reduce((a, b) => a + b, 0) / k;
+    const sd = k > 1 ? Math.sqrt(fs.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (k - 1)) : NaN;
+    return { k, mean, sd, mn: Math.min(...fs), mx: Math.max(...fs), last: fs[k - 1], rms: r[k - 1].rms };
+  }
+
+  // ---------------- the display: the last reading, and the readings around their mean ----------------
+  const GREY = "#8A9099", GREEN = "#5DCAA5", BLUE = "#8FC1F5";
+  function display() {
+    const W = 330, H = 158, x0 = 46, x1 = 318, yt = 76, yb = 146, ym = (yt + yb) / 2, r = problem() ? [] : reads();
+    const lbl = (id, x, y, t, c, a, sz, wt) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="${sz || 11}" font-weight="${wt || 600}" text-anchor="${a}">${t}</text>`;
+    let o = lbl("", 8, 14, "Last reading", GREY, "start");
+    o += lbl("dG", W - 8, 14, `Gate ${n3(FC_GATE / rate())} s`, BLUE, "end");
+    o += lbl("dF", W / 2, 54, r.length ? f6(r[r.length - 1].f) : state.src === "mic" && FC_IN ? "counting…" : "— Hz", GREEN, "middle", 34, 700);
+    o += `<path d="M${x0} ${ym} H${x1}" stroke="${GREY}" stroke-width="0.8" stroke-dasharray="3 3"/>`;
+    if (r.length) {
+      const s = stats(r), dev = r.map((x) => ((x.f - s.mean) / s.mean) * 1e6), span = Math.max(1, ...dev.map(Math.abs));
+      const top = Number(span.toPrecision(2)) >= span ? Number(span.toPrecision(2)) : Number((span * 1.05).toPrecision(2));
+      const Y = (d) => ym - (d / top) * (yb - ym), X = (i) => (state.n === 1 ? (x0 + x1) / 2 : x0 + (i * (x1 - x0)) / (state.n - 1));
+      o += r.map((x, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(dev[i]).toFixed(1)}" r="2.6" fill="${GREEN}"/>`).join("");
+      o += `<g data-res="dots" data-n="${r.length}"></g>`;
+      o += lbl("dTop", x0 - 6, yt + 4, `+${n3(top)}`, GREY, "end", 10) + lbl("", x0 - 6, ym + 4, "mean", GREY, "end", 10) + lbl("dBot", x0 - 6, yb + 4, `−${n3(top)}`, GREY, "end", 10);
+      o += lbl("", x1, yb + 12, "ppm", GREY, "end", 10);
+    }
+    return `<svg width="${W}" height="${H + 4}" viewBox="0 0 ${W} ${H + 4}" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, k) => `<div class="notation-row"><span>${label}</span><span data-res="${k}">${value}</span></div>`;
+  const trioCell = (label, value, k) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${k}" style="color:${GREEN}">${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem() || state.err;
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const r = reads();
+    if (!r.length) return `<div class="error-text" data-res="err" style="color:#9AA0A8">${FC_IN ? "Counting: the first reading comes after one gate." : "Tap Start to count the input."}</div>`;
+    const s = stats(r), off = s.mean - state.ref;
+    const trio = trioCell("Std deviation", Number.isFinite(s.sd) ? `${p3((s.sd / s.mean) * 1e6)} ppm` : "—", "t1") + trioCell("Spread", `${p3(((s.mx - s.mn) / s.mean) * 1e6)} ppm`, "t2") + trioCell("Mean", f6(s.mean), "t3");
+    const sub = `${s.k} reading${s.k > 1 ? "s" : ""} of ${state.n}, ${state.src === "test" ? "test tone" : "mic input"}, ${n3(rate() / 1000)} kHz sampling${state.src === "mic" && state.dropped ? `, ${state.dropped} gate${state.dropped > 1 ? "s" : ""} skipped for gaps` : ""}`;
+    const rws = row("Min – max", `${s.mn.toPrecision(6)} – ${f6(s.mx)}`, "mm")
+      + row("Period, of the mean", t6(1 / s.mean), "per")
+      + row(`Against ${state.ref < 1000 ? `${Number(state.ref.toPrecision(6))} Hz` : `${Number((state.ref / 1000).toPrecision(6))} kHz`}`, `${offHz(off, s.mean)}, ${ppm((off / state.ref) * 1e6)}`, "dev")
+      + row("Level, last gate", `${neg(n3(20 * Math.log10(s.rms)))} dBFS RMS`, "lv");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Over the last readings</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${FC_NOTE}</div></div>`;
+  }
+  const runLabel = () => (state.src === "test" ? "Test tone on" : FC_IN ? "■ Stop" : "● Start");
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = display();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const b = app.querySelector('[data-res="run"]');
+    if (b) { b.textContent = runLabel(); b.classList.toggle("on", !!FC_IN); b.disabled = state.src === "test"; }
+  }
+  let runBtn = null;
+  async function start() {
+    state.err = ""; state.reads = []; state.dropped = 0;
+    runBtn = app.querySelector('[data-res="run"]');
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) { state.err = "No microphone access here: the browser offers it only on a secure (https) page."; show(); return; }
+    try {
+      const stream = await md.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } });
+      if (!document.body.contains(runBtn) || state.src !== "mic" || FC_IN) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();
+      const an = ctx.createAnalyser(); an.fftSize = FC_GATE; an.smoothingTimeConstant = 0;
+      ctx.createMediaStreamSource(stream).connect(an);
+      if (ctx.resume) ctx.resume();
+      state.rate = ctx.sampleRate;
+      const data = new Float32Array(FC_GATE);
+      FC_IN = { stream, ctx, an, timer: 0 };
+      // one reading per gate: the analyser holds the latest 32768 samples, so reading it once a gate takes each sample once
+      FC_IN.timer = setInterval(() => {
+        if (!document.body.contains(runBtn)) { fcStop(); return; }
+        an.getFloatTimeDomainData(data);
+        const m = osMeasure(data, ctx.sampleRate);
+        if (Number.isFinite(m.f) && m.pp > 0.002 && fcGap(data) >= 64) state.dropped++;
+        else if (Number.isFinite(m.f) && m.pp > 0.002) { state.reads.push({ f: m.f, rms: m.rmsAll }); if (state.reads.length > 100) state.reads.shift(); }
+        show();
+      }, (1000 * FC_GATE) / ctx.sampleRate);
+      window.addEventListener("hashchange", fcStop, { once: true });
+      document.addEventListener("visibilitychange", fcHidden);
+      show();
+    } catch (e) {
+      if (!document.body.contains(runBtn)) return;
+      state.err = e && e.name === "NotAllowedError" ? "Microphone refused: allow it in the iPhone's Settings for this app or Safari, then tap Start." : "No microphone input found.";
+      show();
+    }
+  }
+
+  const example = (st) => () => { fcStop(); Object.assign(state, { src: "test", fu: "Hz", n: 10, ref: 1000, reads: [], err: "" }, st); paint(); };
+  useExamples([
+    { title: "Ten readings of the test tone", note: "Mean 1000.00 Hz; the readings scatter by 3.09 ppm, 9.2 ppm lowest to highest.", apply: example({}) },
+    { title: "One reading: no scatter to show", note: "1000.00 Hz from a single gate: no standard deviation, no spread.", apply: example({ n: 1 }) },
+    { title: "A hundred readings, 68 s of gates", note: "Mean 999.999 Hz, scatter 3.25 ppm; the 100 readings span 14.1 ppm.", apply: example({ n: 100 }) },
+    { title: "Against a 1.0005 kHz reference", note: "The tone reads 0.5 Hz low: −500 ppm against the 1000.5 Hz reference.", apply: example({ ref: 1000.5, fu: "kHz" }) },
+  ]);
+
+  function paint() {
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "6 digits from the audio input, with statistics")}
+      ${pillRow(Object.entries(FC_SRC), state.src, domain.bg)}
+
+      <div class="diagram-box">${display()}</div>
+
+      <button class="play-btn" data-res="run">${runLabel()}</button>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs</div>
+      <div class="field-pair">
+        <div class="field"><label>Readings (N)</label><div class="field-row"><input type="number" inputmode="numeric" step="1" data-key="n" value="${boxFmt(state.n)}" /></div></div>
+        <div class="field"><label>Reference</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="ref" value="${boxFmt(state.ref / FC_FU[state.fu])}" />
+          <select id="fc-fu">${Object.keys(FC_FU).map((u) => `<option ${u === state.fu ? "selected" : ""}>${u}</option>`).join("")}</select></div></div>
+      </div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["Reading = (crossings − 1) × sampling rate ÷ samples from first to last crossing", "Mean = Σf ÷ N; std deviation = √(Σ(f − mean)² ÷ (N − 1))", "ppm = (f − mean) ÷ mean × 10⁶", "Off = mean − reference, in Hz and ppm of the reference"],
+        "Gate: 32768 samples, the W3C Web Audio API analyser's largest window; input as W3C Media Capture and Streams gives it, its processing off."
+      )}
+      ${calcFooter("")}
+    `;
+    show();
+    wireCalc(favId, () => paint(), (v) => { if (v === state.src) return; fcStop(); state.src = v; state.reads = []; state.err = ""; setPref(C, "src", v); paint(); });
+    const num = (el) => { const t = el.value.trim(); return t === "" ? NaN : parseFloat(t); };
+    const nIn = app.querySelector('input[data-key="n"]');
+    nIn.oninput = () => { state.n = num(nIn); if (!problem()) setPref(C, "n", state.n); show(); };
+    const rIn = app.querySelector('input[data-key="ref"]');
+    rIn.oninput = () => { state.ref = num(rIn) * FC_FU[state.fu]; if (state.ref >= 1 && state.ref <= 24000) setPref(C, "ref", state.ref); show(); };
+    const fu = document.getElementById("fc-fu");
+    fu.onchange = () => { state.fu = fu.value; setPref(C, "fu", state.fu); rIn.value = boxFmt(state.ref / FC_FU[state.fu]); show(); };
+    app.querySelector('[data-res="run"]').onclick = () => { if (state.src !== "mic") return; if (FC_IN) { fcStop(); show(); } else start(); };
   }
 
   paint();

@@ -217,6 +217,7 @@ will key on, since that is the id the app already holds for each tool.
 - Signal & test → [Two-tone generator](#two-tone)
 - Signal & test → [DTMF generator](#dtmf)
 - Signal & test → [Oscilloscope](#oscilloscope)
+- Signal & test → [Frequency counter](#frequency-counter)
 - Reference → [Formula search](#formula-search)
 - Reference → [Glossary](#glossary)
 - Reference → [Physical constants](#physical-constants)
@@ -13928,6 +13929,78 @@ The microphone path was run in headless Chrome with a 1 kHz sine at
 half of full scale fed in as the fake microphone: 1 kHz, 1 Vpp,
 354 mVrms, −6.02 dBFS peak, −9.03 dBFS RMS, duty 50 %; Stop and leaving
 the tool released the microphone, also while the permission was pending.
+
+[↑ Index](#index)
+
+---
+
+<a id="frequency-counter"></a>
+## Frequency counter
+
+`calc: frequency-counter` · Tools › Signal & test
+
+### What it computes
+
+Counts the frequency of the phone's audio input to 6 digits, one reading
+per gate, with the statistics a bench counter gives: for checking a
+generator, an oscillator or a tone against the frequency it should have.
+
+- **Source:** *Test 1 kHz*, a built-in 1 kHz sine at half of full scale
+  with a little noise, or *Mic input* (the microphone or a USB-C adapter's
+  input; Start and Stop).
+- **Gate:** 32768 samples, 0.683 s at 48 kHz: one reading each. The
+  display shows the last reading large and, under it, the last N readings
+  around their mean in ppm.
+- **Inputs:** the number of readings N (1 to 100) and a reference
+  frequency (Hz or kHz, 1 Hz to 24 kHz).
+- **Output:** standard deviation and spread (ppm), the mean; min–max, the
+  period of the mean, the offset from the reference (in Hz to the mean's
+  last digit, and ppm) and the level of the last gate.
+- **Gaps:** a live gate holding 64 or more exactly-zero samples in a row
+  (dropped audio) is skipped and counted, as the cycles lost in the gap
+  make it read low.
+- **Remembered:** the source, N, the reference and its unit.
+
+Examples: ten readings of the test tone, one reading, a hundred readings
+(68 s of gates) and a 1000.5 Hz reference.
+
+### Source
+
+The input and its sampling are those of the Oscilloscope (W3C Media
+Capture and Streams, Candidate Recommendation Draft, 10 December 2026,
+processing off; W3C Web Audio API 1.1, Working Draft, 22 September 2026):
+the analyser keeps the latest `fftSize` frames, at most 32768, the gate
+used here. Reading it once a gate takes each sample once.
+
+The counting is reciprocal: whole periods over their measured time, each
+crossing placed between two samples, so the resolution is far finer than
+1 / gate. The accuracy is not the counting's but the phone's clock: its
+crystal, typically ±20 to 50 ppm, sets the sampling rate, so the display
+gives 6 digits and the note says to trust 4 to 5.
+
+### Why the formulas are these
+
+    reading = (crossings − 1) × sampling rate / samples from first to last
+              (rising crossings of the midpoint, 10 % hysteresis,
+               interpolated between samples, as in the Oscilloscope)
+    mean = Σf / N;  std deviation = √(Σ(f − mean)² / (N − 1))  (N ≥ 2)
+    ppm = value / mean × 10⁶
+    offset = mean − reference;  ppm of the reference
+
+The test tone is built with exact arithmetic only (a sine recurrence from
+two fixed constants and a 32-bit linear congruential noise source), so its
+100 readings are the same on every device and in the checks.
+
+### Checks
+
+Python twin of the tool (fc_cases.py) rebuilds the 100 test gates sample
+for sample and writes 49 reference cases: N from 1 to 100, references in
+Hz and kHz, refusals, the idle Mic screen, memory and the examples, whose
+notes are checked against the computed values. Three random batches of 180
+passed against the twin. The microphone path was run in headless Chrome
+with a 1234.5 Hz sine fed in as the fake microphone: every clean gate read
+1234.50 Hz; gates where Chrome's fake capture dropped samples (146 to 1058
+zeros) read up to 1.4 % low, which is why such gates are now skipped.
 
 [↑ Index](#index)
 
