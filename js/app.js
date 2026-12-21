@@ -34391,56 +34391,49 @@ function renderFrequencyCounter(domain, tool, favId) {
 // The curated list: each address was checked to answer (HTTP 200, after redirects) on 2026-12-20, except electronics-tutorials.ws, which
 // refused the check (connection reset) but is listed at the user's request. Sites that refused automated checks (analog.com, st.com,
 // microchip.com, digikey.com) are left out rather than listed unchecked; the user can add them as their own links.
+// One list, shown in alphabetical order (slOrder) like the user's own. Each name starts with its kind (Design, Parts, Reference,
+// Simulator, Standards, Tutorial), so the order gathers each kind together.
 const SL_LIST = [
-  ["Tutorials", [
-    ["Electronics Tutorials", "https://www.electronics-tutorials.ws/", "Basic electronics explained: components, AC circuits, op-amps, filters"],
-    ["All About Circuits textbook", "https://www.allaboutcircuits.com/textbook/", "A free textbook: DC, AC, semiconductors, digital"],
-    ["SparkFun tutorials", "https://learn.sparkfun.com/tutorials", "Hands-on guides: sensors, soldering, buses, boards"],
-  ]],
-  ["Makers' design resources", [
-    ["TI design and simulation tools", "https://www.ti.com/en-us/design-development/design-simulation-tools", "Texas Instruments' calculators, simulators and reference designs"],
-    ["TI Precision Labs", "https://www.ti.com/en-us/design-development/educational-resources/video/series/precision-labs", "Texas Instruments' video training on analog and power design"],
-  ]],
-  ["Standards", [
-    ["IPC", "https://www.electronics.org/", "PCB design, assembly and acceptance standards (IPC-2221, IPC-A-610)"],
-    ["IEC Webstore", "https://webstore.iec.ch/", "International electrotechnical standards (IEC 60062, IEC 60617)"],
-    ["ITU-T Recommendations", "https://www.itu.int/en/ITU-T/publications/Pages/recs.aspx", "Telecom standards, free to read (Q.23 for DTMF)"],
-    ["JEDEC", "https://www.jedec.org/", "Semiconductor, memory and package standards"],
-    ["IEEE Standards", "https://standards.ieee.org/", "IEEE standards (IEEE 315 symbols, 802 networks)"],
-  ]],
-  ["Parts and datasheets", [
-    ["Octopart", "https://octopart.com/", "Search a part across distributors, with its datasheet"],
-    ["Mouser", "https://www.mouser.com/", "Distributor: parts, datasheets, stock"],
-    ["Farnell", "https://www.farnell.com/", "Distributor: parts, datasheets, stock"],
-  ]],
-  ["Simulation and CAD", [
-    ["Falstad circuit simulator", "https://www.falstad.com/circuit/", "Draw a circuit and watch it run, in the browser"],
-    ["ngspice", "https://ngspice.sourceforge.io/", "Open-source SPICE circuit simulator"],
-    ["KiCad", "https://www.kicad.org/", "Open-source schematic and PCB design"],
-  ]],
-  ["Reference data", [
-    ["NIST physical constants", "https://physics.nist.gov/cuu/Constants/", "CODATA values of the fundamental constants"],
-    ["BIPM SI Brochure", "https://www.bipm.org/en/publications/si-brochure", "The definitions of the SI units"],
-  ]],
-];
-const SL_MAX = 100;
+  ["Design: KiCad PCB", "https://www.kicad.org/", "Open-source schematics and PCB layout"],
+  ["Design: TI tools", "https://www.ti.com/en-us/design-development/design-simulation-tools", "Texas Instruments calculators, simulators, reference designs"],
+  ["Parts: Farnell", "https://www.farnell.com/", "Distributor: parts, datasheets, stock"],
+  ["Parts: Mouser", "https://www.mouser.com/", "Distributor: parts, datasheets, stock"],
+  ["Parts: Octopart search", "https://octopart.com/", "One part across distributors, with its datasheet"],
+  ["Reference: BIPM SI units", "https://www.bipm.org/en/publications/si-brochure", "The SI Brochure: the official definitions of the units"],
+  ["Reference: NIST constants", "https://physics.nist.gov/cuu/Constants/", "CODATA values of the fundamental physical constants"],
+  ["Simulator: Falstad", "https://www.falstad.com/circuit/", "Draw a circuit and watch it run, in the browser"],
+  ["Simulator: ngspice SPICE", "https://ngspice.sourceforge.io/", "Open-source circuit simulation"],
+  ["Standards: IEC", "https://webstore.iec.ch/", "IEC 60062 colour code, IEC 60617 symbols"],
+  ["Standards: IEEE", "https://standards.ieee.org/", "IEEE 315 symbols, IEEE 802 networks"],
+  ["Standards: IPC PCB", "https://www.electronics.org/", "IPC-2221 board design, IPC-A-610 acceptance"],
+  ["Standards: ITU-T telecom", "https://www.itu.int/en/ITU-T/publications/Pages/recs.aspx", "Free to read; Q.23 for DTMF"],
+  ["Standards: JEDEC chips", "https://www.jedec.org/", "Semiconductors, memory, packages"],
+  ["Tutorial: All About Circuits", "https://www.allaboutcircuits.com/textbook/", "A free textbook: DC, AC, semiconductors, digital"],
+  ["Tutorial: Electronics Tutorials", "https://www.electronics-tutorials.ws/", "Basic electronics explained: components, AC circuits, op-amps, filters"],
+  ["Tutorial: SparkFun", "https://learn.sparkfun.com/tutorials", "Hands-on guides: sensors, soldering, buses, boards"],
+  ["Tutorial: TI Precision Labs", "https://www.ti.com/en-us/design-development/educational-resources/video/series/precision-labs", "Texas Instruments videos on analog and power design"],
+];// Alphabetical order of names: accents and case ignored, then the exact name, then the order stored.
+function slOrder(a, b) {
+  const k = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), x = k(a[0]), y = k(b[0]);
+  return x < y ? -1 : x > y ? 1 : a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1];
+}const SL_MAX = 100;
 
 function renderSavedLinks(domain, tool, favId) {
   const C = "saved-links";
-  const mine = [], ids = new Set(SL_LIST.flatMap(([, l], gi) => l.map((_, li) => `c${gi}-${li}`)));
+  const mine = [], ids = new Set(SL_LIST.map((_, i) => `c${i}`));
   { const v = pref(C, "mine", null); if (Array.isArray(v)) v.forEach((x) => { if (x && typeof x.n === "string" && typeof x.u === "string" && slUrl(x.u) === x.u && mine.length < SL_MAX) mine.push({ n: x.n.slice(0, 80), u: x.u }); }); }
   // The chosen references the user corrected (id → name and address) or deleted (hidden ids); Restore clears both.
   const fix = {}, hide = [];
   { const v = pref(C, "fix", null); if (v && typeof v === "object" && !Array.isArray(v)) Object.keys(v).forEach((k) => { const x = v[k]; if (ids.has(k) && x && typeof x.n === "string" && typeof x.u === "string" && slUrl(x.u) === x.u) fix[k] = { n: x.n.slice(0, 80), u: x.u }; }); }
   { const v = pref(C, "hide", null); if (Array.isArray(v)) v.forEach((k) => { if (ids.has(k) && !hide.includes(k)) hide.push(k); }); }
-  // edit and del name a row: "3" for the 4th of yours, "c2-1" for the 2nd reference of the 3rd group; "" for none
+  // edit and del name a row: "3" for the 4th of yours, "c2" for the 3rd chosen reference; "" for none
   const state = { q: "", name: "", addr: "", edit: "", err: "", del: "", rst: false };
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const host = (u) => new URL(u).hostname.replace(/^www\./, "");
   const fold = (s) => searchFold(s);
   const hit = (q, ...ss) => !q || ss.some((s) => fold(s).includes(fold(q)));
   const save = () => { setPref(C, "mine", mine.map((x) => ({ n: x.n, u: x.u }))); setPref(C, "fix", fix); setPref(C, "hide", hide); };
-  const cur = (id) => { const [gi, li] = id.slice(1).split("-").map(Number), [n, u, d] = SL_LIST[gi][1][li]; return { n: fix[id] ? fix[id].n : n, u: fix[id] ? fix[id].u : u, d, n0: n, u0: u }; };
+  const cur = (id) => { const [n, u, d] = SL_LIST[Number(id.slice(1))]; return { n: fix[id] ? fix[id].n : n, u: fix[id] ? fix[id].u : u, d, n0: n, u0: u }; };
   const live = () => [...ids].filter((id) => !hide.includes(id));
 
   function row(id, name, url, note) {
@@ -34456,16 +34449,13 @@ function renderSavedLinks(domain, tool, favId) {
   function listHTML() {
     const q = state.q.trim();
     let o = "", shown = 0;
-    const own = mine.map((x, i) => [x, i]).filter(([x]) => hit(q, x.n, x.u));
+    const own = mine.map((x, i) => [x, i]).filter(([x]) => hit(q, x.n, x.u)).sort((a, b) => slOrder([a[0].n, a[1]], [b[0].n, b[1]]));
     const m = own.length ? `<div class="sl-card">${own.map(([x, i]) => row(String(i), x.n, x.u, "")).join("")}</div>`
       : `<div class="sl-empty" data-res="mine-empty">${mine.length ? "None of yours match." : "None yet: name it if you like, type its address, tap Add."}</div>`;
     shown += own.length;
-    SL_LIST.forEach(([title, links], gi) => {
-      const h = links.map((_, li) => `c${gi}-${li}`).filter((id) => !hide.includes(id)).map((id) => [id, cur(id)]).filter(([, x]) => hit(q, x.n, x.u, x.d));
-      if (!h.length) return;
-      shown += h.length;
-      o += `<div class="section-label" style="color:#9AA0A8">${title}</div><div class="sl-card">${h.map(([id, x]) => row(id, x.n, x.u, x.d)).join("")}</div>`;
-    });
+    const h = live().map((id) => [id, cur(id)]).filter(([, x]) => hit(q, x.n, x.u, x.d)).sort((a, b) => slOrder([a[1].n, Number(a[0].slice(1))], [b[1].n, Number(b[0].slice(1))]));
+    shown += h.length;
+    if (h.length) o += `<div class="section-label" style="color:#9AA0A8">Chosen references</div><div class="sl-card">${h.map(([id, x]) => row(id, x.n, x.u, x.d)).join("")}</div>`;
     const nf = Object.keys(fix).length, nh = hide.length;
     if (nf || nh) o += `<button class="play-btn sl-restore${state.rst ? " on" : ""}" data-res="restore">${state.rst ? `Tap again to restore all ${ids.size}` : `Restore: ${[nf ? `${nf} corrected` : "", nh ? `${nh} deleted` : ""].filter(Boolean).join(", ")}`}</button>`;
     return { m, o, shown };
