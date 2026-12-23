@@ -22074,7 +22074,28 @@ const PA_DESIGNS = {
     extra: "DN007: the DXF is in TI's CC2430DB reference design; keep parts and ground away from the antenna's open end.",
     rects: [[0, 0.74, 10.18, 2.03], [0, 0.74, 2.18, 6.91], [0, 4.7, 9.18, 6.91], [9.18, 5.7, 25.58, 6.91], [6.98, 2.69, 10.18, 3.9], [7.98, 3.9, 9.18, 4.7], [6.98, 0, 10.18, 0.74]],
     polys: [[[10.63, 0], [11.09, 0], [11.09, 1.8], [10.18, 3.15], [10.18, 2.69], [10.63, 2.02]]],
-    ground: [[-0.6, 10.18], [12.1, 26.2]], feed: [10.86, 0], via: null,
+    ground: [[0, 10.18], [12.1, 26.2]], feed: [10.86, 0], via: null, G: 1.6, view: [-2.7, -3.3, 28.9, 9.6], edges: [[0, 7.52, 26.2, 7.52]],
+    feedRect: [10.63, -1.6, 11.09, 0], labels: { feed: [10.86, -2.75], ground: [26.2, -2.75] },
+    draw: [["L1", 0, 9, 25.58, 9, 12.79, 9, "middle", [[0, 6.91, 0, 9.3], [25.58, 6.91, 25.58, 9.3]]],
+      ["L2", 9.18, 8.1, 25.58, 8.1, 17.4, 8.1, "middle", [[9.18, 6.91, 9.18, 8.3]]],
+      ["L3", 0, 8.1, 2.18, 8.1, 1.09, 8.1, "middle", [[2.18, 6.91, 2.18, 8.3]]],
+      ["L4", 2.18, 3.3, 6.98, 3.3, 3.6, 3.3, "middle", []],
+      ["H1", 26.4, 0, 26.4, 5.7, 26.75, 2.85, "start", [[25.58, 5.7, 26.6, 5.7]]],
+      ["W1", 26.4, 5.7, 26.4, 6.91, 26.75, 6.25, "start", [[25.58, 6.91, 26.6, 6.91]]],
+      ["H9", 26.4, 6.91, 26.4, 7.52, 26.75, 7.45, "start", []],
+      ["H2", -0.5, 0, -0.5, 0.74, -0.85, -0.3, "end", [[0, 0, -0.7, 0], [0, 0.74, -0.7, 0.74]]],
+      ["H3", -0.5, 0.74, -0.5, 2.03, -0.85, 1.4, "end", [[2.18, 2.03, -0.7, 2.03]]],
+      ["H4", -0.5, 4.7, -0.5, 6.91, -0.85, 5.8, "end", [[2.18, 4.7, -0.7, 4.7], [0, 6.91, -0.7, 6.91]]],
+      ["H5", 6.65, 2.03, 6.65, 2.69, 6.5, 2.36, "end", [[6.98, 2.69, 6.4, 2.69]], "A"],
+      ["H6", 6.65, 2.69, 6.65, 3.9, 6.5, 3.3, "end", [[6.98, 3.9, 6.4, 3.9]], "A"],
+      ["H7", 6.65, 3.9, 6.65, 4.7, 6.5, 4.3, "end", [], "A"],
+      ["L5", 6.98, 4.3, 7.98, 4.3, 7.48, 4.3, "middle", [], "A"],
+      ["L6", 9.18, 4.3, 10.18, 4.3, 9.68, 4.3, "middle", [], "A"],
+      ["L7", 6.98, 2.36, 10.18, 2.36, 8.58, 2.36, "middle", [], "A"],
+      ["H8", 10.6, 3.9, 10.6, 5.7, 10.8, 4.8, "start", [[10.18, 3.9, 10.8, 3.9]], "A"],
+      ["L8", 10.18, 0.37, 10.63, 0.37, 9.95, 0.37, "end", [], "A"],
+      ["W2", 10.63, -0.5, 11.09, -0.5, 11.3, -0.5, "start", [], "A"]],
+    detail: [5.6, -0.95, 12.4, 5.95],
     dims: [["L1", 25.58], ["L2", 16.4], ["L3", 2.18], ["L4", 4.8], ["L5", 1], ["L6", 1], ["L7", 3.2], ["L8", 0.45], ["W1", 1.21], ["W2", 0.46],
       ["H1", 5.7], ["H2", 0.74], ["H3", 1.29], ["H4", 2.21], ["H5", 0.66], ["H6", 1.21], ["H7", 0.8], ["H8", 1.8], ["H9", 0.61]],
   },
@@ -22086,7 +22107,23 @@ const PA_DESIGNS = {
     extra: "AN043: the files are in TI's CC2511 USB dongle reference design, the board's thickness in its readme. A thicker board: make it slightly shorter; a plastic case lowers the resonance: shorten it slightly. TI gives its gain in dB.",
     rects: [[0.5, -0.5, 1.4, 4.4], [2.8, -0.5, 3.3, 4.4], [0.5, 4.4, 5.5, 4.9], [5, 1.76, 5.5, 4.4], [5, 1.76, 8, 2.26], [7.5, 1.76, 8, 4.4], [7.5, 4.4, 10.2, 4.9],
       [9.7, 1.76, 10.2, 4.4], [9.7, 1.76, 12.7, 2.26], [12.2, 1.76, 12.7, 4.4], [12.2, 4.4, 14.9, 4.9], [14.4, 0.46, 14.9, 4.4]],
-    polys: [], ground: [[0, 15.2]], feed: [3.05, -0.5], via: [0.95, -0.25],
+    polys: [], ground: [[0, 15.2]], feed: [3.05, -0.5], via: [0.95, -0.25], G: 1.6, view: [-1.6, -3.1, 17.2, 6.4],
+    edges: [[0, 0, 0, 5.2], [0, 5.2, 15.2, 5.2], [15.2, 0, 15.2, 5.2]], labels: { feed: [3.05, -2.55], via: [0.95, -2.55], ground: [15.2, -2.55] },
+    draw: [["D1", 0, 4, 0.5, 4, -0.3, 4, "end", []],
+      ["W1", 0.5, 1, 1.4, 1, -0.3, 1, "end", []],
+      ["D4", 0.25, -0.5, 0.25, 0, -0.3, -0.25, "end", [[0.5, -0.5, 0.1, -0.5]]],
+      ["L6", 2.1, -0.5, 2.1, 4.4, 2.1, 3.2, "middle", []],
+      ["D5", 1.4, 0.5, 2.8, 0.5, 2.1, 0.5, "middle", []],
+      ["W2", 2.8, 1, 3.3, 1, 3.6, 1, "start", []],
+      ["D6", 3.3, 2.6, 5, 2.6, 4.15, 2.6, "middle", []],
+      ["L3", 0.5, 5.75, 5.5, 5.75, 3, 5.75, "middle", [[0.5, 4.9, 0.5, 5.95], [5.5, 4.9, 5.5, 5.95]]],
+      ["L2", 7.5, 5.75, 10.2, 5.75, 8.85, 5.75, "middle", [[7.5, 4.9, 7.5, 5.95], [10.2, 4.9, 10.2, 5.95]]],
+      ["L2", 12.2, 5.75, 14.9, 5.75, 13.55, 5.75, "middle", [[12.2, 4.9, 12.2, 5.95], [14.9, 4.9, 14.9, 5.95]]],
+      ["D2", 11.2, 4.9, 11.2, 5.2, 11.2, 5.75, "middle", [[10.2, 4.9, 11.4, 4.9]]],
+      ["L4", 6.5, 1.76, 6.5, 4.4, 6.5, 3.4, "middle", []],
+      ["L5", 5.5, 1.2, 7.5, 1.2, 6.5, 1.2, "middle", []],
+      ["L1", 15.6, 0.46, 15.6, 4.4, 15.95, 2.4, "start", [[14.9, 0.46, 15.8, 0.46], [14.9, 4.4, 15.8, 4.4]]],
+      ["D3", 14.9, 0.2, 15.2, 0.2, 15.95, -0.55, "start", []]],
     dims: [["L1", 3.94], ["L2", 2.7], ["L3", 5], ["L4", 2.64], ["L5", 2], ["L6", 4.9], ["W1", 0.9], ["W2", 0.5],
       ["D1", 0.5], ["D2", 0.3], ["D3", 0.3], ["D4", 0.5], ["D5", 1.4], ["D6", 1.7]],
   },
@@ -22097,7 +22134,18 @@ const PA_DESIGNS = {
     match: "1.8 nH series, 2.7 pF shunt", gnd: "43 × 63 mm, none under it", file: "CC-Antenna-DK board 6",
     extra: "DN024: the parts are Murata LQG15HS1N8S02D (1.8 nH) and GRM1555C1H2R7CZ01D (2.7 pF); with none, SWR 1.8. Copper on both layers. Shorten L4 to the silkscreen mark for 868 MHz alone, further for 915 and 920 MHz.",
     rects: [[20.5, 0, 22.5, 10], [20.5, 8, 40.5, 10], [38.5, 8, 40.5, 15], [2.5, 13, 40.5, 15], [2.5, 13, 4.5, 20], [2.5, 18, 40.5, 20], [38.5, 18, 40.5, 25], [2.5, 23, 40.5, 25]],
-    polys: [], ground: [[0, 43]], feed: [21.5, 0], via: null,
+    polys: [], ground: [[0, 43]], feed: [21.5, 0], via: null, G: 3, view: [-3.4, -5.7, 46.1, 27.7], edges: [], labels: { feed: [23.2, 1.1], ground: [39.5, -1.5] },
+    draw: [["L4", 2.5, 26.8, 40.5, 26.8, 21.5, 26.8, "middle", [[2.5, 25, 2.5, 27.1], [40.5, 25, 40.5, 27.1]]],
+      ["W", 1.6, 23, 1.6, 25, 1.1, 24, "end", [[2.5, 23, 1.3, 23], [2.5, 25, 1.3, 25]]],
+      ["X2", 42.2, 0, 42.2, 25, 42.7, 12.5, "start", [[40.5, 25, 42.5, 25]]],
+      ["L3", 34, 10, 34, 13, 34.7, 11.5, "start", []],
+      ["L3", 34, 15, 34, 18, 34.7, 16.5, "start", []],
+      ["L3", 34, 20, 34, 23, 34.7, 21.5, "start", []],
+      ["L2", 22.5, 6, 40.5, 6, 31.5, 6, "middle", [[40.5, 8, 40.5, 5.7]]],
+      ["L1", 19.4, 1, 19.4, 10, 18.9, 5.5, "end", [[20.5, 10, 19.1, 10], [20.5, 1, 19.1, 1]]],
+      ["L5", 19.4, 0, 19.4, 1, 18.9, 0.3, "end", []],
+      ["Y", 0, -4.6, 43, -4.6, 21.5, -4.6, "middle", [[0, -3, 0, -4.9], [43, -3, 43, -4.9]]],
+      ["X1", -1, 0, -1, -3, -1.5, -1.5, "end", [[0, 0, -1.3, 0]]]],
     dims: [["L1", 9], ["L2", 18], ["L3", 3], ["L4", 38], ["L5", 1], ["W", 2], ["X1", 63], ["X2", 25], ["Y", 43]],
   },
 };
@@ -22132,21 +22180,56 @@ function renderPcbAntenna(domain, tool, favId) {
   }
 
   // ---------------- the drawings ----------------
-  // A reference design to scale from its table: copper blue, the ground grey, the feed green.
+  // A reference design to scale from its table, as TI draws it: the copper (blue), the ground (grey), the board's edge (dashed), the feed (green) and AN043's via, and every
+  // dimension of TI's table on it by TI's name, the values in the grid below. DN007's small stub and feed are dimensioned in a magnified detail A under the main view,
+  // as a drawing does. A label away from its dimension line gets a leader to it.
   function refDiagram() {
-    const d = PA_DESIGNS[state.design], G = 3;   // the ground band, mm
-    const s = Math.min(270 / (d.w + 1.2), 96 / (d.h + G)), X0 = (300 - d.w * s) / 2, Y0 = 18 + d.h * s;
-    const X = (x) => (X0 + x * s).toFixed(1), Y = (y) => (Y0 - y * s).toFixed(1);
-    const rect = ([x0, y0, x1, y1], fill, extra = "") => `<rect x="${X(x0)}" y="${Y(y1)}" width="${((x1 - x0) * s).toFixed(1)}" height="${((y1 - y0) * s).toFixed(1)}" fill="${fill}" shape-rendering="crispEdges"${extra}/>`;
-    const ground = d.ground.map(([a, b]) => rect([a, -G, b, 0], WIRE)).join("");
-    const copper = d.rects.map((r) => rect(r, BLUE)).join("") + d.polys.map((p) => `<path d="M${p.map(([x, y]) => `${X(x)} ${Y(y)}`).join(" L")} Z" fill="${BLUE}"/>`).join("");
-    const via = d.via ? `<circle cx="${X(d.via[0])}" cy="${Y(d.via[1])}" r="2.4" fill="#E0A85E"/>` : "";
-    const feed = `<circle cx="${X(d.feed[0])}" cy="${Y(d.feed[1])}" r="3.2" fill="${GREEN}" stroke="var(--card)" stroke-width="1.2"/>`;
-    const yb = +Y(-G);
-    return `<svg width="320" height="150" viewBox="0 0 300 140" fill="none">${ground}${copper}${via}${feed}`
-      + lbl("dw", 150, 12, d.size, BLUE) + lbl("df", +X(d.feed[0]) + (d.via ? 4 : 0), yb + 14, "feed", GREEN, d.via ? "start" : "middle")
-      + (d.via ? lbl("dv", +X(d.via[0]) - 4, yb + 14, "via to ground", "#E0A85E", "end") : "")
-      + lbl("dg", 296, yb + 14, "ground", GREY, "end") + `</svg>`;
+    const d = PA_DESIGNS[state.design], V = d.view, DV = d.detail;
+    const s = Math.min(292 / (V[2] - V[0]), 170 / (V[3] - V[1])), H1 = (V[3] - V[1]) * s;
+    let out = "", H = H1 + 8;
+    // One view: its region in mm, its scale, its top-left corner in px, and which dimensions it carries.
+    function part(R, k, ox, oy, inDetail) {
+      const X = (x) => (ox + (x - R[0]) * k).toFixed(1), Y = (y) => (oy + (R[3] - y) * k).toFixed(1);
+      const rect = ([x0, y0, x1, y1], fill) => `<rect x="${X(x0)}" y="${Y(y1)}" width="${((x1 - x0) * k).toFixed(1)}" height="${((y1 - y0) * k).toFixed(1)}" fill="${fill}" shape-rendering="crispEdges"/>`;
+      const seg = (x1, y1, x2, y2) => `M${X(x1)} ${Y(y1)} L${X(x2)} ${Y(y2)}`;
+      let g = d.ground.map(([a, b]) => rect([a, -d.G, b, 0], WIRE)).join("");
+      g += `<g opacity="0.6">${d.rects.concat(d.feedRect ? [d.feedRect] : []).map((r) => rect(r, BLUE)).join("")}${d.polys.map((q) => `<path d="M${q.map(([x, y]) => `${X(x)} ${Y(y)}`).join(" L")} Z" fill="${BLUE}"/>`).join("")}</g>`;
+      if (d.edges.length) g += `<path d="${d.edges.map((e) => seg(...e)).join(" ")}" stroke="${GREY}" stroke-width="1" stroke-dasharray="3 3"/>`;
+      let lines = "", exts = "", texts = "";
+      d.draw.filter((e) => (e[9] === "A") === inDetail).forEach(([n, x1, y1, x2, y2, lx, ly, anc, ext]) => {
+        const hor = y1 === y2, t = 3;
+        const tick = (x, y) => (hor ? `M${X(x)} ${(+Y(y) - t).toFixed(1)} V${(+Y(y) + t).toFixed(1)}` : `M${(+X(x) - t).toFixed(1)} ${Y(y)} H${(+X(x) + t).toFixed(1)}`);
+        lines += `${seg(x1, y1, x2, y2)} ${tick(x1, y1)} ${tick(x2, y2)} `;
+        ext.forEach((e) => { exts += `${seg(...e)} `; });
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        if (Math.hypot(lx - mx, ly - my) * k > 8) lines += `${seg(mx, my, anc === "end" ? lx + 2 / k : anc === "start" ? lx - 2 / k : lx, ly)} `;
+        texts += lbl(`dd-${n}`, X(lx), (+Y(ly) + 4).toFixed(1), n, BLUE, anc);
+      });
+      const via = d.via ? `<circle cx="${X(d.via[0])}" cy="${Y(d.via[1])}" r="2.6" fill="#E0A85E"/>` : "";
+      const feed = `<circle cx="${X(d.feed[0])}" cy="${Y(d.feed[1])}" r="3.2" fill="${GREEN}" stroke="var(--card)" stroke-width="1.2"/>`;
+      g += `<path d="${exts}" stroke="${GREY}" stroke-width="0.8"/><path d="${lines}" stroke="${GREY}" stroke-width="1.1"/>${via}${feed}${texts}`;
+      if (!inDetail) {
+        const L = d.labels;
+        g += lbl("df", X(L.feed[0]), (+Y(L.feed[1]) + 4).toFixed(1), "feed", GREEN, d.via || L.feed[0] > d.feed[0] + 0.5 ? "start" : "middle")
+          + (d.via ? lbl("dv", X(L.via[0]), (+Y(L.via[1]) + 4).toFixed(1), "via", "#E0A85E", "end") : "")
+          + lbl("dg", X(L.ground[0]), (+Y(L.ground[1]) + 4).toFixed(1), "ground", GREY, "end");
+        if (DV) g += `<rect x="${X(DV[0])}" y="${Y(DV[3])}" width="${((DV[2] - DV[0]) * k).toFixed(1)}" height="${((DV[3] - DV[1]) * k).toFixed(1)}" rx="3" stroke="${GREY}" stroke-width="1" stroke-dasharray="2 2"/>`
+          + lbl("da", X(DV[0]) - 3, (+Y(DV[3]) + 4).toFixed(1), "A", GREY, "end");
+      }
+      return g;
+    }
+    const ox = 4 + (292 - (V[2] - V[0]) * s) / 2;
+    out += part(V, s, ox, 4, false);
+    if (DV) {
+      const k = Math.min(292 / (DV[2] - DV[0]), 150 / (DV[3] - DV[1])), w = (DV[2] - DV[0]) * k, h = (DV[3] - DV[1]) * k;
+      const dx = (300 - w) / 2, dy = H1 + 26;
+      out += lbl("dt", 150, H1 + 20, `Detail A, ${n3(k / s)} × larger`, GREY)
+        + `<svg x="${dx.toFixed(1)}" y="${dy.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="${dx.toFixed(1)} ${dy.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}">${part(DV, k, dx, dy, true)}</svg>`
+        + `<rect x="${dx.toFixed(1)}" y="${dy.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="4" stroke="${GREY}" stroke-width="1" stroke-dasharray="2 2"/>`;
+      H = dy + h + 4;
+    }
+    H = Math.round(H);
+    return `<svg width="320" height="${Math.round(H * 320 / 300)}" viewBox="0 0 300 ${H}" fill="none">${out}</svg>`;
   }
   // The quarter-wave trace: a straight monopole off the edge of the ground, fed at its foot.
   function traceDiagram() {
@@ -22184,7 +22267,7 @@ function renderPcbAntenna(domain, tool, favId) {
           <div class="result-sub" data-res="sub">Measured: ${d.meas}</div>
         </div>
         <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${cell("Band", d.band, "c1")}${cell("Bandwidth", d.bw, "c2")}${cell("Board", d.board, "c3")}</div>
-        <div class="section-label" style="color:#9AA0A8" data-res="fig">Dimensions, as named in TI's ${d.fig}</div>
+        <div class="section-label" style="color:#9AA0A8" data-res="fig">Dimensions in mm, named on the drawing</div>
         <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(4,1fr);">${dims}</div>
         <div class="field notation-box">${row("Bandwidth", d.bwNote, "bn")}${row("Matching", d.match, "mt")}${row("Ground", d.gnd, "gn")}${row("Layout file", d.file, "fl")}${row("Source", d.doc, "src")}<div class="cx-note" data-res="note">${d.extra} ${NOTE.ref}</div></div>`;
     }

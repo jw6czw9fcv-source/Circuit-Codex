@@ -18788,11 +18788,16 @@ An antenna drawn in copper on the board itself, in two pills:
   For the chosen design:
   - the big result is the area the antenna needs, with what TI measured;
   - three cells give the band, the bandwidth and TI's board;
-  - every dimension in TI's table follows, under the names of TI's figure;
+  - every dimension in TI's table follows, in mm, under the names TI
+    gives them;
   - rows give the bandwidth's condition, the matching, the ground, the
     layout file and the source document;
   - the drawing is to scale from the table: copper blue, ground grey,
-    the feed green, AN043's via to ground amber.
+    the feed green, AN043's via to ground amber. Every dimension of the
+    table is drawn on it by name, so the antenna can be built from the
+    screen without TI's document. DN007's stub and feed are too small to
+    dimension at full width, so they are drawn again, magnified, as
+    detail A.
 - **Trace length:** a straight quarter-wave trace off the edge of the
   ground (a monopole), from the frequency and the board's εr:
   - the big result is λ/4 in air, the length to cut;
