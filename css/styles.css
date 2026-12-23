@@ -1516,6 +1516,15 @@ a.icon-btn { text-decoration: none; }
 #os-td, #os-vd { font-size: 18px; padding: 2px 0; }
 .play-btn:disabled { opacity: 0.55; cursor: default; }
 
+/* Personal notes: the note box at the bottom of every tool, and the Notes screen's rows (on the Saved links cards). */
+.tn-add { display: block; margin: 0 16px 10px; padding: 4px 0; background: none; border: none; color: #8FC1F5; font-size: 15px; font-weight: 600; cursor: pointer; }
+.tn-text { flex: 1; min-width: 0; font-size: 15px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pn-area { display: block; box-sizing: border-box; width: 100%; background: none; border: none; outline: none; resize: vertical; color: var(--text); font: inherit; font-size: 17px; line-height: 1.35; padding: 0; }
+.pn-main { cursor: pointer; }
+.pn-text { font-size: 13px; color: var(--text-secondary); line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pn-text.open { display: block; }
+.pn-go { align-self: flex-start; margin-top: 6px; }
+
 /* Saved links: each link a row in a card, its name over its host and what it is for; the user's own rows carry edit and delete. */
 .sl-card { margin: 0 16px 10px; background: var(--card); border: 1px solid var(--card-border); border-radius: 12px; }
 .sl-row { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--card-border); }
@@ -1533,12 +1542,3 @@ a.icon-btn { text-decoration: none; }
 .sl-restore { font-size: 15px; font-weight: 500; color: var(--text-secondary); padding: 9px 0; }
 .sl-restore.on { color: #E5484D; border-color: #E5484D; }
 .sl-note { margin: 4px 16px 10px; }
-
-/* Personal notes: the note box at the bottom of every tool, and the Notes screen's rows (on the Saved links cards). */
-.tn-add { display: block; margin: 0 16px 10px; padding: 4px 0; background: none; border: none; color: #8FC1F5; font-size: 15px; font-weight: 600; cursor: pointer; }
-.tn-text { flex: 1; min-width: 0; font-size: 15px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
-.pn-area { display: block; box-sizing: border-box; width: 100%; background: none; border: none; outline: none; resize: vertical; color: var(--text); font: inherit; font-size: 17px; line-height: 1.35; padding: 0; }
-.pn-main { cursor: pointer; }
-.pn-text { font-size: 13px; color: var(--text-secondary); line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.pn-text.open { display: block; }
-.pn-go { align-self: flex-start; margin-top: 6px; }

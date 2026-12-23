@@ -315,7 +315,8 @@ const ICONS = {
   resistor: `<svg width="36" height="36" viewBox="0 0 48 24"><path d="M2 12 H12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M36 12 H46" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/><rect x="12" y="6" width="24" height="12" rx="5" fill="#D9C9A8"/><rect x="16" y="6" width="2.4" height="12" fill="#7A4A2B"/><rect x="21" y="6" width="2.4" height="12" fill="#C24C3A"/><rect x="26" y="6" width="2.4" height="12" fill="#D8A62B"/></svg>`,
   transistor: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M8 6 V18 M8 10 L15 6 M8 14 L15 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
   binary: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><text x="2" y="10" font-size="8" fill="currentColor" font-family="monospace">10</text><text x="2" y="20" font-size="8" fill="currentColor" font-family="monospace">01</text></svg>`,
-  antenna: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M12 22 V10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7" r="2" fill="currentColor"/><path d="M8 4 Q12 -1 16 4 M5 7 Q12 -4 19 7" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`,
+  // The schematic antenna: a triangle standing on its point, its mast straight down from that point.
+  antenna: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M6.5 3.5 H17.5 L12 11 Z M12 11 V21.5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
   bolt: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M13 2 L4 14 H11 L9 22 L20 9 H13 L15 2 Z" fill="currentColor"/></svg>`,
   pcb: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="16" cy="8" r="1.4" fill="currentColor"/><circle cx="8" cy="16" r="1.4" fill="currentColor"/><path d="M8 9.4 V14.6 M9.4 8 H14.6" stroke="currentColor" stroke-width="1.4"/></svg>`,
   wrench: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2-2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
@@ -34490,7 +34491,7 @@ function renderPersonalNotes(domain, tool, favId) {
     app.querySelector("#pn-list").innerHTML = h.length
       ? `<div class="section-label" style="color:#9AA0A8">Notes</div><div class="sl-card">${h.map(row).join("")}</div>`
       : `<div class="sl-empty" data-res="empty">${q ? "No note matches." : "No notes yet: write one above, or add one at the bottom of any tool."}</div>`;
-    app.querySelector('[data-res="count"]').textContent = q ? `${h.length} of ${all.length} notes` : `${all.length} notes: ${list.length} yours, ${nt} on tools`;
+    app.querySelector('[data-res="count"]').textContent = q ? `${h.length} of ${all.length} ${all.length === 1 ? "note" : "notes"}` : `${all.length} ${all.length === 1 ? "note" : "notes"}: ${list.length} yours, ${nt} on tools`;
     app.querySelector('[data-res="err"]').textContent = state.err;
     app.querySelector('[data-res="form-h"]').textContent = state.edit ? "Edit note" : "New note";
     app.querySelector('[data-res="add"]').textContent = state.edit ? "Save changes" : "+ Add note";
@@ -34655,7 +34656,7 @@ function renderSavedLinks(domain, tool, favId) {
   function show() {
     const { o, shown } = listHTML(), nc = live().length, total = mine.length + nc;
     app.querySelector("#sl-list").innerHTML = o;
-    app.querySelector('[data-res="count"]').textContent = state.q.trim() ? `${shown} of ${total} links` : `${total} links: ${mine.length} yours, ${nc} chosen references`;
+    app.querySelector('[data-res="count"]').textContent = state.q.trim() ? `${shown} of ${total} ${total === 1 ? "link" : "links"}` : `${total} ${total === 1 ? "link" : "links"}: ${mine.length} yours, ${nc} chosen references`;
     app.querySelector('[data-res="err"]').textContent = state.err;
     app.querySelector('[data-res="add"]').textContent = state.edit ? "Save changes" : "+ Add link";
     app.querySelector('[data-res="cancel"]').style.display = state.edit ? "" : "none";
