@@ -663,6 +663,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "laminates") return renderLaminates(domain, tool, favId);
   if (calcId === "antenna-length") return renderAntennaLength(domain, tool, favId);
   if (calcId === "loop-antenna") return renderLoopAntenna(domain, tool, favId);
+  if (calcId === "pcb-antenna") return renderPcbAntenna(domain, tool, favId);
   if (calcId === "vswr") return renderVswr(domain, tool, favId);
   if (calcId === "coax") return renderCoax(domain, tool, favId);
   if (calcId === "coax-standards") return renderCoaxStandards(domain, tool, favId);
@@ -22033,6 +22034,235 @@ function renderLoopAntenna(domain, tool, favId) {
   }
 
   applyAuto();
+  paint();
+}
+
+// ---------- PCB antenna (TI's measured reference designs, and a quarter-wave trace to start from) ----------
+// A PCB antenna's shape comes from an electromagnetic simulator and a test board, not a formula: TI tells every user to make an exact copy of the reference design ("small changes of
+// the antenna dimensions may have large impact on the performance", AN043 4.3), importing its Gerber or DXF file. So this tool lists TI's measured designs, each drawn from its
+// dimension table, and beside them the length of a plain quarter-wave trace as a starting point to trim. Sources, as read this session (PDFs from ti.com, read as text, figures
+// extracted):
+//  - DN007, "2.4-GHz Inverted F Antenna", SWRU120D (April 2007, revised January 2019): Figure 1-1 and Table 1-1 (H1 to H9, W1, W2, L1 to L8), 1 mm FR-4, tuned to 50 ohm on the
+//    reference board, a pi network at the feed recommended; less than 10 % of the power reflected over more than 300 MHz (Figure 2-8); Table 3-1: gain 1.1 dBi (XY), 3.3 (XZ), 1.6 (YZ),
+//    reflection < -15 dB, 25.7 x 7.5 mm; keep components and ground away from the antenna's end points; DXF Inverted_F_Antenna.dxf in the CC2430DB reference design. The figure is
+//    printed mirrored top to bottom (its text upside down); it is drawn here the right way up, ground below. The small notch in the shorting stub is not dimensioned and is not drawn.
+//  - AN043, "Small Size 2.4 GHz PCB antenna", SWRA117D (2008): a meandered inverted F on the CC2511 USB dongle, matched to 50 ohm at 2.45 GHz with no parts, VSWR < 2 across the band;
+//    Figure 3 and Table 1 (L1 to L6, W1, W2, D1 to D6), 15.2 x 5.7 mm; about 250 MHz of bandwidth free, about 100 MHz plugged into a laptop; Table 6: gain 4.5 dB (XY), 5.3 (XZ, YZ),
+//    3.3 dB (XY) in a laptop, as TI writes them (dB); a thicker or thinner board: make it slightly shorter or longer; a plastic case lowers the resonance: shorten slightly; files
+//    IFA_USB.dxf and IFA_USB.spl in the CC2511 USB dongle reference design, the board's thickness in its readme.
+//  - DN024, "Monopole PCB Antenna with Single or Dual Band Option", SWRA227E: a meandering monopole, 1.6 mm FR4, top and bottom layers; Figure 2 and Table 1 (L1 9, L2 18, L3 3, L4 38,
+//    L5 1, W 2, X1 63, X2 25, Y 43 mm), 38 x 25 mm; single band 868 MHz: SWR 1.8 with no parts, 1.8 nH series (Murata LQG15HS1N8S02D) and 2.7 pF shunt (Murata GRM1555C1H2R7CZ01D)
+//    for SWR 1.1 (Table 2), 88 MHz at SWR 2 (825 to 913 MHz), efficiency 97.67 %, gain 5.05 dBi (Table 4); L4 shortened to the silkscreen mark for single band, further for 915 and 920
+//    MHz; board 45 x 95 mm, ground 43 x 63 mm; Gerbers: CC-Antenna-DK board 6. The folds between the runs are read from the figure: the runs W wide, L3 apart, the bottom run L2 from the
+//    feed to the right end, the others the full L4, folding right, left, right (X2 = L5 + L1 + 3 L3 + 3 W = 25 mm checks it).
+//  - AN058, "Antenna Selection Guide", SWRA161B: a monopole is a quarter wave, the ground plane the other quarter, so its performance depends on the ground (3.2); lambda = c / f and
+//    Table 1 (lambda / 4 = 3.1 cm at 2.4 GHz, 8.6 cm at 868 MHz, 17.3 cm at 433 MHz); Tables 9 to 11: TI's 433 MHz designs are helical wire or chip antennas, none a PCB trace.
+//  - DN023, "868 MHz, 915 MHz and 955 MHz Inverted F Antenna", SWRA228C: keep components and ground at least 5 mm from each side of the antenna; with no ground under it the board's
+//    thickness is not critical. (Its own drawing has segments the table does not give, so it is not one of the designs here.)
+//  Derived here: a thin trace on a board much thicker than the trace is wide has half its field in the board, eps_eff = (eps_r + 1) / 2, the shortest a quarter wave can be; a thin board
+//  leaves most of the field in air, so the length lies between that and the length in air. Cut it at the length in air and trim down.
+const PA_MODES = { ref: "Reference design", trace: "Trace length" };
+const PA_FU = { MHz: 1e6, GHz: 1e9 };
+const PA_C = 299792458;
+// Each design: its copper as rectangles [x0, y0, x1, y1] in mm, y up from the ground's edge, polygons where a piece slants; the ground band; the feed and any via to ground.
+const PA_DESIGNS = {
+  dn007: {
+    name: "2.4 GHz · inverted-F · DN007", short: "TI DN007", band: "2.4 GHz", doc: "TI DN007 (SWRU120D, 2019)",
+    fig: "Figure 1-1", w: 25.58, h: 7.52, size: "25.7 × 7.5 mm", board: "1 mm FR-4",
+    meas: "gain 3.3 dBi max; reflection < −15 dB", bw: "> 300 MHz", bwNote: "under 10 % reflected",
+    match: "50 Ω on TI's board; pi network", gnd: "Keep off the open end", file: "Inverted_F_Antenna.dxf",
+    extra: "DN007: the DXF is in TI's CC2430DB reference design; keep parts and ground away from the antenna's open end.",
+    rects: [[0, 0.74, 10.18, 2.03], [0, 0.74, 2.18, 6.91], [0, 4.7, 9.18, 6.91], [9.18, 5.7, 25.58, 6.91], [6.98, 2.69, 10.18, 3.9], [7.98, 3.9, 9.18, 4.7], [6.98, 0, 10.18, 0.74]],
+    polys: [[[10.63, 0], [11.09, 0], [11.09, 1.8], [10.18, 3.15], [10.18, 2.69], [10.63, 2.02]]],
+    ground: [[-0.6, 10.18], [12.1, 26.2]], feed: [10.86, 0], via: null,
+    dims: [["L1", 25.58], ["L2", 16.4], ["L3", 2.18], ["L4", 4.8], ["L5", 1], ["L6", 1], ["L7", 3.2], ["L8", 0.45], ["W1", 1.21], ["W2", 0.46],
+      ["H1", 5.7], ["H2", 0.74], ["H3", 1.29], ["H4", 2.21], ["H5", 0.66], ["H6", 1.21], ["H7", 0.8], ["H8", 1.8], ["H9", 0.61]],
+  },
+  an043: {
+    name: "2.4 GHz · small meandered IFA · AN043", short: "TI AN043", band: "2.4 GHz", doc: "TI AN043 (SWRA117D, 2008)",
+    fig: "Figure 3", w: 15.2, h: 5.2, size: "15.2 × 5.7 mm", board: "TI's dongle board",
+    meas: "gain 5.3 dB max (TI's figure); VSWR < 2", bw: "≈ 250 MHz", bwNote: "≈ 100 MHz in a laptop",
+    match: "None needed, 50 Ω", gnd: "Layer 2; via on the wide leg", file: "IFA_USB.dxf",
+    extra: "AN043: the files are in TI's CC2511 USB dongle reference design, the board's thickness in its readme. A thicker board: make it slightly shorter; a plastic case lowers the resonance: shorten it slightly. TI gives its gain in dB.",
+    rects: [[0.5, -0.5, 1.4, 4.4], [2.8, -0.5, 3.3, 4.4], [0.5, 4.4, 5.5, 4.9], [5, 1.76, 5.5, 4.4], [5, 1.76, 8, 2.26], [7.5, 1.76, 8, 4.4], [7.5, 4.4, 10.2, 4.9],
+      [9.7, 1.76, 10.2, 4.4], [9.7, 1.76, 12.7, 2.26], [12.2, 1.76, 12.7, 4.4], [12.2, 4.4, 14.9, 4.9], [14.4, 0.46, 14.9, 4.4]],
+    polys: [], ground: [[0, 15.2]], feed: [3.05, -0.5], via: [0.95, -0.25],
+    dims: [["L1", 3.94], ["L2", 2.7], ["L3", 5], ["L4", 2.64], ["L5", 2], ["L6", 4.9], ["W1", 0.9], ["W2", 0.5],
+      ["D1", 0.5], ["D2", 0.3], ["D3", 0.3], ["D4", 0.5], ["D5", 1.4], ["D6", 1.7]],
+  },
+  dn024: {
+    name: "868/915 MHz · meandered monopole · DN024", short: "TI DN024", band: "868/915/920 MHz", doc: "TI DN024 (SWRA227E)",
+    fig: "Figure 2", w: 43, h: 25, size: "38 × 25 mm", board: "1.6 mm FR4",
+    meas: "efficiency 97.7 %, gain 5.05 dBi at 868 MHz", bw: "88 MHz", bwNote: "825–913 MHz, SWR 2",
+    match: "1.8 nH series, 2.7 pF shunt", gnd: "43 × 63 mm, none under it", file: "CC-Antenna-DK board 6",
+    extra: "DN024: the parts are Murata LQG15HS1N8S02D (1.8 nH) and GRM1555C1H2R7CZ01D (2.7 pF); with none, SWR 1.8. Copper on both layers. Shorten L4 to the silkscreen mark for 868 MHz alone, further for 915 and 920 MHz.",
+    rects: [[20.5, 0, 22.5, 10], [20.5, 8, 40.5, 10], [38.5, 8, 40.5, 15], [2.5, 13, 40.5, 15], [2.5, 13, 4.5, 20], [2.5, 18, 40.5, 20], [38.5, 18, 40.5, 25], [2.5, 23, 40.5, 25]],
+    polys: [], ground: [[0, 43]], feed: [21.5, 0], via: null,
+    dims: [["L1", 9], ["L2", 18], ["L3", 3], ["L4", 38], ["L5", 1], ["W", 2], ["X1", 63], ["X2", 25], ["Y", 43]],
+  },
+};
+// The bands TI's PCB trace designs cover, for the trace pill's pointer.
+const PA_BANDS = [[2.4e9, 2.4835e9, "dn007", "DN007 or AN043 (2.4 GHz)"], [863e6, 928e6, "dn024", "DN024 (868/915/920 MHz)"]];
+
+function renderPcbAntenna(domain, tool, favId) {
+  const C = "pcb-antenna";
+  const state = {
+    mode: pref(C, "mode", "ref", Object.keys(PA_MODES)),
+    design: pref(C, "design", "dn007", Object.keys(PA_DESIGNS)),
+    fu: pref(C, "fu", "MHz", Object.keys(PA_FU)),
+    f: 2.45e9, er: 4.3,
+  };
+  const fmt = boxFmt;
+  const n3 = (v) => String(Number(v.toPrecision(3))).replace("-", "−");
+  const mm = (m) => `${n3(m * 1e3)} mm`;
+  const inch = (m) => `${n3(m / 0.0254)} in`;
+  const BLUE = "#8FC1F5", GREEN = "#5DCAA5", WIRE = "#5A6169", GREY = "#8A9099";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text data-res="${id}" x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}" style="paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">${t}</text>`;
+
+  function problem() {
+    if (state.mode === "ref") return "";
+    if (!(state.f > 0)) return "Enter the frequency.";
+    if (!(state.er >= 1)) return "Enter the board's εr, 1 or more.";
+    return "";
+  }
+  function calc() {
+    const lam = PA_C / state.f, eeff = (state.er + 1) / 2;
+    const band = PA_BANDS.find((b) => state.f >= b[0] && state.f <= b[1]);
+    return { lam, air: lam / 4, thick: lam / 4 / Math.sqrt(eeff), eeff, band };
+  }
+
+  // ---------------- the drawings ----------------
+  // A reference design to scale from its table: copper blue, the ground grey, the feed green.
+  function refDiagram() {
+    const d = PA_DESIGNS[state.design], G = 3;   // the ground band, mm
+    const s = Math.min(270 / (d.w + 1.2), 96 / (d.h + G)), X0 = (300 - d.w * s) / 2, Y0 = 18 + d.h * s;
+    const X = (x) => (X0 + x * s).toFixed(1), Y = (y) => (Y0 - y * s).toFixed(1);
+    const rect = ([x0, y0, x1, y1], fill, extra = "") => `<rect x="${X(x0)}" y="${Y(y1)}" width="${((x1 - x0) * s).toFixed(1)}" height="${((y1 - y0) * s).toFixed(1)}" fill="${fill}" shape-rendering="crispEdges"${extra}/>`;
+    const ground = d.ground.map(([a, b]) => rect([a, -G, b, 0], WIRE)).join("");
+    const copper = d.rects.map((r) => rect(r, BLUE)).join("") + d.polys.map((p) => `<path d="M${p.map(([x, y]) => `${X(x)} ${Y(y)}`).join(" L")} Z" fill="${BLUE}"/>`).join("");
+    const via = d.via ? `<circle cx="${X(d.via[0])}" cy="${Y(d.via[1])}" r="2.4" fill="#E0A85E"/>` : "";
+    const feed = `<circle cx="${X(d.feed[0])}" cy="${Y(d.feed[1])}" r="3.2" fill="${GREEN}" stroke="var(--card)" stroke-width="1.2"/>`;
+    const yb = +Y(-G);
+    return `<svg width="320" height="150" viewBox="0 0 300 140" fill="none">${ground}${copper}${via}${feed}`
+      + lbl("dw", 150, 12, d.size, BLUE) + lbl("df", +X(d.feed[0]) + (d.via ? 4 : 0), yb + 14, "feed", GREEN, d.via ? "start" : "middle")
+      + (d.via ? lbl("dv", +X(d.via[0]) - 4, yb + 14, "via to ground", "#E0A85E", "end") : "")
+      + lbl("dg", 296, yb + 14, "ground", GREY, "end") + `</svg>`;
+  }
+  // The quarter-wave trace: a straight monopole off the edge of the ground, fed at its foot.
+  function traceDiagram() {
+    const err = problem(), r = err ? null : calc();
+    return `<svg width="320" height="150" viewBox="0 0 300 140" fill="none">
+      <rect x="20" y="104" width="260" height="20" fill="${WIRE}"/>
+      <path d="M150 98 V20" stroke="${GREEN}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M150 104 V98" stroke="${BLUE}" stroke-width="3"/>
+      <circle cx="150" cy="104" r="3.2" fill="${GREEN}" stroke="var(--card)" stroke-width="1.2"/>
+      <path d="M162 20 V98 M158 20 H166 M158 98 H166" stroke="${GREEN}" stroke-width="1.2"/>
+      <rect x="128" y="10" width="44" height="94" stroke="${GREY}" stroke-width="1" stroke-dasharray="3 3"/>
+      ${lbl("dl", 180, 56, r ? mm(r.air) : "", GREEN, "start")}${lbl("dl2", 180, 72, r ? "cut, then trim" : "", GREY, "start")}
+      ${lbl("dk", 120, 52, "keep 5 mm", GREY, "end")}${lbl("dk2", 120, 66, "clear", GREY, "end")}
+      ${lbl("dg", 276, 136, r ? `ground ≥ ${mm(r.air)}` : "ground", GREY, "end")}${lbl("df", 144, 136, "feed", GREEN, "end")}
+    </svg>`;
+  }
+  const diagram = () => (state.mode === "ref" ? refDiagram() : traceDiagram());
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const cell = (label, value, key) => `<div class="eseries-cell"><div style="font-weight:600;color:${domain.color};">${label}</div><div data-res="${key}">${value}</div></div>`;
+  const NOTE = {
+    ref: "TI designed these antennas in an electromagnetic simulator and measured them on its own boards. Copy one exactly: import TI's DXF or Gerber file rather than redrawing it, use the same board thickness and material, and keep the same ground. A different ground, a case or nearby parts detune it, so leave room for a pi network at the feed (one series and two shunt parts) to match it back to 50 Ω. The drawing is to scale from TI's dimension table, for orientation.",
+    trace: "A quarter-wave trace off the edge of the ground is a monopole: the trace is one half of the antenna and the ground the other, so the ground must be at least as long. On a board the wave travels slower than in air, so the trace resonates shorter than λ/4 in air: never shorter than λ/4 / √((εr + 1) / 2), the limit for a board much thicker than the trace is wide. Cut it at the length in air, measure, and trim it down; copper can be cut but not added.",
+  };
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    if (state.mode === "ref") {
+      const d = PA_DESIGNS[state.design];
+      const dims = d.dims.map(([k, v]) => `<div class="eseries-cell"><div style="font-weight:600;color:${domain.color};">${k}</div><div data-res="d-${k}">${v} mm</div></div>`).join("");
+      return `<div class="result-field">
+          <div class="result-head"><span class="label">Antenna area, ${d.short}</span></div>
+          <div class="result-value"><span class="num" data-res="big">${d.size}</span></div>
+          <div class="result-sub" data-res="sub">Measured: ${d.meas}</div>
+        </div>
+        <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${cell("Band", d.band, "c1")}${cell("Bandwidth", d.bw, "c2")}${cell("Board", d.board, "c3")}</div>
+        <div class="section-label" style="color:#9AA0A8" data-res="fig">Dimensions, as named in TI's ${d.fig}</div>
+        <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(4,1fr);">${dims}</div>
+        <div class="field notation-box">${row("Bandwidth", d.bwNote, "bn")}${row("Matching", d.match, "mt")}${row("Ground", d.gnd, "gn")}${row("Layout file", d.file, "fl")}${row("Source", d.doc, "src")}<div class="cx-note" data-res="note">${d.extra} ${NOTE.ref}</div></div>`;
+    }
+    const r = calc();
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Cut to λ/4 in air, then trim</span></div>
+          <div class="result-value"><span class="num" data-res="big">${mm(r.air)}</span></div>
+          <div class="result-sub" data-res="sub">${inch(r.air)}; it ends between this and ${mm(r.thick)}</div>
+        </div>
+        <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${cell("λ/4 in air", mm(r.air), "c1")}${cell("Thick board", mm(r.thick), "c2")}${cell("εeff limit", n3(r.eeff), "c3")}</div>
+        <div class="field notation-box">
+          ${row("Wavelength in air", mm(r.lam), "lam")}
+          ${row("Ground plane, at least", `${mm(r.air)} along the trace`, "gp")}
+          ${row("Keep clear", "5 mm each side (TI DN023)", "kc")}
+          ${row("TI PCB design", r.band ? r.band[3] : "none here (helical or chip)", "tb")}
+          <div class="cx-note" data-res="note">${NOTE.trace}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => {
+    Object.assign(state, { fu: "MHz", er: 4.3 }, st);
+    ["mode", "design", "fu"].forEach((k) => setPref(C, k, state[k]));
+    paint();
+  };
+  useExamples([
+    { title: "TI DN007: inverted-F, 2.4 GHz", note: "25.7 × 7.5 mm on 1 mm FR-4: gain 3.3 dBi, over 300 MHz with under 10 % reflected.",
+      apply: example({ mode: "ref", design: "dn007" }) },
+    { title: "TI AN043: a USB dongle's antenna", note: "A meandered inverted-F in 15.2 × 5.7 mm, matched with no parts across 2.4 GHz.",
+      apply: example({ mode: "ref", design: "an043" }) },
+    { title: "TI DN024: 868 MHz monopole", note: "38 × 25 mm on 1.6 mm FR4: 97.7 % efficient, 88 MHz wide with 1.8 nH and 2.7 pF.",
+      apply: example({ mode: "ref", design: "dn024" }) },
+    { title: "Trace at 2.45 GHz on FR-4", note: "Cut 30.6 mm, λ/4 in air (TI: 3.1 cm), and trim; never below 18.8 mm.",
+      apply: example({ mode: "trace", f: 2.45e9, er: 4.3 }) },
+    { title: "Trace at 433 MHz", note: "173 mm, TI's 17.3 cm: long for a board, so TI's 433 MHz designs coil it.",
+      apply: example({ mode: "trace", f: 433e6, er: 4.3 }) },
+  ]);
+
+  function paint() {
+    const sel = (attr, opts, cur) => `<select ${attr}>${opts.map(([k, t]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const fld = (name, key, val, unit, h = "") => `<div class="field"><label><span class="field-name">${name}</span>${h}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(val)}" />${unit}</div></div>`;
+    const inputs = state.mode === "ref"
+      ? `<div class="field"><label><span class="field-name">Design</span></label>${sel("data-design", Object.entries(PA_DESIGNS).map(([k, d]) => [k, d.name]), state.design)}</div>`
+      : `<div class="field-pair">${fld("Frequency", "f", state.f / PA_FU[state.fu], sel("data-fu", Object.keys(PA_FU).map((u) => [u, u]), state.fu))}${fld("Board εr", "er", state.er, "", `<span class="field-hint">FR-4 4.3</span>`)}</div>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "TI's tested designs, or a λ/4 trace")}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      ${pillRow(Object.entries(PA_MODES), state.mode, domain.bg)}
+
+      ${inputs}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["λ = c / f", "In air: L = λ / 4", "Thick board: L = λ / (4 √εeff)", "εeff = (εr + 1) / 2", "Ground plane ≥ λ / 4"],
+        "A PCB antenna's shape is found in an electromagnetic simulator and proved on a test board; no formula gives it. TI publishes measured designs with their dimensions and layout files, and asks for an exact copy: the Reference design pill lists three of them, drawn to scale, with what TI measured. For your own trace, the Trace length pill gives a quarter wave: λ/4 in air is the longest it needs, and a board much thicker than the trace is wide slows the wave most, εeff = (εr + 1)/2, the shortest. Cut it long and trim it while measuring; the ground plane is the antenna's other half."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, paint, (v) => { state.mode = v; setPref(C, "mode", v); paint(); });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      el.oninput = () => {
+        const v = parseFloat(el.value);
+        if (el.dataset.key === "f") state.f = v * PA_FU[state.fu]; else state.er = v;
+        show();
+      };
+    });
+    const ds = app.querySelector("select[data-design]");
+    if (ds) ds.onchange = (e) => { state.design = e.target.value; setPref(C, "design", state.design); show(); };
+    const fs = app.querySelector("select[data-fu]");
+    if (fs) fs.onchange = (e) => { state.fu = e.target.value; setPref(C, "fu", state.fu); paint(); };
+  }
+
   paint();
 }
 

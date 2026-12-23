@@ -109,6 +109,7 @@ will key on, since that is the id the app already holds for each tool.
 - Antennas & propagation → [Fresnel zone](#fresnel)
 - Antennas & propagation → [Antenna length](#antenna-length)
 - Antennas & propagation → [Loop antenna](#loop-antenna)
+- Antennas & propagation → [PCB antenna](#pcb-antenna)
 - Transmission lines → [VSWR / Return loss](#vswr)
 - Transmission lines → [Coax impedance](#coax)
 - Transmission lines → [Velocity factor](#velocity-factor)
@@ -18763,6 +18764,212 @@ resistance R is in series with X.
 Two random batches of 150 step sequences also passed against the twin.
 They mixed the examples, the pickers and typed values, including blank and
 negative ones.
+
+[↑ Index](#index)
+
+---
+
+<a id="pcb-antenna"></a>
+## PCB antenna
+
+`calc: pcb-antenna` · RF & microwave › Antennas & propagation
+
+### What it computes
+
+An antenna drawn in copper on the board itself, in two pills:
+
+- **Reference design:** three of Texas Instruments' measured PCB
+  antennas, picked from a list:
+  - **DN007**, a 2.4 GHz inverted-F, 25.7 × 7.5 mm;
+  - **AN043**, a small meandered inverted-F for 2.4 GHz, 15.2 × 5.7 mm,
+    the antenna of TI's USB dongle;
+  - **DN024**, a meandered monopole for 868, 915 and 920 MHz, 38 × 25 mm.
+
+  For the chosen design:
+  - the big result is the area the antenna needs, with what TI measured;
+  - three cells give the band, the bandwidth and TI's board;
+  - every dimension in TI's table follows, under the names of TI's figure;
+  - rows give the bandwidth's condition, the matching, the ground, the
+    layout file and the source document;
+  - the drawing is to scale from the table: copper blue, ground grey,
+    the feed green, AN043's via to ground amber.
+- **Trace length:** a straight quarter-wave trace off the edge of the
+  ground (a monopole), from the frequency and the board's εr:
+  - the big result is λ/4 in air, the length to cut;
+  - the shortest it can end up, on a board much thicker than the trace is
+    wide, and the εeff that gives it;
+  - the wavelength, the ground plane it needs (at least λ/4), the
+    clearance to keep, and which TI design covers the band, if any.
+- **Remembered:** the pill, the design and the frequency unit.
+
+Examples:
+
+- TI DN007, the 2.4 GHz inverted-F;
+- TI AN043, the USB dongle's antenna;
+- TI DN024 at 868 MHz;
+- a trace at 2.45 GHz on FR-4: cut 30.6 mm, TI's 3.1 cm;
+- a trace at 433 MHz: 173 mm, long for a board.
+
+### Terms
+
+- **PCB antenna:** an antenna etched in the board's copper, so it costs
+  nothing to make. Its shape and size set its frequency and its match.
+- **Monopole:** a quarter-wave conductor fed against a ground plane. The
+  ground acts as the antenna's other half, so its size changes how the
+  antenna works.
+- **Inverted-F (IFA):** a monopole bent over parallel to the ground's edge
+  to save height, with a short to ground beside the feed (the stub on
+  DN007, the via on AN043). Both of TI's are 50 Ω with no parts on TI's
+  boards.
+- **Meander:** a trace folded back and forth to fit its length into less
+  room.
+- **Feed:** where the radio's 50 Ω line joins the antenna.
+- **Pi network:** one series part and two parts to ground at the feed.
+  They retune the antenna's match to 50 Ω after the case, the battery or
+  a different ground has moved it.
+- **VSWR, reflection:** how much of the power comes back from the antenna.
+  VSWR 2 (−10 dB) returns about 10 % of it, the usual edge of an
+  antenna's bandwidth.
+- **εr, εeff:** the board's relative permittivity, about 4.3 for FR-4,
+  and the value the wave on the trace actually sees: lower, because part
+  of its field is in air.
+- **dBi:** gain over an antenna radiating equally in all directions.
+
+### Sources
+
+All from ti.com, read as text, with their figures extracted:
+
+- **DN007, "2.4-GHz Inverted F Antenna"** (SWRU120D, 2007, revised 2019):
+  - Figure 1-1 and Table 1-1, the dimensions H1 to H9, W1, W2 and L1 to L8;
+  - 1 mm FR-4; tuned to 50 Ω on TI's board, with a pi network at the
+    feed recommended;
+  - under 10 % of the power reflected over more than 300 MHz
+    (Figure 2-8);
+  - gain 1.1, 3.3 and 1.6 dBi in its three planes, reflection under
+    −15 dB, 25.7 × 7.5 mm (Table 3-1);
+  - keep parts and ground away from the antenna's end points;
+  - the layout file Inverted_F_Antenna.dxf, in TI's CC2430DB reference
+    design.
+- **AN043, "Small Size 2.4 GHz PCB antenna"** (SWRA117D, 2008):
+  - Figure 3 and Table 1, the dimensions L1 to L6, W1, W2 and D1 to D6;
+  - matched to 50 Ω at 2.45 GHz with no parts, VSWR under 2 across the
+    band;
+  - about 250 MHz of bandwidth alone, about 100 MHz plugged into a laptop;
+  - gain 4.5, 5.3 and 5.3 dB in its three planes (TI writes dB), 3.3 dB
+    in a laptop (Table 6);
+  - a thicker board: make it slightly shorter; a plastic case lowers the
+    resonance: shorten it slightly;
+  - the files IFA_USB.dxf and IFA_USB.spl, in TI's CC2511 USB dongle
+    reference design, with the board's thickness in its readme.
+- **DN024, "Monopole PCB Antenna with Single or Dual Band Option"**
+  (SWRA227E):
+  - Figure 2 and Table 1: L1 9, L2 18, L3 3, L4 38, L5 1, W 2, X1 63,
+    X2 25 and Y 43 mm;
+  - 1.6 mm FR4, copper on both layers;
+  - at 868 MHz: SWR 1.8 with no parts, and SWR 1.1 with 1.8 nH in series
+    (Murata LQG15HS1N8S02D) and 2.7 pF to ground (Murata
+    GRM1555C1H2R7CZ01D), Table 2;
+  - 88 MHz wide at SWR 2, 825 to 913 MHz;
+  - efficiency 97.67 %, gain 5.05 dBi (Table 4);
+  - L4 shortened to the silkscreen mark for 868 MHz alone, more for 915
+    and 920 MHz;
+  - board 45 × 95 mm, ground 43 × 63 mm; the Gerbers of board 6 of TI's
+    CC-Antenna-DK.
+- **AN058, "Antenna Selection Guide"** (SWRA161B):
+  - a monopole is a quarter wave, with the ground plane as the other
+    quarter (3.2);
+  - λ = c / f, and λ/4 = 3.1 cm at 2.4 GHz, 8.6 cm at 868 MHz and
+    17.3 cm at 433 MHz (Table 1);
+  - TI's 433 MHz designs are helical wire or chip antennas, none a PCB
+    trace (Table 11).
+- **DN023, "868 MHz, 915 MHz and 955 MHz Inverted F Antenna"** (SWRA228C):
+  keep parts and ground at least 5 mm from each side of the antenna. With
+  no ground under the antenna, the board's thickness is not critical.
+
+### Why the designs, and why the formula
+
+**No formula gives a PCB antenna.** Its shape is found in an
+electromagnetic simulator and proved on a test board. TI writes that
+small changes of the dimensions may change the performance a lot, and
+asks for an exact copy, imported from its DXF or Gerber file. So the
+tool gives measured designs, not a designed shape.
+
+**Three designs, fully dimensioned.** TI publishes more, but these three
+have a table that sets every piece of copper:
+
+- DN023, TI's 868/915 MHz inverted-F, leaves segments of its drawing
+  without a dimension, so it is left out.
+- The designs on TI's antenna kit boards (helical wire, chip antennas)
+  are not traces.
+
+**Reading the figures:**
+
+- DN007's figure is printed mirrored top to bottom (its text upside
+  down). It is drawn here the right way up, with the ground below. A
+  small notch in its shorting stub has no dimension and is not drawn.
+- DN024's folds are read from its figure: the runs W wide and L3 apart,
+  the bottom run L2 from the feed to the right end, the others the full
+  L4, folding right, left, right. Its total height checks this:
+  L5 + L1 + 3 L3 + 3 W = 25 mm, the table's X2.
+- The drawings show the shape. Lay the antenna out from TI's file.
+
+**The trace.**
+
+    λ = c / f
+    In air:        L = λ / 4
+    Thick board:   L = λ / (4 √εeff),  εeff = (εr + 1) / 2
+    Ground plane ≥ λ / 4
+
+- On a board, part of the wave's field runs in the board, so the wave is
+  slower and the trace resonates shorter than λ/4 in air.
+- A thin trace on a board much thicker than it is wide has half its field
+  in the board and half in air, εeff = (εr + 1) / 2. This is the shortest
+  the quarter wave can be.
+- A thin board leaves most of the field in air, so the length lies between
+  the two.
+- Copper can be cut but not added, so cut it to the length in air,
+  measure, and trim it down.
+- The bound is derived here; it is not taken from TI.
+
+### Assumptions and limits
+
+- **Copy, don't redraw.** The dimensions are TI's, but the drawing is for
+  orientation. A design moved to a different ground, board or case
+  detunes; leave room for a pi network.
+- **TI's figures are TI's boards.** Gain and bandwidth were measured on
+  TI's evaluation boards, a bare dongle or an antenna kit board. Yours
+  will differ.
+- **The trace is straight** and has nothing near it. A bend, a meander, a
+  case or a hand shortens it further.
+- **The length range is a bound, not a prediction:** where the trace ends
+  in it depends on the board's thickness, the trace's width and the
+  ground.
+- **No impedance** for the trace: a plain quarter-wave monopole is not
+  50 Ω on its own (that is what the inverted-F's short is for), so plan a
+  matching network.
+
+### What it deliberately does not do
+
+- **Design a new PCB antenna shape.** That takes an electromagnetic
+  simulator.
+- **Chip and helical antennas:** each maker's datasheet gives its own
+  layout.
+- **Patch antennas, slots and arrays:** each would be its own tool.
+
+### How it was checked
+
+26 cases, from a Python twin of the tool:
+
+- the five examples;
+- each design from the picker, with every dimension;
+- the trace at the band edges (2400, 2483.5 and 2490 MHz, 863 MHz);
+- GHz, εr 1, 3.48 and 10.2, and 27 MHz;
+- the pills keeping the frequency;
+- every refused input.
+
+Two random batches of 120 step sequences also passed against the twin.
+They mixed the pills, the examples, the pickers and typed values,
+including blank and negative ones.
 
 [↑ Index](#index)
 
