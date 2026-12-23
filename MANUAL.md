@@ -108,6 +108,7 @@ will key on, since that is the id the app already holds for each tool.
 - Antennas & propagation → [Beamwidth & gain](#beamwidth)
 - Antennas & propagation → [Fresnel zone](#fresnel)
 - Antennas & propagation → [Antenna length](#antenna-length)
+- Antennas & propagation → [Loop antenna](#loop-antenna)
 - Transmission lines → [VSWR / Return loss](#vswr)
 - Transmission lines → [Coax impedance](#coax)
 - Transmission lines → [Velocity factor](#velocity-factor)
@@ -18553,8 +18554,8 @@ The length box works the formula backwards: f = (the factor in front) / L.
 ### What it deliberately does not do
 
 - **The wavelength alone:** Radio wavelength has the bands and the period.
-- **Loaded or shortened antennas** (coils, capacitance hats), Yagis and
-  loops: each would be its own tool.
+- **Loaded or shortened antennas** (coils, capacitance hats) and Yagis:
+  each would be its own tool. Small loops are in Loop antenna.
 - **Coax stubs and velocity factor:** a cable's length per wavelength is
   a different correction, for a future Velocity factor tool.
 
@@ -18570,6 +18571,198 @@ The length box works the formula backwards: f = (the factor in front) / L.
 - 144 MHz flags the 0.95.
 - A correction of 0 and 2.5 half waves are refused.
 - 468 / f at 10 MHz: 46.72 ft, 14.24 m, legs of 23.36 ft.
+
+[↑ Index](#index)
+
+---
+
+<a id="loop-antenna"></a>
+## Loop antenna
+
+`calc: loop-antenna` · RF & microwave › Antennas & propagation
+
+### What it computes
+
+What a loop much smaller than the wavelength does as an antenna:
+
+- **The loop:** N turns of wire or tube in air, its diameter measured to
+  the wire's centre, at a pitch (centre to centre). One turn of copper
+  tube is the transmitting "magnetic loop"; several turns of wire make a
+  receiving loop.
+- **The big result:** the radiation efficiency, in % (a power of ten below
+  0.001 %), with the same in dB, the gain in dBi and the tuned Q.
+- **Three cells:** the radiation resistance Rr, the loss resistance Rloss
+  and their total.
+- **The rows:**
+  - the inductance;
+  - beside it, Nikolova's single-loop formula × N²;
+  - the tuning capacitor and the −3 dB bandwidth;
+  - the proximity factor Rp / R0, the skin depth and the wire (length,
+    gauge, DC resistance);
+  - the effective height;
+  - its circumference in wavelengths, flagged over λ/5 and over λ/3;
+  - the pattern and the polarization.
+- **The heading picker:** the loop standing or lying flat. It changes the
+  pattern and polarization rows.
+- **The wire picker:** AWG 6 to 40, or a typed diameter. With a gauge, the
+  bare diameter goes in the box, and the diameter over heavy-build enamel
+  sets the close-wound pitch.
+- **The proposed pitch** is close-wound, and follows the wire until typed
+  over.
+- **Drawing:** the loop face on, in blue: a closed circle for one turn, a
+  spiral for several, its inner end crossing the turns to the lead. Up to
+  six turns are drawn; the label gives the real count. The tuning
+  capacitor and the inductance are green, the leads grey.
+- **Remembered:** the units, the wire and the mounting.
+
+Examples:
+
+- a 1 m magnetic loop of 22 mm tube at 7 MHz;
+- Nikolova's radius of λ/100, a 2 m loop at 3 MHz;
+- a 4-turn receiving loop of 18 AWG at 3.5 MHz;
+- 2 turns of 6 mm tube lying flat at 14 MHz, 12 mm apart.
+
+### Terms
+
+- **Small loop:** a loop whose circumference is well under the wavelength,
+  under λ/5 by Nikolova, so the current is the same all the way round. It
+  radiates like a small magnet switched back and forth: a magnetic dipole
+  along its axis.
+- **Radiation resistance (Rr):** the resistance that would take the power
+  the antenna radiates, at the same current. A small loop's is milliohms
+  or less.
+- **Loss resistance (Rloss):** the wire's own resistance at the frequency.
+  It turns power into heat instead of radio waves.
+- **Radiation efficiency (η):** Rr / (Rr + Rloss), the share of the power
+  that is radiated.
+- **Skin effect:** at radio frequency the current crowds into a thin skin
+  at the wire's surface, about a skin depth (δ) thick, so the wire's
+  resistance rises well above its DC value.
+- **Proximity effect:** the field of the neighbouring turns crowds the
+  current further, onto the sides of the wire facing away from them. Rp /
+  R0 is the extra loss over the skin-effect loss R0.
+- **Pitch:** the distance from one turn to the next, centre to centre. The
+  proximity curves are read against the pitch over the wire's diameter (c
+  / b in Nikolova, 2c the separation and b the radius).
+- **Q and bandwidth:** tuned by its capacitor, the loop is a resonant
+  circuit. Q is its reactance over its resistance, and the bandwidth f / Q
+  is the range it passes within 3 dB.
+- **Effective height (he):** the open-circuit voltage it gives in a field
+  of 1 V/m, in metres: Voc = he × E.
+- **dBi:** gain over an antenna radiating equally in all directions. A
+  lossless small loop has a gain of 1.5, or 1.76 dBi.
+
+### Sources
+
+- **Natalia K. Nikolova, "Lecture 12: Loop Antennas," McMaster University,
+  2026** (the PDF from ece.mcmaster.ca, 21 pages read as text; the figure
+  on page 16 extracted and read):
+  - a small loop is one of constant current, a < 0.03 λ (12.2); its far
+    field is a magnetic dipole's up to a circumference of λ/3 (12.1);
+  - Rr = (8/3) η π³ (A / λ²)², about 31 171 (A / λ²)² Ω with η = 120π
+    (12.8, 12.9), times N² for N turns (12.10); directivity 1.5 (12.11);
+  - Rr runs from about 3 × 10⁻³ Ω to 0.5 Ω for λ/100 < a < λ/30;
+  - the loss of a loosely wound loop is that of the same wire straight
+    (12.31), raised by the proximity effect: Rloss = (N a / b) Rs (Rp / R0
+    + 1) (12.32);
+  - Rp / R0 against c / b for 2 to 8 turns is a figure "after G. N. Smith"
+    (J. Appl. Phys. 43, 1972);
+  - one circular loop, L = µ a (ln(8a / b) − 2) (12.34), times N² for N
+    turns;
+  - the tuning capacitor across the loop, C = X / (ω (R² + X²)) (12.43);
+  - Voc = jωµ S H = jβ S E (12.46 to 12.48).
+- **The Air-core coil tool's inductance:** Circular 74's sheet formula with
+  Nagaoka's coefficient and the round-wire correction, for N turns at the
+  pitch.
+- **The Skin depth tool:** the exact Rac / Rdc of a round wire.
+- **The wire:** the gauges and copper's resistance from the Air-core coil
+  and Wire sizing tools.
+- **Not read:** Smith's paper, Balanis's book (where Nikolova's figure
+  comes from).
+
+### Reading the chart
+
+- **Smith's curves** were read off the scan at 17 spacings, from c / b
+  1.15 to 5, and at each curve's first point. The reading is good to about
+  0.02 of Rp / R0.
+- Between c / b 2.2 and 3.3 the curves run together in one band, and are
+  spread evenly across it there.
+- Between points the curves are read in straight lines.
+
+### Why the formulas are these
+
+    Rr = 31 171 N² (A / λ²)²  Ω      (η0 = µ0 c gives 31 162)
+    Rloss = R0 (1 + Rp / R0)
+    η = Rr / (Rr + Rloss),  G = 1.5 η
+    C = X / (ω (R² + X²)),  X = ωL
+    Q = X / R,  BW = f / Q
+    he = 2π N A / λ,  Voc = he E
+
+**The radiation.** A small loop's field is a magnetic dipole's, its moment
+N I A. The power grows as the moment squared and as the fourth power of
+the frequency, hence N² and (A / λ²)².
+
+**The loss.** R0 is the wire's DC resistance times the exact skin-effect
+ratio, which holds from DC up. Smith's factor then adds the
+proximity effect. For one turn there is none. For more than 8 turns
+the 8-turn curve is used, and so is a curve's first point for a pitch
+closer than it reaches. Both make the factor a floor, shown as ≥.
+
+**The inductance.** This is Circular 74's formula for N turns
+at the pitch, with one change made here:
+
+- its round-wire term includes the internal inductance of a current spread
+  evenly over the wire, µ0 / 8π per metre (the 1/4 in A = 5/4 − ln(2D /
+  d));
+- at radio frequency the current runs in the skin and that part goes;
+- so it is replaced by the internal inductance at the frequency, from the
+  same Bessel solution as the skin effect.
+
+One turn of 22 mm tube 1 m across reads 2.61 µH at DC and 2.45 µH at
+7 MHz, where Nikolova's formula, written for high frequency, gives 2.448.
+With several turns, her N² formula runs high, because the turns of a real
+coil do not all link each other's whole flux.
+
+**The tuning capacitor.** The capacitor goes across the loop. The total
+resistance R is in series with X.
+
+**The pattern.** The dipole is along the axis:
+
+- standing (axis horizontal): a figure 8 seen from above, nulls along the
+  axis, vertical polarization toward the horizon;
+- lying flat: the same all round, horizontally polarized, with a null
+  straight up.
+
+### Assumptions and limits
+
+- **Small loops only.** Over λ/5 the current is no longer even, and over
+  λ/3 the formulas stop applying. Both are flagged. A loop near a
+  wavelength around, such as a quad, is a different antenna.
+- **Not included:** the capacitor's loss, the self-capacitance of the
+  coil, the leads, nearby metal and the ground.
+- **Copper wire or tube at 20 °C,** round. Litz wire, used to cut the
+  skin effect, is not modelled.
+- **No ferrite core.** A coil on a ferrite rod (the antenna inside an
+  AM radio) is left out: its loss depends on the ferrite mix.
+- **The square loop:** use the circle of the same area, 1.128 × its side.
+
+### How it was checked
+
+32 cases, from a Python twin of the tool:
+
+- the four examples, and one turned back to standing;
+- the internal inductance at 1 kHz and at RF;
+- a loop flagged over λ/5 and over λ/3;
+- 2, 3, 5, 6, 12 and 20 turns, and turns 5 diameters apart;
+- the drawing's labels;
+- the pitch following the wire, and staying when typed;
+- gauges, units and the frequency unit;
+- the mounting;
+- every refused input.
+
+Two random batches of 150 step sequences also passed against the twin.
+They mixed the examples, the pickers and typed values, including blank and
+negative ones.
 
 [↑ Index](#index)
 

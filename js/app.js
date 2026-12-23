@@ -662,6 +662,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "prop-delay") return renderPropDelay(domain, tool, favId);
   if (calcId === "laminates") return renderLaminates(domain, tool, favId);
   if (calcId === "antenna-length") return renderAntennaLength(domain, tool, favId);
+  if (calcId === "loop-antenna") return renderLoopAntenna(domain, tool, favId);
   if (calcId === "vswr") return renderVswr(domain, tool, favId);
   if (calcId === "coax") return renderCoax(domain, tool, favId);
   if (calcId === "coax-standards") return renderCoaxStandards(domain, tool, favId);
@@ -21735,6 +21736,303 @@ function renderAntennaLength(domain, tool, favId) {
     app.querySelector("select[data-lunit]").onchange = (e) => { state.lUnit = e.target.value; setPref(C, "lUnit", state.lUnit); paint(); };
   }
 
+  paint();
+}
+
+// ---------- Loop antenna (a small loop of wire or tube, one turn or several) ----------
+// What a loop much smaller than the wavelength does as an antenna: its radiation resistance, the wire's loss with the skin and proximity effects, the efficiency and gain, the
+// inductance, the capacitor that tunes it, its Q and bandwidth, its effective height as a receiver, and its pattern and polarization standing or lying. Sources, as read this session:
+//  - Natalia K. Nikolova, "Lecture 12: Loop Antennas", McMaster University, 2026 (the PDF from ece.mcmaster.ca, 21 pages read as text, the figure of page 16 extracted): a small loop is
+//    one of constant current, which needs a < 0.03 lambda, a circumference under lambda / 5 (12.2; its far field is that of a magnetic dipole up to lambda / 3, 12.1); Rr = (8/3) eta pi^3
+//    (A / lambda^2)^2, about 31 171 (A / lambda^2)^2 ohms with eta = 120 pi (12.8, 12.9), times N^2 for N turns (12.10); directivity 1.5 (12.11); Rr from 3e-3 to about 0.5 ohm for
+//    lambda / 100 < a < lambda / 30 (page 12); the loss of a loosely wound loop is that of the same wire straight, Rhf = (l / p) Rs (12.31), raised by the proximity effect, Rloss = (N a /
+//    b) Rs (Rp / R0 + 1) (12.32), b the wire's radius and 2c the separation of the turns; Rp / R0 against c / b for 2 to 8 turns is the figure "after G. N. Smith" (J. Appl. Phys. 43 (5),
+//    1972), read here off the scan at 17 spacings from 1.15 to 5 and at each curve's first point (to about 0.02 of Rp / R0; between c / b 2.2 and 3.3 the curves run together and are spread
+//    evenly across the band); a single loop L = mu a (ln(8a / b) - 2) (12.34), times N^2 for N turns; the tuning capacitor across the loop C = X / (omega (R^2 + X^2)) (12.43); the
+//    open-circuit voltage Voc = j omega mu S H = j beta S E (12.46 to 12.48), here times N. Not read: Smith's paper itself, Balanis's book (where the figure is printed).
+//  - The wire: the Air-core coil tool's gauges (bare diameter, NBS Handbook 100; heavy-build insulation, Magnetics), copper at 1/58 ohm mm^2/m (IACS) and the Skin depth tool's exact
+//    Rac / Rdc of a round wire (skinWireRatio). The inductance is the Air-core coil's sheet formula with Nagaoka's coefficient and the Bureau of Standards round-wire correction
+//    (Circular 74), the coil being N turns at the pitch, with the wire's internal inductance taken at the frequency (below); Nikolova's N^2 single-loop formula beside it.
+//    Circular 74's A = ln(d / D) + 0.557 is 5/4 - ln(2D / d), its 1/4 the internal inductance of a current spread evenly over the wire, mu0 / 8 pi per metre; at radio frequency the
+//    current runs in the skin and that part goes: it is replaced by Rdc Im(Z / Rdc) / omega from the Bessel solution (laSkinIm). One turn of 22 mm tube 1 m across: 2.61 uH at DC,
+//    2.45 uH at 7 MHz, where Nikolova's 12.34 (written for the high-frequency, external inductance) gives 2.448.
+//  Derived here: eta = mu0 c (not 120 pi, so 31 162 rather than 31 171), the effective height 2 pi N A / lambda (Voc / E, from 12.48), the gain 1.5 eta, the proximity factor of more
+//  than 8 turns read on the 8-turn curve (a floor), the pattern and polarization from the loop's axis (a magnetic dipole along it).
+const LA_U = { mm: 1e-3, cm: 1e-2, m: 1, in: 0.0254 };
+const LA_FU = { kHz: 1e3, MHz: 1e6 };
+const LA_C = 299792458;
+// G. N. Smith's proximity curves, Rp / R0 against c / b (the pitch over the bare wire's diameter): each curve's first point, then the values at LA_SMITH_CB.
+const LA_SMITH_CB = [1.15, 1.21, 1.25, 1.3, 1.406, 1.505, 1.61, 1.708, 1.808, 1.907, 2.01, 2.204, 2.412, 2.611, 3.26, 4.1, 5];
+const LA_SMITH = {
+  2: [[1, 0.348], [0.283, 0.261, 0.245, 0.23, 0.201, 0.18, 0.158, 0.142, 0.127, 0.114, 0.102, 0.086, 0.07, 0.056, 0.028, 0.02, 0]],
+  3: [[1.06, 0.741], [0.586, 0.52, 0.484, 0.446, 0.378, 0.327, 0.287, 0.252, 0.221, 0.198, 0.174, 0.118, 0.094, 0.074, 0.036, 0.02, 0]],
+  4: [[1.053, 1.236], [0.897, 0.776, 0.714, 0.647, 0.538, 0.457, 0.392, 0.342, 0.299, 0.262, 0.233, 0.151, 0.118, 0.092, 0.043, 0.02, 0]],
+  5: [[1.113, 1.336], [1.151, 0.97, 0.886, 0.799, 0.66, 0.562, 0.481, 0.419, 0.365, 0.32, 0.28, 0.184, 0.143, 0.111, 0.051, 0.02, 0]],
+  6: [[1.11, 1.691], [1.466, 1.23, 1.109, 0.983, 0.787, 0.654, 0.549, 0.475, 0.41, 0.357, 0.31, 0.216, 0.167, 0.129, 0.059, 0.02, 0]],
+  7: [[1.111, 2.024], [1.733, 1.432, 1.28, 1.122, 0.884, 0.727, 0.605, 0.518, 0.448, 0.388, 0.338, 0.249, 0.191, 0.147, 0.066, 0.02, 0]],
+  8: [[1.122, 2.339], [2.006, 1.611, 1.427, 1.246, 0.969, 0.795, 0.661, 0.565, 0.487, 0.424, 0.367, 0.281, 0.215, 0.166, 0.074, 0.02, 0]],
+};
+const LA_AXIS = { h: "Loop standing", v: "Loop lying flat" };
+// The internal reactance of a round wire over its DC resistance, Im(Z / Rdc) for a = r / delta: the imaginary part of the Skin depth tool's Bessel solution (the same series), a^2 / 4
+// at low frequency (the internal inductance mu0 / 8 pi per metre) and a / 2 - 3 / (32 a) above a = 12 (checked against the series at 12 to 20).
+function laSkinIm(a) {
+  if (!(a > 0)) return 0;
+  if (a > 12) return a / 2 - 3 / (32 * a);
+  const w = a * a / 2;
+  let t0 = [1, 0], t1 = [1, 0], s0 = [1, 0], s1 = [1, 0];
+  const mulJ = (t, k) => [-t[1] * k, t[0] * k];
+  for (let m = 0; m < 400; m++) {
+    t0 = mulJ(t0, w / ((m + 1) * (m + 1)));
+    t1 = mulJ(t1, w / ((m + 1) * (m + 2)));
+    s0 = [s0[0] + t0[0], s0[1] + t0[1]];
+    s1 = [s1[0] + t1[0], s1[1] + t1[1]];
+    if (m > w && Math.abs(t0[0]) + Math.abs(t0[1]) < 1e-18 * (Math.abs(s0[0]) + Math.abs(s0[1]))) break;
+  }
+  return (s0[1] * s1[0] - s0[0] * s1[1]) / (s1[0] * s1[0] + s1[1] * s1[1]);
+}
+const LA_NOTE = "A loop much smaller than the wavelength radiates as a magnetic dipole. Its radiation resistance Rr, the resistance that would take the power it radiates, grows as N² and as the fourth power of its size over the wavelength, so it is tiny next to the wire's loss resistance; the efficiency η is Rr over the two together. The loss is the wire's resistance with the skin effect (the current crowded into a thin skin), raised by the proximity effect of the next turns, Rp / R0 from G. N. Smith's curves for 2 to 8 turns (≥ marks a floor: closer or more turns than his curves). Tuned by the capacitor across it, the loop has a Q of X / R and a bandwidth f / Q; as a receiver its open-circuit voltage is the effective height times the field, Voc = he E.";
+
+function renderLoopAntenna(domain, tool, favId) {
+  const C = "loop-antenna";
+  const PI = Math.PI;
+  const state = {
+    unit: pref(C, "unit", "mm", Object.keys(LA_U)),
+    fu: pref(C, "fu", "MHz", Object.keys(LA_FU)),
+    wire: pref(C, "wire", "typed", ["typed"].concat(ACL_GAUGES.map(String))),
+    axis: pref(C, "axis", "h", Object.keys(LA_AXIS)),
+    f: 7e6, n: 1, d: 1, dw: 0.022, p: 0.022,   // frequency (Hz), turns, diameter to the wire's centre, wire diameter, pitch (m)
+    pAuto: true,                               // the close-wound pitch follows the wire until typed over
+  };
+  if (state.wire !== "typed") state.dw = ACL_BARE(+state.wire);
+  const fmt = boxFmt;
+  const n3 = (v) => {
+    let s = String(Number(v.toPrecision(3)));
+    if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
+    return s.replace("-", "−");
+  };
+  const ind = (l) => (l >= 1e-3 ? `${n3(l * 1e3)} mH` : l >= 1e-6 ? `${n3(l * 1e6)} µH` : `${n3(l * 1e9)} nH`);
+  const pf = (c) => (c >= 1e-6 ? `${n3(c * 1e6)} µF` : c >= 1e-9 ? `${n3(c * 1e9)} nF` : `${n3(c * 1e12)} pF`);
+  const ohm = (r) => (r >= 1e3 ? `${n3(r / 1e3)} kΩ` : r >= 1 ? `${n3(r)} Ω` : r >= 1e-3 ? `${n3(r * 1e3)} mΩ` : r >= 1e-6 ? `${n3(r * 1e6)} µΩ` : `${n3(r * 1e9)} nΩ`);
+  // A percentage: three figures, or a power of ten below 0.001 %.
+  const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+  const pctS = (v) => {
+    if (v >= 1e-3) return `${n3(v)} %`;
+    let e = Math.floor(Math.log10(v)), m = Number((v / 10 ** e).toPrecision(3));
+    if (m >= 10) { m /= 10; e += 1; }
+    return `${n3(m)} × 10⁻${String(-e).split("").map((c) => SUP[+c]).join("")} %`;
+  };
+  const hz = (v) => (v >= 1e6 ? `${n3(v / 1e6)} MHz` : v >= 1e3 ? `${n3(v / 1e3)} kHz` : `${n3(v)} Hz`);
+  const lenU = (m) => `${n3(m / LA_U[state.unit])} ${state.unit}`;
+  const lenAny = (m) => (m >= 1 ? `${n3(m)} m` : m >= 1e-3 ? `${n3(m * 1e3)} mm` : `${n3(m * 1e6)} µm`);
+  const tn = (n) => `${n3(n)} turn${n === 1 ? "" : "s"}`;
+  const db = (v) => n3(10 * Math.log10(v));
+  const warn = (t) => `<span style="color:#E0A85E">${t}</span>`;
+
+  // The wire: a gauge (bare diameter; heavy-build insulation sets the close-wound pitch) or a typed diameter (bare and over the insulation alike), copper at 20 °C.
+  const gauge = () => (state.wire === "typed" ? null : +state.wire);
+  const insOf = (d) => (gauge() === null ? d : TW_AWG.find((x) => x[0] === gauge())[2] / 1000);
+  const wireName = (d) => (gauge() === null ? `${lenU(d)} wire` : `${gauge()} AWG`);
+  // A table read straight between its points.
+  const lerp = (xs, ys, x) => {
+    let i = 1;
+    while (i < xs.length - 1 && x > xs[i]) i++;
+    return ys[i - 1] + ((ys[i] - ys[i - 1]) * (x - xs[i - 1])) / (xs[i] - xs[i - 1]);
+  };
+  // Smith's Rp / R0 for n turns at c / b = cb: none for one turn; the 8-turn curve for more (a floor); a spacing closer than a curve reaches is read at its first point (a floor too).
+  function smith(n, cb) {
+    if (n < 2) return { f: 0, floor: false };
+    const [s, v] = LA_SMITH[Math.min(n, 8)];
+    if (cb >= 5) return { f: 0, floor: n > 8 };
+    if (cb <= s[0]) return { f: s[1], floor: true };
+    return { f: lerp([s[0]].concat(LA_SMITH_CB), [s[1]].concat(v), cb), floor: n > 8 };
+  }
+  function applyAuto() {
+    if (state.pAuto) state.p = insOf(state.dw);
+  }
+
+  // The Air-core coil's single-layer formula (Circular 74): Nagaoka's coefficient by the elliptic integrals, less the round-wire correction, a the radius to the wire's centre (m).
+  function ellip(m) {
+    let a = 1, b = Math.sqrt(1 - m), c = Math.sqrt(m), s = 0.5 * c * c, p = 0.5;
+    for (let i = 0; i < 60 && Math.abs(c) > 1e-17; i++) { const an = (a + b) / 2; c = (a - b) / 2; b = Math.sqrt(a * b); a = an; p *= 2; s += p * c * c; }
+    const K = PI / (2 * a);
+    return [K, K * (1 - s)];
+  }
+  function nagaoka(z) {
+    if (z < 1e-3) return 1 - (4 * z) / (3 * PI) + (z * z) / 8;
+    const m = (z * z) / (1 + z * z), [K, E] = ellip(m), s = Math.sqrt(1 + z * z);
+    return (4 / (3 * PI)) * ((s / (z * z)) * (K - E) + s * E - z);
+  }
+  function bOf(n) {
+    if (n >= 1000) return 0.336;
+    let k = 1;
+    while (k < ACL_B.length - 1 && n > ACL_B[k][0]) k++;
+    const [n0, b0] = ACL_B[k - 1], [n1, b1] = ACL_B[k];
+    return b0 + ((b1 - b0) * Math.log(n / n0)) / Math.log(n1 / n0);
+  }
+  function coilL(a, dw, n, pitch) {
+    const ac = a * 100, b = n * pitch * 100, K = nagaoka((2 * ac) / b);
+    const ls = ((4 * PI * PI * 1e-3) * ac * ac * n * n * K) / b, corr = 4 * PI * 1e-3 * n * ac * (Math.log(dw / pitch) + 0.557 + bOf(n));
+    return (ls - corr) * 1e-6;
+  }
+
+  function problem() {
+    if (!(state.f > 0)) return "Enter the frequency.";
+    if (!(state.n >= 1 && Number.isInteger(state.n))) return "Enter a whole number of turns, 1 or more.";
+    if (!(state.d > 0)) return "Enter the loop diameter.";
+    if (!(state.dw > 0)) return "Enter the wire diameter.";
+    if (state.d < 2 * state.dw) return "The loop must be at least twice as wide as its wire.";
+    if (!(state.p > 0)) return "Enter the pitch.";
+    if (state.p < state.dw) return "The pitch can't be less than the wire diameter.";
+    return coilL(state.d / 2, state.dw, state.n, state.p) - (SKIN_MU0 * state.n * state.d) / 8 > 0 ? "" : "These dimensions are outside the inductance formula.";
+  }
+
+  // Everything the screen shows.
+  function calc() {
+    const { f, n, dw, d, p } = state;
+    const lam = LA_C / f, k = (2 * PI) / lam, w = 2 * PI * f, A = (PI * d * d) / 4;
+    const rr = ((SKIN_MU0 * LA_C) / (6 * PI)) * k ** 4 * A * A * n * n;
+    const lw = n * PI * d, rdc = (lw * IACS_OHM_MM2_PER_M) / ((PI * (dw * 1e3) ** 2) / 4);
+    const delta = Math.sqrt((IACS_OHM_MM2_PER_M * 1e-6) / (PI * f * SKIN_MU0)), skin = skinWireRatio(dw / 2 / delta), r0 = rdc * skin;
+    const cb = p / dw, sm = smith(n, cb), rl = r0 * (1 + sm.f);
+    // Circular 74's round-wire correction holds for a current spread evenly over the wire (DC): its internal inductance, mu0 / 8 pi per metre, gives way at f to the Bessel solution's.
+    const L = coilL(d / 2, dw, n, p) - (SKIN_MU0 * lw) / (8 * PI) + (rdc * laSkinIm(dw / 2 / delta)) / w;
+    const Lcmp = n * n * SKIN_MU0 * (d / 2) * (Math.log((8 * d) / dw) - 2);
+    const x = w * L, R = rr + rl, cap = x / (w * (R * R + x * x)), q = x / R, eta = rr / R;
+    return { lam, rr, rl, rdc, skin, delta, cb, sm, lw, L, Lcmp, cap, q, bw: f / q, eta, he: (2 * PI * n * A) / lam, circ: (PI * d) / lam };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", GREEN = "#5DCAA5", WIRE = "#5A6169", GREY = "#8A9099";
+  const lbl = (id, x, y, t, c, a = "start") => `<text data-res="${id}" x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}" style="paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">${t}</text>`;
+  const ln = (d, c = WIRE, sw = 1.8) => `<path d="${d}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+  // The loop seen face on: its turns as a spiral (up to six drawn), closed, both ends at the right; the inner end crosses over the turns to its lead. Then the tuning capacitor across
+  // the two leads (calculated, green) and the terminals to the receiver.
+  function diagram() {
+    if (problem()) return `<svg width="320" height="150" viewBox="0 0 300 140" fill="none"></svg>`;
+    const r = calc(), CX = 72, CY = 70, R0 = 48, T0 = 0.15, nd = Math.min(state.n, 6), step = Math.min(6, 20 / nd);
+    const t1 = 2 * PI * nd - T0, pts = [];
+    for (let t = T0; t < t1; t += PI / 30) pts.push(t);
+    pts.push(t1);
+    const at = (t) => { const rad = R0 - (step * (t - T0)) / (2 * PI); return [CX + rad * Math.cos(t), CY + rad * Math.sin(t)]; };
+    const spiral = pts.map((t, i) => { const [x, y] = at(t); return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`; }).join(" ");
+    const [xs, ys] = at(T0), [xe, ye] = at(t1), sw = step >= 4 ? 2.4 : 1.7;
+    const bridge = `M${xe.toFixed(1)} ${ye.toFixed(1)} H116`;
+    return `<svg width="320" height="150" viewBox="0 0 300 140" fill="none">`
+      + ln(spiral, BLUE, sw) + `<path d="${bridge}" style="stroke:var(--card)" stroke-width="${sw + 4}" fill="none"/>` + ln(bridge, BLUE, sw)
+      + ln(`M${xs.toFixed(1)} ${ys.toFixed(1)} H116`, BLUE, sw)
+      + ln(`M116 ${ys.toFixed(1)} H130 V112 H254 M116 ${ye.toFixed(1)} H130 V24 H254 M200 24 V62 M200 74 V112`) + ln("M186 62 H214 M186 74 H214", GREEN, 2.4)
+      + `<circle cx="258" cy="24" r="3.5" stroke="${WIRE}" stroke-width="1.6"/><circle cx="258" cy="112" r="3.5" stroke="${WIRE}" stroke-width="1.6"/>`
+      + lbl("dn", CX, CY + 4, tn(state.n), BLUE, "middle") + lbl("dd", CX, 13, `ø ${lenU(state.d)}`, BLUE, "middle") + lbl("dl", CX, 136, `L ${ind(r.L)}`, GREEN, "middle")
+      + lbl("dc", 220, 72, `C ${pf(r.cap)}`, GREEN) + lbl("dr", 262, 134, "to the receiver", GREY, "end") + `</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
+  const cell = (label, value, key) => `<div class="eseries-cell"><div style="font-weight:600;color:${domain.color};">${label}</div><div data-res="${key}">${value}</div></div>`;
+  const pct = (a, b) => `${a >= b ? "+" : "−"}${n3(Math.abs((a / b - 1) * 100))} %`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const r = calc(), h = state.axis === "h";
+    const rows = [
+      row("Inductance", ind(r.L), "li"), row("Single-loop formula × N²", `${ind(r.Lcmp)}, ${pct(r.Lcmp, r.L)}`, "lc"),
+      row("Tuning capacitor", pf(r.cap), "tc"), row("Bandwidth, −3 dB", hz(r.bw), "bw"),
+      row("Proximity Rp / R0", state.n < 2 ? "one turn: none" : `${r.sm.floor ? "≥ " : ""}${n3(r.sm.f)}, pitch ${n3(r.cb)} d`, "px"),
+      row("Skin depth", `${lenAny(r.delta)}, R ${n3(r.skin)} × DC`, "sk"),
+      row("Wire", `${lenAny(r.lw)} of ${wireName(state.dw)}, ${ohm(r.rdc)} DC`, "wl"),
+      row("Effective height he", lenAny(r.he), "he"),
+      row("Circumference", `${n3(r.circ)} λ${r.circ > 1 / 3 ? warn(", too big for a small loop") : r.circ > 0.2 ? warn(", over λ/5: uneven current") : ""}`, "sz"),
+      row("Pattern", h ? "Figure 8, nulls along the axis" : "Round, null straight up", "pt"),
+      row("Polarization", h ? "Vertical at the horizon" : "Horizontal", "po"),
+    ];
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">Radiation efficiency</span></div>
+          <div class="result-value"><span class="num" data-res="big">${pctS(r.eta * 100)}</span></div>
+          <div class="result-sub" data-res="sub">${db(r.eta)} dB; gain ${db(1.5 * r.eta)} dBi, Q ${n3(r.q)}</div>
+        </div>
+        <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${cell("Radiation Rr", ohm(r.rr), "c1")}${cell("Loss Rloss", ohm(r.rl), "c2")}${cell("Total R", ohm(r.rr + r.rl), "c3")}</div>
+        <div class="field notation-box">${rows.join("")}<div class="cx-note" data-res="note">${LA_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  // An example sets every input it uses; the wire goes back to typed and the pitch follows it unless it says otherwise.
+  const example = (st) => () => {
+    Object.assign(state, { wire: "typed", unit: "mm", fu: "MHz", axis: "h", pAuto: true }, st);
+    if (state.wire !== "typed") state.dw = ACL_BARE(+state.wire);
+    ["unit", "fu", "wire", "axis"].forEach((k) => setPref(C, k, state[k]));
+    applyAuto();
+    paint();
+  };
+  useExamples([
+    { title: "Magnetic loop, 1 m at 7 MHz", note: "One turn of 22 mm tube: 15.4 % efficient, Q 2900; 211 pF tunes it, 2.41 kHz wide.",
+      apply: example({ f: 7e6, n: 1, d: 1, dw: 0.022 }) },
+    { title: "Nikolova: a radius of λ/100", note: "A 2 m loop at 3 MHz: Rr 3.08 mΩ, her 3 × 10⁻³ Ω; 2 mm wire loses 461 mΩ.",
+      apply: example({ f: 3e6, n: 1, d: 2, dw: 0.002 }) },
+    { title: "Receiving loop, 4 turns", note: "30 cm of 18 AWG close-wound at 3.5 MHz: the next turns add 1.18 × the skin loss.",
+      apply: example({ wire: "18", f: 3.5e6, n: 4, d: 0.3 }) },
+    { title: "Lying flat, 2 turns at 14 MHz", note: "50 cm of 6 mm tube, 12 mm apart: round pattern, horizontal; 11.3 % efficient.",
+      apply: example({ axis: "v", f: 14e6, n: 2, d: 0.5, dw: 0.006, p: 0.012, pAuto: false }) },
+  ]);
+
+  function paint() {
+    const sel = (attr, opts, cur) => `<select ${attr}>${opts.map(([k, t]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const lu = () => sel("data-lu", Object.keys(LA_U).map((u) => [u, u]), state.unit);
+    const fld = (name, key, val, unit, h = "") => `<div class="field"><label><span class="field-name">${name}</span>${h}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(val)}" />${unit}</div></div>`;
+    const len = (name, key, h = "") => fld(name, key, state[key] / LA_U[state.unit], lu(), h);
+    const wireSel = `<select class="label-select" data-wire>${[["typed", "Wire: typed diameter"]].concat(ACL_GAUGES.map((g) => [String(g), `Wire: ${g} AWG`])).map(([k, t]) => `<option value="${k}" ${k === state.wire ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const axisSel = `<select class="label-select" data-axis>${Object.entries(LA_AXIS).map(([k, t]) => `<option value="${k}" ${k === state.axis ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Small loop: efficiency, loss, tuning, pattern")}
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label split" style="color:#8FC1F5;grid-template-columns:auto 1fr auto">
+        <span>Your inputs</span><span></span><span>${wireSel}</span>
+      </div>
+      <div class="field-pair">${fld("Frequency", "f", state.f / LA_FU[state.fu], sel("data-fu", Object.keys(LA_FU).map((u) => [u, u]), state.fu))}${fld("Turns", "n", state.n, "")}</div>
+      <div class="field-pair">${len("Loop diameter", "d")}${len("Wire diameter", "dw")}</div>
+      <div class="field-pair">${len("Pitch", "p", state.pAuto ? `<span class="field-hint" data-hint="p">close-wound</span>` : "")}</div>
+
+      <div class="section-label split" style="color:#5DCAA5;grid-template-columns:auto 1fr auto">
+        <span>Output</span><span></span><span>${axisSel}</span>
+      </div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(
+        ["Rr = 31 171 N² (A / λ²)²  Ω", "Rloss = R0 (1 + Rp / R0)", "η = Rr / (Rr + Rloss)", "G = 1.5 η  (1.76 dBi at η = 1)", "C = X / (ω (R² + X²)),  X = ωL", "Q = X / R,  BW = f / Q", "he = 2π N A / λ,  Voc = he E"],
+        "A loop of wire much smaller than the wavelength λ (its circumference under λ/5, so the current is the same all round) radiates like a small magnet turned on and off: a magnetic dipole along its axis. Its radiation resistance Rr is the resistance that would take the power it radiates: 31 171 (A / λ²)² ohms for one turn of area A (Nikolova, eq. 12.9; with the exact impedance of free space, 31 162), times N² for N turns. A small loop's Rr is milliohms, so the wire's own loss resistance matters: its resistance at the frequency, raised by the skin effect (the current crowded into a skin a skin depth thick) and by the proximity effect of the neighbouring turns, Rp / R0, read off G. N. Smith's curves for 2 to 8 turns against the pitch over the wire's diameter. The efficiency η is Rr over the total, and the gain is 1.5 η (1.76 dBi for a lossless loop). The loop is an inductance L; a capacitor C across it tunes it to the frequency, and the tuned circuit has a quality factor Q = X / R and a bandwidth f / Q. As a receiver, the voltage it gives open-circuit is its effective height he times the field strength E. Standing up (its axis horizontal), a loop is a figure 8 seen from above, with nulls along its axis, and vertically polarized at the horizon: turn it edge-on to a station to hear it best, face-on to null it. Lying flat it is the same all round, horizontally polarized, with a null straight up."
+      )}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, paint);
+    const lens = ["d", "dw", "p"];
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const v = parseFloat(el.value);
+        state[key] = lens.includes(key) ? v * LA_U[state.unit] : key === "f" ? v * LA_FU[state.fu] : v;
+        if (key === "p") { state.pAuto = false; const h = app.querySelector('[data-hint="p"]'); if (h) h.remove(); }
+        if (key === "dw" && state.wire !== "typed") { state.wire = "typed"; setPref(C, "wire", "typed"); const s = app.querySelector("select[data-wire]"); if (s) s.value = "typed"; }
+        applyAuto();
+        if (state.pAuto && key !== "p") { const box = app.querySelector('input[data-key="p"]'); if (box) box.value = fmt(state.p / LA_U[state.unit]); }
+        show();
+      };
+    });
+    app.querySelectorAll("select[data-lu]").forEach((el) => { el.onchange = () => { state.unit = el.value; setPref(C, "unit", state.unit); paint(); }; });
+    app.querySelector("select[data-fu]").onchange = (e) => { state.fu = e.target.value; setPref(C, "fu", state.fu); paint(); };
+    app.querySelector("select[data-wire]").onchange = (e) => {
+      state.wire = e.target.value; setPref(C, "wire", state.wire);
+      if (state.wire !== "typed") { state.dw = ACL_BARE(+state.wire); state.pAuto = true; }
+      applyAuto();
+      paint();
+    };
+    app.querySelector("select[data-axis]").onchange = (e) => { state.axis = e.target.value; setPref(C, "axis", state.axis); show(); };
+  }
+
+  applyAuto();
   paint();
 }
 
