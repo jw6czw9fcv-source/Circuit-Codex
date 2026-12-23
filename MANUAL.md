@@ -219,6 +219,7 @@ will key on, since that is the id the app already holds for each tool.
 - Signal & test → [Oscilloscope](#oscilloscope)
 - Signal & test → [Frequency counter](#frequency-counter)
 - Links → [Saved links](#saved-links)
+- Notes → [Personal notes](#personal-notes)
 - Reference → [Formula search](#formula-search)
 - Reference → [Glossary](#glossary)
 - Reference → [Physical constants](#physical-constants)
@@ -14064,6 +14065,51 @@ set back), search, yours mixed in with the references, correcting, deleting and 
 references (refused onto another reference's address, all 18 deleted, a restore while one is being edited), and what is remembered on
 reopening. Three random batches of 180 step sequences passed against the
 twin.
+
+[↑ Index](#index)
+
+---
+
+<a id="personal-notes"></a>
+## Personal notes
+
+`calc: personal-notes` · Tools › Notes
+
+### Two kinds of note
+
+- **Your notes,** written on this screen: a title (optional) and the
+  note. Left untitled, a note takes its first line as title, cut at 40
+  letters with "…". Up to 200 notes of 2000 letters, titles up to 80.
+- **A note on a tool,** written at the bottom of that tool: "✎ Add a note
+  on this tool" opens a box; Save note keeps it, under "Your note", with ✎
+  to change it and × to delete it (two taps). Saving an empty note removes
+  it. Every tool takes one, Saved links included.
+
+### The list
+
+Both kinds in one list, always alphabetical by title (accents and capitals
+ignored); a note on a tool is titled "Tool: " and the tool's name, so they
+gather together. Each row shows the title and two lines of the note; tap
+it to read it whole, and for a tool note to get "Open the tool". ✎ puts a
+note back in the boxes to change it (a tool note keeps its title, and
+can't be emptied here: delete it with ×); × deletes on a second tap.
+Search looks in titles and notes.
+
+Notes are kept on the phone only, in the app's storage: they are not sent
+anywhere, and clearing the browser's website data removes them.
+
+### Checks
+
+Python twin (pn_cases.py) writing 63 reference cases: titles and notes
+trimmed and cut, the untitled title, refusals, alphabetical order, edit,
+cancel, the two-tap delete (also of the note being edited or one above
+it), opening a note (kept open when a new note is added above it), search,
+the box at the bottom of a tool (add, save, empty, edit, delete, a draft
+dropped on reopening, one note per tool), and tool notes gathered on this
+screen, edited or deleted here and seen back on the tool. The case runner
+gained a step that opens another tool, for these. Three random batches of
+120 step sequences, moving between the screen and tools, passed against
+the twin.
 
 [↑ Index](#index)
 

@@ -366,7 +366,7 @@ window.addEventListener("hashchange", () => { window.scrollTo(0, 0); render(); }
 function tabbarHTML(activeTab) {
   if (activeTab === "" && CURRENT_CALC) {
     const more = MANUAL_LINK_SHOWN ? "" : manualLink();
-    return (more ? `<div class="manual-link-row">${more}</div>` : "") + relatedHTML() + tabbarHTMLOnly(activeTab);
+    return (more ? `<div class="manual-link-row">${more}</div>` : "") + toolNoteHTML() + relatedHTML() + tabbarHTMLOnly(activeTab);
   }
   return tabbarHTMLOnly(activeTab);
 }
@@ -610,6 +610,7 @@ function renderTool(rawKey, calcId) {
   MANUAL_LINK_SHOWN = false;
   TOOL_EXAMPLES = null;
   EXAMPLE_NOTE = "";
+  TN_EDIT = null; TN_DEL = "";
   noteRecent(calcId);
   const key = decodeURIComponent(rawKey);
   const found = findTool(key);
@@ -761,6 +762,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "oscilloscope") return renderOscilloscope(domain, tool, favId);
   if (calcId === "frequency-counter") return renderFrequencyCounter(domain, tool, favId);
   if (calcId === "saved-links") return renderSavedLinks(domain, tool, favId);
+  if (calcId === "personal-notes") return renderPersonalNotes(domain, tool, favId);
   if (calcId === "rgb-led-mix") return renderRgbLedMix(domain, tool, favId);
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
@@ -34382,6 +34384,195 @@ function renderFrequencyCounter(domain, tool, favId) {
     const fu = document.getElementById("fc-fu");
     fu.onchange = () => { state.fu = fu.value; setPref(C, "fu", state.fu); rIn.value = boxFmt(state.ref / FC_FU[state.fu]); show(); };
     app.querySelector('[data-res="run"]').onclick = () => { if (state.src !== "mic") return; if (FC_IN) { fcStop(); show(); } else start(); };
+  }
+
+  paint();
+}
+
+// ---------- Personal notes (free notes, and a note on any tool) ----------
+// Kept in the app's storage on the phone (cc_prefs): "personal-notes.list" = [{t: title, x: text}] newest first,
+// "personal-notes.tools" = {calc: text}. The note on a tool is written at the bottom of that tool (toolNoteHTML, drawn by
+// tabbarHTML) and gathered on the Notes screen as "Tool: <its name>".
+const PN = "personal-notes", PN_MAX = 200, PN_TITLE = 80, PN_TEXT = 2000;
+function pnEsc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function pnList() {
+  const v = pref(PN, "list", null), out = [];
+  if (Array.isArray(v)) v.forEach((x) => { if (x && typeof x.t === "string" && typeof x.x === "string" && out.length < PN_MAX) out.push({ t: x.t.slice(0, PN_TITLE), x: x.x.slice(0, PN_TEXT) }); });
+  return out;
+}
+// The notes on tools, by calc id; a tool since merged into another keeps its note on the tool it is now.
+function pnTools() {
+  const v = pref(PN, "tools", null), out = {};
+  if (v && typeof v === "object" && !Array.isArray(v)) Object.keys(v).forEach((k) => {
+    const f = findByCalc(k);
+    if (f && typeof v[k] === "string" && v[k] && !(f.tool.calc in out)) out[f.tool.calc] = v[k].slice(0, PN_TEXT);
+  });
+  return out;
+}
+// A title from the first line of a note left untitled.
+function pnTitle(x) { const l = x.split("\n")[0].trim(); return l.length > 40 ? l.slice(0, 40).trimEnd() + "…" : l; }
+
+// The note box at the bottom of every tool: "Add a note on this tool", the note with ✎ and ×, or the box to write it.
+let TN_EDIT = null, TN_DEL = "";   // the note being written {calc, draft}; the tool whose note awaits a second × tap
+function toolNoteHTML() {
+  const calc = CURRENT_CALC;
+  if (!calc || calc === PN) return "";
+  if (TN_EDIT && TN_EDIT.calc !== calc) TN_EDIT = null;
+  if (TN_DEL !== calc) TN_DEL = "";
+  const note = pnTools()[calc] || "", head = `<div class="section-label" style="color:#8FC1F5">Your note</div>`;
+  let body;
+  if (TN_EDIT) body = `${head}<div class="field-pair"><div class="field"><textarea class="pn-area" data-tn-input rows="4" maxlength="${PN_TEXT}" placeholder="Your note on this tool">${pnEsc(TN_EDIT.draft)}</textarea></div></div>
+      <div class="sl-actions"><button class="play-btn" data-tn="save">Save note</button><button class="play-btn sl-cancel" data-tn="cancel">Cancel</button></div>`;
+  else if (note) body = `${head}<div class="sl-card"><div class="sl-row"><div class="tn-text" data-res="tn-text">${pnEsc(note)}</div>
+      <button class="sl-btn" data-tn="edit" aria-label="Edit">✎</button><button class="sl-btn${TN_DEL ? " sl-sure" : ""}" data-tn="del" aria-label="Delete">${TN_DEL ? "Delete?" : "×"}</button></div></div>`;
+  else body = `<button class="tn-add" data-tn="add">✎ Add a note on this tool</button>`;
+  return `<div class="tn-box">${body}</div>`;
+}
+function tnRepaint(focus) {
+  const box = app.querySelector(".tn-box");
+  if (!box) return;
+  box.outerHTML = toolNoteHTML();
+  const t = focus && app.querySelector("[data-tn-input]");
+  if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+}
+// Delegated on #app, which outlives every paint, like the tool chips.
+app.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tn]");
+  if (!b) return;
+  const calc = CURRENT_CALC, act = b.dataset.tn, tools = pnTools();
+  if (act === "add" || act === "edit") { TN_EDIT = { calc, draft: tools[calc] || "" }; TN_DEL = ""; }
+  else if (act === "cancel") TN_EDIT = null;
+  else if (act === "save" && TN_EDIT) {
+    const x = TN_EDIT.draft.trim().slice(0, PN_TEXT);
+    if (x) tools[calc] = x; else delete tools[calc];   // saving an empty note removes it
+    setPref(PN, "tools", tools); TN_EDIT = null;
+  } else if (act === "del") {
+    if (TN_DEL !== calc) TN_DEL = calc;   // a second tap deletes: no slip of the finger loses a note
+    else { delete tools[calc]; setPref(PN, "tools", tools); TN_DEL = ""; }
+  }
+  tnRepaint(act === "add" || act === "edit");
+});
+app.addEventListener("input", (e) => { if (TN_EDIT && e.target.matches("[data-tn-input]")) TN_EDIT.draft = e.target.value; });
+
+function renderPersonalNotes(domain, tool, favId) {
+  const list = pnList();
+  let tools = pnTools();
+  // edit, del and open name a note: "n3" for the 4th of yours, "t:ohms-law" for the note on a tool; "" for none
+  const state = { q: "", title: "", text: "", edit: "", err: "", del: "", open: "" };
+  const fold = (s) => searchFold(s);
+  const hit = (q, ...ss) => !q || ss.some((s) => fold(s).includes(fold(q)));
+  const save = () => { setPref(PN, "list", list.map((x) => ({ t: x.t, x: x.x }))); setPref(PN, "tools", tools); };
+  const toolName = (c) => findByCalc(c).tool.name;
+  const rid = (id) => id[0] === "n" ? id : `t-${id.slice(2)}`;
+
+  function rows() {
+    const keys = Object.keys(tools).sort();
+    return [
+      ...list.map((x, i) => ({ id: `n${i}`, t: x.t, x: x.x, k: i })),
+      ...keys.map((c, i) => ({ id: `t:${c}`, t: `Tool: ${toolName(c)}`, x: tools[c], k: PN_MAX + i, c })),
+    ];
+  }
+  function row(r) {
+    const open = state.open === r.id, sure = state.del === r.id, f = r.c && findByCalc(r.c);
+    return `<div class="sl-row" data-note="${r.id}">
+        <div class="sl-link pn-main" data-open="${r.id}">
+          <span class="sl-name" data-res="pt-${rid(r.id)}">${pnEsc(r.t)}</span>
+          <span class="pn-text${open ? " open" : ""}" data-res="px-${rid(r.id)}">${pnEsc(r.x)}</span>
+          ${open && f ? `<button class="chip-btn pn-go" data-route="${toolRoute(f)}">Open the tool</button>` : ""}
+        </div>
+        <button class="sl-btn" data-edit="${r.id}" aria-label="Edit">✎</button><button class="sl-btn${sure ? " sl-sure" : ""}" data-del="${r.id}" aria-label="Delete">${sure ? "Delete?" : "×"}</button>
+      </div>`;
+  }
+  function show() {
+    const q = state.q.trim(), all = rows();
+    const h = all.filter((r) => hit(q, r.t, r.x)).sort((a, b) => slOrder([a.t, a.k], [b.t, b.k]));
+    const nt = all.length - list.length;
+    app.querySelector("#pn-list").innerHTML = h.length
+      ? `<div class="section-label" style="color:#9AA0A8">Notes</div><div class="sl-card">${h.map(row).join("")}</div>`
+      : `<div class="sl-empty" data-res="empty">${q ? "No note matches." : "No notes yet: write one above, or add one at the bottom of any tool."}</div>`;
+    app.querySelector('[data-res="count"]').textContent = q ? `${h.length} of ${all.length} notes` : `${all.length} notes: ${list.length} yours, ${nt} on tools`;
+    app.querySelector('[data-res="err"]').textContent = state.err;
+    app.querySelector('[data-res="form-h"]').textContent = state.edit ? "Edit note" : "New note";
+    app.querySelector('[data-res="add"]').textContent = state.edit ? "Save changes" : "+ Add note";
+    app.querySelector('[data-res="cancel"]').style.display = state.edit ? "" : "none";
+    const tIn = app.querySelector('input[data-key="title"]');
+    tIn.disabled = state.edit[0] === "t";
+    app.querySelectorAll("[data-open]").forEach((e) => {
+      e.onclick = (ev) => { if (ev.target.closest(".pn-go")) return; state.open = state.open === e.dataset.open ? "" : e.dataset.open; show(); };
+    });
+    app.querySelectorAll("[data-edit]").forEach((e) => {
+      e.onclick = () => {
+        const id = e.dataset.edit, own = id[0] === "n";
+        Object.assign(state, { edit: id, del: "", err: "", title: own ? list[Number(id.slice(1))].t : `Tool: ${toolName(id.slice(2))}`, text: own ? list[Number(id.slice(1))].x : tools[id.slice(2)] });
+        fill(); show();
+        app.querySelector(".pn-form").scrollIntoView({ block: "center" });   // the boxes are at the top: bring them to the finger
+      };
+    });
+    app.querySelectorAll("[data-del]").forEach((e) => {
+      e.onclick = () => {
+        const id = e.dataset.del;
+        if (state.del !== id) { state.del = id; show(); return; }   // a second tap deletes: no slip of the finger loses a note
+        state.del = ""; state.open = "";
+        if (id[0] === "t") { delete tools[id.slice(2)]; if (state.edit === id) cancel(); }
+        else {
+          const i = Number(id.slice(1));
+          list.splice(i, 1);
+          if (state.edit === id) cancel(); else if (state.edit[0] === "n" && Number(state.edit.slice(1)) > i) state.edit = `n${Number(state.edit.slice(1)) - 1}`;
+        }
+        save(); show();
+      };
+    });
+  }
+  function fill() { app.querySelector('input[data-key="title"]').value = state.title; app.querySelector('textarea[data-key="text"]').value = state.text; }
+  function cancel() { state.edit = ""; state.err = ""; state.title = state.text = ""; fill(); }
+  function submit() {
+    const e = state.edit, x = state.text.trim().slice(0, PN_TEXT);
+    if (e[0] === "t") {
+      if (!x) { state.err = "Write the note, or delete it with ×."; show(); return; }
+      tools[e.slice(2)] = x;
+    } else {
+      let t = state.title.trim().slice(0, PN_TITLE);
+      if (!t && !x) { state.err = "Write a title or a note first."; show(); return; }
+      if (!e && list.length >= PN_MAX) { state.err = `Up to ${PN_MAX} notes: delete one first.`; show(); return; }
+      t = t || pnTitle(x);
+      if (e) list[Number(e.slice(1))] = { t, x };
+      else { list.unshift({ t, x }); if (state.open[0] === "n") state.open = `n${Number(state.open.slice(1)) + 1}`; }   // the open one moved down
+    }
+    save(); state.del = ""; cancel(); show();
+  }
+
+  function paint() {
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Your notes, and your notes on tools")}
+
+      <div class="search-box">
+        ${ICONS.search}
+        <input id="pn-input" type="text" placeholder="Search the notes" autocapitalize="off" spellcheck="false" />
+      </div>
+      <div class="breadcrumb gl-count" data-res="count"></div>
+
+      <div class="section-label" style="color:#8FC1F5" data-res="form-h">New note</div>
+      <div class="field-pair pn-form"><div class="field"><label>Title</label><div class="field-row"><input type="text" data-key="title" maxlength="${PN_TITLE}" placeholder="optional" autocomplete="off" /></div></div></div>
+      <div class="field-pair"><div class="field"><label>Note</label><textarea class="pn-area" data-key="text" rows="4" maxlength="${PN_TEXT}" placeholder="Your note"></textarea></div></div>
+      <div class="sl-actions"><button class="play-btn" data-res="add">+ Add note</button><button class="play-btn sl-cancel" data-res="cancel" style="display:none">Cancel</button></div>
+      <div class="error-text sl-err" data-res="err"></div>
+
+      <div id="pn-list"></div>
+      <div class="cx-note sl-note" data-res="note">Tap a note to read it whole. ✎ puts it back in the boxes to change it; × deletes it on a second tap. A note on a tool is written at the bottom of that tool, under "Your note", and gathered here as "Tool: …", with a button to open the tool. Notes are kept on this phone only, in the app's storage: they are not sent anywhere, and clearing the browser's website data removes them.</div>
+      ${manualLink()}
+      ${tabbarHTML("")}
+    `;
+    document.getElementById("fav-btn").onclick = () => { toggleFavorite(favId); paint(); };
+    const q = document.getElementById("pn-input");
+    q.value = state.q;
+    q.oninput = () => { state.q = q.value; state.del = ""; show(); };
+    const tIn = app.querySelector('input[data-key="title"]'), xIn = app.querySelector('textarea[data-key="text"]');
+    fill();
+    tIn.oninput = () => { state.title = tIn.value; if (state.err) { state.err = ""; show(); } };
+    xIn.oninput = () => { state.text = xIn.value; if (state.err) { state.err = ""; show(); } };
+    app.querySelector('[data-res="add"]').onclick = submit;
+    app.querySelector('[data-res="cancel"]').onclick = () => { cancel(); show(); };
+    show();
   }
 
   paint();

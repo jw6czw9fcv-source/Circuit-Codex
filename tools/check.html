@@ -50,6 +50,8 @@ function fire(el, type) { el.dispatchEvent(new Event(type, { bubbles: true })); 
 async function play(doc, steps) {
   for (const [kind, a, b] of steps) {
     if (kind === "pill") { doc.querySelectorAll(".pill")[a].click(); await wait(30); continue; }
+    // "go" opens another tool by its calc id (a note written there shows on the Notes screen).
+    if (kind === "go") { const w = frame.contentWindow; w.location.hash = "#" + w.eval(`toolRoute(findByCalc(${JSON.stringify(a)}))`); await wait(80); continue; }
     if (kind === "reopen") {
       const h = frame.contentWindow.location.hash;
       frame.contentWindow.location.hash = "#/home";
@@ -272,7 +274,7 @@ async function checkTool(t) {
         // picker's list of options instead; anything else by its text.
         const opts = expected.startsWith("options:");
         const actual = !el ? "(missing)" : opts ? el.textContent.trim()
-          : el.tagName === "INPUT" || el.tagName === "SELECT" ? el.value : el.textContent.trim();
+          : el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA" ? el.value : el.textContent.trim();
         if (opts) expected = expected.slice(8);
         if (!matches(actual, expected)) r.failed.push(`${c.name}: ${sel} is "${actual}", expected "${expected}"`);
       }
