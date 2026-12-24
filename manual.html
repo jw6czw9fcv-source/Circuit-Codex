@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=366a69edbd" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=75a42b95bc" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -22234,7 +22234,7 @@ minimum and lands that break out. Both passed.</p>
 <section class="tool" id="via-aspect" style="--accent:#5BC4E0">
   <div class="crumb">PCB &amp; interconnect › Manufacturing &amp; fabrication</div>
   <h2>Via aspect ratio calculator</h2>
-  <figure class="shot"><img src="manual/img/via-aspect.jpg?h=a1b5853ee0" loading="lazy" alt="Via aspect ratio calculator as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/via-aspect.jpg?h=e87c88d383" loading="lazy" alt="Via aspect ratio calculator as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
 <p>You enter the finished hole, as a CAD tool asks for it (Altium's pad <em>Hole
 Size</em>). The tool works out the drill the fab will use, and the hole's aspect
@@ -22273,7 +22273,12 @@ ratio from that drill.</p>
     the other way to make the via (laser blind, buried core);</li>
 <li>both sizes in the other unit.</li>
 <li><strong>A drawing:</strong> a cut through the board, the hole drawn to its ratio. A
-  plated hole has blue copper walls, an unplated one bare dashed walls.</li>
+  plated hole has blue copper walls (the finished hole inside the drilled
+  one, in proportion), an unplated one bare dashed walls. Each size is drawn
+  on it by name, with its dimension and extension lines: the Board thickness
+  (Depth for a blind via, Length for a buried one) on the left, the Drill
+  over the board and the Finished hole under it; the values and the ratio
+  are written beside it.</li>
 </ul>
 <p>Examples: a 0.3 mm via in 1.6 mm, a 0.2 mm via, a 0.15 mm via in 2.4 mm, a
 class 3 0.2 mm via, an M3 mounting hole, and a class 3 blind via.</p>

@@ -11830,7 +11830,12 @@ ratio from that drill.
     the other way to make the via (laser blind, buried core);
   - both sizes in the other unit.
 - **A drawing:** a cut through the board, the hole drawn to its ratio. A
-  plated hole has blue copper walls, an unplated one bare dashed walls.
+  plated hole has blue copper walls (the finished hole inside the drilled
+  one, in proportion), an unplated one bare dashed walls. Each size is drawn
+  on it by name, with its dimension and extension lines: the Board thickness
+  (Depth for a blind via, Length for a buried one) on the left, the Drill
+  over the board and the Finished hole under it; the values and the ratio
+  are written beside it.
 
 Examples: a 0.3 mm via in 1.6 mm, a 0.2 mm via, a 0.15 mm via in 2.4 mm, a
 class 3 0.2 mm via, an M3 mounting hole, and a class 3 blind via.

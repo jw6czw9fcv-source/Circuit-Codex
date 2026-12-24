@@ -37490,7 +37490,7 @@ function renderViaAspect(domain, tool, favId) {
   // hole has blue copper walls, an unplated one bare grey walls.
   function diagram() {
     const k = problem() ? null : calc(), type = state.type;
-    const X = 16, W = 196, Y = 14, H = 92;
+    const X = 52, W = 160, Y = 26, H = 92;
     const span = type === "blind" ? [Y, Y + 46] : type === "buried" ? [Y + 23, Y + 69] : [Y, Y + H];
     const h = span[1] - span[0], w = Math.min(Math.max(k ? h / k.ar : 18, 4), 120), cx = X + W / 2;
     let o = `<rect x="${X}" y="${Y}" width="${W}" height="${H}" rx="2" stroke="${WIRE}" stroke-width="1.2"/>`;
@@ -37501,16 +37501,25 @@ function renderViaAspect(domain, tool, favId) {
       const d = cut ? `M${X + 6} ${y} H${l} M${r} ${y} H${X + W - 6}` : `M${X + 6} ${y} H${X + W - 6}`;
       o += `<path d="${d}" stroke="${BLUE}" stroke-width="${y === Y || y === Y + H ? 2 : 1}" stroke-opacity="0.55"/>`;
     }
+    // The finished hole inside the drilled one (its width in proportion, at least 2 px), so a plated hole shows its copper walls.
+    const wi = k ? Math.max(Math.min(w * (k.f / k.d), w - (plated() ? 2 : 0)), 2) : w - 4, li = cx - wi / 2, ri = cx + wi / 2;
     o += plated()
-      ? `<rect x="${l}" y="${span[0]}" width="${w.toFixed(2)}" height="${h}" fill="${BLUE}" fill-opacity="0.18" stroke="${BLUE}" stroke-width="1.5"/>`
+      ? `<rect x="${l}" y="${span[0]}" width="${w.toFixed(2)}" height="${h}" fill="${BLUE}" fill-opacity="0.45" stroke="${BLUE}" stroke-width="1.2"/>`
+        + `<rect x="${li.toFixed(2)}" y="${span[0]}" width="${wi.toFixed(2)}" height="${h}" fill="var(--card)" stroke="${BLUE}" stroke-width="0.8"/>`
       : `<rect x="${l}" y="${span[0]}" width="${w.toFixed(2)}" height="${h}" stroke="${GREY}" stroke-width="1.2" stroke-dasharray="3 2"/>`;
-    o += `<path d="M${X + W + 10} ${span[0]} V${span[1]} M${X + W + 6} ${span[0]} H${X + W + 14} M${X + W + 6} ${span[1]} H${X + W + 14}" stroke="${GREEN}" stroke-width="1.2"/>`;
     const tl = { pth: "board", npth: "board", blind: "depth", buried: "length" }[type];
-    o += lbl("dt", 234, 35, k ? `${tl} ${len(k.t)}` : tl, BLUE);
-    o += lbl("df", 234, 53, k ? `finished ${len(k.f)}` : "finished", BLUE);
-    o += lbl("dd", 234, 71, k ? `drill ${len(k.d)}` : "drill", GREEN);
-    o += lbl("dr", 234, 89, k ? `ratio ${ratio(k.ar)}` : "ratio", GREEN);
-    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+    // The sizes by name: the thickness (or depth, or length) on the left, the drill over the board, the finished hole under it.
+    {
+      const xT = X - 8, yD = Y - 10, yF = Y + H + 11, Tn = tl[0].toUpperCase() + tl.slice(1);
+      o += dimLine("lt", xT, span[0], xT, span[1], Tn, BLUE, "end", [[X, span[0], xT - 3, span[0]], [X, span[1], xT - 3, span[1]]]);
+      o += dimLine("ld", +l, yD, +r, yD, "Drill", GREEN, "start", [[+l, span[0], +l, yD - 3], [+r, span[0], +r, yD - 3]]);
+      o += dimLine("lf", li, yF, ri, yF, "Finished", BLUE, "start", [[li, span[1], li, yF + 3], [ri, span[1], ri, yF + 3]]);
+    }
+    o += lbl("dt", 234, 47, k ? `${tl} ${len(k.t)}` : tl, BLUE);
+    o += lbl("df", 234, 65, k ? `finished ${len(k.f)}` : "finished", BLUE);
+    o += lbl("dd", 234, 83, k ? `drill ${len(k.d)}` : "drill", GREEN);
+    o += lbl("dr", 234, 101, k ? `ratio ${ratio(k.ar)}` : "ratio", GREEN);
+    return `<svg width="330" height="150" viewBox="0 0 330 150" fill="none">${o}</svg>`;
   }
 
   // ---------------- the answers ----------------
