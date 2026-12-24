@@ -37287,21 +37287,27 @@ function renderAnnularRing(domain, tool, favId) {
   // The land seen from above: the copper ring around the hole, and the smallest land IPC-2221A allows, dashed.
   function diagram() {
     const k = problem() ? null : calc();
-    const cx = 64, cy = 60;
+    const cx = 66, cy = 72;
     let o = "";
+    // The sizes by name on the drawing: Land Ø over it, Hole Ø and Min. land Ø (the dashed circle) under it, Ring across the copper.
     if (k) {
-      const s = 50 / Math.max(k.pad, k.land), rL = k.pad * s, rH = Math.max(k.a * s, 3), rM = k.land * s;
+      const s = 50 / Math.max(k.pad, k.land), rL = k.pad * s, rH = Math.max(k.a * s, 3), rM = k.land * s, rX = Math.max(rL, rM);
       o += `<path d="${disc(cx, cy, rL)} ${disc(cx, cy, rH)}" fill="${BLUE}" fill-opacity="0.3" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
       o += `<circle cx="${cx}" cy="${cy}" r="${rM.toFixed(2)}" stroke="${GREEN}" stroke-width="1.2" stroke-dasharray="4 3"/>`;
-      o += `<path d="M${(cx + rH).toFixed(2)} ${cy} H${(cx + rL).toFixed(2)} M${(cx + rH).toFixed(2)} ${cy - 4} V${cy + 4} M${(cx + rL).toFixed(2)} ${cy - 4} V${cy + 4}" stroke="${WIRE}" stroke-width="1.2"/>`;
+      const yL = cy - rX - 8, yH = cy + rX + 9, yM = cy + rX + 21;
+      o += dimLine("lL", cx - rL, yL, cx + rL, yL, "Land Ø", BLUE, "mid", [[cx - rL, cy, cx - rL, yL - 3], [cx + rL, cy, cx + rL, yL - 3]]);
+      o += dimLine("lH", cx - rH, yH, cx + rH, yH, "Hole Ø", GREY, rH > 22 ? "mid" : "start", [[cx - rH, cy, cx - rH, yH + 3], [cx + rH, cy, cx + rH, yH + 3]]);
+      o += dimLine("lM", cx - rM, yM, cx + rM, yM, "Min. land Ø", GREEN, "mid", [[cx - rM, cy, cx - rM, yM + 3], [cx + rM, cy, cx + rM, yM + 3]]);
+      const a = (cx + rH).toFixed(2), b = (cx + rL).toFixed(2);            // across the copper: a lighter line, to show on the blue
+      o += `<path d="M${a} ${cy} H${b} M${a} ${cy - 4} V${cy + 4} M${b} ${cy - 4} V${cy + 4}" stroke="#D5DAE0" stroke-width="1.3"/>` + lbl("lR", (cx + rX + 5).toFixed(1), cy + 4, "Ring", BLUE);
     } else {
       o += `<path d="${disc(cx, cy, 50)} ${disc(cx, cy, 22)}" fill="${BLUE}" fill-opacity="0.3" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
     }
-    o += lbl("dland", 136, 33, k ? `land ${len(k.pad)}` : "land", BLUE);
-    o += lbl("dhole", 136, 51, k ? `hole ${len(k.a)}` : "hole", GREY);
-    o += lbl("dring", 136, 69, k ? `ring ${len(k.ring)}` : "ring", BLUE);
-    o += lbl("dmin", 136, 87, k ? `min. land ${len(k.land)}` : "min. land", GREEN);
-    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+    o += lbl("dland", 160, 45, k ? `land ${len(k.pad)}` : "land", BLUE);
+    o += lbl("dhole", 160, 63, k ? `hole ${len(k.a)}` : "hole", GREY);
+    o += lbl("dring", 160, 81, k ? `ring ${len(k.ring)}` : "ring", BLUE);
+    o += lbl("dmin", 160, 99, k ? `min. land ${len(k.land)}` : "min. land", GREEN);
+    return `<svg width="330" height="152" viewBox="0 0 330 152" fill="none">${o}</svg>`;
   }
 
   // ---------------- the answers ----------------

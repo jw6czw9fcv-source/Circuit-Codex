@@ -11671,7 +11671,9 @@ copper still surrounds it. It also checks a land you already have.
   - whether the land checked is proposed or yours;
   - the minimum land in the other unit.
 - **A drawing:** the land and the hole seen from above, with the minimum land
-  dashed in green.
+  dashed in green. Each size is drawn on it by name, with its dimension and
+  extension lines: Land Ø over it, Hole Ø and Min. land Ø under it, and the
+  Ring across the copper; the values are written beside it.
 
 Examples: a 0.3 mm via at Level B, a 0.6 mm pad checked at Level B and then
 at Level C, an inner layer with a 0.35 mm drill, a 1 mm unplated hole at
