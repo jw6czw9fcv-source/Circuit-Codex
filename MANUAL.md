@@ -12238,12 +12238,18 @@ placement's tolerances.
   - the real pin count: on two rows the odd pin of an SOT-23-5 goes on the
     full side and the other side's pads spread over the same span; four
     sides get a row each; a thermal pad sits in the middle;
-  - Z, G, X and C written beside it;
+  - every dimension drawn on it by name, with its dimension and extension
+    lines: the pattern's Z, G, Y (the pad's length, chained on G), X and
+    C in green, the part's L, T and W in blue (an oscillator's W is its
+    whole width; a SOT-223 or DPAK adds the tab's pad, Yt × Xt, named the
+    same in its result);
+  - Z, G, X and C with their values beside it;
   - under them, one end of the part seen from the side, with where its
     toe and heel are. Where the bend is outside (J-leads, LCC, Molded) they
     swap: the heel is outside.
-  - BGA: the body with its A1 corner cut, a land at every place of the
-    full array, and two balls on their lands from the side: squashed if
+  - BGA: the body with its A1 corner cut and its D and E drawn, a land at
+    every place of the full array with the pitch e under the first two,
+    and two balls on their lands from the side: squashed if
     they collapse, round if they don't, a column on a CGA.
 
 Examples, each from its maker's drawing:

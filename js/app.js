@@ -38128,6 +38128,16 @@ function renderLandPattern(domain, tool, favId) {
   const lbl = (id, x, y, t, c) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600">${t}</text>`;
   const f2 = (v) => +v.toFixed(2);
   const rect = (x0, y0, x1, y1, st) => `<rect x="${f2(Math.min(x0, x1))}" y="${f2(Math.min(y0, y1))}" width="${f2(Math.abs(x1 - x0))}" height="${f2(Math.abs(y1 - y0))}" ${st}/>`;
+  // A dimension on the drawing: its line with end ticks, extension lines [x1, y1, x2, y2] out to it, and its name, green for the pattern's
+  // answers, blue for the part's dimensions; anchor "end" puts the name before the line, "start" after it. The values are in the legend.
+  function dim(id, x1, y1, x2, y2, t, c, anc, exts = []) {
+    const hor = Math.abs(y1 - y2) < 0.01, q = 3;
+    const ticks = hor ? `M${f2(x1)} ${f2(y1 - q)} V${f2(y1 + q)} M${f2(x2)} ${f2(y2 - q)} V${f2(y2 + q)}` : `M${f2(x1 - q)} ${f2(y1)} H${f2(x1 + q)} M${f2(x2 - q)} ${f2(y2)} H${f2(x2 + q)}`;
+    const lx = hor ? (anc === "end" ? Math.min(x1, x2) - 4 : Math.max(x1, x2) + 4) : anc === "end" ? x1 - 5 : x1 + 5, ly = hor ? y1 + 4 : (y1 + y2) / 2 + 4;
+    const ex = exts.map(([a, b, cc, dd]) => `M${f2(a)} ${f2(b)} L${f2(cc)} ${f2(dd)}`).join(" ");
+    return (ex ? `<path d="${ex}" stroke="${GREY}" stroke-width="0.7"/>` : "") + `<path d="M${f2(x1)} ${f2(y1)} L${f2(x2)} ${f2(y2)} ${ticks}" stroke="${GREY}" stroke-width="1"/>`
+      + `<text data-res="${id}" x="${f2(lx)}" y="${f2(ly)}" fill="${c}" font-size="11" font-weight="600" text-anchor="${anc}" style="paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">${t}</text>`;
+  }
   // The pattern seen from above, to scale: the pads green, the part blue over them, the courtyard dashed. Two-row packages put the extra
   // pad of an odd count on the left, the other side's pads spread over the same span (a SOT-23); four-sided ones have the pads on every
   // side, an oscillator one in each corner. Beside it, one end seen from the side (after IPC's lead drawings): where the fillets form.
@@ -38145,7 +38155,7 @@ function renderLandPattern(domain, tool, favId) {
       : lf === "flat" ? Math.max(span + 1.6 * k.X, 0.5 * Ln) : lf === "nolead" || lf === "pull" ? (k.quad ? Ln : Math.max(Ln, span + k.X) * (lf === "pull" ? 1.04 : 1))
       : lf === "osc" ? Wn : f === "molded" || f === "capae" ? d.B : Wn;
     const vert = k.quad ? k.cyL : k.cyW !== null ? k.cyW : Math.max(span + k.X, along) + 2 * k.exc;
-    const s = Math.min(188 / k.cyL, 104 / vert), cx = 103, cy = 60;
+    const s = Math.min(166 / k.cyL, 74 / vert), cx = 110, cy = 42 + (vert * s) / 2;     // room above for Z, L, T and below for G, C
     const X = (v) => cx + v * s, Y = (v) => cy + v * s;
     // a box given across (a) and along (b) a row; turned a quarter for the top and bottom rows of a four-sided part
     const R = (a0, b0, a1, b1, st, turn) => (turn ? rect(X(b0), Y(a0), X(b1), Y(a1), st) : rect(X(a0), Y(b0), X(a1), Y(b1), st));
@@ -38167,7 +38177,27 @@ function renderLandPattern(domain, tool, favId) {
     const Un = lf === "osc" ? (d.Umin + d.Umax) / 2 : 0;
     if (lf === "osc") corners((sx, sy) => { o += rect(X((sx * Ln) / 2), Y((sy * Wn) / 2), X(sx * (Ln / 2 - Tn)), Y(sy * (Wn / 2 - Un)), term); });
     else if (lf !== "gull") each((sg, b, turn) => { o += R((sg * Ln) / 2, b - Wn / 2, sg * (Ln / 2 - Tn), b + Wn / 2, term, turn); });
-    // the labels, then one end from the side
+    // The dimensions: Z, L and T over the pattern, G and C under it, X on the right column's last pad, W on the left one's first lead
+    // (an oscillator's whole width). Extension lines run from the left and right columns' end pads and leads.
+    {
+      const osc = lf === "osc", right = k.quad ? posA : posB, top = Y(-vert / 2), bot = Y(vert / 2);
+      const pT = (b) => (osc ? Y(-k.Zw / 2) : Y(b - k.X / 2)), pB = (b) => (osc ? Y(k.Zw / 2) : Y(b + k.X / 2));
+      const tT = (b) => (osc ? Y(-Wn / 2) : Y(b - Wn / 2)), tB = (b) => (osc ? Y(Wn / 2) : Y(b + Wn / 2));
+      const aL = posA[0], aR = right[0], zL = right[right.length - 1], zA = posA[posA.length - 1];
+      const yZ = top - 7, yL = top - 19, yT = top - 31, yG = bot + 10, yC = bot + 22;
+      const xl = (v) => X(v);
+      o += dim("lZ", xl(-k.Z / 2), yZ, xl(k.Z / 2), yZ, "Z", GREEN, "end", [[xl(-k.Z / 2), pT(aL), xl(-k.Z / 2), yZ - 3], [xl(k.Z / 2), pT(aR), xl(k.Z / 2), yZ - 3]]);
+      o += dim("lL", xl(-Ln / 2), yL, xl(Ln / 2), yL, "L", BLUE, "end", [[xl(-Ln / 2), tT(aL), xl(-Ln / 2), yL - 3], [xl(Ln / 2), tT(aR), xl(Ln / 2), yL - 3]]);
+      o += dim("lT", xl(Ln / 2 - Tn), yT, xl(Ln / 2), yT, "T", BLUE, "start", [[xl(Ln / 2 - Tn), tT(aR), xl(Ln / 2 - Tn), yT - 3], [xl(Ln / 2), yL - 3, xl(Ln / 2), yT - 3]]);
+      o += dim("lG", xl(-k.G / 2), yG, xl(k.G / 2), yG, "G", GREEN, "end", [[xl(-k.G / 2), pB(zA), xl(-k.G / 2), yG + 3], [xl(k.G / 2), pB(zL), xl(k.G / 2), yG + 3]]);
+      o += dim("lY", xl(k.G / 2), yG, xl(k.Z / 2), yG, "Y", GREEN, "start", [[xl(k.Z / 2), pB(zL), xl(k.Z / 2), yG + 3]]);     // the pad's length, chained on G
+      o += dim("lC", xl(-k.Cc / 2), yC, xl(k.Cc / 2), yC, "C", GREEN, "end", [[xl(-k.Cc / 2), pB(zA), xl(-k.Cc / 2), yC + 3], [xl(k.Cc / 2), pB(zL), xl(k.Cc / 2), yC + 3]]);
+      const xX = X(k.cyL / 2) + 6, [x0, x1] = osc ? [Y(k.Gw / 2), Y(k.Zw / 2)] : [pT(zL), pB(zL)];
+      o += dim("lX", xX, x0, xX, x1, "X", GREEN, "start", [[X(k.Z / 2), x0, xX + 3, x0], [X(k.Z / 2), x1, xX + 3, x1]]);
+      const xW = X(-k.cyL / 2) - 6, [w0, w1] = osc ? [tT(0), tB(0)] : [tT(aL), tB(aL)];
+      o += dim("lW", xW, w0, xW, w1, "W", BLUE, "end", [[X(-Ln / 2), w0, xW - 3, w0], [X(-Ln / 2), w1, xW - 3, w1]]);
+    }
+    // the legend, then one end from the side
     const v = (t, x) => (err ? t : `${t} ${len(x)}`);
     o += lbl("dZ", 214, 16, v("Z", k.Z), GREEN) + lbl("dG", 214, 32, v("G", k.G), GREEN) + lbl("dX", 214, 48, v("X", k.X), GREEN) + lbl("dC", 214, 64, v("C", k.Cc), GREEN);
     // one end from the side, in its own frame 114 x 50 at the bottom right: the board, the pad on it, the termination on the pad
@@ -38188,15 +38218,15 @@ function renderLandPattern(domain, tool, favId) {
     const inward = !!k.t.inward, ends = lf === "osc" ? ["outer", "inner"] : inward ? ["heel", "toe"] : ["toe", "heel"];
     const [x0, x1] = lf === "osc" ? [0, 70] : [6, 62];
     p += `<text x="${x0}" y="49" fill="${GREY}" font-size="9">${ends[0]}</text><text x="${x1}" y="49" fill="${GREY}" font-size="9" text-anchor="end">${ends[1]}</text>`;
-    o += `<g transform="translate(212 70)">${p}</g>`;
-    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+    o += `<g transform="translate(212 90)">${p}</g>`;
+    return `<svg width="330" height="146" viewBox="0 0 330 146" fill="none">${o}</svg>`;
   }
   // SOT-223 and DPAK from above: the leads' pads on the left, the tab's on the right, the part over them; the body is drawn where the makers'
   // outlines put it (SOT-223 centred on A; a DPAK's 1.7 feet from the leads' toes, its tab out by a tenth of L), for the picture only.
   function tabDiagram(k, err) {
     const d = k.d, f = k.f, Ln = (d.Lmin + d.Lmax) / 2, Tn = (d.Tmin + d.Tmax) / 2, Wn = (d.Wmin + d.Wmax) / 2, Wtn = (d.Wtmin + d.Wtmax) / 2;
     const span = (k.n - 1) * k.e, along = Math.max(span + 2 * k.X, 1.15 * Math.max(k.Xt, Wtn)), vert = along + 2 * k.exc;
-    const s = Math.min(188 / k.cyL, 104 / vert), cx = 103, cy = 60;
+    const s = Math.min(166 / k.cyL, 74 / vert), cx = 110, cy = 42 + (vert * s) / 2;
     const X = (v) => cx + v * s, Y = (v) => cy + v * s;
     const padSt = `fill="${GREEN}" fill-opacity="0.3" stroke="${GREEN}" stroke-width="1"`, term = `fill="${BLUE}" fill-opacity="0.4" stroke="${BLUE}" stroke-width="1"`;
     const body = `stroke="${BLUE}" stroke-width="1.2"`, rows = Array.from({ length: k.n }, (_, j) => j * k.e - span / 2);
@@ -38208,18 +38238,37 @@ function renderLandPattern(domain, tool, favId) {
     o += rect(X(br), Y(-Wtn / 2), X(Ln / 2), Y(Wtn / 2), term);
     o += rect(X(bl), Y(-along / 2), X(br), Y(along / 2), `fill="${WIRE}" fill-opacity="0.35" ${body}`);
     if (f === "dpak") o += rect(X(Ln / 2 - d.Tt), Y(-Wtn / 2), X(br), Y(Wtn / 2), `stroke="${BLUE}" stroke-width="1" stroke-dasharray="3 2"`);
+    // The dimensions: Z, L and the leads' T over the part, G and C under it, X on the last lead's pad and Xt on the tab's, W on the first lead.
+    {
+      const top = Y(-vert / 2), bot = Y(vert / 2), r0 = rows[0], rN = rows[rows.length - 1];
+      const yZ = top - 7, yL = top - 19, yT = top - 31, yG = bot + 10, yC = bot + 22, zl = X(-k.a.Z / 2), zr = X(k.b.Z / 2);
+      o += dim("lZ", zl, yZ, zr, yZ, "Z", GREEN, "end", [[zl, Y(r0 - k.X / 2), zl, yZ - 3], [zr, Y(-k.Xt / 2), zr, yZ - 3]]);
+      o += dim("lL", X(-Ln / 2), yL, X(Ln / 2), yL, "L", BLUE, "end", [[X(-Ln / 2), Y(r0 - Wn / 2), X(-Ln / 2), yL - 3], [X(Ln / 2), Y(-Wtn / 2), X(Ln / 2), yL - 3]]);
+      o += dim("lT", X(-Ln / 2), yT, X(-Ln / 2 + Tn), yT, "T", BLUE, "start", [[X(-Ln / 2), yL - 3, X(-Ln / 2), yT - 3], [X(-Ln / 2 + Tn), Y(r0 - Wn / 2), X(-Ln / 2 + Tn), yT - 3]]);
+      const gl = X(-k.a.G / 2), gr = X(k.b.G / 2), cl = X(-(k.a.Z + k.a.G) / 4), cr = X((k.b.Z + k.b.G) / 4);
+      o += dim("lG", gl, yG, gr, yG, "G", GREEN, "start", [[gl, Y(rN + k.X / 2), gl, yG + 3], [gr, Y(k.Xt / 2), gr, yG + 3]]);
+      o += dim("lY", zl, yG, gl, yG, "Y", GREEN, "end", [[zl, Y(rN + k.X / 2), zl, yG + 3]]);                                  // the leads' pad length, chained on G
+      o += dim("lYt", gr, yT, zr, yT, "Yt", GREEN, "start", [[gr, Y(-k.Xt / 2), gr, yT - 3], [zr, yZ - 3, zr, yT - 3]]);          // the tab's pad length
+      o += dim("lC", cl, yC, cr, yC, "C", GREEN, "end", [[cl, Y(rN + k.X / 2), cl, yC + 3], [cr, Y(k.Xt / 2), cr, yC + 3]]);
+      const xW = X(-k.cyL / 2) - 6;
+      o += dim("lW", xW, Y(r0 - Wn / 2), xW, Y(r0 + Wn / 2), "W", BLUE, "end", [[X(-Ln / 2), Y(r0 - Wn / 2), xW - 3, Y(r0 - Wn / 2)], [X(-Ln / 2), Y(r0 + Wn / 2), xW - 3, Y(r0 + Wn / 2)]]);
+      const xX = X(-k.a.G / 2) + 7;
+      o += dim("lX", xX, Y(rN - k.X / 2), xX, Y(rN + k.X / 2), "X", GREEN, "start");
+      const xT = X(k.cyL / 2) + 6;
+      o += dim("lXt", xT, Y(-k.Xt / 2), xT, Y(k.Xt / 2), "Xt", GREEN, "start", [[X(k.b.Z / 2), Y(-k.Xt / 2), xT + 3, Y(-k.Xt / 2)], [X(k.b.Z / 2), Y(k.Xt / 2), xT + 3, Y(k.Xt / 2)]]);
+    }
     const v = (t, x) => (err ? t : `${t} ${len(x)}`);
     o += lbl("dZ", 214, 16, v("Z", k.Z), GREEN) + lbl("dG", 214, 32, v("G", k.G), GREEN) + lbl("dX", 214, 48, v("X", k.X), GREEN) + lbl("dC", 214, 64, v("C", k.Cc), GREEN);
     let p = `<path d="M0 40 H114" stroke="${GREY}" stroke-width="1.5"/>` + rect(6, 36.4, 62, 39.4, `fill="${GREEN}" fill-opacity="0.5" stroke="${GREEN}" stroke-width="0.8"`);
     p += rect(50, 4, 112, 28, `fill="${WIRE}" fill-opacity="0.35" ${body}`) + `<path d="M50 16 H42 Q38 16 38 20 V31 Q38 35 34 35 H14" stroke="${BLUE}" stroke-width="2.4" fill="none" stroke-linejoin="round"/>`;
     p += `<text x="6" y="49" fill="${GREY}" font-size="9">toe</text><text x="62" y="49" fill="${GREY}" font-size="9" text-anchor="end">heel</text>`;
-    o += `<g transform="translate(212 70)">${p}</g>`;
-    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+    o += `<g transform="translate(212 90)">${p}</g>`;
+    return `<svg width="330" height="146" viewBox="0 0 330 146" fill="none">${o}</svg>`;
   }
   // A BGA from above, to scale: the body with its A1 corner cut (top left, 14.2.5), a land under every place of the full array, the
   // courtyard dashed; beside it two balls on their lands seen from the side, squashed if they collapse, round if not, a column on a CGA.
   function ballDiagram(k, err) {
-    const d = k.d, s = Math.min(188 / k.cyD, 104 / k.cyE), cx = 103, cy = 60;
+    const d = k.d, s = Math.min(166 / k.cyD, 80 / k.cyE), cx = 110, cy = 30 + (k.cyE * s) / 2;
     const X = (v) => cx + v * s, Y = (v) => cy + v * s;
     let o = rect(X(-k.cyD / 2), Y(-k.cyE / 2), X(k.cyD / 2), Y(k.cyE / 2), `stroke="${GREEN}" stroke-width="1" stroke-dasharray="4 3"`);
     const x0 = X(-d.Bd / 2), y0 = Y(-d.Be / 2), x1 = X(d.Bd / 2), y1 = Y(d.Be / 2), ch = Math.min(x1 - x0, y1 - y0) * 0.08;
@@ -38228,6 +38277,16 @@ function renderLandPattern(domain, tool, favId) {
     let dots = "";
     for (let a = 0; a < d.nr; a++) for (let b = 0; b < d.nc; b++) dots += `<circle cx="${f2(X(b * k.e - k.pd / 2))}" cy="${f2(Y(a * k.e - k.pe / 2))}" r="${rr}"/>`;
     o += `<g fill="${GREEN}" fill-opacity="0.45" stroke="${GREEN}" stroke-width="${k.L * s > 3 ? 0.8 : 0}">${dots}</g>`;
+    // The dimensions: the body's D over it and E on its right, the pitch e under the bottom row's first two lands (one land if one column).
+    {
+      const yD = Y(-k.cyE / 2) - 9, xE = X(k.cyD / 2) + 6, yb = Y(k.pe / 2), ye = Y(k.cyE / 2) + 11;
+      o += dim("lD", x0, yD, x1, yD, "D", BLUE, "end", [[x0, y0, x0, yD - 3], [x1, y0, x1, yD - 3]]);
+      o += dim("lE", xE, y0, xE, y1, "E", BLUE, "start", [[x1, y0, xE + 3, y0], [x1, y1, xE + 3, y1]]);
+      if (d.nc > 1) {
+        const a = X(-k.pd / 2), b = X(-k.pd / 2 + k.e);
+        o += dim("le", a, ye, b, ye, "e", BLUE, "end", [[a, yb, a, ye + 3], [b, yb, b, ye + 3]]);
+      }
+    }
     const v = (t, x) => (err ? t : `${t} ${len(x)}`);
     o += lbl("dD", 214, 16, v("Ø", k.L), GREEN) + lbl("dM", 214, 32, v("Mask Ø", k.mask), GREEN) + lbl("dS", 214, 48, v("Gap", k.gap), GREEN)
       + lbl("dN", 214, 64, err ? "Lands" : `${k.lands} lands`, GREEN);
@@ -38239,8 +38298,8 @@ function renderLandPattern(domain, tool, favId) {
       p += k.bt === "g" ? rect(bx - 5, 11, bx + 5, 36.4, term) : `<ellipse cx="${bx}" cy="23.7" rx="${k.bt === "c" ? 15 : 12.7}" ry="12.7" ${term}/>`;
     }
     p += `<text x="36" y="48" fill="${GREY}" font-size="9" text-anchor="middle">land</text><text x="114" y="48"fill="${GREY}" font-size="9" text-anchor="end">${{ c: "collapsing", n: "non-collapsing", g: "column" }[k.bt]}</text>`;
-    o += `<g transform="translate(212 70)">${p}</g>`;
-    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+    o += `<g transform="translate(212 90)">${p}</g>`;
+    return `<svg width="330" height="146" viewBox="0 0 330 146" fill="none">${o}</svg>`;
   }
 
   // ---------------- the answers ----------------
@@ -38304,7 +38363,7 @@ function renderLandPattern(domain, tool, favId) {
         </div>
         <div class="result-field">
           <div class="result-head"><span class="label">The tab's pad</span></div>
-          <div class="result-trio">${trioCell("Pad length Y", len(k.Yt), "u1")}${trioCell("Pad width X", len(k.Xt), "u2")}${trioCell("Pads apart, G", len(k.G), "u3")}</div>
+          <div class="result-trio">${trioCell("Pad length Yt", len(k.Yt), "u1")}${trioCell("Pad width Xt", len(k.Xt), "u2")}${trioCell("Pads apart, G", len(k.G), "u3")}</div>
         </div>
         <div class="field notation-box">${rws}<div class="cx-note" data-res="note">${LP_NOTE} ${LP_WHAT[k.f]}</div></div>`;
   }

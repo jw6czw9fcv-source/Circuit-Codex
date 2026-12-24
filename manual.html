@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=23351501be" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=02b0074497" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -22558,7 +22558,7 @@ and typed elongations. Both passed.</p>
 <section class="tool" id="land-pattern" style="--accent:#5BC4E0">
   <div class="crumb">PCB &amp; interconnect › Manufacturing &amp; fabrication</div>
   <h2>IPC-7351 land pattern</h2>
-  <figure class="shot"><img src="manual/img/land-pattern.jpg?h=da1ad1952c" loading="lazy" alt="IPC-7351 land pattern as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/land-pattern.jpg?h=6f4c42833d" loading="lazy" alt="IPC-7351 land pattern as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
 <p>The copper pads a surface-mount part solders to, sized from the part's
 own drawing by IPC-7351B's equations. Each pad gets the solder fillet IPC
@@ -22649,12 +22649,18 @@ placement's tolerances.</p>
 <li>the real pin count: on two rows the odd pin of an SOT-23-5 goes on the
     full side and the other side's pads spread over the same span; four
     sides get a row each; a thermal pad sits in the middle;</li>
-<li>Z, G, X and C written beside it;</li>
+<li>every dimension drawn on it by name, with its dimension and extension
+    lines: the pattern's Z, G, Y (the pad's length, chained on G), X and
+    C in green, the part's L, T and W in blue (an oscillator's W is its
+    whole width; a SOT-223 or DPAK adds the tab's pad, Yt × Xt, named the
+    same in its result);</li>
+<li>Z, G, X and C with their values beside it;</li>
 <li>under them, one end of the part seen from the side, with where its
     toe and heel are. Where the bend is outside (J-leads, LCC, Molded) they
     swap: the heel is outside.</li>
-<li>BGA: the body with its A1 corner cut, a land at every place of the
-    full array, and two balls on their lands from the side: squashed if
+<li>BGA: the body with its A1 corner cut and its D and E drawn, a land at
+    every place of the full array with the pitch e under the first two,
+    and two balls on their lands from the side: squashed if
     they collapse, round if they don't, a column on a CGA.</li>
 </ul>
 <p>Examples, each from its maker's drawing:
