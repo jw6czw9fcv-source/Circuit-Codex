@@ -37974,6 +37974,21 @@ const LP_WHAT = {
 const LP_BNOTE = "IPC-7351B sizes a BGA's land from the ball's nominal diameter, (min + max)/2, not from fillets: smaller for balls that collapse as they melt (tin-lead, SAC), larger for ones that keep their shape (high-lead 90/10), by level A, B or C. The land is copper-defined; the mask opening is 75 µm larger all round. The courtyard is the keep-out around the body.";
 const LP_NOTE = "IPC-7351B sizes the pads from the part's limits. Z, over the pads' outer edges, is the shortest part plus a toe fillet J at each end; G, between the pads, the longest inner span less a heel fillet; X, a pad's width, the narrowest lead plus a side fillet. Each adds the spread of the part (its max − min), of the board (F) and of the placement (P) as a root sum of squares. Y is a pad's length and C its centre spacing. The courtyard is the keep-out around part and pads. Level A gives the biggest fillets, C the smallest.";
 
+// A dimension on a drawing, as a mechanical drawing shows it: its line with end ticks, extension lines [x1, y1, x2, y2] out to it, and its
+// name in the given colour (green for a calculated value, blue for a given one). The name goes before the line ("end"), after it ("start"),
+// or on its middle over a gap in it ("mid"). The values themselves go in a legend or grid beside the drawing.
+function dimLine(id, x1, y1, x2, y2, t, c, anc, exts = []) {
+  const f2 = (v) => +v.toFixed(2), G = "#8A9099", hor = Math.abs(y1 - y2) < 0.01, q = 3;
+  const ticks = hor ? `M${f2(x1)} ${f2(y1 - q)} V${f2(y1 + q)} M${f2(x2)} ${f2(y2 - q)} V${f2(y2 + q)}` : `M${f2(x1 - q)} ${f2(y1)} H${f2(x1 + q)} M${f2(x2 - q)} ${f2(y2)} H${f2(x2 + q)}`;
+  let lx, ly, a = anc;
+  if (anc === "mid") { lx = (x1 + x2) / 2; ly = (y1 + y2) / 2 + 4; a = "middle"; }
+  else if (hor) { lx = anc === "end" ? Math.min(x1, x2) - 4 : Math.max(x1, x2) + 4; ly = y1 + 4; }
+  else { lx = anc === "end" ? x1 - 5 : x1 + 5; ly = (y1 + y2) / 2 + 4; }
+  const ex = exts.map(([p, r, u, v]) => `M${f2(p)} ${f2(r)} L${f2(u)} ${f2(v)}`).join(" ");
+  return (ex ? `<path d="${ex}" stroke="${G}" stroke-width="0.7"/>` : "") + `<path d="M${f2(x1)} ${f2(y1)} L${f2(x2)} ${f2(y2)} ${ticks}" stroke="${G}" stroke-width="1"/>`
+    + `<text data-res="${id}" x="${f2(lx)}" y="${f2(ly)}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round">${t}</text>`;
+}
+
 function renderLandPattern(domain, tool, favId) {
   const C = "land-pattern";
   const FAMS = Object.keys(LP_LEAD), LVLS = ["A", "B", "C"];
@@ -38130,14 +38145,7 @@ function renderLandPattern(domain, tool, favId) {
   const rect = (x0, y0, x1, y1, st) => `<rect x="${f2(Math.min(x0, x1))}" y="${f2(Math.min(y0, y1))}" width="${f2(Math.abs(x1 - x0))}" height="${f2(Math.abs(y1 - y0))}" ${st}/>`;
   // A dimension on the drawing: its line with end ticks, extension lines [x1, y1, x2, y2] out to it, and its name, green for the pattern's
   // answers, blue for the part's dimensions; anchor "end" puts the name before the line, "start" after it. The values are in the legend.
-  function dim(id, x1, y1, x2, y2, t, c, anc, exts = []) {
-    const hor = Math.abs(y1 - y2) < 0.01, q = 3;
-    const ticks = hor ? `M${f2(x1)} ${f2(y1 - q)} V${f2(y1 + q)} M${f2(x2)} ${f2(y2 - q)} V${f2(y2 + q)}` : `M${f2(x1 - q)} ${f2(y1)} H${f2(x1 + q)} M${f2(x2 - q)} ${f2(y2)} H${f2(x2 + q)}`;
-    const lx = hor ? (anc === "end" ? Math.min(x1, x2) - 4 : Math.max(x1, x2) + 4) : anc === "end" ? x1 - 5 : x1 + 5, ly = hor ? y1 + 4 : (y1 + y2) / 2 + 4;
-    const ex = exts.map(([a, b, cc, dd]) => `M${f2(a)} ${f2(b)} L${f2(cc)} ${f2(dd)}`).join(" ");
-    return (ex ? `<path d="${ex}" stroke="${GREY}" stroke-width="0.7"/>` : "") + `<path d="M${f2(x1)} ${f2(y1)} L${f2(x2)} ${f2(y2)} ${ticks}" stroke="${GREY}" stroke-width="1"/>`
-      + `<text data-res="${id}" x="${f2(lx)}" y="${f2(ly)}" fill="${c}" font-size="11" font-weight="600" text-anchor="${anc}" style="paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">${t}</text>`;
-  }
+  const dim = dimLine;
   // The pattern seen from above, to scale: the pads green, the part blue over them, the courtyard dashed. Two-row packages put the extra
   // pad of an odd count on the left, the other side's pads spread over the same span (a SOT-23); four-sided ones have the pads on every
   // side, an oscillator one in each corner. Beside it, one end seen from the side (after IPC's lead drawings): where the fillets form.
@@ -38580,7 +38588,7 @@ function renderPadstack(domain, tool, favId) {
   function diagram() {
     const k = problem() ? null : calc(), d = state.d[state.shape];
     const L = k ? k.L : 1.6, H = k ? k.Hn : 1.1, A = k ? k.A : 2, sp = k ? k.web / 4 : 0.24, s = 84 / A;
-    const cxL = 48, cxP = 150, cy = 58, rL = (L * s) / 2, rH = (H * s) / 2, rA = (A * s) / 2, w = Math.max(sp * s, 1.5);
+    const cxL = 62, cxP = 164, cy = 70, rL = (L * s) / 2, rH = (H * s) / 2, rA = (A * s) / 2, w = Math.max(sp * s, 1.5);
     let o = `<path d="${disc(cxL, cy, rL)} ${disc(cxL, cy, rH)}" fill="${BLUE}" fill-opacity="0.3" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
     const lw = state.shape === "round" ? d.dmax : state.shape === "square" ? d.smax : d.wmax, lt = state.shape === "round" ? d.dmax : state.shape === "square" ? d.smax : d.tmax;
     if (k) {
@@ -38596,12 +38604,28 @@ function renderPadstack(domain, tool, favId) {
         : `<rect x="${f2(cxP - w / 2)}" y="${f2(dy > 0 ? cy + a : cy - b)}" width="${f2(w)}" height="${f2(b - a)}" fill="${BLUE}" fill-opacity="0.6"/>`;
     }
     o += `<circle cx="${cxP}" cy="${cy}" r="${f2(rH)}" stroke="${GREEN}" stroke-width="1.5"/>`;
-    o += lbl("dH", 212, 31, k ? `Hole ${len(k.Hn)}` : "Hole", GREEN);
-    o += lbl("dL", 212, 49, k ? `Land ${len(k.L)}` : "Land", BLUE);
-    o += lbl("dA", 212, 67, k ? `Anti-pad ${len(k.A)}` : "Anti-pad", GREY);
-    o += lbl("dW", 212, 85, k ? `Spoke ${len(k.web / 4)}` : "Spoke", BLUE);
-    o += lbl("", 14, 117, "outer layer", GREY) + lbl("", 134, 117, "plane", GREY);
-    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+    // The dimensions by name: the land's Ø over the outer layer, the hole's and the lead's under it (a rectangular lead's W under, its T
+    // on the left), the anti-pad's Ø over the plane and a spoke's width under it. The values are in the legend.
+    {
+      const dl = dimLine;
+      const yLand = cy - rL - 8, yHole = cy + rL + 9, yLead = cy + rL + 21;
+      o += dl("lL", cxL - rL, yLand, cxL + rL, yLand, "Land Ø", BLUE, "mid", [[cxL - rL, cy, cxL - rL, yLand - 3], [cxL + rL, cy, cxL + rL, yLand - 3]]);
+      o += dl("lH", cxL - rH, yHole, cxL + rH, yHole, "Hole Ø", GREEN, "mid", [[cxL - rH, cy, cxL - rH, yHole + 3], [cxL + rH, cy, cxL + rH, yHole + 3]]);
+      if (k) {
+        const name = state.shape === "round" ? "Lead Ø" : state.shape === "square" ? "Side" : "W", hw = (lw * s) / 2, ht = (lt * s) / 2;
+        o += dl("lD", cxL - hw, yLead, cxL + hw, yLead, name, BLUE, "mid", [[cxL - hw, cy + ht, cxL - hw, yLead + 3], [cxL + hw, cy + ht, cxL + hw, yLead + 3]]);
+        if (state.shape === "rect") { const xt = cxL - rL - 7; o += dl("lT", xt, cy - ht, xt, cy + ht, "T", BLUE, "end", [[cxL - hw, cy - ht, xt - 3, cy - ht], [cxL - hw, cy + ht, xt - 3, cy + ht]]); }
+      }
+      const yA = cy - 48 - 9, ySp = cy + 48 + 9;
+      o += dl("lA", cxP - rA, yA, cxP + rA, yA, "Anti-pad Ø", GREY, "mid", [[cxP - rA, cy, cxP - rA, yA - 3], [cxP + rA, cy, cxP + rA, yA - 3]]);
+      o += dl("lS", cxP - w / 2, ySp, cxP + w / 2, ySp, "Spoke", BLUE, "start", [[cxP - w / 2, cy + rA, cxP - w / 2, ySp + 3], [cxP + w / 2, cy + rA, cxP + w / 2, ySp + 3]]);
+    }
+    o += lbl("dH", 222, 43, k ? `Hole ${len(k.Hn)}` : "Hole", GREEN);
+    o += lbl("dL", 222, 61, k ? `Land ${len(k.L)}` : "Land", BLUE);
+    o += lbl("dA", 222, 79, k ? `Anti-pad ${len(k.A)}` : "Anti-pad", GREY);
+    o += lbl("dW", 222, 97, k ? `Spoke ${len(k.web / 4)}` : "Spoke", BLUE);
+    o += lbl("", 34, 146, "outer layer", GREY) + lbl("", 148, 146, "plane", GREY);
+    return `<svg width="330" height="152" viewBox="0 0 330 152" fill="none">${o}</svg>`;
   }
 
   // ---------------- the answers ----------------
@@ -38662,7 +38686,7 @@ function renderPadstack(domain, tool, favId) {
     const s = state.shape, d = state.d[s];
     const sel = (key) => `<select data-unit="${key}">${Object.keys(PK_UNITS).map((u) => `<option ${u === state.unit ? "selected" : ""}>${u}</option>`).join("")}</select>`;
     const field = (key, label, v, ph) => `<div class="field"><label data-res="l-${key}">${label}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${Number.isNaN(v) ? "" : fmt(v / U())}"${ph ? ` placeholder="${ph}"` : ""} />${sel(key)}</div></div>`;
-    const LBL = { dmin: "Lead Ø min", dmax: "Lead Ø max", smin: "Side min", smax: "Side max", wmin: "Width min", wmax: "Width max", tmin: "Thickness min", tmax: "Thickness max" };
+    const LBL = { dmin: "Lead Ø min", dmax: "Lead Ø max", smin: "Side min", smax: "Side max", wmin: "Width W min", wmax: "Width W max", tmin: "Thick T min", tmax: "Thick T max" };
     const leadRows = PAIRS[s].map(([a, b]) => `<div class="field-pair">${field(a, LBL[a], d[a])}${field(b, LBL[b], d[b])}</div>`).join("");
     app.innerHTML = `
       ${calcHeader(tool, favId, "Hole, land and plane clearance for a lead")}

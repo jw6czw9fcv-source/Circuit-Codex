@@ -17901,7 +17901,11 @@ the gaps at your pitch, and IPC's padstack name.
   - the three diameters in the other unit.
 - **A drawing:** on the left, the outer layer: the land, the hole (green)
   and the lead in it at its largest. On the right, a plane: the anti-pad
-  cut out, and the land joined to the plane by four spokes.
+  cut out, and the land joined to the plane by four spokes. Every size is
+  drawn on it by name with its dimension and extension lines: Land Ø,
+  Hole Ø and the lead (Lead Ø, Side, or a rectangular lead's W and T, as
+  its boxes call them) on the outer layer, Anti-pad Ø and a Spoke's width
+  on the plane; the values are written beside it.
 
 Examples, from the makers' drawings:
 - a DO-41 diode (Vishay 1N4001, leads 0.71 to 0.86 mm) at levels B, A and
