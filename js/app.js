@@ -37718,7 +37718,7 @@ function renderFlexBend(domain, tool, favId) {
   // (the radius clamped to stay on the drawing). The dielectric is the grey band, the copper blue, the neutral axis dashed, R green.
   function diagram() {
     const k = problem() ? null : calc(), b = state.build;
-    const q = k ? k.q : 2, cx = 150, cy = 60, x0 = 22;
+    const q = k ? k.q : 2, cx = 164, cy = 68, x0 = 98;
     const t = Math.min(24, Math.max(3.5, 48 / (1 + q))), r = Math.min(t * q, 50 - t);   // the outer radius 48 px, the band 3.5 to 24 px
     const f = (v) => +v.toFixed(2);
     const arc = (p) => `M${x0} ${f(cy + p)} H${cx} A${f(p)} ${f(p)} 0 0 0 ${cx} ${f(cy - p)} H${x0}`;
@@ -37735,15 +37735,38 @@ function renderFlexBend(domain, tool, favId) {
     o += `<path d="${arc(r + t / 2)}" stroke="${GREY}" stroke-width="1" stroke-dasharray="3 2"/>`;
     o += `<circle cx="${cx}" cy="${cy}" r="1.8" fill="${GREEN}"/>`;
     if (r > 3) o += `<path d="M${cx} ${cy} H${f(cx + r)}" stroke="${GREEN}" stroke-width="1.4"/>`;
-    const X = 216;
-    o += lbl("dR", X, 22, k ? `R ${lenR(k.R)}` : "R", GREEN);
-    o += lbl("dT", X, 40, k ? `T ${lenBox(k.T)}` : "T", BLUE);
-    o += b === "multi" ? lbl("dE", X, 58, "rule 20 × T", BLUE)
-      : `<text data-res="dE" x="${X}" y="58" fill="${BLUE}" font-size="11" font-weight="600">E<tspan dy="3">B</tspan><tspan dy="-3">${k ? ` ${n3(k.eb)} %` : ""}</tspan></text>`;
-    o += lbl("dq", X, 76, k ? `R/T ${n3(k.q)}` : "R/T", GREEN);
-    o += `<path d="M${X} 91 H${X + 14}" stroke="${GREY}" stroke-width="1" stroke-dasharray="3 2"/>`;
-    o += lbl("", X + 19, 95, "neutral axis", GREY);
-    return `<svg width="330" height="120" viewBox="0 0 330 120" fill="none">${o}</svg>`;
+    // The names on the drawing: R on its radius, T across the lower leg's end, and the layers called out at the upper leg's end, where the
+    // stack shows edge-on (one cover, one copper and the core; the stack is symmetric).
+    const halo = "paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round";
+    o += r >= 14
+      ? `<text data-res="lR" x="${f(cx + r / 2)}" y="${cy - 5}" fill="${GREEN}" font-size="11" font-weight="600" text-anchor="middle" style="${halo}">R</text>`
+      : `<path d="M${cx} ${cy} H${f(cx + r + t + 6)}" stroke="${GREEN}" stroke-width="0.8"/>`       // too tight to name inside: a leader out of the bend
+        + `<text data-res="lR" x="${f(cx + r + t + 9)}" y="${cy + 4}" fill="${GREEN}" font-size="11" font-weight="600">R</text>`;
+    const xT = x0 - 8, y1 = f(cy + r), y2 = f(cy + r + t);
+    if (t >= 12) o += dimLine("lT", xT, y1, xT, y2, "T", BLUE, "end", [[x0, y1, xT - 3, y1], [x0, y2, xT - 3, y2]]);
+    else o += `<path d="M${x0} ${y1} H${xT - 3} M${x0} ${y2} H${xT - 3}" stroke="${GREY}" stroke-width="0.7"/>`   // a thin band: the line runs on past both faces
+      + `<path d="M${xT} ${f(y1 - 7)} V${f(y2 + 7)} M${xT - 3} ${y1} H${xT + 3} M${xT - 3} ${y2} H${xT + 3}" stroke="${GREY}" stroke-width="1"/>`
+      + `<text data-res="lT" x="${xT - 9}" y="${f((y1 + y2) / 2 + 4)}" fill="${BLUE}" font-size="11" font-weight="600" text-anchor="end" style="${halo}">T</text>`;
+    if (b !== "multi") {
+      // a layer's centre s from the bend's inside (the upper leg sits at y = cy − r − s), outermost first; callouts 13 px apart round the leg
+      const c = k ? k.c : 0.035, D = k ? k.D : 0.075, d = k ? k.d : 0.1, T = b === "single" ? 2 * D + c : 2 * D + d + 2 * c;
+      const cover = t - (t * D) / 2 / T, mid = cy - r - t / 2;
+      const names = b === "single" ? [["Dielectric D", cover], ["Copper C", cu[0][0]]] : [["Cover D", cover], ["Copper C", cu[1][0]], ["Core d", t / 2]];
+      names.forEach(([n, s], j) => {
+        const ly = mid + (j - (names.length - 1) / 2) * 13, yy = cy - r - s;
+        o += `<path d="M${x0 - 1} ${f(yy)} L${x0 - 12} ${f(ly)} H${x0 - 15}" stroke="${GREY}" stroke-width="0.7"/>`
+          + `<text data-res="ln${j}" x="${x0 - 18}" y="${f(ly + 4)}" fill="${BLUE}" font-size="11" font-weight="600" text-anchor="end" style="${halo}">${n}</text>`;
+      });
+    }
+    const X = 222;
+    o += lbl("dR", X, 28, k ? `R ${lenR(k.R)}` : "R", GREEN);
+    o += lbl("dT", X, 46, k ? `T ${lenBox(k.T)}` : "T", BLUE);
+    o += b === "multi" ? lbl("dE", X, 64, "rule 20 × T", BLUE)
+      : `<text data-res="dE" x="${X}" y="64" fill="${BLUE}" font-size="11" font-weight="600">E<tspan dy="3">B</tspan><tspan dy="-3">${k ? ` ${n3(k.eb)} %` : ""}</tspan></text>`;
+    o += lbl("dq", X, 82, k ? `R/T ${n3(k.q)}` : "R/T", GREEN);
+    o += `<path d="M${X} 97 H${X + 14}" stroke="${GREY}" stroke-width="1" stroke-dasharray="3 2"/>`;
+    o += lbl("", X + 19, 101, "neutral axis", GREY);
+    return `<svg width="330" height="132" viewBox="0 0 330 132" fill="none">${o}</svg>`;
   }
 
   // ---------------- the answers ----------------

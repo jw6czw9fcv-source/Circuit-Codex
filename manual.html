@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=75a42b95bc" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=30e7a9de7e" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -22396,7 +22396,7 @@ holes and oversizes. Both passed.</p>
 <section class="tool" id="flex-bend" style="--accent:#5BC4E0">
   <div class="crumb">PCB &amp; interconnect › Manufacturing &amp; fabrication</div>
   <h2>Flex PCB bend radius</h2>
-  <figure class="shot"><img src="manual/img/flex-bend.jpg?h=ca2bfda2e9" loading="lazy" alt="Flex PCB bend radius as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/flex-bend.jpg?h=af97b0c35e" loading="lazy" alt="Flex PCB bend radius as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
 <p>The tightest radius a flexible circuit can be bent to, measured to the
 inside of the bend, from its layers and how it bends. It follows IPC-2223B.</p>
@@ -22436,7 +22436,12 @@ inside of the bend, from its layers and how it bends. It follows IPC-2223B.</p>
     the other unit.</li>
 <li><strong>A drawing:</strong> the flex folded back around its radius, drawn to its R/T
   (the radius clamped to stay on the drawing): the dielectric grey, the
-  copper blue, the neutral axis dashed, R green from the bend's centre.</li>
+  copper blue, the neutral axis dashed, R green from the bend's centre.
+  Each size is named on it: R on its radius (on a leader out of the bend
+  when the bend is too tight), T dimensioned across the lower leg, and the
+  layers you type in (Cover D, Copper C, Core d, or Dielectric D and
+  Copper C on a single-sided flex) called out at the upper leg's end, where
+  the stack shows edge-on; the values are written beside it.</li>
 </ul>
 <p>Examples: IPC's own four (single-sided crease and dynamic, double-sided to
 install and dynamic), ½ oz copper that folds flat, and a bonded 4-layer flex.</p>

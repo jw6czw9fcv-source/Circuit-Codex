@@ -12007,6 +12007,11 @@ inside of the bend, from its layers and how it bends. It follows IPC-2223B.
 - **A drawing:** the flex folded back around its radius, drawn to its R/T
   (the radius clamped to stay on the drawing): the dielectric grey, the
   copper blue, the neutral axis dashed, R green from the bend's centre.
+  Each size is named on it: R on its radius (on a leader out of the bend
+  when the bend is too tight), T dimensioned across the lower leg, and the
+  layers you type in (Cover D, Copper C, Core d, or Dielectric D and
+  Copper C on a single-sided flex) called out at the upper leg's end, where
+  the stack shows edge-on; the values are written beside it.
 
 Examples: IPC's own four (single-sided crease and dynamic, double-sided to
 install and dynamic), ½ oz copper that folds flat, and a bonded 4-layer flex.
