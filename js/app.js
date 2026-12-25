@@ -37294,7 +37294,7 @@ function renderAnnularRing(domain, tool, favId) {
       const s = 50 / Math.max(k.pad, k.land), rL = k.pad * s, rH = Math.max(k.a * s, 3), rM = k.land * s, rX = Math.max(rL, rM);
       o += `<path d="${disc(cx, cy, rL)} ${disc(cx, cy, rH)}" fill="${BLUE}" fill-opacity="0.3" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
       o += `<circle cx="${cx}" cy="${cy}" r="${rM.toFixed(2)}" stroke="${GREEN}" stroke-width="1.2" stroke-dasharray="4 3"/>`;
-      const yL = cy - rX - 8, yH = cy + rX + 9, yM = cy + rX + 21;
+      const yL = cy - rX - 8, yH = cy + rX + 9, yM = cy + rX + 24;
       o += dimLine("lL", cx - rL, yL, cx + rL, yL, "Land Ø", BLUE, "mid", [[cx - rL, cy, cx - rL, yL - 3], [cx + rL, cy, cx + rL, yL - 3]]);
       o += dimLine("lH", cx - rH, yH, cx + rH, yH, "Hole Ø", GREY, rH > 22 ? "mid" : "start", [[cx - rH, cy, cx - rH, yH + 3], [cx + rH, cy, cx + rH, yH + 3]]);
       o += dimLine("lM", cx - rM, yM, cx + rM, yM, "Min. land Ø", GREEN, "mid", [[cx - rM, cy, cx - rM, yM + 3], [cx + rM, cy, cx + rM, yM + 3]]);
@@ -37307,7 +37307,7 @@ function renderAnnularRing(domain, tool, favId) {
     o += lbl("dhole", 160, 63, k ? `hole ${len(k.a)}` : "hole", GREY);
     o += lbl("dring", 160, 81, k ? `ring ${len(k.ring)}` : "ring", BLUE);
     o += lbl("dmin", 160, 99, k ? `min. land ${len(k.land)}` : "min. land", GREEN);
-    return `<svg width="330" height="152" viewBox="0 0 330 152" fill="none">${o}</svg>`;
+    return `<svg width="330" height="156" viewBox="0 0 330 156" fill="none">${o}</svg>`;
   }
 
   // ---------------- the answers ----------------
@@ -37718,7 +37718,7 @@ function renderFlexBend(domain, tool, favId) {
   // (the radius clamped to stay on the drawing). The dielectric is the grey band, the copper blue, the neutral axis dashed, R green.
   function diagram() {
     const k = problem() ? null : calc(), b = state.build;
-    const q = k ? k.q : 2, cx = 164, cy = 68, x0 = 98;
+    const q = k ? k.q : 2, cx = 164, cy = 72, x0 = 98;
     const t = Math.min(24, Math.max(3.5, 48 / (1 + q))), r = Math.min(t * q, 50 - t);   // the outer radius 48 px, the band 3.5 to 24 px
     const f = (v) => +v.toFixed(2);
     const arc = (p) => `M${x0} ${f(cy + p)} H${cx} A${f(p)} ${f(p)} 0 0 0 ${cx} ${f(cy - p)} H${x0}`;
@@ -37753,7 +37753,7 @@ function renderFlexBend(domain, tool, favId) {
       const cover = t - (t * D) / 2 / T, mid = cy - r - t / 2;
       const names = b === "single" ? [["Dielectric D", cover], ["Copper C", cu[0][0]]] : [["Cover D", cover], ["Copper C", cu[1][0]], ["Core d", t / 2]];
       names.forEach(([n, s], j) => {
-        const ly = mid + (j - (names.length - 1) / 2) * 13, yy = cy - r - s;
+        const ly = mid + (j - (names.length - 1) / 2) * 15, yy = cy - r - s;
         o += `<path d="M${x0 - 1} ${f(yy)} L${x0 - 12} ${f(ly)} H${x0 - 15}" stroke="${GREY}" stroke-width="0.7"/>`
           + `<text data-res="ln${j}" x="${x0 - 18}" y="${f(ly + 4)}" fill="${BLUE}" font-size="11" font-weight="600" text-anchor="end" style="${halo}">${n}</text>`;
       });
@@ -37766,7 +37766,7 @@ function renderFlexBend(domain, tool, favId) {
     o += lbl("dq", X, 82, k ? `R/T ${n3(k.q)}` : "R/T", GREEN);
     o += `<path d="M${X} 97 H${X + 14}" stroke="${GREY}" stroke-width="1" stroke-dasharray="3 2"/>`;
     o += lbl("", X + 19, 101, "neutral axis", GREY);
-    return `<svg width="330" height="132" viewBox="0 0 330 132" fill="none">${o}</svg>`;
+    return `<svg width="330" height="136" viewBox="0 0 330 136" fill="none">${o}</svg>`;
   }
 
   // ---------------- the answers ----------------
@@ -38646,7 +38646,7 @@ function renderPadstack(domain, tool, favId) {
     // on the left), the anti-pad's Ø over the plane and a spoke's width under it. The values are in the legend.
     {
       const dl = dimLine;
-      const yLand = cy - rL - 8, yHole = cy + rL + 9, yLead = cy + rL + 21;
+      const yLand = cy - rL - 8, yHole = cy + rL + 9, yLead = cy + rL + 24;
       o += dl("lL", cxL - rL, yLand, cxL + rL, yLand, "Land Ø", BLUE, "mid", [[cxL - rL, cy, cxL - rL, yLand - 3], [cxL + rL, cy, cxL + rL, yLand - 3]]);
       o += dl("lH", cxL - rH, yHole, cxL + rH, yHole, "Hole Ø", GREEN, "mid", [[cxL - rH, cy, cxL - rH, yHole + 3], [cxL + rH, cy, cxL + rH, yHole + 3]]);
       if (k) {
@@ -38662,8 +38662,8 @@ function renderPadstack(domain, tool, favId) {
     o += lbl("dL", 222, 61, k ? `Land ${len(k.L)}` : "Land", BLUE);
     o += lbl("dA", 222, 79, k ? `Anti-pad ${len(k.A)}` : "Anti-pad", GREY);
     o += lbl("dW", 222, 97, k ? `Spoke ${len(k.web / 4)}` : "Spoke", BLUE);
-    o += lbl("", 34, 146, "outer layer", GREY) + lbl("", 148, 146, "plane", GREY);
-    return `<svg width="330" height="152" viewBox="0 0 330 152" fill="none">${o}</svg>`;
+    o += lbl("", 34, 156, "outer layer", GREY) + lbl("", 148, 156, "plane", GREY);
+    return `<svg width="330" height="162" viewBox="0 0 330 162" fill="none">${o}</svg>`;
   }
 
   // ---------------- the answers ----------------
