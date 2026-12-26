@@ -10144,7 +10144,7 @@ remembered; the search matches the common name, either designation or the
 chemistry. A drawing at the top is the key to the dimensions (every card
 gives ⌀ × H): a coin cell from above with ⌀ across it, and from the side with
 H, its thickness, drawn thicker than a CR2032's so it can be seen; the side
-view shows the + can, full width, and the narrower − cap on top.
+view shows the + can on top, full width, and the narrower − cap under it.
 
 ### Source
 
