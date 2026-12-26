@@ -10141,7 +10141,10 @@ and zinc-air — each with its IEC and ANSI designations where known,
 dimensions, a capacity with the end voltage it is measured to, its chemistry
 and voltage, and a note on uses and substitutes. A filter by chemistry is
 remembered; the search matches the common name, either designation or the
-chemistry.
+chemistry. A drawing at the top is the key to the dimensions (every card
+gives ⌀ × H): a coin cell from above with ⌀ across it, and from the side with
+H, its thickness, drawn thicker than a CR2032's so it can be seen; the side
+view shows the + can, full width, and the narrower − cap on top.
 
 ### Source
 

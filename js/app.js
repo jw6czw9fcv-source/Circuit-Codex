@@ -27568,9 +27568,27 @@ function renderButtonCells(domain, tool, favId) {
       : `<div class="placeholder">${ICONS.search}<div>No match${state.query ? ` for "${state.query}"` : ""}.</div></div>`;
   }
 
+  // The key to the cards: a coin cell from above, ⌀ across it, and from the side, H its thickness: the + can, full width, wraps the
+  // bottom and the edge; the − cap on top is narrower. The thickness is drawn larger than a CR2032's, to be seen.
+  function diagram() {
+    const BLUE = "#8FC1F5", GREY = "#8A9099", cx = 60, cy = 50, r = 32;
+    const t = (x, y, s, a, c = BLUE, wt = 600) => `<text x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="${wt}" text-anchor="${a}">${s}</text>`;
+    let o = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${BLUE}" fill-opacity="0.22" stroke="${BLUE}" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="${r - 4}" stroke="${BLUE}" stroke-width="0.8" stroke-opacity="0.6"/>`;
+    o += `<path d="M${cx - 5} ${cy} h10 M${cx} ${cy - 5} v10" stroke="${BLUE}" stroke-width="1.4"/>`;   // the + face
+    o += dimLine("ld", cx - r, cy - r - 9, cx + r, cy - r - 9, "⌀", BLUE, "mid", [[cx - r, cy, cx - r, cy - r - 12], [cx + r, cy, cx + r, cy - r - 12]]);
+    const x0 = 130, x1 = x0 + 2 * r, yb = cy + 6, ys = cy - 1, yt = cy - 6, inset = 6;
+    o += `<path d="M${x0} ${yb} H${x1} V${ys} H${x1 - inset} V${yt} H${x0 + inset} V${ys} H${x0} Z" fill="${BLUE}" fill-opacity="0.22" stroke="${BLUE}" stroke-width="1.5" stroke-linejoin="round"/>`;
+    o += t(x0 + r, yt - 6, "− cap", "middle", GREY, 500) + t(x0 + r, yb + 15, "+ can", "middle", GREY, 500);
+    o += dimLine("lH", x1 + 11, yt, x1 + 11, yb, "H", BLUE, "start", [[x1 - inset, yt, x1 + 14, yt], [x1, yb, x1 + 14, yb]]);
+    o += t(238, cy - 4, "Each card:", "start", GREY) + t(238, cy + 12, "⌀ × H", "start");
+    return `<svg width="330" height="${cy + r + 8}" viewBox="0 0 330 ${cy + r + 8}" fill="none">${o}</svg>`;
+  }
+
   function paint() {
     app.innerHTML = `
       ${calcHeader(tool, favId, "Coin/button cells — a CR coin's digits are its size in mm")}
+
+      <div class="diagram-box" style="padding:2px 10px;">${diagram()}</div>
 
       <div class="field">
         <div class="color-row-note">Some sizes share a case but not a chemistry (LR44/SR44, LR1130/389-390) — check the note on each before treating them as interchangeable. Zinc-air cells are sealed with a tab that starts a days-long countdown once peeled, whether the device is on or not.</div>
