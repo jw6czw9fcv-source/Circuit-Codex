@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=39cd3fba33" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=551d4cd405" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -19771,10 +19771,12 @@ pitches and board thicknesses. Both passed.</p>
 <section class="tool" id="planar-inductor" style="--accent:#5BC4E0">
   <div class="crumb">PCB &amp; interconnect › Vias &amp; layout</div>
   <h2>Planar (PCB) inductor</h2>
-  <figure class="shot"><img src="manual/img/planar-inductor.jpg?h=f8761b94d0" loading="lazy" alt="Planar (PCB) inductor as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/planar-inductor.jpg?h=115b5ff665" loading="lazy" alt="Planar (PCB) inductor as it appears in the app" width="430" height="932"></figure>
   <h3>What it computes</h3>
 <p>The inductance of a flat spiral of copper on a PCB (or a chip): four pills, <strong>Square</strong>, <strong>Hexagonal</strong>, <strong>Octagonal</strong> and <strong>Circular</strong>. The drawing shows the spiral to scale
-with the via at its inner end and the return on the other layer (dashed), the outer size, the trace, the gap and the inner diameter.</p>
+with the via at its inner end and the return on the other layer (dashed), the outer size, the trace, the gap and the inner diameter. Each is drawn on it by name:
+dout dimensioned under the spiral; w across the outer turn and s across the gap to the next turn, on the top side (the one side every shape has flat; a single turn
+has no gap to show), each with a short line up to its name; din top to bottom across the hole, green because it is calculated. The values are written beside it.</p>
 <ul>
 <li><strong>Given: turns</strong> (the Output heading's picker): the turns n, the outer size dout (flat to flat), the trace width w, the spacing s and the copper thickness; the big result
   is the inductance by Mohan's current-sheet expression. <strong>Given: inductance:</strong> the big result is the turns needed, with the inductance of the spiral as built.</li>

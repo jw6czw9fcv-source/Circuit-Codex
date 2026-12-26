@@ -18102,7 +18102,9 @@ pitches and board thicknesses. Both passed.
 ### What it computes
 
 The inductance of a flat spiral of copper on a PCB (or a chip): four pills, **Square**, **Hexagonal**, **Octagonal** and **Circular**. The drawing shows the spiral to scale
-with the via at its inner end and the return on the other layer (dashed), the outer size, the trace, the gap and the inner diameter.
+with the via at its inner end and the return on the other layer (dashed), the outer size, the trace, the gap and the inner diameter. Each is drawn on it by name:
+dout dimensioned under the spiral; w across the outer turn and s across the gap to the next turn, on the top side (the one side every shape has flat; a single turn
+has no gap to show), each with a short line up to its name; din top to bottom across the hole, green because it is calculated. The values are written beside it.
 
 - **Given: turns** (the Output heading's picker): the turns n, the outer size dout (flat to flat), the trace width w, the spacing s and the copper thickness; the big result
   is the inductance by Mohan's current-sheet expression. **Given: inductance:** the big result is the turns needed, with the inductance of the spiral as built.

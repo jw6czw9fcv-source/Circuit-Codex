@@ -30019,7 +30019,7 @@ function renderPlanarInductor(domain, tool, favId) {
     const err = problem(), k = err ? null : calc(), shape = state.shape;
     const nSeg = k ? k.nSeg : Math.round(Math.min(state.n || 3, 3) * N()), dout = k ? state.dout : 1, w = k ? state.w : 0.05, s = k ? state.s : 0.05;
     let pts = k ? k.pts : piCentreline(shape, nSeg, dout, w, s);
-    const S = 150 / dout, cx = 120, cy = 92;
+    const S = 150 / dout, cx = 120, cy = 104;
     if (shape === "circle") {
       // drawn round: each turn a circle of its own radius, stepping in over the last 1/16 of the turn (as the 16-gon of the segment sum, without corners)
       const n = k ? k.nb : nSeg / N(), a0c = (dout - w) / 2, p = w + s, f0 = Math.PI / 2 + Math.PI / N(), steps = Math.max(2, Math.ceil(n * 180));
@@ -30040,12 +30040,30 @@ function renderPlanarInductor(domain, tool, favId) {
     const yb = cy + 75 + 12, xl = cx - 75, xr = cx + 75;
     o += `<path d="M${xl} ${yb - 5} V${yb + 5} M${xr} ${yb - 5} V${yb + 5} M${xl} ${yb} H${xr} M${xl + 5} ${yb - 3} L${xl} ${yb} L${xl + 5} ${yb + 3} M${xr - 5} ${yb - 3} L${xr} ${yb} L${xr - 5} ${yb + 3}" stroke="${GREY}" stroke-width="1" fill="none"/>`;
     o += lbl("dd", cx, yb + 15, `dout ${k ? dim(dout) : "—"}`, BLUE);
+    // w and s on the top side, the one side every polygon has flat (a hexagon has no upright side): ticks at the outer turn's edges (w) and across the gap to the next turn
+    // (s), each line rising past the coil to its name. din runs top to bottom across the hole, the spiral's centre.
+    {
+      // an edge's height at x: a flat top for the polygons, the circle itself for a round spiral (whose top curves away beside the centre)
+      const G = GREY, xw = cx + 0.3 * a0 * S, xs = xw + 14, f2 = (v) => v.toFixed(2), yL = cy - 75 - 9;
+      const edge = (r, x) => (shape === "circle" ? cy - Math.sqrt(Math.max(0, (r * S) ** 2 - (x - cx) ** 2)) : cy - r * S);
+      const tick = (x, y) => `M${f2(x - 3)} ${f2(y)} H${f2(x + 3)}`;
+      const yT = edge(a0 + w / 2, xw), yI = edge(a0 - w / 2, xw);
+      o += `<path d="M${f2(xw)} ${f2(yI)} V${yL} ${tick(xw, yT)} ${tick(xw, yI)}" stroke="${G}" stroke-width="1"/>` + lbl("lw", f2(xw - 4), yL + 4, "w", BLUE, "end");
+      if (nSeg > N()) {
+        const yA = edge(a0 - w / 2, xs), yB = edge(a0 - w / 2 - s, xs);
+        o += `<path d="M${f2(xs)} ${f2(yB)} V${yL} ${tick(xs, yA)} ${tick(xs, yB)}" stroke="${G}" stroke-width="1"/>` + lbl("ls", f2(xs + 4), yL + 4, "s", BLUE, "start");
+      }
+      if (k && k.built.din > 0) {
+        const h = (k.built.din * S) / 2;
+        o += dimLine("li", cx, cy - h, cx, cy + h, "din", GREEN, "start");
+      }
+    }
     // the labels on the right
     const nt = k ? `${n3(k.nb)} turns` : "n turns";
-    o += lbl("dn", 222, 40, nt, tone, "start") + lbl("dw", 222, 60, `w ${k ? dim(w) : "—"}`, BLUE, "start") + lbl("ds", 222, 80, `s ${k ? dim(s) : "—"}`, BLUE, "start");
-    if (k) o += lbl("di", 222, 100, `din ${dim(Math.max(0, k.built.din))}`, GREEN, "start");
-    o += `<text x="222" y="126" fill="${GREY}" font-size="10">dashed: back side</text>`;
-    return `<svg width="310" height="200" viewBox="0 0 310 200" fill="none">${o}</svg>`;
+    o += lbl("dn", 222, 52, nt, tone, "start") + lbl("dw", 222, 72, `w ${k ? dim(w) : "—"}`, BLUE, "start") + lbl("ds", 222, 92, `s ${k ? dim(s) : "—"}`, BLUE, "start");
+    if (k) o += lbl("di", 222, 112, `din ${dim(Math.max(0, k.built.din))}`, GREEN, "start");
+    o += `<text x="222" y="138" fill="${GREY}" font-size="10">dashed: back side</text>`;
+    return `<svg width="310" height="212" viewBox="0 0 310 212" fill="none">${o}</svg>`;
   }
 
   // ---------------- the answers ----------------
