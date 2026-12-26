@@ -19866,7 +19866,11 @@ RG-62A on 93 Ω), RG-8A/U and RG-8X (no M17 row), and LMR-100A, 195, 200,
 240, 400, 600 and the 75 Ω LMR-400. Three pills:
 
 - **Specs:** the cable cut across, to scale (jacket, shield, dielectric,
-  inner conductor, with their diameters). The big result is the impedance,
+  inner conductor, with their diameters). Each diameter is drawn on it by
+  name with its dimension and extension lines (Jacket Ø, or Tube Ø for a
+  semi-rigid cable, and Shield Ø over it, Inner Ø and Dielectric Ø under
+  it); Shield Ø only when the maker's sheet gives the shield's diameter,
+  since otherwise the ring is placed by eye. The big result is the impedance,
   with the M17 standard's own line for that type under it (slash sheet,
   impedance and tolerance, velocity, capacitance). In three cells: the
   velocity, the capacitance and the diameter. Under them: the inner

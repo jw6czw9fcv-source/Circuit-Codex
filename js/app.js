@@ -13343,19 +13343,29 @@ function renderCoaxStandards(domain, tool, favId) {
     const c = cable();
     if (state.mode === "specs") {
       // The cable cut across, to scale: jacket, shield (a ring, not to scale in thickness), dielectric, inner conductor.
-      const cx = 62, cy = 56, R = 46;
+      const cx = 64, cy = 72, R = 40;
       const rD = (R * c.D) / c.od, rd = Math.max(1.8, (R * c.d) / c.od);
       const rs = c.Ds ? (R * c.Ds) / c.od : rD + (R - rD) * 0.4;
       const jacket = c.jacket === "none";
-      return `<svg width="320" height="124" viewBox="0 0 290 112" fill="none">
+      // Each diameter by name, the larger farther out: the jacket (and the shield, when the sheet gives it) over the cable, the inner
+      // conductor and the dielectric under it. The inner's name sits past the dielectric's extension line, clear of it.
+      const ext = (r, y) => [[cx - r, cy, cx - r, y + (y < cy ? -3 : 3)], [cx + r, cy, cx + r, y + (y < cy ? -3 : 3)]];
+      const yJ = cy - R - (c.Ds ? 23 : 8), yS = cy - R - 8, yI = cy + R + 9, yDi = cy + R + 24;
+      let dims = dimLine("lJ", cx - R, yJ, cx + R, yJ, jacket ? "Tube Ø" : "Jacket Ø", grey, "mid", ext(R, yJ));
+      if (c.Ds) dims += dimLine("lS", cx - rs, yS, cx + rs, yS, "Shield Ø", part, "mid", ext(rs, yS));
+      dims += dimLine("lI", cx - rd, yI, cx + rd, yI, "", part, "start", ext(rd, yI))
+        + `<text data-res="lIn" x="${(cx + rD + 5).toFixed(1)}" y="${yI + 4}" fill="${part}" font-size="11" font-weight="600" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round">Inner Ø</text>`;
+      dims += dimLine("lD", cx - rD, yDi, cx + rD, yDi, "Dielectric Ø", grey, "mid", ext(rD, yDi));
+      return `<svg width="330" height="${yDi + 10}" viewBox="0 0 330 ${yDi + 10}" fill="none">
         <circle cx="${cx}" cy="${cy}" r="${R}" stroke="${grey}" stroke-width="1.4"/>
         <circle cx="${cx}" cy="${cy}" r="${rs.toFixed(1)}" stroke="${part}" stroke-width="3" stroke-opacity="0.85"/>
         <circle cx="${cx}" cy="${cy}" r="${rD.toFixed(1)}" stroke="${grey}" stroke-width="1"/>
         <circle cx="${cx}" cy="${cy}" r="${rd.toFixed(1)}" fill="${part}"/>
-        ${lbl(124, 24, `${jacket ? "tube" : "jacket"} ${mm(c.od)}`, grey)}
-        ${lbl(124, 47, `shield${c.Ds ? " " + mm(c.Ds) : ""}`, part)}
-        ${lbl(124, 70, `dielectric ${mm(c.D)}`, grey)}
-        ${lbl(124, 93, `inner ${mm(c.d)}`, part)}
+        ${dims}
+        ${lbl(150, cy - 29, `${jacket ? "tube" : "jacket"} ${mm(c.od)}`, grey)}
+        ${lbl(150, cy - 11, `shield${c.Ds ? " " + mm(c.Ds) : ""}`, part)}
+        ${lbl(150, cy + 7, `dielectric ${mm(c.D)}`, grey)}
+        ${lbl(150, cy + 25, `inner ${mm(c.d)}`, part)}
       </svg>`;
     }
     if (state.mode === "loss") {
