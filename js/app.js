@@ -8768,9 +8768,24 @@ function renderSmdPackageSizes(domain, tool, favId) {
       : `<div class="placeholder">${ICONS.search}<div>No package for "${emptyQuery}".</div></div>`;
   }
 
+  // The key to the cards: a chip from above (0805's proportions), its two terminals grey, L dimensioned end to end across them and W along
+  // a terminal. Every card gives L × W.
+  function diagram() {
+    const BLUE = "#8FC1F5", GREY = "#8A9099", x0 = 70, x1 = 166, y0 = 22, y1 = 82, e = 18;
+    let o = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="2" fill="${BLUE}" fill-opacity="0.18" stroke="${BLUE}" stroke-width="1.5"/>`;
+    o += `<path d="M${x0} ${y0} h${e} v${y1 - y0} h${-e} Z M${x1} ${y0} h${-e} v${y1 - y0} h${e} Z" fill="${GREY}" fill-opacity="0.55" stroke="${GREY}" stroke-width="1.2"/>`;
+    o += dimLine("lL", x0, y0 - 10, x1, y0 - 10, "L", BLUE, "mid", [[x0, y0, x0, y0 - 13], [x1, y0, x1, y0 - 13]]);
+    o += dimLine("lW", x0 - 10, y0, x0 - 10, y1, "W", BLUE, "end", [[x0, y0, x0 - 13, y0], [x0, y1, x0 - 13, y1]]);
+    const t = (y, s, c, wt = 600) => `<text x="190" y="${y}" fill="${c}" font-size="11" font-weight="${wt}">${s}</text>`;
+    o += t(40, "Each card: L × W", BLUE) + t(58, "L: end to end,", GREY, 500) + t(72, "across the terminals", GREY, 500);
+    return `<svg width="330" height="92" viewBox="0 0 330 92" fill="none">${o}</svg>`;
+  }
+
   function paint() {
     app.innerHTML = `
       ${calcHeader(tool, favId, "Imperial and metric name the same bodies")}
+
+      <div class="diagram-box" style="padding:2px 10px;">${diagram()}</div>
 
       <div class="field">
         <div class="color-row-note">Same-numbered codes collide across systems: imperial 0402 (1.0×0.5mm) and metric 0402 (0.4×0.2mm, = imperial 01005) are different physical sizes. Check which system a marking is in before ordering or laying out a footprint.</div>

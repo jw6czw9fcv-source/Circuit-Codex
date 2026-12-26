@@ -2854,6 +2854,9 @@ implementation; they were run and not kept.
 A reference table of the common surface-mount chip sizes: each one's imperial
 and metric name, its length and width in inches and millimetres, and what it
 is typically used for. It can be searched by either name or by a dimension.
+A drawing at the top is the key to the cards: a chip seen from above, its
+two terminals grey, with L dimensioned end to end across the terminals and W
+across the body; every card gives L × W.
 
 ### Source
 
