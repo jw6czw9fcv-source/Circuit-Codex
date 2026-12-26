@@ -2431,6 +2431,8 @@ Published relations reproduced:
 Each card gives the part number with its material and permeability, the outside diameter × inside diameter × height in mm, AL in nH/N² with its tolerance,
 the magnetic path length le, the cross-section Ae and the volume Ve, and one line on what the material is for. The heading holds two pickers: the material (all, or one mix)
 and the order (by size, by AL from low to high or from high to low). The search box finds a part by its number, ignoring spaces and dashes (t50 2 finds T50-2). Thirty cards show at a time; the button under them adds thirty more.
+A drawing at the top is the key to the cards, to a T50's proportions: the core from above with OD dimensioned over it, ID under it and le the dashed path round
+its middle, and the core cut through with its two walls shaded, H beside them and Ae the area of one wall.
 
 - **Remembered:** the pill, the material and the order. Changing the pill puts the material back to all.
 

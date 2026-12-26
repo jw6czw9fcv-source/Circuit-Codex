@@ -21318,12 +21318,37 @@ function renderToroidTable(domain, tool, favId) {
     const more = document.getElementById("tt-more");
     if (more) more.onclick = () => { state.shown += TC_PAGE; refresh(); };
   }
+  // The key to the cards, drawn to a T50's proportions: the core from above (OD over it, ID under it, le the dashed mean path) and cut
+  // through (its two walls shaded, H beside them, Ae one wall's area). All are the catalog's figures, so blue.
+  function diagram() {
+    const BLUE = "#8FC1F5", GREY = "#8A9099", cx = 58, cy = 62, R = 36, r = 22, rm = (R + r) / 2, f2 = (v) => +v.toFixed(2);
+    const halo = "paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round";
+    const t = (id, x, y, s, a = "start", c = BLUE) => `<text${id ? ` data-res="${id}"` : ""} x="${f2(x)}" y="${f2(y)}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}" style="${halo}">${s}</text>`;
+    const disc = (q) => `M${cx - q} ${cy} a${q} ${q} 0 1 0 ${2 * q} 0 a${q} ${q} 0 1 0 ${-2 * q} 0 Z`;
+    let o = `<path d="${disc(R)} ${disc(r)}" fill="${BLUE}" fill-opacity="0.25" fill-rule="evenodd" stroke="${BLUE}" stroke-width="1.5"/>`;
+    o += `<circle cx="${cx}" cy="${cy}" r="${rm}" stroke="${BLUE}" stroke-width="1" stroke-dasharray="3 2"/>`;
+    const a = Math.SQRT1_2 * rm;   // le: a leader from the dashed path, up and out to its name
+    o += `<path d="M${f2(cx + a)} ${f2(cy - a)} L${cx + 44} ${cy - 36}" stroke="${GREY}" stroke-width="0.7"/>` + t("lle", cx + 46, cy - 33, "le");
+    o += dimLine("lOD", cx - R, cy - R - 9, cx + R, cy - R - 9, "OD", BLUE, "mid", [[cx - R, cy, cx - R, cy - R - 12], [cx + R, cy, cx + R, cy - R - 12]]);
+    o += dimLine("lID", cx - r, cy + R + 10, cx + r, cy + R + 10, "ID", BLUE, "mid", [[cx - r, cy, cx - r, cy + R + 13], [cx + r, cy, cx + r, cy + R + 13]]);
+    // the cut: the same OD, the walls R − r thick, H = 0.38 OD
+    const x0 = 130, x1 = x0 + 2 * R, h = f2(0.38 * R), w = R - r;
+    o += `<path d="M${x0} ${cy - h} h${w} v${2 * h} h${-w} Z M${x1} ${cy - h} h${-w} v${2 * h} h${w} Z" fill="${BLUE}" fill-opacity="0.35" stroke="${BLUE}" stroke-width="1.5"/>`;
+    o += `<path d="M${x0 + w} ${cy - h} H${x1 - w} M${x0 + w} ${cy + h} H${x1 - w}" stroke="${BLUE}" stroke-width="0.8" stroke-opacity="0.5" stroke-dasharray="2 3"/>`;
+    o += dimLine("lH", x1 + 10, cy - h, x1 + 10, cy + h, "H", BLUE, "start", [[x1, cy - h, x1 + 13, cy - h], [x1, cy + h, x1 + 13, cy + h]]);
+    o += `<path d="M${x0 + w / 2} ${f2(cy + h * 0.4)} L${x0 + w / 2} ${f2(cy + h + 14)}" stroke="${GREY}" stroke-width="0.7"/>` + t("lAe", x0 + w / 2 + 4, cy + h + 18, "Ae");
+    o += t("", x0 + R, cy - h - 10, "cut through", "middle", GREY);
+    o += t("", 238, 56, "Each card:", "start", GREY) + t("", 238, 72, "OD × ID × H") + t("", 238, 88, "le, Ae");
+    return `<svg width="330" height="${cy + R + 22}" viewBox="0 0 330 ${cy + R + 22}" fill="none">${o}</svg>`;
+  }
   function paint() {
     const sel = (attr, opts, cur) => `<select class="label-select" ${attr}>${opts.map(([k, t]) => `<option value="${k}" ${String(k) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
     const matOpts = [["all", "All materials"]].concat(mats().map((r) => [r.matLabel, matName(r)]));
     const mat = matOpts.some((o) => o[0] === state.mat) ? state.mat : "all";
     app.innerHTML = `
       ${calcHeader(tool, favId, "Iron powder and ferrite cores, 741 parts")}
+
+      <div class="diagram-box" style="padding:2px 10px;">${diagram()}</div>
 
       ${pillRow(TC_KINDS, state.kind, domain.bg)}
 
