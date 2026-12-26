@@ -10064,6 +10064,10 @@ AAA, CR2, CR123A and the Li-ion 14500, 18650, 21700 and 26650 — each with its
 IEC and ANSI designations where they exist, dimensions, a capacity, and its
 chemistry and voltage. A filter splits alkaline/NiMH from lithium, and is
 remembered; the search matches the size, either designation or the text.
+A drawing at the top is the key to the dimensions: a cell lying down, ⌀
+across it and L end to end with the + terminal's nub included (cells: ⌀ ×
+L), and the 9V block from the front, its two snaps on top, and the side,
+with H, W and D (its card gives H × W × D).
 
 ### Source
 

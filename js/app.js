@@ -27430,9 +27430,35 @@ function renderBatterySizes(domain, tool, favId) {
       : `<div class="placeholder">${ICONS.search}<div>No match${state.query ? ` for "${state.query}"` : ""}.</div></div>`;
   }
 
+  // The key to the cards: a cylindrical cell lying down (an AA's proportions), ⌀ across it and L end to end, the + terminal's nub included;
+  // and the 9V block standing, from the front (its two snaps on top) and the side, with H, W and D, the order its card gives them.
+  function diagram() {
+    const BLUE = "#8FC1F5", GREY = "#8A9099", f2 = (v) => +v.toFixed(2);
+    const t = (x, y, s, a, c = BLUE) => `<text x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${s}</text>`;
+    const x0 = 42, x1 = 166, cy = 50, r = 18, nub = 6;   // the body, then the nub on the + end
+    let o = `<rect x="${x0}" y="${cy - r}" width="${x1 - x0}" height="${2 * r}" rx="3" fill="${BLUE}" fill-opacity="0.22" stroke="${BLUE}" stroke-width="1.5"/>`;
+    o += `<rect x="${x1}" y="${cy - 6}" width="${nub}" height="12" rx="1.5" fill="${BLUE}" fill-opacity="0.22" stroke="${BLUE}" stroke-width="1.2"/>`;
+    o += `<path d="M${x1 - 14} ${cy} h8 M${x1 - 10} ${cy - 4} v8 M${x0 + 8} ${cy} h8" stroke="${BLUE}" stroke-width="1.3"/>`;   // + and −
+    o += dimLine("lL", x0, cy - r - 10, x1 + nub, cy - r - 10, "L", BLUE, "mid", [[x0, cy - r, x0, cy - r - 13], [x1 + nub, cy - 6, x1 + nub, cy - r - 13]]);
+    o += dimLine("ld", x0 - 10, cy - r, x0 - 10, cy + r, "⌀", BLUE, "end", [[x0, cy - r, x0 - 13, cy - r], [x0, cy + r, x0 - 13, cy + r]]);
+    o += t(f2((x0 + x1) / 2), cy + r + 20, "Cells: ⌀ × L", "middle");
+    // the 9V block, 1 px per mm: front W × H with its snaps, the side D wide
+    const fx = 222, fy = 26, H = 48, W = 26, D = 17, sx = fx + W + 18;
+    o += `<rect x="${fx}" y="${fy}" width="${W}" height="${H}" rx="2" fill="${BLUE}" fill-opacity="0.22" stroke="${BLUE}" stroke-width="1.5"/>`;
+    o += `<rect x="${fx + 3}" y="${fy - 5}" width="7" height="5" stroke="${BLUE}" stroke-width="1.1"/><path d="M${fx + W - 10} ${fy} v-5 l3.5 -2 l3.5 2 v5" stroke="${BLUE}" stroke-width="1.1"/>`;
+    o += `<rect x="${sx}" y="${fy}" width="${D}" height="${H}" rx="2" fill="${BLUE}" fill-opacity="0.22" stroke="${BLUE}" stroke-width="1.5"/>`;
+    o += dimLine("lH", fx - 9, fy, fx - 9, fy + H, "H", BLUE, "end", [[fx, fy, fx - 12, fy], [fx, fy + H, fx - 12, fy + H]]);
+    o += dimLine("lW", fx, fy + H + 9, fx + W, fy + H + 9, "W", BLUE, "mid", [[fx, fy + H, fx, fy + H + 12], [fx + W, fy + H, fx + W, fy + H + 12]]);
+    o += dimLine("lD", sx, fy + H + 9, sx + D, fy + H + 9, "D", BLUE, "mid", [[sx, fy + H, sx, fy + H + 12], [sx + D, fy + H, sx + D, fy + H + 12]]);
+    o += t(fx + (sx + D - fx) / 2, fy + H + 32, "9V: H × W × D", "middle");
+    return `<svg width="330" height="${fy + H + 38}" viewBox="0 0 330 ${fy + H + 38}" fill="none">${o}</svg>`;
+  }
+
   function paint() {
     app.innerHTML = `
       ${calcHeader(tool, favId, "Cylindrical cells — button/coin cells are their own screen")}
+
+      <div class="diagram-box" style="padding:2px 10px;">${diagram()}</div>
 
       <div class="field">
         <div class="color-row-note">Capacities are typical ranges, not a fixed spec — they vary by brand and quality. Li-ion sizes (18650, 21700, 14500) encode their own dimensions: the first two digits are the diameter in mm, the next two are the length.</div>
