@@ -17290,8 +17290,11 @@ How many vias a current needs, on one screen:
   everything (areas in mil², the simulated cases' widths too); every
   length has a picker, and changing any one changes them all. Copper in
   oz, 1 oz = 34.8 µm as in Trace width.
-- **Drawing:** a trace on each side of the board joined by the via, the
-  current going through it.
+- **Drawing:** at the top, the trace from above running into the via
+  (the trace on the back side dashed), with its width w. Under it, the
+  board cut through: a trace on each side joined by the via, the current
+  going through it, with the Board thickness, the drill across the via's
+  outside and the plating b on its wall dimensioned.
 - **Remembered:** the units, the copper weight and the rise. The current
   has its own mA/A picker.
 

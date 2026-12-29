@@ -1939,6 +1939,8 @@ const CHECK_CASES = {
       expect: [['[data-res="peak"]', "/^93.9 mΩ at 4.14 MHz, over the target$/"]] },
   ],
   "via-current": [
+    { name: "the drawing: w from above; Board, drill and plating b cut through", do: [],
+      expect: [['[data-res="dw"]', "w 1.2 mm"], ['[data-res="dB"]', "Board 1.6 mm"], ['[data-res="dd"]', "drill 0.26 mm"], ['[data-res="db"]', "b 30 µm"]] },
     { name: "the current in mA: 4 A reads 4000", do: [["set", "#vc-i-unit", "mA"]],
       expect: [['input[data-key="i"]', "4000"]] },
     { name: "4 A at a 10 °C rise needs a 3.11 mm, 1 oz trace (IPC-2152): 5 of Brooks & Adam's 0.0217 mm² vias", do: [],

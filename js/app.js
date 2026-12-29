@@ -11683,24 +11683,34 @@ function renderViaCurrent(domain, tool, favId) {
     return "";
   }
 
-  // A trace on each side of the board joined by the via, the current going
-  // down through it.
+  // At the top, the trace seen from above running into the via, the trace on the back side dashed, with the trace width w (the trace and the drill to one
+  // scale, neither drawn under 8 and 6). Under it, the board cut through: a trace on each side joined by the via, the current going down through it, with
+  // the Board thickness, the drill across the via's outside and the plating b on its wall dimensioned.
   function diagram() {
     const wire = "#5A6169", part = "#8FC1F5", calc = "#5DCAA5", grey = "#8A9099";
-    const s = state.si;
-    const lbl = (x, y, t, c = grey, a = "middle") => `<text x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
-    return `<svg width="320" height="118" viewBox="0 0 290 107" fill="none">
-      <rect x="60" y="40" width="170" height="40" stroke="${wire}" stroke-width="1.4"/>
-      <path d="M20 40 H145 M145 80 H270" stroke="${part}" stroke-width="4"/>
-      <path d="M143 40 V80 M157 40 V80" stroke="${calc}" stroke-width="4"/>
-      <path d="M145 40 H157 M143 80 H157" stroke="${calc}" stroke-width="3"/>
-      <path d="M24 30 H60 M55 26 L61 30 L55 34 M230 92 H266 M261 88 L267 92 L261 96" stroke="${calc}" stroke-width="1.6"/>
-      ${lbl(24, 22, `I ${Number(s.i.toPrecision(3))} A`, calc, "start")}
-      ${lbl(100, 33, `${len(s.w)}, ${state.oz} oz`, part)}
-      ${lbl(137, 64, `drill ${len(s.drill)}`, calc, "end")}
-      ${lbl(150, 101, s.n > 1 ? `× ${s.n} vias` : "1 via", calc)}
-      <path d="M48 40 V80 M44 40 H52 M44 80 H52" stroke="${wire}" stroke-width="1.2"/>
-      ${lbl(42, 64, len(s.l), grey, "end")}
+    const s = state.si, f = (v) => +v.toFixed(1);
+    const lbl = (x, y, t, c = grey, a = "middle") => `<text x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}" style="paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">${t}</text>`;
+    const plate = `${Number((s.b / VC_PLATE_UNITS[state.bUnit]).toPrecision(3))} ${state.bUnit}`;
+    const k = 16 / Math.max(s.w > 0 ? s.w : 1, s.drill > 0 ? s.drill : 1), wd = f(Math.max(8, (s.w > 0 ? s.w : 0) * k)), dd = f(Math.max(6, (s.drill > 0 ? s.drill : 0) * k));
+    const cx = 190, cy = 22, yT = 76, yB = 116;
+    return `<svg width="330" height="150" viewBox="0 0 330 150" fill="none">
+      <rect x="100" y="${f(cy - wd / 2)}" width="${cx - 100}" height="${wd}" fill="${part}"/>
+      <rect x="${cx}" y="${f(cy - wd / 2)}" width="${250 - cx}" height="${wd}" stroke="${part}" stroke-width="1" stroke-dasharray="3 2"/>
+      <circle cx="${cx}" cy="${cy}" r="${f(dd / 2)}" fill="var(--card)" stroke="${calc}" stroke-width="2"/>
+      ${lbl(256, cy + 4, "from above", grey, "start")}
+      ${dimLine("dw", 88, f(cy - wd / 2), 88, f(cy + wd / 2), `w ${len(s.w)}`, part, "end", [[98, f(cy - wd / 2), 85, f(cy - wd / 2)], [98, f(cy + wd / 2), 85, f(cy + wd / 2)]])}
+      <rect x="100" y="${yT}" width="180" height="${yB - yT}" stroke="${wire}" stroke-width="1.4"/>
+      <path d="M100 ${yT} H183 M197 ${yB} H280" stroke="${part}" stroke-width="4"/>
+      <path d="M183 ${yT} V${yB} M197 ${yT} V${yB}" stroke="${calc}" stroke-width="4"/>
+      <path d="M185 ${yT} H197 M183 ${yB} H195" stroke="${calc}" stroke-width="3"/>
+      <path d="M104 66 H140 M135 62 L141 66 L135 70 M240 128 H276 M271 124 L277 128 L271 132" stroke="${calc}" stroke-width="1.6"/>
+      ${lbl(104, 58, `I ${Number(s.i.toPrecision(3))} A`, calc, "start")}
+      ${lbl(140, 100, `${state.oz} oz copper`, part)}
+      ${dimLine("dB", 88, yT, 88, yB, `Board ${len(s.l)}`, part, "end", [[98, yT, 85, yT], [98, yB, 85, yB]])}
+      ${dimLine("dd", 181, 68, 199, 68, `drill ${len(s.drill)}`, part, "start", [[181, 73, 181, 65], [199, 73, 199, 65]])}
+      ${dimLine("db", 181, 124, 185, 124, `b ${plate}`, part, "end", [[181, 119, 181, 127], [185, 119, 185, 127]])}
+      ${lbl(206, 100, s.n > 1 ? `× ${s.n} vias` : "1 via", calc, "start")}
+      ${lbl(100, 145, "cut through", grey, "start")}
     </svg>`;
   }
 
