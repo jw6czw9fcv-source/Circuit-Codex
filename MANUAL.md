@@ -17132,8 +17132,10 @@ the finished hole, the plating and the fill:
   all of them; every length has a picker, the pad's two included, and
   changing any one changes them all.
 - **Drawing:** the board in cross-section, the plated sleeve and its pads,
-  the hole shaded when filled, the heat going through; beside it the pad
-  from above, every place a via fits, the vias in use filled green, the
+  the hole shaded when filled, the heat going through. The Board thickness
+  is dimensioned on the left; the finished hole d and the plating b are
+  chained across the top. Beside it the pad from above, with W over it and
+  H beside it: every place a via fits, the vias in use filled green, the
   outer ones first.
 - **Remembered:** the fill and the units.
 

@@ -11908,18 +11908,19 @@ function renderThermalVias(domain, tool, favId) {
   // A plated via in cross-section (the board, the pads, the sleeve and what
   // fills the hole, with the heat going through it) and, beside it, the pad
   // from above: every place a via fits, the vias in use filled, the outer
-  // ones first, as AN-1520 asks for fewer than fit.
+  // ones first, as AN-1520 asks for fewer than fit. The board, the hole d and
+  // the plating b (chained across the top) and the pad's W and H are dimensioned.
   function diagram() {
     const wire = "#5A6169", part = "#8FC1F5", calc = "#5DCAA5", grey = "#8A9099";
     const s = state.si;
-    const lbl = (x, y, t, c = grey, a = "middle") => `<text x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+    const lbl = (x, y, t, c = grey, a = "middle") => `<text x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}" style="paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">${t}</text>`;
     const fillTone = state.fill === "copper" ? part : state.fill === "solder" ? grey : null;
     const plate = `${Number((s.b / TV_PLATE_UNITS[state.bUnit]).toPrecision(3))} ${state.bUnit}`;
     const err = problem();
     const fit = err ? null : padFit();
     let top = "";
     if (fit) {
-      const k = 66 / Math.max(s.pw, s.ph), cx = 248, cy = 52;
+      const k = 54 / Math.max(s.pw, s.ph), cx = 280, cy = 58;
       const w = s.pw * k, h = s.ph * k;
       const spots = [];
       for (let i = 0; i < fit.nx; i++) {
@@ -11931,21 +11932,25 @@ function renderThermalVias(domain, tool, favId) {
       const r = Math.max(1.2, drill() / 2 * k);
       top = `<rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="1" stroke="${part}" stroke-width="1.4"/>
         ${spots.map(([x, y], i) => `<circle cx="${cx + x}" cy="${cy + y}" r="${r}" ${i < s.n ? `fill="${calc}"` : `stroke="${grey}" stroke-width="0.8"`}/>`).join("")}
-        ${lbl(cx, 104, "top view")}`;
+        ${w < 44
+          ? dimLine("", cx - w / 2, cy - h / 2 - 8, cx + w / 2, cy - h / 2 - 8, "", part, "mid", [[cx - w / 2, cy - h / 2 - 2, cx - w / 2, cy - h / 2 - 11], [cx + w / 2, cy - h / 2 - 2, cx + w / 2, cy - h / 2 - 11]])
+            + lbl(cx, cy - h / 2 - 15, `W ${len(s.pw)}`, part).replace("<text ", '<text data-res="dW" ')
+          : dimLine("dW", cx - w / 2, cy - h / 2 - 8, cx + w / 2, cy - h / 2 - 8, `W ${len(s.pw)}`, part, "mid", [[cx - w / 2, cy - h / 2 - 2, cx - w / 2, cy - h / 2 - 11], [cx + w / 2, cy - h / 2 - 2, cx + w / 2, cy - h / 2 - 11]])}
+        ${dimLine("dH", cx - w / 2 - 8, cy - h / 2, cx - w / 2 - 8, cy + h / 2, `H ${len(s.ph)}`, part, "end", [[cx - w / 2 - 2, cy - h / 2, cx - w / 2 - 11, cy - h / 2], [cx - w / 2 - 2, cy + h / 2, cx - w / 2 - 11, cy + h / 2]])}
+        ${lbl(cx, 112, "top view")}`;
     }
-    return `<svg width="320" height="124" viewBox="0 0 290 112" fill="none">
-      <rect x="58" y="34" width="134" height="50" stroke="${wire}" stroke-width="1.4"/>
-      ${fillTone ? `<rect x="106" y="34" width="24" height="50" fill="${fillTone}" fill-opacity="0.35"/>` : ""}
-      <path d="M104 34 V84 M132 34 V84" stroke="${part}" stroke-width="4"/>
-      <path d="M84 34 H104 M132 34 H152 M84 84 H104 M132 84 H152" stroke="${part}" stroke-width="3"/>
-      <path d="M118 6 V26 M113 21 L118 27 L123 21 M118 90 V108 M113 103 L118 109 L123 103" stroke="${calc}" stroke-width="1.6"/>
-      ${lbl(110, 16, "heat", calc, "end")}
-      <path d="M46 34 V84 M42 34 H50 M42 84 H50" stroke="${wire}" stroke-width="1.2"/>
-      ${lbl(40, 63, len(s.l), grey, "end")}
-      ${lbl(130, 22, `d ${len(s.d)}`, part, "start")}
-      <path d="M106 30 H130" stroke="${wire}" stroke-width="1.2"/>
-      ${lbl(138, 63, `b ${plate}`, part, "start")}
-      ${lbl(126, 104, err ? "" : `${s.n} × ${ohm(oneVia().both)}`, calc, "start")}
+    // The cut through the via: the hole's inner faces at 134 and 158, the walls (the plating) 4 thick, centred on 146.
+    return `<svg width="330" height="124" viewBox="0 0 330 124" fill="none">
+      <rect x="104" y="34" width="84" height="50" stroke="${wire}" stroke-width="1.4"/>
+      ${fillTone ? `<rect x="134" y="34" width="24" height="50" fill="${fillTone}" fill-opacity="0.35"/>` : ""}
+      <path d="M132 34 V84 M160 34 V84" stroke="${part}" stroke-width="4"/>
+      <path d="M112 34 H132 M160 34 H180 M112 84 H132 M160 84 H180" stroke="${part}" stroke-width="3"/>
+      <path d="M146 4 V20 M141 15 L146 21 L151 15 M146 90 V108 M141 103 L146 109 L151 103" stroke="${calc}" stroke-width="1.6"/>
+      ${lbl(138, 16, "heat", calc, "end")}
+      ${dimLine("dB", 92, 34, 92, 84, `Board ${len(s.l)}`, part, "end", [[102, 34, 89, 34], [102, 84, 89, 84]])}
+      ${dimLine("dD", 134, 27, 158, 27, `d ${len(s.d)}`, part, "end", [[134, 32, 134, 24], [158, 32, 158, 24]])}
+      ${dimLine("dP", 158, 27, 162, 27, `b ${plate}`, part, "start", [[162, 32, 162, 24]])}
+      ${lbl(154, 104, err ? "" : `${s.n} × ${ohm(oneVia().both)}`, calc, "start")}
       ${top}
     </svg>`;
   }

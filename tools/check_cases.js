@@ -1973,6 +1973,10 @@ const CHECK_CASES = {
       expect: [["#vc-oz", "2"], ["#vc-rise", "20"]] },
   ],
   "thermal-vias": [
+    { name: "the drawing: board, hole and plating chained, the pad's W and H", do: [],
+      expect: [['[data-res="dB"]', "Board 1.6 mm"], ['[data-res="dD"]', "d 0.25 mm"], ['[data-res="dP"]', "b 25 µm"], ['[data-res="dW"]', "W 3 mm"], ['[data-res="dH"]', "H 3 mm"]] },
+    { name: "the drawing, a narrow 1 × 5 mm pad: W above its short line", do: [["set", 'input[data-key="pw"]', "1"], ["set", 'input[data-key="ph"]', "5"]],
+      expect: [['[data-res="dW"]', "W 1 mm"], ['[data-res="dH"]', "H 5 mm"]] },
     { name: "Fineline's via: 250 µm hole, 25 µm plating, 1.6 mm board is 193 K/W (192.98 with the air)", do: [["click", ".example-btn"], ["click", '.example-item[data-ex="0"]']],
       expect: [['[data-res="theta"]', "193 °C/W"], ['[data-res="parts"]', "193 °C/W, air (negligible)"], ['[data-res="drill"]', "0.3 mm (11.8 mil), fine for a smaller IC; 13 mil where it fits"]] },
     { name: "nine in parallel: 21.4 °C/W, 42.9 °C across the board at 2 W", do: [],
