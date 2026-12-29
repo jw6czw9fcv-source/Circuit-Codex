@@ -39926,20 +39926,38 @@ function renderPowerDensity(domain, tool, favId) {
   const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5";
   const lbl = (id, x, y, t, c, anchor) => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600"${anchor ? ` text-anchor="${anchor}"` : ""}>${t}</text>`;
   const arrow = (x, y1, y2) => { const s = y2 < y1 ? 1 : -1; return `<path d="M${x} ${y1} V${y2} M${x - 3} ${y2 + 4 * s} L${x} ${y2} L${x + 3} ${y2 + 4 * s}" stroke="${GREY}" stroke-width="1.2" fill="none"/>`; };
-  // The board edge-on: upright with air rising up both faces, or flat with a strong plume above and a weak one below.
+  // Upright: the board face on, to its proportions, the air rising over it (and up the back face too); W under it, H beside it.
+  // Flat: the board in oblique view (W across the front, L going back at 30° at half scale), a strong plume rising from the top and a weak one under it; W and L dimensioned.
   function diagram() {
-    const err = problem(), k = err ? null : calc();
+    const err = problem(), k = err ? null : calc(), ok = state.w > 0 && state.h > 0;
+    const W = ok ? state.w : 0.1, H = ok ? state.h : 0.08, f = (v) => +v.toFixed(1);
+    const ext = (x1, y1, x2, y2) => [x1, y1, x2, y2];
     let o = "";
     if (state.mode === "vertical") {
-      o += `<rect x="162" y="24" width="6" height="76" fill="${BLUE}" opacity="0.85"/>`;
-      for (const x of [140, 190]) for (const y of [92, 66, 40]) o += arrow(x, y, y - 14);
-      o += `<path d="M150 24 H156 M150 100 H156 M153 24 V100" stroke="${GREY}" stroke-width="1"/>`;
-      o += lbl("dL", 122, 66, state.h > 0 ? len(state.h) : "", BLUE, "end");
+      const s = Math.min(90 / W, 72 / H), ws = f(Math.max(20, W * s)), hs = f(Math.max(20, H * s)), x0 = f(165 - ws / 2), x1 = f(x0 + ws), y0 = f(58 - hs / 2), y1 = f(y0 + hs);
+      o += `<rect x="${x0}" y="${y0}" width="${ws}" height="${hs}" rx="1.5" stroke="${BLUE}" stroke-width="1.8" fill="${BLUE}" fill-opacity="0.18"/>`;
+      const cols = ws >= 40 ? [x0 + ws * 0.3, x0 + ws * 0.7] : [165], rows = Math.max(1, Math.floor(hs / 24));
+      for (const x of cols) for (let i = 0; i < rows; i++) { const yb = y1 - 4 - (i * (hs - 8)) / rows; o += arrow(f(x), f(yb), f(yb - 12)); }
+      if (ok) {
+        o += dimLine("dW", x0, y1 + 12, x1, y1 + 12, `W ${len(state.w)}`, BLUE, ws < 64 ? "start" : "mid", [ext(x0, y1 + 3, x0, y1 + 15), ext(x1, y1 + 3, x1, y1 + 15)]);
+        o += dimLine("dH", x0 - 10, y0, x0 - 10, y1, `H ${len(state.h)}`, BLUE, "end", [ext(x0 - 3, y0, x0 - 13, y0), ext(x0 - 3, y1, x0 - 13, y1)]);
+      }
     } else {
-      o += `<rect x="95" y="58" width="140" height="6" fill="${BLUE}" opacity="0.85"/>`;
-      for (const x of [120, 165, 210]) o += arrow(x, 50, 26);
-      for (const x of [130, 200]) o += arrow(x, 72, 84);
-      o += lbl("dL", 165, 104, state.w > 0 && state.h > 0 ? `${len(state.w)} × ${len(state.h)}` : "", BLUE, "middle");
+      const s = Math.min(130 / (W + 0.433 * H), 30 / (0.25 * H)), ws = Math.max(40, W * s), dx = Math.max(14, 0.433 * H * s), dy = dx * 0.577, t = 5;
+      const x0 = f(165 - (ws + dx) / 2), x1 = f(x0 + ws), yf = 70, bx = f(x0 + dx), by = f(yf - dy);
+      const face = (d, op) => `<path d="${d}" stroke="${BLUE}" stroke-width="1.6" stroke-linejoin="round" fill="${BLUE}" fill-opacity="${op}"/>`;
+      o += face(`M${x0} ${yf} L${bx} ${by} H${f(x1 + dx)} L${x1} ${yf} Z`, 0.18) + face(`M${x1} ${yf} L${f(x1 + dx)} ${by} V${f(by + t)} L${x1} ${yf + t} Z`, 0.5)
+        + face(`M${x0} ${yf} H${x1} V${yf + t} H${x0} Z`, 0.85);
+      for (const r of [0.2, 0.5, 0.8]) o += arrow(f(bx + ws * r), f(by - 3), f(by - 22));
+      for (const r of [0.3, 0.7]) o += arrow(f(x0 + ws * r), yf + t + 4, yf + t + 16);
+      if (ok) {
+        o += dimLine("dW", x0, yf + t + 26, x1, yf + t + 26, `W ${len(state.w)}`, BLUE, ws < 64 ? "start" : "mid", [ext(x0, yf + t + 3, x0, yf + t + 29), ext(x1, yf + t + 3, x1, yf + t + 29)]);
+        // L along the left receding edge, offset up and left, its ticks square to it, its label beyond it.
+        const nx = -0.5, ny = -0.866, q = (x, y, d) => `${f(x + nx * d)} ${f(y + ny * d)}`;
+        o += `<path d="M${q(x0, yf, 4)} L${q(x0, yf, 15)} M${q(bx, by, 4)} L${q(bx, by, 15)}" stroke="${GREY}" stroke-width="0.7"/>`
+          + `<path d="M${q(x0, yf, 12)} L${q(bx, by, 12)} M${q(x0, yf, 9)} L${q(x0, yf, 15)} M${q(bx, by, 9)} L${q(bx, by, 15)}" stroke="${GREY}" stroke-width="1"/>`
+          + `<text data-res="dLl" x="${f((x0 + bx) / 2 + nx * 20)}" y="${f((yf + by) / 2 + ny * 20 + 4)}" fill="${BLUE}" font-size="11" font-weight="600" text-anchor="end" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round">L ${len(state.h)}</text>`;
+      }
     }
     o += lbl("dP", 20, 18, state.p > 0 ? `${n3(state.p)} W` : "", BLUE);
     o += lbl("dA", 20, 118, state.ta >= -55 && state.ta <= 125 ? `Air ${temp(state.ta)}` : "", BLUE);

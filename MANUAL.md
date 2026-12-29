@@ -15911,7 +15911,11 @@ the air, cooling from both faces.
   - the radiation coefficient;
   - how the heat divides between convection and radiation;
   - for comparison, the rise by TI's two rules of thumb.
-- **A drawing:** the board edge-on, with the air rising past it.
+- **A drawing:** upright, the board face on to its proportions, the air
+  rising over it, with W under it and H beside it. Flat, the board in an
+  oblique view (W across the front, L going back at 30°, at half scale),
+  a strong plume rising from the top and a weak one under it, with W and L
+  dimensioned.
 
 Examples:
 - 2 W on a 100 × 80 mm board, upright;
