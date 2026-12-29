@@ -36620,10 +36620,10 @@ function renderPllLoopFilter(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       ${tolHeading("pll-tol", state.tol)}
-      ${pair(box("Charge pump KPD", "kpd", state.kpd, fixed("mA")), box("VCO gain KVCO", "kvco", state.kvco, fixed("MHz/V")))}
-      ${pair(box("Output fVCO", "fvco", state.fvco, fixed("MHz")), box("Phase detector", "fpd", state.fpd, fixed("kHz")))}
-      ${pair(box("Loop bandwidth", "bw", state.bw, fixed("kHz")), box("Phase margin", "pm", state.pm, fixed("°")))}
-      ${state.ord === "3" ? pair(box("Gamma γ", "gam", state.gam, ""), box("Pole ratio T31", "t31", state.t31, fixed("%"))) : pair(box("Gamma γ", "gam", state.gam, ""), "<div></div>")}
+      ${/* three rows in either order, so the result stays above the tab bar on a 375 px phone */ ""}
+      <div class="field-pair">${box("Pump KPD", "kpd", state.kpd, fixed("mA"))}${box("Gain KVCO", "kvco", state.kvco, fixed("MHz/V"))}${box("Output fVCO", "fvco", state.fvco, fixed("MHz"))}</div>
+      ${pair(box("Phase detector", "fpd", state.fpd, fixed("kHz")), box("Loop bandwidth", "bw", state.bw, fixed("kHz")))}
+      ${state.ord === "3" ? `<div class="field-pair">${box("Phase margin", "pm", state.pm, fixed("°"))}${box("Gamma γ", "gam", state.gam, "")}${box("Pole ratio T31", "t31", state.t31, fixed("%"))}</div>` : pair(box("Phase margin", "pm", state.pm, fixed("°")), box("Gamma γ", "gam", state.gam, ""))}
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
