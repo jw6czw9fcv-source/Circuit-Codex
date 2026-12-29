@@ -33563,13 +33563,17 @@ function renderRcSnubber(domain, tool, favId) {
     const rhoBox = box("Damping ρ", "rho", state.rho, "");
     const aBox = box("Firing angle α", "alpha", state.alpha, fixed("°"));
     const bBox = box("Cut-off angle β", "alpha", state.alpha, fixed("°"));
+    // At most three rows of inputs under the line's, so the result stays above the tab bar on a 375 px phone: the L & R load and the MOSFETs'
+    // own three figures go three to a row.
+    const trio = (a, b, c) => `<div class="field-pair">${a}${b}${c}</div>`;
+    const lrL = box("Inductance", "Lmh", state.Lmh, fixed("mH")), lrR = box("Resistance", "RL", state.RL, fixed("Ω"));
     const mosLoad = state.load === "stat" ? pair(box("Load resistance", "Rload", state.Rload, fixed("Ω")), bBox)
       : state.load === "cur" ? pair(box("Load current", "I", state.I, fixed("A")), bBox)
-      : pair(box("Load inductance", "Lmh", state.Lmh, fixed("mH")), box("Load resistance", "RL", state.RL, fixed("Ω"))) + pair(bBox, "");
+      : trio(lrL, lrR, box("Cut-off β", "alpha", state.alpha, fixed("°")));
     const mosIn = mosLoad
-      + pair(box("Wiring inductance", "Lw", state.Lw, fixed("µH")), box("MOSFET Coss", "Coss", state.Coss, fixed("pF"))) + pair(box("MOSFET VDS rating", "Vds", state.Vds, fixed("V")), "");
+      + trio(box("Wiring L", "Lw", state.Lw, fixed("µH")), box("Coss", "Coss", state.Coss, fixed("pF")), box("VDS rating", "Vds", state.Vds, fixed("V")));
     const load = state.mode === "mos" ? mosIn : state.mode === "cur" ? pair(box("Load current", "I", state.I, fixed("A")), rhoBox) + pair(dvBox, aBox)
-      : state.mode === "lr" ? pair(box("Load inductance", "Lmh", state.Lmh, fixed("mH")), box("Load resistance", "RL", state.RL, fixed("Ω"))) + pair(dvBox, rhoBox) + pair(aBox, "")
+      : state.mode === "lr" ? trio(lrL, lrR, rhoBox) + pair(dvBox, aBox)
       : pair(box("Series inductance", "Luh", state.Luh, fixed("µH")), rhoBox) + pair(dvBox, aBox);
     const relay = state.mode === "relay", ac = state.supply === "ac";
     const imaxBox = box("Contact rating", "Imax", state.Imax, fixed("A"));
