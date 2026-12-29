@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=f64d6030bf" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=c01094a856" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -15945,7 +15945,7 @@ opens the RC snubber's MOSFET case, with the cut-off angle and the load.</p>
 <section class="tool" id="rc-snubber" style="--accent:#EF9F27">
   <div class="crumb">Power electronics › Switching &amp; control</div>
   <h2>RC snubber</h2>
-  <figure class="shot"><img src="manual/img/rc-snubber.jpg?h=c6e3f527a9" loading="lazy" alt="RC snubber as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/rc-snubber.jpg?h=14490c2f59" loading="lazy" alt="RC snubber as it appears in the app" width="430" height="932"></figure>
   <h3>What it computes</h3>
 <p>The series resistor Rs and capacitor Cs to put across a TRIAC so that the
 voltage it sees when it turns off rises no faster than its dV/dt rating, or
@@ -15961,6 +15961,9 @@ three <strong>Load</strong> buttons, under the switch, choose how the load is de
 <p>The <strong>MOSFET pair</strong> is a trailing-edge pair that cuts the current at the angle β:
   the load resistance, the wiring inductance of the loop, the MOSFETs'
   output capacitance Coss and their VDS rating (see <em>The MOSFET case</em>).</p>
+<p>The <strong>Relay</strong> pill sizes the RC across a relay's contacts on an inductive
+load, AC or DC, by Bates' formulas with Paktron's checks (see <em>Relay
+contacts</em>).</p>
 <p>A <strong>firing angle α</strong> (90° by default, the worst case) sets the voltage the
 capacitor holds when the TRIAC fires, for the resistor's power.</p>
 <p>The result is a pair of standard values from the series the tolerance
@@ -15975,8 +15978,8 @@ it, for those standard parts:
   the natural frequency, the resistor's worst-case power, the current that
   flows through the snubber while the TRIAC is off, and table 1's minimum
   resistor, in red when Rs is under it.</p>
-<p>The switch, the thyristor's load, the tolerance, the line voltage and the
-frequency are remembered.</p>
+<p>The switch, the thyristor's load, the relay's supply (AC or DC), the
+tolerance, the line voltage and the frequency are remembered.</p>
 <p><strong>The SCR.</strong> AN1048, page 12: anti-parallel SCRs "are free from the charge
 storage behaviors that reduce the turn-off capability of TRIACs"; each has
 the next half-cycle to recover, and the turn-off dV/dt of the conducting one
@@ -16081,6 +16084,65 @@ so the real peak is lower. It is red when it passes the VDS rating. The
 defaults are Todd's 2 µH and 330 pF. The wiring inductance is the hard
 figure; Todd measures it on a scope, adding capacitance across the switch
 until the ringing frequency halves.</p>
+<h3>Relay contacts</h3>
+<p>The <strong>Relay</strong> pill sizes the RC put across a relay's contacts when they
+switch an inductive load (a coil, a solenoid, a motor). Two buttons choose
+an <strong>AC supply</strong> (line voltage, RMS, and frequency) or a <strong>DC supply</strong>. The
+inputs are the <strong>load current</strong> just before the contacts open and the
+<strong>contact rating</strong>: the contacts' maximum switching current, from the
+relay's data sheet.</p>
+<ul>
+<li>
+<p><strong>The pair:</strong> C.C. Bates' formulas, with the capacitor at the next
+  standard value up and the resistor at the nearest:</p>
+<p>C = I² / 10            (µF, I in A)
+  R = E / (10 I (1 + 50 / E))   (Ω, E in V)</p>
+</li>
+</ul>
+<p>For AC, E and I are the peaks, √2 V and √2 I, because the contacts may
+  open at any point of the cycle.
+- <strong>On closing:</strong> the charged capacitor discharges through the contacts,
+  limited only by Rs, so the current is E / Rs. It turns red over the
+  contact rating, and the line under the result gives the smallest Rs the
+  contacts can take, E / Imax, rounded up to the series.
+- <strong>On opening:</strong> the load's current first flows through Rs, so the
+  contacts see I · Rs at once.
+- <strong>AC only:</strong> while the contacts are open the RC still lets a small
+  current through, V / √(Rs² + (1/ωCs)²). It heats Rs (the resistor power
+  row) and keeps the load slightly on.
+- <strong>The capacitor</strong> must be rated for at least E.</p>
+<p>The drawing shows the RC bridged over the open contact, green (red when
+closing would draw more than the contact rating), with the load's coil on
+the right. Across the load, the other place Paktron allows, is drawn in
+grey with dashed leads.</p>
+<p><strong>Sources.</strong>
+- <strong>ITW Paktron, Type Q/QRL Quencharc® RC snubber network data sheet</strong>,
+  read as text. It reprints Bates' equations from C.C. Bates, "Contact
+  Protection of Electromagnetic Relays", Electro-mechanical Design,
+  August 1966 (not read). It prints the capacitance in "mF", meaning µF:
+  its 0.1 "mF" + 100 Ω part is the QC100, 0.1 µF. Its own checks: the
+  current on closing is Eo / Rc and must stay under the contacts' maximum
+  switching current; the voltage on opening is I · Rc (its equation 1);
+  the suppressed voltage should stay under 250 V, 70 V below the breakdown
+  of air; in AC, the RC's own current sets the resistor's watts. It prefers
+  the RC across the contacts, and allows it across the load.
+- <strong>Knowles/CDE, QAS Arc Suppression Application Notes</strong>: the same Bates
+  formulas, with the formula images rendered and read. Its R drops the I,
+  R = V / (10 (1 + 50/V)). That is a misprint: the result would not be in
+  ohms. It places the RC across the contacts for DC and across the load for
+  AC.
+- <strong>TE Connectivity, Relay Contact Life (13C3236)</strong>, read as rendered pages
+  in the browser. It designs C from a chosen R and the voltage allowed a
+  moment after opening, C = −t / (R ln(1 − ec / E)), with E the peak for
+  AC. Its example, 28 V, 5 A, 2 Ω and 10 V after 1 µs, gives 1.1 µF; the
+  formula gives 1.13 µF. The tool takes only the "peak for AC" rule from
+  it.</p>
+<p>With Bates' values the voltage on opening works out to
+E / (10 (1 + 50/E)). That stays far under Paktron's 250 V: it would take
+about 2,550 V to pass it. So it is shown as a value, never red. At low
+voltage Bates' resistor is tiny: 24 V DC at 2 A gives 390 mΩ and 61.5 A on
+closing. The contact rating check is there to catch that. Bates' rule is
+empirical, and Paktron advises checking the result on an oscilloscope.</p>
 <h3>What it means</h3>
 <ul>
 <li><strong>A TRIAC</strong> is a bidirectional thyristor: a gate pulse turns it on in

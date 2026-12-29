@@ -33192,8 +33192,16 @@ function renderSerialBuses(domain, tool, favId) {
 // SiC MOSFET Snubber circuit design methods (April 2020): eq. 2, C > L I^2 / (Vsurge^2 - Vbus^2), all the inductance's energy into the capacitor,
 // so the peak is at most sqrt(Vbus^2 + L I^2 / C); eq. 4, P = L I^2 fsw / 2 + C V^2 fsw / 2. Here the bus is the line at the cut-off angle and fsw
 // is two turn-offs per mains cycle.
-const SNUB_DEVICES = { triac: "TRIAC", scr: "SCR", mos: "MOSFET pair" };
+// Relay contacts: C.C. Bates, "Contact Protection of Electromagnetic Relays" (Electro-mechanical Design, August 1966), as ITW Paktron's Quencharc Q/QRL
+// data sheet reprints it: C = I^2 / 10 (uF; the sheet prints "mF" for uF, as in its ".1 mF + 100 ohm" QC100), R = Eo / (10 I (1 + 50 / Eo)) ohms, I the load
+// current before the contacts open, Eo the source voltage (the Knowles/CDE QAS note drops the I from R, a misprint: the result would not be in ohms). Paktron's
+// checks: the current when the contacts close is Eo / Rc and must stay under the contacts' maximum switching current; on opening, V = I Rc (its eq. 1); the
+// suppressed voltage should stay under 250 V, 70 V below the breakdown of air; in AC, the current through the RC unit sets the resistor's watts, I^2 R; across
+// the contacts is the preferred place, across the load also works. For AC the peaks are used, as TE's note 13C3236 does for its own RC formula.
+const SNUB_DEVICES = { triac: "TRIAC", scr: "SCR", mos: "MOSFET pair", relay: "Relay" };
 const SNUB_LOADS = { cur: "From current", lr: "From L & R", stat: "Resistive" };
+const SNUB_SUPPLY = { ac: "AC supply", dc: "DC supply" };
+const SNUB_NOTE_RELAY = "When relay contacts open on an inductive load (a coil, a motor, a solenoid), the load keeps its current flowing for a moment and the voltage across the opening gap jumps up: an arc forms and burns the contacts. A capacitor across the contacts takes that current instead and charges while the gap widens, so no arc can strike. When the contacts close again, the charged capacitor would dump straight into them, so a resistor in series limits that current. Bates' formulas are an empirical rule from 1966: a starting point, best checked on an oscilloscope, as Paktron advises. At low voltage they give a very small resistor: the current on closing then shows whether the contacts can take it.";
 const SNUB_RMIN = [[200, 3.3], [300, 6.8], [400, 11], [600, 39], [800, 51]];
 // Set by the AC phase control tool just before it opens this one: its mains, its firing (or cut-off) angle and its load. Read once.
 let SNUB_HANDOFF = null;
@@ -33235,9 +33243,11 @@ function renderRcSnubber(domain, tool, favId) {
     load: pref(C, "load", "cur", Object.keys(SNUB_LOADS)), tol: pref(C, "tol", 10, STD_TOLS),
     V: 230, f: 50, I: 2, Lmh: 200, RL: 20, Luh: 100, rho: 0.6, dv: 10, dvTyped: false, alpha: 90,
     Rload: 529, Lw: 2, Coss: 330, Vds: 600,
+    supply: pref(C, "supply", "ac", Object.keys(SNUB_SUPPLY)), Vdc: 24, Ir: 0.5, Imax: 10,
   };
   state.device = pref(C, "device", "triac", Object.keys(SNUB_DEVICES));
-  state.mode = state.device === "mos" ? "mos" : state.load;
+  const modeOf = () => (state.device === "mos" || state.device === "relay" ? state.device : state.load);
+  state.mode = modeOf();
   { const v = pref(C, "V", 230); if (typeof v === "number" && v > 0) state.V = v; }
   { const v = pref(C, "f", 50); if (typeof v === "number" && v > 0) state.f = v; }
   const dvDefault = (m) => (m === "stat" || state.device === "scr" ? 50 : 10);
@@ -33266,6 +33276,14 @@ function renderRcSnubber(domain, tool, favId) {
   // ---------------- the numbers ----------------
   function problem() {
     const { mode, V, f, I, Lmh, RL, Luh, rho, dv, alpha, Rload, Lw, Coss, Vds } = state;
+    if (mode === "relay") {
+      if (state.supply === "dc" && !(state.Vdc > 0 && state.Vdc <= 1000)) return "Enter the supply voltage, up to 1000 V.";
+      if (state.supply === "ac" && !(V > 0 && V <= 1000)) return "Enter the line voltage, RMS, up to 1000 V.";
+      if (state.supply === "ac" && !(f > 0)) return "Enter the line frequency.";
+      if (!(state.Ir > 0)) return `Enter the load current${state.supply === "ac" ? ", RMS" : ""}, before the contacts open.`;
+      if (!(state.Imax > 0)) return "Enter the contacts' maximum switching current, from the relay's data sheet.";
+      return "";
+    }
     if (!(V > 0) || V > 1000) return "Enter the line voltage, RMS, up to 1000 V.";
     if (!(f > 0)) return "Enter the line frequency.";
     if (mode === "cur" && !(I > 0)) return "Enter the load current, RMS.";
@@ -33312,6 +33330,16 @@ function renderRcSnubber(domain, tool, favId) {
     return { series, Vt, I, L, Lload, phi, Z0, Cx, Rx, Cs, Rs, peak, energy, spike0: Vt + I * Z0, fr0: 1 / (2 * Math.PI * Math.sqrt(L * Co)), fr2: 1 / (2 * Math.PI * Math.sqrt(L * Ct)),
       P: f * (L * I * I + Cs * Vt * Vt), over: peak > Vds * (1 + 1e-9) };
   }
+  // Bates' pair from the peaks (AC) or the DC values, the standard C at or above it and the standard R nearest; then Paktron's checks
+  function calcRelay() {
+    const ac = state.supply === "ac", E = ac ? Math.SQRT2 * state.V : state.Vdc, I = ac ? Math.SQRT2 * state.Ir : state.Ir, series = eSeriesForTolerance(state.tol);
+    const Cx = ((I * I) / 10) * 1e-6, Rx = E / (10 * I * (1 + 50 / E));
+    const Cs = nextUp(Cx, series), Rs = nearestESeries(Rx, series).value;
+    const make = E / Rs, brk = I * Rs, Rmin = nextUp((E / state.Imax) * (1 - 1e-9), series);
+    const Xc = ac ? 1 / (2 * Math.PI * state.f * Cs) : 0, Ioff = ac ? state.V / Math.hypot(Rs, Xc) : 0;
+    return { ac, E, I, series, Cx, Rx, Cs, Rs, make, brk, Rmin, Ioff, P: Ioff * Ioff * Rs, tau: Rs * Cs,
+      overMake: make > state.Imax * (1 + 1e-9) };
+  }
   function calc() {
     const { mode, V, f, I, Lmh, RL, Luh, rho, dv } = state, w = 2 * Math.PI * f;
     let L, E, phi = null;
@@ -33345,8 +33373,41 @@ function renderRcSnubber(domain, tool, favId) {
   const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
   const zigH = (x1, x2, y, c) => { const a = (x1 + x2) / 2 - 12; let d = `M${x1} ${y} H${a}`; for (let i = 0; i < 6; i++) d += ` L${a + 2 + i * 4} ${y + (i % 2 ? 5 : -5)}`; return `<path d="${d} L${a + 24} ${y} H${x2}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`; };
   const zigV = (x, y1, y2, c) => { const a = (y1 + y2) / 2 - 12; let d = `M${x} ${y1} V${a}`; for (let i = 0; i < 6; i++) d += ` L${x + (i % 2 ? -5 : 5)} ${a + 2 + i * 4}`; return `<path d="${d} L${x} ${a + 24} V${y2}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`; };
+  // The supply on the left, the relay contact on the top wire with the RC bridged over it (green, the answer; red when a check fails), the load
+  // coil on the right, and the other place Paktron allows, across the load, dashed.
+  function diagramRelay() {
+    const ok = !problem(), r = ok ? calcRelay() : null, ac = state.supply === "ac";
+    const yT = 50, yB = 128, ys = 24, xa = 104, xb = 176, xL = 270, xd = 220, sc = r && r.overMake ? RED : GREEN;
+    const wire = (d, extra = "") => `<path d="${d}" stroke="${WIRE}" stroke-width="1.5"${extra}/>`;
+    let o = wire(`M28 ${yT} H120 M160 ${yT} H${xL} V62 M${xL} 118 V${yB} H28`);
+    if (ac) {
+      o += wire(`M28 ${yT} V76 M28 102 V${yB}`) + `<circle cx="28" cy="89" r="13" stroke="${BLUE}" stroke-width="1.5"/><path d="M20 89 q4 -8 8 0 t8 0" stroke="${BLUE}" stroke-width="1.5"/>`;
+      o += lbl("dv", 48, 84, ok ? `${n3(state.V)} V` : "line", BLUE, "start") + lbl("df", 48, 100, ok ? `${n3(state.f)} Hz` : "", BLUE, "start");
+    } else {
+      o += wire(`M28 ${yT} V84 M28 92 V${yB}`) + `<path d="M16 84 H40" stroke="${BLUE}" stroke-width="1.5"/><path d="M22 92 H34" stroke="${BLUE}" stroke-width="3"/>`;
+      o += lbl("", 44, 80, "+", BLUE, "start") + lbl("dv", 48, 96, ok ? `${n3(state.Vdc)} V` : "supply", BLUE, "start");
+    }
+    // the contact, open: two terminals and the blade lifted off the right one
+    o += `<circle cx="120" cy="${yT}" r="2.5" stroke="${BLUE}" stroke-width="1.5"/><circle cx="160" cy="${yT}" r="2.5" stroke="${BLUE}" stroke-width="1.5"/>`;
+    o += `<path d="M122 ${yT - 1} L157 ${yT - 14}" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", 140, yT + 18, "relay contact", BLUE);
+    // the snubber over the contact: Rs then Cs
+    o += wire(`M${xa} ${yT} V${ys}`) + zigH(xa, 146, ys, sc) + wire(`M146 ${ys} H153 M161 ${ys} H${xb} V${yT}`);
+    o += `<path d="M153 ${ys - 9} V${ys + 9} M161 ${ys - 9} V${ys + 9}" stroke="${sc}" stroke-width="2"/>`;
+    o += lbl("drs", 125, 12, r ? si(r.Rs, "Ω") : "Rs", sc) + lbl("dcs", xb + 6, ys + 4, r ? si(r.Cs, "F") : "Cs", sc, "start");
+    o += `<circle cx="${xa}" cy="${yT}" r="2.5" fill="${WIRE}"/><circle cx="${xb}" cy="${yT}" r="2.5" fill="${WIRE}"/>`;
+    // the load: a coil
+    let h = `M${xL} 62`;
+    for (let i = 0; i < 4; i++) h += " a7 7 0 0 1 0 14";
+    o += `<path d="${h}" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", xL + 15, 84, "load", BLUE, "start") + lbl("di", xL + 15, 100, ok ? `${n3(state.Ir)} A` : "", BLUE, "start");
+    // across the load instead: the leads dashed, the parts in grey
+    o += wire(`M${xd} ${yT} V62 M${xd} 106 V${yB}`, ` stroke-dasharray="3 3"`) + zigV(xd, 62, 90, GREY) + wire(`M${xd} 90 V96`);
+    o += `<path d="M${xd - 9} 96 H${xd + 9} M${xd - 9} 102 H${xd + 9}" stroke="${GREY}" stroke-width="2"/>` + wire(`M${xd} 102 V106`);
+    o += lbl("", xd - 14, 104, "or here", GREY, "end");
+    return `<svg width="330" height="140" viewBox="0 0 330 140" fill="none">${o}</svg>`;
+  }
   // The line on the left, the load on the top wire, the TRIAC, and the snubber across it (green, the answer; red when it misses the rating).
   function diagram() {
+    if (state.mode === "relay") return diagramRelay();
     const mos = state.mode === "mos", ok = !problem(), k = ok ? (mos ? calcMos() : calc()) : null;
     const sc = k && (k.fast || k.lowR || k.over) ? RED : GREEN, yT = 22, yB = 124, xt = 196, xs = 282;
     const lr = state.mode === "lr";
@@ -33417,6 +33478,23 @@ function renderRcSnubber(domain, tool, favId) {
   function resultHTML() {
     const err = problem();
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    if (state.mode === "relay") {
+      const r = calcRelay(), bad = r.overMake;
+      const sub = r.overMake ? `but closing draws ${si(r.make, "A")}, over your ${n3(state.Imax)} A contacts: use at least ${si(r.Rmin, "Ω")}`
+        : `Bates gives ${si(r.Rx, "Ω")} and ${si(r.Cx, "F")}`;
+      let rows = row(r.ac ? "Peaks used, √2 V and √2 I" : "Supply and load current", `${si(r.E, "V")}, ${si(r.I, "A")}`, "E");
+      rows += row("Smallest Rs for the contacts", si(r.Rmin, "Ω"), "rmin", r.overMake ? RED : "");
+      if (r.ac) rows += row("Resistor power, contacts open", si(r.P, "W"), "P") + row("Time constant Rs·Cs", si(r.tau, "s"), "tau");
+      rows += row("Capacitor rated for at least", si(r.E, "V"), "vc");
+      const third = r.ac ? cell("Leaks while open", si(r.Ioff, "A"), "c3") : cell("Rs·Cs", si(r.tau, "s"), "c3");
+      return `<div class="result-field">
+          <div class="result-head"><span class="label">RC across the contacts (${r.series})</span></div>
+          <div class="result-value"><span class="num" data-res="big"${bad ? ` style="color:${RED}"` : ""}>${si(r.Rs, "Ω")} + ${si(r.Cs, "F")}</span></div>
+          <div class="result-sub" data-res="sub">${sub}</div>
+        </div>
+        <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">${cell("On closing", si(r.make, "A"), "c1", r.overMake ? RED : "")}${cell("On opening", si(r.brk, "V"), "c2")}${third}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${SNUB_NOTE_RELAY}</div></div>`;
+    }
     if (state.mode === "mos") {
       const k = calcMos();
       const sub = k.over ? `but the peak may reach ${si(k.peak, "V")}, over your ${n3(state.Vds)} V: less wiring or a higher-rated MOSFET`
@@ -33461,7 +33539,7 @@ function renderRcSnubber(domain, tool, favId) {
     app.querySelector('[data-res="result"]').innerHTML = resultHTML();
   }
 
-  const example = (st) => () => { Object.assign(state, { device: st.mode === "mos" ? "mos" : "triac" }, st, { dvTyped: true }); if (state.mode !== "mos") state.load = state.mode; paint(); };
+  const example = (st) => () => { Object.assign(state, { device: st.mode === "mos" || st.mode === "relay" ? st.mode : "triac" }, st, { dvTyped: true }); if (state.mode !== "mos" && state.mode !== "relay") state.load = state.mode; paint(); };
   useExamples([
     { title: "onsemi's 120 V, 8 A example", note: "5 V/µs at ρ 0.6: 25.7 nF and 1.49 kΩ exactly; AN1048 read its graph for 0.029 µF and 1400 Ω.",
       apply: example({ mode: "cur", V: 120, f: 60, I: 8, rho: 0.6, dv: 5, tol: 10 }) },
@@ -33471,6 +33549,10 @@ function renderRcSnubber(domain, tool, favId) {
       apply: example({ mode: "cur", V: 230, f: 50, I: 2, rho: 0.6, dv: 10, tol: 10 }) },
     { title: "Lower damping, a smaller C", note: "The same motor at ρ 0.3: 8.2 kΩ + 1.8 nF, but a 476 V peak on the TRIAC.",
       apply: example({ mode: "cur", V: 230, f: 50, I: 2, rho: 0.3, dv: 10, tol: 10 }) },
+    { title: "A 230 V contactor coil, 0.5 A", note: "Bates gives 39 Ω + 56 nF: 8.34 A on closing, under 10 A contacts; 4.05 mA leaks while open.",
+      apply: example({ mode: "relay", supply: "ac", V: 230, f: 50, Ir: 0.5, Imax: 10, tol: 10 }) },
+    { title: "A 24 V DC solenoid, 2 A", note: "Bates gives 390 mΩ + 470 nF, but 61.5 A on closing: 10 A contacts need at least 2.7 Ω.",
+      apply: example({ mode: "relay", supply: "dc", Vdc: 24, Ir: 2, Imax: 10, tol: 10 }) },
   ]);
 
   function paint() {
@@ -33489,21 +33571,29 @@ function renderRcSnubber(domain, tool, favId) {
     const load = state.mode === "mos" ? mosIn : state.mode === "cur" ? pair(box("Load current", "I", state.I, fixed("A")), rhoBox) + pair(dvBox, aBox)
       : state.mode === "lr" ? pair(box("Load inductance", "Lmh", state.Lmh, fixed("mH")), box("Load resistance", "RL", state.RL, fixed("Ω"))) + pair(dvBox, rhoBox) + pair(aBox, "")
       : pair(box("Series inductance", "Luh", state.Luh, fixed("µH")), rhoBox) + pair(dvBox, aBox);
+    const relay = state.mode === "relay", ac = state.supply === "ac";
+    const imaxBox = box("Contact rating", "Imax", state.Imax, fixed("A"));
+    const inputs = !relay ? pair(box("Line voltage", "V", state.V, fixed("V")), box("Frequency", "f", state.f, fixed("Hz"))) + load
+      : ac ? pair(box("Line voltage", "V", state.V, fixed("V")), box("Frequency", "f", state.f, fixed("Hz"))) + pair(box("Load current", "Ir", state.Ir, fixed("A")), imaxBox)
+      : pair(box("Supply voltage", "Vdc", state.Vdc, fixed("V")), box("Load current", "Ir", state.Ir, fixed("A"))) + pair(imaxBox, "");
     app.innerHTML = `
-      ${calcHeader(tool, favId, "The R and C that tame a thyristor or MOSFET at turn-off")}
+      ${calcHeader(tool, favId, "The R and C that tame a switch as it turns off")}
 
       ${pillRow(Object.entries(SNUB_DEVICES), state.device, domain.bg)}
-      ${pillRow(Object.entries(SNUB_LOADS), state.load, domain.bg)}
+      ${relay ? pillRow(Object.entries(SNUB_SUPPLY), state.supply, domain.bg) : pillRow(Object.entries(SNUB_LOADS), state.load, domain.bg)}
 
       <div class="diagram-box">${diagram()}</div>
 
       ${tolHeading("snub-tol", state.tol)}
-      ${pair(box("Line voltage", "V", state.V, fixed("V")), box("Frequency", "f", state.f, fixed("Hz")))}${load}
+      ${inputs}
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
 
-      ${state.mode === "mos" ? formulaSection(
+      ${relay ? formulaSection(
+        ["C = I² / 10   (µF, I in A)", "R = E / (10 I (1 + 50 / E))   (Ω, E in V)", "AC: E = √2 V, I = √2 I(RMS)", "Closing: I = E / Rs,  opening: V = I · Rs", "Open, AC: I = V / √(Rs² + (1/ωCs)²),  P = I² Rs"],
+        "This follows C.C. Bates' formulas (1966) as ITW Paktron's Quencharc data sheet reprints them, with Paktron's own checks. I is the load current just before the contacts open and E the supply voltage; for AC the peaks are used, √2 times the RMS values, since the contacts may open at any point of the cycle (TE's relay note does the same for its own RC formula). The capacitor comes out at the next standard value up and the resistor at the nearest. When the contacts close, the charged capacitor discharges through them, limited only by Rs: E / Rs must stay under the contacts' maximum switching current, from the relay's data sheet, or the resistor has to grow to at least E / Imax. When they open, the load's current first flows through Rs, so the contacts see I · Rs at once: Paktron keeps the suppressed voltage under 250 V, 70 V below the breakdown of air. On AC the RC also lets a small current through while the contacts are open, V over its impedance, which heats Rs and keeps the load slightly on. Paktron prefers the RC across the contacts; across the load also works when the load's inductance is lumped in it."
+      ) : state.mode === "mos" ? formulaSection(
         ["Resistive: I = √2 V sin β / R,  L = wiring", "Inductive: I = (√2 V / Z) [sin(β − φ) + sin φ · e^(−β R / ωL)]", "Spike = I √(L / Coss)", "Cs = max(3 Coss, L I² / (VDS² − (√2 V sin β)²))", "Rs = 2 √(L / (Coss + Cs))   (ζ = 1)", "Vpk ≤ √((√2 V sin β)² + L I² / (Coss + Cs))", "P = 2 f (½ L I² + ½ Cs (√2 V sin β)²)"],
         "This follows Philip Todd's Unitrode paper on snubbers and ROHM's snubber design note. When a MOSFET turns off a current I, the inductance L of the loop around it (the wiring, and the load's own) keeps the current flowing into the MOSFET's output capacitance Coss: the voltage overshoots by I√(L/Coss) and rings at 1/(2π√(L Coss)). Todd's RC snubber adds a capacitor three times Coss, which halves the ringing frequency, and a resistor equal to the characteristic impedance √(L/Coss), which damps it near Q = 1: that is critical damping, ζ = (Rs/2)√((Coss + Cs)/L) = 1, the rule used here for any Cs. ROHM's energy balance sizes the capacitor when the inductance holds more energy than three times Coss can take under the VDS rating, Cs > L I² / (VDS² − V²), and bounds the peak: all of the inductance's energy, ½ L I², ends in the capacitors at worst. Each turn-off costs the resistor the inductance's energy and the capacitor's, ½ Cs V², and a trailing-edge dimmer turns off twice per mains cycle, at the cut-off angle β, where the line is at √2 V sin β. With an inductive load the load's own inductance joins the wiring's in L, and the current at β is that of an R-L load switched on at the voltage zero, the standard result written above (derived here, not taken from the two notes): its whole energy has to go into the snubber at every turn-off."
       ) : formulaSection(
@@ -33518,8 +33608,8 @@ function renderRcSnubber(domain, tool, favId) {
       // one handler for both rows: a switch key or a load key
       btn.onclick = () => {
         const v = btn.dataset.pill;
-        if (SNUB_LOADS[v]) { state.load = v; setPref(C, "load", v); } else { state.device = v; setPref(C, "device", v); }
-        state.mode = state.device === "mos" ? "mos" : state.load;
+        if (SNUB_LOADS[v]) { state.load = v; setPref(C, "load", v); } else if (SNUB_SUPPLY[v]) { state.supply = v; setPref(C, "supply", v); } else { state.device = v; setPref(C, "device", v); }
+        state.mode = modeOf();
         if (!state.dvTyped) state.dv = dvDefault(state.mode);
         paint();
       };
