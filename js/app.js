@@ -40128,27 +40128,41 @@ function renderEnclosureHeat(domain, tool, favId) {
     else for (let y = y1 + 4; y < y2; y += 8) o += `<path d="M${x1} ${y} l-6 5" stroke="${GREY}" stroke-width="1"/>`;
     return o;
   };
-  // The box end-on: heat leaving every face in the air; the base, and a side in the two-surface mountings, against a hatched surface.
+  // The box in oblique view, to scale: the end W × H face on, the length L going back at 30° at half scale. Heat leaves every face in the air; the base, and a side in the
+  // two-surface mountings, sit against a hatched surface. L, W and H are dimensioned.
   function diagram() {
-    const err = problem(), k = err ? null : calc(), x0 = 130, x1 = 220, y0 = 34, y1 = 92;
-    let o = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="3" stroke="${BLUE}" stroke-width="2" fill="${BLUE}" fill-opacity="0.12"/>`;
-    const mt = state.mount;
-    o += arrow(175, y0 - 3, 175, y0 - 20) + arrow(x1 + 3, 63, x1 + 22, 63);
-    if (mt === "free") o += arrow(175, y1 + 3, 175, y1 + 18) + arrow(x0 - 3, 63, x0 - 22, 63);
+    const err = problem(), k = err ? null : calc(), ok = state.l > 0 && state.w > 0 && state.h > 0, mt = state.mount;
+    const L = ok ? state.l : 113, W = ok ? state.w : 84.6, H = ok ? state.h : 44, s = Math.min(130 / (W + 0.433 * L), 70 / (H + 0.25 * L));
+    const ws = Math.max(46, W * s), hs = Math.max(20, H * s), dx = Math.max(14, 0.433 * L * s), dy = dx * 0.577;
+    const f = (v) => +v.toFixed(1), x0 = f(165 - (ws + dx) / 2), x1 = f(x0 + ws), y0 = f(36 + dy), y1 = f(y0 + hs), ym = f((y0 + y1) / 2);
+    const face = (d, op) => `<path d="${d}" stroke="${BLUE}" stroke-width="2" stroke-linejoin="round" fill="${BLUE}" fill-opacity="${op}"/>`;
+    let o = face(`M${x0} ${y0} L${f(x0 + dx)} ${f(y0 - dy)} H${f(x1 + dx)} L${x1} ${y0} Z`, 0.2) + face(`M${x1} ${y0} L${f(x1 + dx)} ${f(y0 - dy)} V${f(y1 - dy)} L${x1} ${y1} Z`, 0.06)
+      + face(`M${x0} ${y0} H${x1} V${y1} H${x0} Z`, 0.12);
+    const cxT = f(x0 + dx + ws / 2), ymR = f(ym - dy);
+    o += arrow(cxT, f(y0 - dy - 3), cxT, f(y0 - dy - 20)) + arrow(f(x1 + dx + 3), ymR, f(x1 + dx + 22), ymR);
+    if (mt === "free") o += arrow(f(x0 + ws / 2), y1 + 3, f(x0 + ws / 2), y1 + 18) + arrow(x0 - 3, ym, x0 - 22, ym);
     else {
-      o += hatch(x0 - 14, y1 + 1, x1 + 14, y1 + 1);
-      if (mt === "one") o += arrow(x0 - 3, 63, x0 - 22, 63);
-      else o += hatch(x0 - 1, y0 - 14, x0 - 1, y1 + 1);
-      if (mt === "corner") o += lbl("", x0 - 14, y0 - 2, "+ one end", GREY, "end");
+      o += hatch(x0, y1 + 1, x1 + 14, y1 + 1);
+      if (mt === "one") o += arrow(x0 - 3, ym, x0 - 22, ym);
+      else o += hatch(x0 - 1, y0, x0 - 1, y1 + 1);
+      if (mt === "corner") o += lbl("", 12, 131, "+ one end", GREY);
+    }
+    if (ok) {
+      // L along the top-left receding edge, offset up and left; its ticks square to it.
+      const nx = -0.5, ny = -0.866, q = (x, y, d) => `${f(x + nx * d)} ${f(y + ny * d)}`, ax = x0, ay = y0, bx = x0 + dx, by = y0 - dy;
+      o += `<path d="M${q(ax, ay, 4)} L${q(ax, ay, 15)} M${q(bx, by, 4)} L${q(bx, by, 15)}" stroke="${GREY}" stroke-width="0.7"/>`
+        + `<path d="M${q(ax, ay, 12)} L${q(bx, by, 12)} M${q(ax, ay, 9)} L${q(ax, ay, 15)} M${q(bx, by, 9)} L${q(bx, by, 15)}" stroke="${GREY}" stroke-width="1"/>`
+        + `<text data-res="dLl" x="${f((ax + bx) / 2 + nx * 20)}" y="${f((ay + by) / 2 + ny * 20 + 4)}" fill="${BLUE}" font-size="11" font-weight="600" text-anchor="end" style="paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round">L ${len(state.l)} ${SY().len}</text>`;
+      o += dimLine("dLw", x0, y1 + 28, x1, y1 + 28, `W ${len(state.w)} ${SY().len}`, BLUE, ws < 70 ? "start" : "mid", [[x0, y1 + 10, x0, y1 + 31], [x1, y1 + 10, x1, y1 + 31]]);
+      o += dimLine("dLh", x0 - 34, y0, x0 - 34, y1, `H ${len(state.h)} ${SY().len}`, BLUE, "end", [[x0 - 10, y0, x0 - 37, y0], [x0 - 10, y1, x0 - 37, y1]]);
     }
     const P = state.mode === "rise" ? (state.p > 0 ? `${n3(state.p)} W` : "") : k ? `${n3(k.P)} W` : "";
-    o += lbl("dP", 175, 67, P, state.mode === "rise" ? BLUE : GREEN, "middle");
+    o += lbl("dP", f(x0 + ws / 2), ym + 4, P, state.mode === "rise" ? BLUE : GREEN, "middle");
     o += lbl("dA", 12, 18, state.ta >= -55 && state.ta <= 125 ? `Air ${temp(state.ta)}` : "", BLUE);
     const inside = state.mode === "rise" ? (k ? `Inside ${temp(state.ta + k.d)}` : "") : state.tmax >= -55 && state.tmax <= 150 ? `Inside ${temp(state.tmax)}` : "";
     o += lbl("dT", 318, 18, inside, state.mode === "rise" ? GREEN : BLUE, "end");
-    o += lbl("dL", 318, 118, state.l > 0 && state.w > 0 && state.h > 0 ? `${len(state.l)} × ${len(state.w)} × ${len(state.h)} ${SY().len}` : "", BLUE, "end");
-    o += lbl("dM", 12, 118, EH_MATS[state.mat].name, BLUE);
-    return `<svg width="330" height="124" viewBox="0 0 330 124" fill="none">${o}</svg>`;
+    o += lbl("dM", 12, 146, EH_MATS[state.mat].name, BLUE);
+    return `<svg width="330" height="152" viewBox="0 0 330 152" fill="none">${o}</svg>`;
   }
 
   // ---------------- the answers ----------------

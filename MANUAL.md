@@ -16095,8 +16095,10 @@ the box can shed for an inside limit you choose.
     (its heat-exchanger page; not for bare aluminium, whose k already is
     that figure) and from its chart fit;
   - the listed box, with its outside size.
-- **A drawing:** the box end-on, heat leaving each face in the air, and the
-  covered faces hatched.
+- **A drawing:** the box to scale in an oblique view (the W × H end face
+  on, the length going back at 30°, at half scale), with L, W and H
+  dimensioned. Arrows show heat leaving each face in the air; the covered
+  faces are hatched.
 
 Examples:
 - 3 W in a Hammond 1591XXSBK (ABS) on a table;
