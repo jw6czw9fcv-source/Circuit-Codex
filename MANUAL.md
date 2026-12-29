@@ -18648,8 +18648,11 @@ What a loop much smaller than the wavelength does as an antenna:
   over.
 - **Drawing:** the loop face on, in blue: a closed circle for one turn, a
   spiral for several, its inner end crossing the turns to the lead. Up to
-  six turns are drawn; the label gives the real count. The tuning
-  capacitor and the inductance are green, the leads grey.
+  six turns are drawn; the label gives the real count. Loop ø is
+  dimensioned above it, across the wire's centre. Under it, the turns are
+  shown cut through (up to four), with Wire ø and, from two turns, the
+  Pitch between centres. The tuning capacitor and the inductance are
+  green, the leads grey.
 - **Remembered:** the units, the wire and the mounting.
 
 Examples:

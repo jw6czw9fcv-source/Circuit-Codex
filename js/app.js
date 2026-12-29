@@ -21957,9 +21957,17 @@ function renderLoopAntenna(domain, tool, favId) {
   const lbl = (id, x, y, t, c, a = "start") => `<text data-res="${id}" x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}" style="paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">${t}</text>`;
   const ln = (d, c = WIRE, sw = 1.8) => `<path d="${d}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
   // The loop seen face on: its turns as a spiral (up to six drawn), closed, both ends at the right; the inner end crosses over the turns to its lead. Then the tuning capacitor across
-  // the two leads (calculated, green) and the terminals to the receiver.
+  // the two leads (calculated, green) and the terminals to the receiver. Under it, the turns cut through (up to four): the wire's diameter and, from two turns, the pitch between centres.
+  function turnsCut() {
+    const rw = 7, cy = 166, xa = 100, nc = Math.min(state.n, 4), px = Math.min(42, Math.max(2 * rw, (2 * rw * state.p) / state.dw));
+    let o = "";
+    for (let i = 0; i < nc; i++) o += `<circle cx="${xa + i * px}" cy="${cy}" r="${rw}" stroke="${BLUE}" stroke-width="1.6"/>`;
+    o += dimLine("dw", xa - rw - 8, cy - rw, xa - rw - 8, cy + rw, `Wire ø ${lenU(state.dw)}`, BLUE, "end", [[xa, cy - rw, xa - rw - 11, cy - rw], [xa, cy + rw, xa - rw - 11, cy + rw]]);
+    if (nc > 1) { const x1 = xa + (nc - 2) * px, x2 = x1 + px; o += dimLine("dp", x1, 150, x2, 150, `Pitch ${lenU(state.p)}`, BLUE, "start", [[x1, cy - rw - 2, x1, 147], [x2, cy - rw - 2, x2, 147]]); }
+    return o + lbl("dcut", xa + ((nc - 1) * px) / 2, 186, "turns, cut through", GREY, "middle");
+  }
   function diagram() {
-    if (problem()) return `<svg width="320" height="150" viewBox="0 0 300 140" fill="none"></svg>`;
+    if (problem()) return `<svg width="320" height="205" viewBox="0 0 300 192" fill="none"></svg>`;
     const r = calc(), CX = 72, CY = 70, R0 = 48, T0 = 0.15, nd = Math.min(state.n, 6), step = Math.min(6, 20 / nd);
     const t1 = 2 * PI * nd - T0, pts = [];
     for (let t = T0; t < t1; t += PI / 30) pts.push(t);
@@ -21968,13 +21976,14 @@ function renderLoopAntenna(domain, tool, favId) {
     const spiral = pts.map((t, i) => { const [x, y] = at(t); return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`; }).join(" ");
     const [xs, ys] = at(T0), [xe, ye] = at(t1), sw = step >= 4 ? 2.4 : 1.7;
     const bridge = `M${xe.toFixed(1)} ${ye.toFixed(1)} H116`;
-    return `<svg width="320" height="150" viewBox="0 0 300 140" fill="none">`
+    return `<svg width="320" height="205" viewBox="0 0 300 192" fill="none">`
+      + dimLine("dd", CX - R0, 12, CX + R0, 12, `Loop ø ${lenU(state.d)}`, BLUE, "mid", [[CX - R0, CY - 14, CX - R0, 9], [CX + R0, CY - 14, CX + R0, 9]])
       + ln(spiral, BLUE, sw) + `<path d="${bridge}" style="stroke:var(--card)" stroke-width="${sw + 4}" fill="none"/>` + ln(bridge, BLUE, sw)
       + ln(`M${xs.toFixed(1)} ${ys.toFixed(1)} H116`, BLUE, sw)
       + ln(`M116 ${ys.toFixed(1)} H130 V112 H254 M116 ${ye.toFixed(1)} H130 V24 H254 M200 24 V62 M200 74 V112`) + ln("M186 62 H214 M186 74 H214", GREEN, 2.4)
       + `<circle cx="258" cy="24" r="3.5" stroke="${WIRE}" stroke-width="1.6"/><circle cx="258" cy="112" r="3.5" stroke="${WIRE}" stroke-width="1.6"/>`
-      + lbl("dn", CX, CY + 4, tn(state.n), BLUE, "middle") + lbl("dd", CX, 13, `ø ${lenU(state.d)}`, BLUE, "middle") + lbl("dl", CX, 136, `L ${ind(r.L)}`, GREEN, "middle")
-      + lbl("dc", 220, 72, `C ${pf(r.cap)}`, GREEN) + lbl("dr", 262, 134, "to the receiver", GREY, "end") + `</svg>`;
+      + lbl("dn", CX, CY + 4, tn(state.n), BLUE, "middle") + lbl("dl", CX, 136, `L ${ind(r.L)}`, GREEN, "middle")
+      + lbl("dc", 220, 72, `C ${pf(r.cap)}`, GREEN) + lbl("dr", 262, 134, "to the receiver", GREY, "end") + turnsCut() + `</svg>`;
   }
 
   // ---------------- the answers ----------------
