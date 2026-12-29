@@ -1841,6 +1841,10 @@ const CHECK_CASES = {
       expect: [[".placeholder", "/^No unit for .zzzz./"]] },
   ],
   "trace-width": [
+    { name: "the drawing: Length from above, the solved W (green) and t cut through", do: [],
+      expect: [['[data-res="dl"]', "Length 50 mm"], ['[data-res="dW"]', "W 0.93 mm"], ['[data-res="dt"]', "t 35 µm"], ['[data-res="dc"]', "cut through: outer layer, in air"]] },
+    { name: "the drawing follows: 5 A gives W 4.58 mm; inner layer", do: [["set", "#tw-i", "5"], ["set", "#tw-layer", "internal"]],
+      expect: [['[data-res="dc"]', "cut through: inner layer, inside the board"], ['[data-res="dW"]', "/^W [0-9.]+ mm$/"]] },
     { name: "the current in mA: 2 A reads 2000, the width unchanged", do: [["set", "#tw-i-unit", "mA"]],
       expect: [["#tw-i", "2000"], ['[data-res="big"]', "0.93 mm"]] },
     { name: "2 A on outer 1 oz at a 10 °C rise needs 0.93 mm (IPC-2152)", do: [],

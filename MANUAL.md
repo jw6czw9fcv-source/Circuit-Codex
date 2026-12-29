@@ -15138,6 +15138,10 @@ ways, by pill:
   A/mm².
 - **Switching pills** keeps the answer: a width just solved is the width
   the Rise pill then heats.
+- **Drawing:** at the top, the trace from above with its Length. Under
+  it, the trace cut through on its board (on top for an outer layer,
+  inside for an inner one), with its width W dimensioned over it (green
+  when W is the answer) and its copper thickness t beside it.
 - **Remembered:** the pill, the layer, the copper and the units (the
   current in mA or A).
 

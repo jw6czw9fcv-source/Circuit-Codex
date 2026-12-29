@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=efbe826b16" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=f64d6030bf" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -16296,7 +16296,7 @@ Zener: Vz ≤ Vs, and Vs + VF + Vz below 60 V
 <section class="tool" id="trace-width" style="--accent:#5BC4E0">
   <div class="crumb">PCB &amp; interconnect › Trace current, resistance &amp; inductance</div>
   <h2>Trace width</h2>
-  <figure class="shot"><img src="manual/img/trace-width.jpg?h=0937e60537" loading="lazy" alt="Trace width as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/trace-width.jpg?h=c44d7b82ef" loading="lazy" alt="Trace width as it appears in the app" width="430" height="932"></figure>
   <p>(replaces PCB trace width / resistance, Trace current capacity (ampacity)
 and Trace current — IPC-2152 method)</p>
 <h3>What it computes</h3>
@@ -16338,6 +16338,10 @@ ways, by pill:</p>
   A/mm².</li>
 <li><strong>Switching pills</strong> keeps the answer: a width just solved is the width
   the Rise pill then heats.</li>
+<li><strong>Drawing:</strong> at the top, the trace from above with its Length. Under
+  it, the trace cut through on its board (on top for an outer layer,
+  inside for an inner one), with its width W dimensioned over it (green
+  when W is the answer) and its copper thickness t beside it.</li>
 <li><strong>Remembered:</strong> the pill, the layer, the copper and the units (the
   current in mA or A).</li>
 </ul>

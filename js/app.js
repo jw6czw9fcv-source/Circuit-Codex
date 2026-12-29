@@ -6885,21 +6885,27 @@ function renderTraceWidth(domain, tool, favId) {
     return "";
   }
 
-  // The trace in cross-section on its board: on top when external, inside
-  // when internal, its width marked above it. Green when it is the answer.
+  // At the top, the trace seen from above with its Length. Under it, the trace cut through on its board: on top when external, inside when internal,
+  // its width W dimensioned over it (green when it is the answer) and its copper thickness t beside it.
   function diagram() {
     const ext = state.layer === "external";
-    const wire = "#5A6169", part = "#8FC1F5", calc = "#5DCAA5";
+    const wire = "#5A6169", part = "#8FC1F5", calc = "#5DCAA5", grey = "#8A9099";
     const tone = state.mode === "width" ? calc : part;
-    const y = ext ? 33 : 54, h = 7, top = 26;
-    return `<svg width="300" height="115" viewBox="0 0 260 100" fill="none">
-      <rect x="30" y="40" width="200" height="40" rx="2" stroke="${wire}" stroke-width="1.4"/>
-      ${ext ? "" : `<path d="M30 49 H230 M30 70 H230" stroke="${wire}" stroke-width="1" stroke-dasharray="3 3"/>`}
-      <rect x="100" y="${y}" width="60" height="${h}" fill="${part}"/>
-      <path d="M100 ${top - 6} V${y - 2} M160 ${top - 6} V${y - 2} M100 ${top - 2} H160" stroke="${tone}" stroke-width="1.2"/>
-      <text x="130" y="${top - 6}" fill="${tone}" font-size="11" font-weight="600" text-anchor="middle">W</text>
-      <text x="166" y="${ext ? y + h - 3 : y + h - 1}" fill="#8A9099" font-size="11" font-weight="600">${state.oz} oz, ${um(state.oz)} µm</text>
-      <text x="130" y="95" fill="#8A9099" font-size="11" font-weight="600" text-anchor="middle">${ext ? "outer layer, in air" : "inner layer, inside the board"}</text>
+    const y = ext ? 51 : 80, h = 7, x0 = 135, x1 = 195, bh = ext ? 40 : 48;
+    const wMil = state.mode !== "width" ? state.wMil : problem() ? NaN : traceSolve("width", state.layer, state.oz, state).wMil;
+    const wTxt = isFinite(wMil) ? `W ${Number((wMil / TRACE_W_UNITS[state.wUnit]).toPrecision(3))} ${state.wUnit}` : "W";
+    const lTxt = state.lenMm > 0 ? `Length ${Number((state.lenMm / TRACE_L_UNITS[state.lUnit]).toPrecision(3))} ${state.lUnit}` : "Length";
+    const lbl = (id, x, yy, t, c, a = "middle") => `<text data-res="${id}" x="${x}" y="${yy}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}" style="paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">${t}</text>`;
+    return `<svg width="330" height="132" viewBox="0 0 330 132" fill="none">
+      <rect x="65" y="20" width="200" height="5" fill="${part}"/>
+      ${dimLine("dl", 65, 12, 265, 12, lTxt, part, "mid", [[65, 18, 65, 9], [265, 18, 265, 9]])}
+      ${lbl("", 271, 27, "from above", grey, "start")}
+      <rect x="65" y="58" width="200" height="${bh}" rx="2" stroke="${wire}" stroke-width="1.4"/>
+      ${ext ? "" : `<path d="M65 70 H265 M65 96 H265" stroke="${wire}" stroke-width="1" stroke-dasharray="3 3"/>`}
+      <rect x="${x0}" y="${y}" width="${x1 - x0}" height="${h}" fill="${tone}"/>
+      ${dimLine("dW", x0, y - 8, x1, y - 8, wTxt, tone, "start", [[x0, y - 2, x0, y - 11], [x1, y - 2, x1, y - 11]])}
+      ${dimLine("", x0 - 8, y, x0 - 8, y + h, "", part, "end", [[x0 - 2, y, x0 - 11, y], [x0 - 2, y + h, x0 - 11, y + h]])}${lbl("dt", x0 - 13, y + 3, `t ${um(state.oz)} µm`, part, "end")}
+      ${lbl("dc", 165, 122, `cut through: ${ext ? "outer layer, in air" : "inner layer, inside the board"}`, grey)}
     </svg>`;
   }
 
