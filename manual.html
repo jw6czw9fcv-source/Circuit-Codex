@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=c01094a856" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=de2b935324" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -15945,12 +15945,12 @@ opens the RC snubber's MOSFET case, with the cut-off angle and the load.</p>
 <section class="tool" id="rc-snubber" style="--accent:#EF9F27">
   <div class="crumb">Power electronics › Switching &amp; control</div>
   <h2>RC snubber</h2>
-  <figure class="shot"><img src="manual/img/rc-snubber.jpg?h=14490c2f59" loading="lazy" alt="RC snubber as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/rc-snubber.jpg?h=c084927aa4" loading="lazy" alt="RC snubber as it appears in the app" width="430" height="932"></figure>
   <h3>What it computes</h3>
 <p>The series resistor Rs and capacitor Cs to put across a TRIAC so that the
 voltage it sees when it turns off rises no faster than its dV/dt rating, or
 or an SCR, or across a MOSFET pair so that its turn-off spike is damped.
-The pills choose the switch, <strong>TRIAC</strong>, <strong>SCR</strong> or <strong>MOSFET pair</strong>; for the
+The pills choose the switch, <strong>TRIAC</strong>, <strong>SCR</strong>, <strong>MOSFETs</strong> (a pair) or <strong>Relay</strong>; for the
 three <strong>Load</strong> buttons, under the switch, choose how the load is described:
 - <strong>From current</strong> — only the inductive load's RMS current is known: it is
   taken as a pure inductance, the conservative case;
@@ -15958,7 +15958,7 @@ three <strong>Load</strong> buttons, under the switch, choose how the load is de
   sets the voltage step;
 - <strong>Resistive</strong> — the static case: the line's own inductance, or an
   inductor added in series, against a fast transient.</p>
-<p>The <strong>MOSFET pair</strong> is a trailing-edge pair that cuts the current at the angle β:
+<p><strong>MOSFETs</strong> is a trailing-edge pair that cuts the current at the angle β:
   the load resistance, the wiring inductance of the loop, the MOSFETs'
   output capacitance Coss and their VDS rating (see <em>The MOSFET case</em>).</p>
 <p>The <strong>Relay</strong> pill sizes the RC across a relay's contacts on an inductive

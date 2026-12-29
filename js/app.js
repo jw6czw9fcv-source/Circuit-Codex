@@ -33198,7 +33198,7 @@ function renderSerialBuses(domain, tool, favId) {
 // checks: the current when the contacts close is Eo / Rc and must stay under the contacts' maximum switching current; on opening, V = I Rc (its eq. 1); the
 // suppressed voltage should stay under 250 V, 70 V below the breakdown of air; in AC, the current through the RC unit sets the resistor's watts, I^2 R; across
 // the contacts is the preferred place, across the load also works. For AC the peaks are used, as TE's note 13C3236 does for its own RC formula.
-const SNUB_DEVICES = { triac: "TRIAC", scr: "SCR", mos: "MOSFET pair", relay: "Relay" };
+const SNUB_DEVICES = { triac: "TRIAC", scr: "SCR", mos: "MOSFETs", relay: "Relay" };
 const SNUB_LOADS = { cur: "From current", lr: "From L & R", stat: "Resistive" };
 const SNUB_SUPPLY = { ac: "AC supply", dc: "DC supply" };
 const SNUB_NOTE_RELAY = "When relay contacts open on an inductive load (a coil, a motor, a solenoid), the load keeps its current flowing for a moment and the voltage across the opening gap jumps up: an arc forms and burns the contacts. A capacitor across the contacts takes that current instead and charges while the gap widens, so no arc can strike. When the contacts close again, the charged capacitor would dump straight into them, so a resistor in series limits that current. Bates' formulas are an empirical rule from 1966: a starting point, best checked on an oscilloscope, as Paktron advises. At low voltage they give a very small resistor: the current on closing then shows whether the contacts can take it.";

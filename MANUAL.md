@@ -16734,7 +16734,7 @@ opens the RC snubber's MOSFET case, with the cut-off angle and the load.
 The series resistor Rs and capacitor Cs to put across a TRIAC so that the
 voltage it sees when it turns off rises no faster than its dV/dt rating, or
 or an SCR, or across a MOSFET pair so that its turn-off spike is damped.
-The pills choose the switch, **TRIAC**, **SCR** or **MOSFET pair**; for the
+The pills choose the switch, **TRIAC**, **SCR**, **MOSFETs** (a pair) or **Relay**; for the
 three **Load** buttons, under the switch, choose how the load is described:
 - **From current** — only the inductive load's RMS current is known: it is
   taken as a pure inductance, the conservative case;
@@ -16744,7 +16744,7 @@ three **Load** buttons, under the switch, choose how the load is described:
   inductor added in series, against a fast transient.
 
 
-The **MOSFET pair** is a trailing-edge pair that cuts the current at the angle β:
+**MOSFETs** is a trailing-edge pair that cuts the current at the angle β:
   the load resistance, the wiring inductance of the loop, the MOSFETs'
   output capacitance Coss and their VDS rating (see *The MOSFET case*).
 
