@@ -17389,8 +17389,8 @@ that point; the nearest case is there to show how far.
 
 ### What it computes
 
-The inductance of a PCB trace, with its return path: over a plane, between two planes, or with no plane near it. The drawing is a cross-section of the trace with
-the plane or planes it returns through, its length above.
+The inductance of a PCB trace, with its return path: over a plane, between two planes, or with no plane near it. The drawing shows the trace from above with
+its length l, and under it the trace cut through, with the plane or planes it returns through. w, h and b are dimensioned.
 
 - **Pills:** **Over a plane** (a surface trace, or any trace with one solid plane under it), **Between planes** (an inner trace centred between two planes), **No plane**.
 - **Inputs:** the length l, the width w, the height h over the plane (the dielectric under the trace) or the distance b between the planes, and a frequency. The **Your

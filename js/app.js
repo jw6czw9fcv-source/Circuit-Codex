@@ -30659,37 +30659,37 @@ function renderTraceInductance(domain, tool, favId) {
   // ---------------- the drawing ----------------
   const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", BOARD = "rgba(143,193,245,0.08)";
   const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}" style="paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">${t}</text>`;
-  // A cross-section of the trace, with the plane(s) it returns through and the length above; the gap is drawn 40 high, the trace's width in proportion
-  // (kept between 14 and 150), the copper at least 4 thick.
+  // At the top, the trace seen from above with its length l; under it, the trace cut through, with the plane(s) it returns through. The gap is drawn 40 high, the trace's
+  // width in proportion (kept between 14 and 130), the copper at least 4 thick. w, h and b are dimensioned; a w line too short for its label has the label beside it.
   function diagram() {
     const ok = !problem(), m = state.mode, cx = 140, W = 190, X0 = cx - W / 2;
     const gap = m === "plane" ? state.h : m === "planes" ? (state.b - tc()) / 2 : 0.2e-3;
     const k = 40 / (ok && gap > 0 ? gap : 0.2e-3);
     const wd = Math.min(130, Math.max(14, (ok ? state.w : 0.25e-3) * k)), th = Math.max(4, Math.min(12, tc() * k));
-    let o = lbl("dl", cx, 13, ok ? `${dim(state.l)} long` : "length", GREY);
+    let o = `<rect x="${X0}" y="20" width="${W}" height="5" fill="${BLUE}"/>` + lbl("", X0 + W + 8, 27, "from above", GREY, "start")
+      + dimLine("dl", X0, 12, X0 + W, 12, ok ? `l ${dim(state.l)}` : "l", BLUE, "mid", [[X0, 18, X0, 9], [X0 + W, 18, X0 + W, 9]]);
+    const wDim = (yt) => dimLine("dw", cx - wd / 2, yt - 9, cx + wd / 2, yt - 9, ok ? `w ${dim(state.w)}` : "w", BLUE, wd < 70 ? "start" : "mid", [[cx - wd / 2, yt - 2, cx - wd / 2, yt - 12], [cx + wd / 2, yt - 2, cx + wd / 2, yt - 12]]);
+    const vDim = (id, y1, y2, t) => dimLine(id, X0 + W + 12, y1, X0 + W + 12, y2, t, BLUE, "start", [[X0 + W + 2, y1, X0 + W + 15, y1], [X0 + W + 2, y2, X0 + W + 15, y2]]);
     if (m === "none") {
-      const yt = 58;
-      o += `<rect x="${cx - wd / 2}" y="${yt}" width="${wd}" height="${th}" fill="${BLUE}"/>`;
-      o += lbl("dw", cx, yt - 8, ok ? `w ${dim(state.w)}` : "w", BLUE);
-      o += lbl("", cx, yt + th + 26, "no plane under it", GREY);
-      return `<svg width="310" height="110" viewBox="0 0 310 110" fill="none">${o}</svg>`;
+      const yt = 76;
+      o += `<rect x="${cx - wd / 2}" y="${yt}" width="${wd}" height="${th}" fill="${BLUE}"/>` + wDim(yt);
+      o += lbl("", cx, yt + th + 26, "cut through, no plane under it", GREY);
+      return `<svg width="310" height="128" viewBox="0 0 310 128" fill="none">${o}</svg>`;
     }
     const pt = 5;
     if (m === "plane") {
-      const yp = 96, yt = yp - 40 - th;
+      const yp = 114, yt = yp - 40 - th;
       o += `<rect x="${X0}" y="${yp - 40}" width="${W}" height="40" fill="${BOARD}"/><rect x="${X0}" y="${yp}" width="${W}" height="${pt}" fill="${WIRE}"/>`;
-      o += `<rect x="${cx - wd / 2}" y="${yt}" width="${wd}" height="${th}" fill="${BLUE}"/>`;
-      o += lbl("dw", cx, yt - 8, ok ? `w ${dim(state.w)}` : "w", BLUE);
-      o += `<path d="M${X0 + W + 12} ${yp - 40} V${yp} M${X0 + W + 8} ${yp - 40} H${X0 + W + 16} M${X0 + W + 8} ${yp} H${X0 + W + 16}" stroke="${GREY}" stroke-width="1"/>` + lbl("dh", X0 + W + 20, yp - 16, ok ? `h ${dim(state.h)}` : "h", BLUE, "start");
-      o += lbl("", cx, yp + pt + 15, "plane (GND)", GREY);
+      o += `<rect x="${cx - wd / 2}" y="${yt}" width="${wd}" height="${th}" fill="${BLUE}"/>` + wDim(yt);
+      o += vDim("dh", yp - 40, yp, ok ? `h ${dim(state.h)}` : "h");
+      o += lbl("", X0, yp + pt + 15, "plane (GND)", GREY, "start") + lbl("", X0 + W, yp + pt + 15, "cut through", GREY, "end");
       return `<svg width="310" height="${yp + pt + 22}" viewBox="0 0 310 ${yp + pt + 22}" fill="none">${o}</svg>`;
     }
-    const yA = 34, yB = yA + pt + 40 + th + 40;
+    const yA = 52, yB = yA + pt + 40 + th + 40;
     o += `<rect x="${X0}" y="${yA}" width="${W}" height="${pt}" fill="${WIRE}"/><rect x="${X0}" y="${yA + pt}" width="${W}" height="${yB - yA - pt}" fill="${BOARD}"/><rect x="${X0}" y="${yB}" width="${W}" height="${pt}" fill="${WIRE}"/>`;
-    o += `<rect x="${cx - wd / 2}" y="${yA + pt + 40}" width="${wd}" height="${th}" fill="${BLUE}"/>`;
-    o += lbl("dw", cx, yA + pt + 32, ok ? `w ${dim(state.w)}` : "w", BLUE);
-    o += `<path d="M${X0 + W + 12} ${yA + pt} V${yB} M${X0 + W + 8} ${yA + pt} H${X0 + W + 16} M${X0 + W + 8} ${yB} H${X0 + W + 16}" stroke="${GREY}" stroke-width="1"/>` + lbl("db", X0 + W + 20, (yA + pt + yB) / 2 + 4, ok ? `b ${dim(state.b)}` : "b", BLUE, "start");
-    o += lbl("", X0, yA - 6, "plane", GREY, "start") + lbl("", X0, yB + pt + 15, "plane", GREY, "start");
+    o += `<rect x="${cx - wd / 2}" y="${yA + pt + 40}" width="${wd}" height="${th}" fill="${BLUE}"/>` + wDim(yA + pt + 40);
+    o += vDim("db", yA + pt, yB, ok ? `b ${dim(state.b)}` : "b");
+    o += lbl("", X0, yA - 6, "plane", GREY, "start") + lbl("", X0, yB + pt + 15, "plane", GREY, "start") + lbl("", X0 + W, yB + pt + 15, "cut through", GREY, "end");
     return `<svg width="310" height="${yB + pt + 22}" viewBox="0 0 310 ${yB + pt + 22}" fill="none">${o}</svg>`;
   }
 
