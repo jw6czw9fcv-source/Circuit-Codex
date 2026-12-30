@@ -770,6 +770,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
   if (calcId === "mcu-reference") return renderMcuReference(domain, tool, favId);
+  if (calcId === "temp-sensor") return renderTempSensor(domain, tool, favId);
   if (calcId === "level-shifter") return renderLevelShifter(domain, tool, favId);
   if (calcId === "board-reference") return renderBoardReference(domain, tool, favId);
   if (calcId === "copper-weight") return renderCopperWeight(domain, tool, favId);
@@ -37087,6 +37088,285 @@ function renderMcuReference(domain, tool, favId) {
     app.querySelectorAll("input[data-key]").forEach((el) => {
       const key = el.dataset.key;
       el.oninput = () => { state[key] = el.value.trim() === "" ? NaN : parseFloat(el.value); show(); };
+    });
+  }
+
+  paint();
+}
+
+// ---------- RTD & thermocouple ----------
+// Platinum: IEC 60751:2022, 4.2 (the constants), Table 2 (the thermometer classes: tolerance a + b|t|, range of validity film / wire wound).
+const RTD_A = 3.9083e-3, RTD_B = -5.775e-7, RTD_C = -4.183e-12;
+const RTD_CLASSES = {
+  AA: { a: 0.1, b: 0.0017, film: [0, 150], wire: [-50, 250] }, A: { a: 0.15, b: 0.002, film: [-30, 300], wire: [-100, 450] },
+  B: { a: 0.3, b: 0.005, film: [-50, 500], wire: [-196, 600] }, C: { a: 0.6, b: 0.01, film: [-50, 600], wire: [-196, 600] },
+};
+const RTD_SENSORS = { 100: "Pt100", 200: "Pt200", 500: "Pt500", 1000: "Pt1000" };
+const rtdRatio = (t) => 1 + RTD_A * t + RTD_B * t * t + (t < 0 ? RTD_C * (t - 100) * t * t * t : 0);
+// Thermocouples: the ITS-90 reference functions (NIST Monograph 175, the ones of IEC 60584-1), E in mV from t in °C with the other end at 0 °C.
+// Each piece: from, to, coefficients c0 up; g is type K's extra exponential.
+const TC_TYPES = {
+  K: { plus: "Chromel", minus: "Alumel", uv: 41.276, chip: [-200, 1350], tol: { 1: [-40, 1000, 1.5, 0.004], 2: [-40, 1200, 2.5, 0.0075], 3: [-200, 40, 2.5, 0.015] },
+    fn: [{ from: -270, to: 0, c: [0, 0.039450128025, 2.3622373598e-5, -3.2858906784e-7, -4.9904828777e-9, -6.7509059173e-11, -5.7410327428e-13, -3.1088872894e-15, -1.0451609365e-17, -1.9889266878e-20, -1.6322697486e-23] },
+      { from: 0, to: 1372, c: [-0.017600413686, 0.038921204975, 1.8558770032e-5, -9.9457592874e-8, 3.1840945719e-10, -5.6072844889e-13, 5.6075059059e-16, -3.2020720003e-19, 9.7151147152e-23, -1.2104721275e-26], g: [0.1185976, -0.0001183432, 126.9686] }] },
+  J: { plus: "Iron", minus: "Constantan", uv: 57.953, chip: [-40, 750], tol: { 1: [-40, 750, 1.5, 0.004], 2: [-40, 750, 2.5, 0.0075] },
+    fn: [{ from: -210, to: 760, c: [0, 0.050381187815, 3.047583693e-5, -8.568106572e-8, 1.3228195295e-10, -1.7052958337e-13, 2.0948090697e-16, -1.2538395336e-19, 1.5631725697e-23] },
+      { from: 760, to: 1200, c: [296.45625681, -1.4976127786, 0.0031787103924, -3.1847686701e-6, 1.5720819004e-9, -3.0691369056e-13] }] },
+  T: { plus: "Copper", minus: "Constantan", uv: 52.18, chip: [-250, 400], tol: { 1: [-40, 350, 0.5, 0.004], 2: [-40, 350, 1, 0.0075], 3: [-200, 40, 1, 0.015] },
+    fn: [{ from: -270, to: 0, c: [0, 0.038748106364, 4.4194434347e-5, 1.1844323105e-7, 2.0032973554e-8, 9.0138019559e-10, 2.2651156593e-11, 3.6071154205e-13, 3.8493939883e-15, 2.8213521925e-17, 1.4251594779e-19, 4.8768662286e-22, 1.079553927e-24, 1.3945027062e-27, 7.9795153927e-31] },
+      { from: 0, to: 400, c: [0, 0.038748106364, 3.329222788e-5, 2.0618243404e-7, -2.1882256846e-9, 1.0996880928e-11, -3.0815758772e-14, 4.547913529e-17, -2.7512901673e-20] }] },
+  E: { plus: "Chromel", minus: "Constantan", uv: 76.373, chip: [-40, 900], tol: { 1: [-40, 800, 1.5, 0.004], 2: [-40, 900, 2.5, 0.0075], 3: [-200, 40, 2.5, 0.015] },
+    fn: [{ from: -270, to: 0, c: [0, 0.058665508708, 4.5410977124e-5, -7.7998048686e-7, -2.5800160843e-8, -5.9452583057e-10, -9.3214058667e-12, -1.0287605534e-13, -8.0370123621e-16, -4.3979497391e-18, -1.6414776355e-20, -3.9673619516e-23, -5.5827328721e-26, -3.4657842013e-29] },
+      { from: 0, to: 1000, c: [0, 0.05866550871, 4.5032275582e-5, 2.8908407212e-8, -3.3056896652e-10, 6.502440327e-13, -1.9197495504e-16, -1.2536600497e-18, 2.1489217569e-21, -1.4388041782e-24, 3.5960899481e-28] }] },
+  N: { plus: "Nicrosil", minus: "Nisil", uv: 36.256, chip: [-200, 1300], tol: { 1: [-40, 1000, 1.5, 0.004], 2: [-40, 1200, 2.5, 0.0075], 3: [-200, 40, 2.5, 0.015] },
+    fn: [{ from: -270, to: 0, c: [0, 0.026159105962, 1.0957484228e-5, -9.3841111554e-8, -4.6412039759e-11, -2.6303357716e-12, -2.2653438003e-14, -7.6089300791e-17, -9.3419667835e-20] },
+      { from: 0, to: 1300, c: [0, 0.025929394601, 1.571014188e-5, 4.3825627237e-8, -2.5261169794e-10, 6.4311819339e-13, -1.0063471519e-15, 9.9745338992e-19, -6.0863245607e-22, 2.0849229339e-25, -3.0682196151e-29] }] },
+  R: { plus: "Pt-13%Rh", minus: "Pt", uv: 10.506, chip: [-50, 1770], tol: { 1: [0, 1600, 1, 0, 1], 2: [0, 1600, 1.5, 0.0025] },
+    fn: [{ from: -50, to: 1064.18, c: [0, 0.00528961729765, 1.39166589782e-5, -2.38855693017e-8, 3.56916001063e-11, -4.62347666298e-14, 5.00777441034e-17, -3.73105886191e-20, 1.57716482367e-23, -2.81038625251e-27] },
+      { from: 1064.18, to: 1664.5, c: [2.95157925316, -0.00252061251332, 1.59564501865e-5, -7.64085947576e-9, 2.05305291024e-12, -2.93359668173e-16] },
+      { from: 1664.5, to: 1768.1, c: [152.232118209, -0.268819888545, 0.000171280280471, -3.45895706453e-8, -9.34633971046e-15] }] },
+  S: { plus: "Pt-10%Rh", minus: "Pt", uv: 9.587, chip: [50, 1600], tol: { 1: [0, 1600, 1, 0, 1], 2: [0, 1600, 1.5, 0.0025] },
+    fn: [{ from: -50, to: 1064.18, c: [0, 0.00540313308631, 1.2593428974e-5, -2.32477968689e-8, 3.22028823036e-11, -3.31465196389e-14, 2.55744251786e-17, -1.25068871393e-20, 2.71443176145e-24] },
+      { from: 1064.18, to: 1664.5, c: [1.32900444085, 0.00334509311344, 6.54805192818e-6, -1.64856259209e-9, 1.29989605174e-14] },
+      { from: 1664.5, to: 1768.1, c: [146.628232636, -0.258430516752, 0.000163693574641, -3.30439046987e-8, -9.43223690612e-15] }] },
+};
+const tcEmf = (type, t) => {
+  const k = TC_TYPES[type], p = k.fn.find((q) => t <= q.to) || k.fn[k.fn.length - 1];
+  let e = 0;
+  for (let i = p.c.length - 1; i >= 0; i--) e = e * t + p.c[i];
+  return p.g ? e + p.g[0] * Math.exp(p.g[1] * (t - p.g[2]) * (t - p.g[2])) : e;
+};
+const tcRange = (type) => { const f = TC_TYPES[type].fn; return [f[0].from, f[f.length - 1].to]; };
+// The temperature of an EMF: every type here rises all along its range, so halving the interval always lands on it.
+const tcTemp = (type, e) => {
+  let [lo, hi] = tcRange(type);
+  if (!(e >= tcEmf(type, lo) - 1e-9 && e <= tcEmf(type, hi) + 1e-9)) return NaN;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (tcEmf(type, m) < e) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+};
+const PTC_NOTES = {
+  rtd: "A Pt100 is a platinum resistor of 100 Ω at 0 °C whose resistance rises in a known way with temperature. The class says how far a sensor may stray from the curve. The wires to it have resistance too: with two wires it adds to the sensor's and reads as heat. With three, a second equal current cancels it when the wires match; with four, the wires that measure carry no current, so they add nothing. The measuring current also warms the sensor a little. The ADC compares the sensor with a precision resistor, RREF, that carries the same current, so the current's exact value does not matter.",
+  tc: "A thermocouple is two wires of different metals joined at the hot end. Its voltage depends on the temperature difference between that junction and the other end, the cold junction, where the wires meet copper. So the cold junction's own temperature must be measured, turned into the voltage it stands for, added to the measured voltage, and only then turned into a temperature. Adding the two temperatures instead is wrong, because the curve is not straight. Use extension wire of the same type up to the cold junction.",
+};
+
+function renderTempSensor(domain, tool, favId) {
+  const C = "temp-sensor", TYPES = Object.keys(TC_TYPES);
+  const state = {
+    mode: pref(C, "mode", "rtd", ["rtd", "tc"]), u: pref(C, "u", "°C", ["°C", "°F"]),
+    r0: Number(pref(C, "r0", "100", Object.keys(RTD_SENSORS))), wires: Number(pref(C, "wires", "2", ["2", "3", "4"])), cls: pref(C, "cls", "B", Object.keys(RTD_CLASSES)),
+    el: pref(C, "el", "film", ["film", "wire"]), rl: 0.5, i: 1, t: 100, r: 138.5055, by: "t",
+    type: pref(C, "type", "K", TYPES), tcls: pref(C, "tcls", "2", ["1", "2", "3"]), v: 24.904, th: 0, cj: 25, tby: "v",
+  };
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const num = (v, p) => String(Number(v.toFixed(p)) || 0).replace("-", "−");
+  const n3 = mcuN3, isF = () => state.u === "°F";
+  const toU = (t) => (isF() ? t * 1.8 + 32 : t), fromU = (t) => (isF() ? (t - 32) / 1.8 : t);
+  const T = (t, p = 1) => `${num(toU(t), p)} ${state.u}`, dT = (d, p = 2) => `${num(isF() ? d * 1.8 : d, p)} ${state.u}`;
+  const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3).replace("-", "−");
+  const ohm = (r) => `${r >= 1000 ? num(r, 1) : num(r, 2)} Ω`;
+  const range = ([a, b]) => `${num(toU(a), 0)} to ${num(toU(b), 0)} ${state.u}`;
+
+  // ---------------- the numbers ----------------
+  const rtdTemp = (r) => {
+    const q = r / state.r0;
+    if (!(q >= rtdRatio(-200) - 1e-9 && q <= rtdRatio(850) + 1e-9)) return NaN;
+    if (q >= 1) return (-RTD_A + Math.sqrt(RTD_A * RTD_A - 4 * RTD_B * (1 - q))) / (2 * RTD_B);
+    let lo = -200, hi = 0;
+    for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (rtdRatio(m) < q) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  };
+  // Brings the box that was not typed in up to date with the one that was.
+  function link() {
+    if (state.mode === "rtd") {
+      if (state.by === "t") state.r = state.t >= -200 - 1e-9 && state.t <= 850 + 1e-9 ? state.r0 * rtdRatio(state.t) : NaN;
+      else state.t = rtdTemp(state.r);
+    } else {
+      const [lo, hi] = tcRange(state.type), ok = state.cj >= lo && state.cj <= hi, c = ok ? tcEmf(state.type, state.cj) : NaN;
+      if (state.tby === "v") state.th = tcTemp(state.type, state.v + c);
+      else state.v = state.th >= lo - 1e-9 && state.th <= hi + 1e-9 ? tcEmf(state.type, state.th) - c : NaN;
+    }
+  }
+  function problem() {
+    if (state.mode === "rtd") {
+      if (state.by === "t" ? !isFinite(state.t) : !(state.r > 0)) return "Enter a temperature or a resistance.";
+      if (!isFinite(state.t) || !isFinite(state.r)) return `Platinum's curve is defined from ${range([-200, 850])}${state.by === "r" ? `, ${ohm(state.r0 * rtdRatio(-200))} to ${ohm(state.r0 * rtdRatio(850))}` : ""}.`;
+      if (!(state.rl >= 0)) return "Enter the resistance of each lead, 0 Ω or more.";
+      if (!(state.i > 0)) return "Enter the measuring current.";
+      return "";
+    }
+    const lim = tcRange(state.type);
+    if (!isFinite(state.cj)) return "Enter the cold junction's temperature.";
+    if (state.cj < -55 || state.cj > 125) return `Enter a cold junction from ${range([-55, 125])}.`;
+    if (state.cj < lim[0]) return `Type ${state.type} is defined from ${range(lim)}.`;
+    if (state.tby === "v" ? !isFinite(state.v) : !isFinite(state.th)) return "Enter a voltage or a temperature.";
+    if (!isFinite(state.v) || !isFinite(state.th)) { const [a, b] = lim.map((x) => num(tcEmf(state.type, x) - tcEmf(state.type, state.cj), 3)); return `Type ${state.type} is defined from ${range(lim)}${state.tby === "v" ? `, here ${a} to ${b} mV` : ""}.`; }
+    return "";
+  }
+  function calcRtd() {
+    const { t, r, r0, rl, wires, i } = state, k = RTD_CLASSES[state.cls], lim = k[state.el], tol = k.a + k.b * Math.abs(t);
+    const slope = r0 * (RTD_A + 2 * RTD_B * t + (t < 0 ? RTD_C * (4 * t * t * t - 300 * t * t) : 0));
+    const read = wires === 2 ? rtdTemp(r + 2 * rl) : t, e = state.el === "film" ? 2.5 : 65, heat = ((i * i * r) / 1000) / e;
+    return { tol, slope, lead: read - t, heat, e, hot: heat > tol / 4 + 1e-12, v: (i / 1000) * r, lim, out: t < lim[0] - 1e-9 || t > lim[1] + 1e-9, wrong: wires === 2 && (state.cls === "AA" || state.cls === "A") };
+  }
+  const th855 = (k) => state.th >= k.k.chip[0] && state.th <= k.k.chip[1];
+  const tcClass = () => (TC_TYPES[state.type].tol[state.tcls] ? state.tcls : "2");
+  function calcTc() {
+    const { type, th, v, cj } = state, k = TC_TYPES[type], q = k.tol[tcClass()], a = Math.abs(th), lim = tcRange(type);
+    const out = th < q[0] - 1e-9 || th > q[1] + 1e-9;
+    const tol = q[4] && th > 1100 ? 1 + 0.003 * (th - 1100) : q[4] ? q[2] : Math.max(q[2], q[3] * a);
+    const h = 0.01, lo = Math.max(lim[0], th - h), hi = Math.min(lim[1], th + h);
+    return { k, q, out, tol, slope: (tcEmf(type, hi) - tcEmf(type, lo)) / (hi - lo), ecj: tcEmf(type, cj), bare: tcTemp(type, v), chip: (v * 1000) / k.uv + cj };
+  }
+
+  // ---------------- the drawings ----------------
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE) => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`;
+  const term = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" stroke="${WIRE}" stroke-width="1.5" fill="var(--card)"/>`;
+  const zigV = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + (i % 2 ? -5 : 5)} ${y + 2 + i * 4}`; return `${z} L${x} ${y + 24}`; };
+  const zigH = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + 2 + i * 4} ${y + (i % 2 ? 4 : -4)}`; return `${z} L${x + 24} ${y}`; };
+  // TI's measuring circuits (SBAA275A, Figures 2-1, 2-3 and 2-6): the sensor, its leads, the current source, RREF and the ADC.
+  function drawRtd(ok) {
+    const xs = 66, xt = 160, xr = 180, xa = 240, n = state.wires, cR = state.by === "t" ? GREEN : BLUE;
+    const leads = n === 2 ? [30, 62] : n === 3 ? [30, 62, 86] : [14, 30, 62, 86];
+    let o = w(`M${xs} ${n === 4 ? 14 : 30} V34 M${xs} 58 V${n === 2 ? 62 : 86}`) + w(zigV(xs, 34), cR);
+    for (const y of leads) o += w(`M${xs} ${y} H100 M124 ${y} H${xa}`) + w(zigH(100, y), BLUE) + term(xt, y);
+    if (n === 4) o += dot(xs, 30);
+    if (n > 2) o += dot(xs, 62);
+    if (n !== 4) o += w(`M${xa} 14 H210 V30`) + dot(210, 30);
+    if (n === 3) o += w(`M${xa} 46 H210 V62`) + dot(210, 62);
+    if (n === 2) o += w(`M${xr} 62 V86 H${xa}`) + dot(xr, 62);
+    o += dot(xr, 86) + w(zigV(xr, 86), BLUE) + w(`M${xr} 110 V118 M${xr} 112 H${xa} M${xr - 10} 118 H${xr + 10} M${xr - 6} 122 H${xr + 6} M${xr - 2} 126 H${xr + 2}`) + dot(xr, 112);
+    o += `<rect x="${xa}" y="2" width="82" height="122" rx="4" stroke="${BLUE}" stroke-width="1.5"/>`;
+    for (const [y, t] of [[14, "IDAC1"], [30, "AIN1"], ...(n === 3 ? [[46, "IDAC2"]] : []), [62, "AIN2"], [86, "REFP"], [112, "REFN"]]) o += lbl("", xa + 6, y + 4, t, GREY, "start");
+    o += lbl("", xa + 62, 78, "ADC", BLUE) + lbl("", xr + 11, 102, "RREF", BLUE, "start");
+    o += lbl("", xs - 12, 43, RTD_SENSORS[state.r0], BLUE, "end") + lbl("drt", xs - 12, 59, ok ? ohm(state.r) : "R", cR, "end");
+    o += lbl("", 84, 50, ok ? `leads ${n3(state.rl)} Ω each` : "leads", BLUE, "start") + lbl("", 236, 8, ok ? `${n3(state.i)} mA${n === 3 ? " each" : ""}` : "", BLUE, "end");
+    return `<svg width="330" height="138" viewBox="0 -6 330 138" fill="none">${o}</svg>`;
+  }
+  // The junction, its two metals, the cold junction block, copper to the converter (MAX31855 datasheet, typical application circuit).
+  function drawTc(ok) {
+    const k = TC_TYPES[state.type], cT = state.tby === "v" ? GREEN : BLUE, cV = state.tby === "v" ? BLUE : GREEN;
+    let o = w("M22 58 L44 34 H150", BLUE) + w("M22 58 L44 82 H150", BLUE) + `<circle cx="22" cy="58" r="4" fill="${cT}"/>`;
+    o += `<rect x="138" y="20" width="24" height="76" rx="3" stroke="${GREY}" stroke-width="1.2" stroke-dasharray="4 3"/>` + w("M150 34 H236 M150 82 H236") + term(150, 34) + term(150, 82);
+    o += `<rect x="236" y="20" width="86" height="76" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", 242, 38, "T+", GREY, "start") + lbl("", 242, 86, "T−", GREY, "start") + lbl("", 279, 113, `MAX31855${state.type}`, BLUE);
+    for (const [y, t] of [[34, "SCK"], [58, "SO"], [82, "CS"]]) o += w(`M322 ${y} H330`) + lbl("", 316, y + 4, t, GREY, "end");
+    o += lbl("", 90, 26, `+ ${k.plus}`, BLUE) + lbl("", 90, 98, `− ${k.minus}`, BLUE);
+    o += lbl("dth", 36, 62, ok ? T(state.th) : "hot junction", cT, "start") + lbl("dv", 199, 62, ok ? `${num(state.v, 3)} mV` : "", cV);
+    o += lbl("", 150, 113, ok ? `cold junction ${T(state.cj)}` : "cold junction", BLUE) + lbl("", 150, 13, "copper from here", GREY, "start");
+    return `<svg width="330" height="118" viewBox="0 0 330 118" fill="none">${o}</svg>`;
+  }
+  const diagram = () => { const ok = !problem(); return state.mode === "rtd" ? drawRtd(ok) : drawTc(ok); };
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  const block = (head, trio, sub, bad, rows) => `<div class="result-field">
+          <div class="result-head"><span class="label">${head}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${bad ? ` style="color:${RED}"` : ""}>${sub}</div>
+        </div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${PTC_NOTES[state.mode]}</div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    if (state.mode === "rtd") {
+      const k = calcRtd(), byT = state.by === "t", lost = !isFinite(k.lead);
+      const sub = k.wrong ? `class ${state.cls} calls for 3 or 4 wires` : k.out ? `outside class ${state.cls}, ${range(k.lim)}` : state.wires === 2 ? "two wires: their resistance reads as heat" : state.wires === 3 ? "three wires: cancels if the leads match" : "four wires: the leads add nothing";
+      const s = state.r0 * rtdRatio(Math.max(-200, state.t - k.tol)), e = state.r0 * rtdRatio(state.t + k.tol);
+      const rows = row("Sensitivity", `${n3(k.slope / (isF() ? 1.8 : 1))} Ω/${state.u}`, "slope") + row(`Class ${state.cls} allows`, k.out ? "not defined here" : `${ohm(s)} to ${ohm(e)}`, "span", k.out ? RED : "") +
+        row(`Class ${state.cls}, ${state.el === "film" ? "film" : "wire wound"}`, range(k.lim), "lim", k.out ? RED : "") + row("Across the sensor", si(k.v, "V"), "vs") +
+        row("Self-heating", `${dT(k.heat, 3)} at ${k.e} mW/°C`, "heat", k.hot ? RED : "");
+      return block(byT ? `${RTD_SENSORS[state.r0]} at ${T(state.t, 2)}` : `${RTD_SENSORS[state.r0]} at ${ohm(state.r)}`, cell(byT ? "Resistance" : "Temperature", byT ? ohm(state.r) : T(state.t, 2), "t1") +
+        cell("Tolerance", k.out ? "—" : `±${dT(k.tol)}`, "t2", k.out ? RED : "") + cell("Leads add", lost ? "off the curve" : dT(k.lead), "t3", k.lead > k.tol || lost ? RED : ""), sub, k.wrong || k.out, rows);
+    }
+    const k = calcTc(), byV = state.tby === "v", off = isFinite(k.bare) ? k.bare - state.th : NaN;
+    const sub = k.out ? `outside class ${tcClass()}, ${range(k.q)}` : `${num(state.v, 3)} mV + ${k.ecj.toFixed(3).replace("-", "−")} mV for the cold junction`.replace("+ −", "− ");
+    const rows = row("Without the cold junction", isFinite(off) ? `${T(k.bare)}, ${dT(Math.abs(off), 1)} ${off < 0 ? "low" : "high"}` : "off the curve", "bare") +
+      row(`MAX31855${state.type} reads`, th855(k) ? `${T(k.chip)}, before correction` : `only ${range(k.k.chip)}`, "chip", th855(k) ? "" : RED) + row(`Class ${tcClass()} covers`, range(k.q), "lim", k.out ? RED : "") +
+      row(`Type ${state.type} range`, range(tcRange(state.type)), "rng") + row("Order", `Maxim MAX31855${state.type}ASA+ (SO-8)`, "ord");
+    return block(byV ? `Type ${state.type}, ${num(state.v, 3)} mV` : `Type ${state.type} at ${T(state.th)}`, cell(byV ? "Temperature" : "Voltage", byV ? T(state.th) : `${num(state.v, 3)} mV`, "t1") +
+      cell("Tolerance", k.out ? "—" : `±${dT(k.tol, 1)}`, "t2", k.out ? RED : "") + cell(`Per ${state.u}`, `${n3((k.slope * 1000) / (isF() ? 1.8 : 1))} µV`, "t3"), sub, k.out, rows);
+  }
+  function show() {
+    link();
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const set = (key, v) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && el !== document.activeElement) el.value = v; };
+    if (state.mode === "rtd") { if (state.by === "t") set("r", boxR()); else set("t", boxT(state.t, 2)); }
+    else if (state.tby === "v") set("th", boxT(state.th, 1)); else set("v", boxV());
+  }
+  const boxT = (t, p) => (isFinite(t) ? String(Number(toU(t).toFixed(p)) || 0) : ""), boxR = () => (isFinite(state.r) ? String(Number(state.r.toFixed(2))) : ""), boxV = () => (isFinite(state.v) ? String(Number(state.v.toFixed(3)) || 0) : "");
+
+  const example = (st) => () => {
+    Object.assign(state, { rl: 0.5, i: 1, cj: 25, r0: 100 }, st);
+    ["mode", "cls", "el", "type", "tcls"].forEach((key) => { if (key in st) setPref(C, key, st[key]); });
+    setPref(C, "r0", String(state.r0)); if (st.wires) setPref(C, "wires", String(st.wires));
+    paint();
+  };
+  useExamples([
+    { title: "Pt100 at 100 °C, two wires", note: "138.51 Ω; leads of 0.5 Ω each add 2.64 °C, over three times class B's tolerance.",
+      apply: example({ mode: "rtd", by: "t", t: 100, wires: 2, cls: "B", el: "film" }) },
+    { title: "Reading a Pt1000", note: "A Pt1000 at 1194 Ω is at 50 °C; the same leads add only 0.26 °C.",
+      apply: example({ mode: "rtd", by: "r", r: 1194, r0: 1000, wires: 2, cls: "B", el: "film" }) },
+    { title: "Pt100 below zero, four wires", note: "60.26 Ω at −100 °C, class A wire wound: ±0.35 °C, and the leads add nothing.",
+      apply: example({ mode: "rtd", by: "t", t: -100, wires: 4, cls: "A", el: "wire" }) },
+    { title: "TI's type K example", note: "24.904 mV with a 25 °C cold junction: 623.5 °C, where the voltage alone says 600 °C.",
+      apply: example({ mode: "tc", type: "K", tby: "v", v: 24.904, tcls: "2" }) },
+    { title: "Type T in a freezer", note: "−40 °C from a 25 °C room: the voltage is negative, −2.467 mV.",
+      apply: example({ mode: "tc", type: "T", tby: "t", th: -40, tcls: "1" }) },
+  ]);
+
+  function paint() {
+    link();
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const unit = `<select data-tunit>${["°C", "°F"].map((u) => `<option ${state.u === u ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+    const box = (name, key, v, u, signed) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}"${signed ? ' data-signed="1"' : ""} value="${v}" />${u}</div></div>`;
+    const pick = (name, key, opts, cur) => `<div class="field"><label><span class="field-name">${name}</span></label><select data-pick="${key}">${opts.map(([v, t]) => `<option value="${v}" ${String(cur) === String(v) ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+    const MODES = [["rtd", "Pt100 / Pt1000"], ["tc", "Thermocouple"]];
+    const inputs = state.mode === "rtd"
+      ? `<div class="field-pair">${box("Temperature", "t", boxT(state.t, 2), unit, true)}${box("Resistance", "r", boxR(), fixed("Ω"))}</div>
+      <div class="field-pair">${pick("Sensor", "r0", Object.entries(RTD_SENSORS), state.r0)}${pick("Wires", "wires", [[2, "2-wire"], [3, "3-wire"], [4, "4-wire"]], state.wires)}${box("Each lead", "rl", boxFmt(state.rl), fixed("Ω"))}</div>
+      <div class="field-pair">${pick("Class", "cls", Object.keys(RTD_CLASSES).map((c) => [c, c]), state.cls)}${pick("Element", "el", [["film", "Film"], ["wire", "Wire"]], state.el)}${box("Current", "i", boxFmt(state.i), fixed("mA"))}</div>`
+      : `<div class="field-pair">${box("Voltage", "v", boxV(), fixed("mV"), true)}${box("Hot junction", "th", boxT(state.th, 1), unit, true)}</div>
+      <div class="field-pair">${pick("Type", "type", TYPES.map((c) => [c, c]), state.type)}${pick("Class", "tcls", Object.keys(TC_TYPES[state.type].tol).map((c) => [c, c]), tcClass())}${box("Cold junction", "cj", boxT(state.cj, 2), fixed(state.u))}</div>`;
+    const F = state.mode === "rtd"
+      ? [["R = R0 (1 + A t + B t²)   (0 to 850 °C)", "R = R0 (1 + A t + B t² + C (t − 100) t³)   (below 0)", "Class B: ±(0.3 + 0.005 |t|) °C", "Self-heating = I² R / E"],
+        "The curve and its constants are those of IEC 60751:2022: A = 3.9083 × 10⁻³, B = −5.775 × 10⁻⁷, C = −4.183 × 10⁻¹². The tolerances and their ranges are its Table 2, for complete thermometers; classes AA, A and C are 0.1 + 0.0017 |t|, 0.15 + 0.002 |t| and 0.6 + 0.01 |t|. The standard asks for 3 or 4 wires in any class better than B. The self-heating coefficients, 2.5 mW/°C for a small film sensor and 65 for a large wire-wound one, are TI's typical figures; the row turns red when the heating passes a quarter of the tolerance."]
+      : [["V = E(hot) − E(cold)", "t = E⁻¹(V + E(cold))", "E(t) = Σ cᵢ tⁱ   (ITS-90)", "MAX31855: t = V / S + cold"],
+        "E(t) is the ITS-90 reference function of each type, a polynomial with the cold junction at 0 °C, from NIST Monograph 175; IEC 60584-1 uses the same. The tool solves it backwards for the temperature. The tolerances are the classes of IEC 60584-1, as printed by TI and TC Direct. The MAX31855 corrects the cold junction but takes the curve as a straight line of S µV/°C, so far from room temperature its reading must be corrected in software."];
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Resistance or voltage to temperature, and back")}
+
+      <div class="mode-pills">${MODES.map(([key, name]) => `<button class="pill ${key === state.mode ? "active" : ""}" data-pill="${key}" style="${key === state.mode ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:${domain.color}">Your inputs</div>
+      ${inputs}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(F[0], F[1])}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (m) => { state.mode = m; setPref(C, "mode", m); paint(); });
+    const un = app.querySelector("[data-tunit]");
+    un.onchange = () => { state.u = un.value; setPref(C, "u", state.u); paint(); };
+    app.querySelectorAll("[data-pick]").forEach((el) => {
+      const key = el.dataset.pick;
+      el.onchange = () => { state[key] = key === "r0" || key === "wires" ? Number(el.value) : el.value; setPref(C, key, el.value); paint(); };
+    });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
+        state[key] = key === "t" || key === "th" || key === "cj" ? fromU(v) : v;
+        if (key === "t" || key === "r") state.by = key;
+        if (key === "v" || key === "th") state.tby = key === "v" ? "v" : "t";
+        show();
+      };
     });
   }
 

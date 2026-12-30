@@ -30,6 +30,7 @@ will key on, since that is the id the app already holds for each tool.
 - Resistors → [Wheatstone bridge](#wheatstone-bridge)
 - Resistors → [Delta-Y transform](#delta-y-transform)
 - Resistors → [NTC/PTC thermistor](#ntcptc-thermistor)
+- Resistors → [RTD & thermocouple](#temp-sensor)
 - Capacitors → [Ceramic cap code](#ceramic-cap-code)
 - Capacitors → [Film capacitor code](#film-capacitor-code)
 - Capacitors → [SMD cap code](#cap-smd-code)
@@ -1200,8 +1201,8 @@ equation, which fits three points instead of two.
   protectors) jump sharply by orders of magnitude at a trip temperature. No
   single smooth formula describes them, and they are not modelled.
 - A platinum RTD is not exactly linear; the linear model is within a few
-  tenths of a degree over 0–100 °C, and the full Callendar-Van Dusen equation
-  is needed beyond that.
+  tenths of a degree over 0–100 °C. The
+  [RTD & thermocouple](#temp-sensor) tool uses the full equation.
 
 ### What it deliberately does not do
 
@@ -1220,6 +1221,135 @@ The review made the temperature field accept negative values on an iPhone,
 whose number keypad has no minus key; limited the resistance units to Ω, kΩ
 and MΩ; and replaced the table of "typical" B values, which had no source,
 with the Vishay figures.
+
+[↑ Index](#index)
+
+---
+
+<a id="temp-sensor"></a>
+## RTD & thermocouple
+
+`calc: temp-sensor` · Passive components › Resistors
+
+### What it shows
+
+Turns the reading of a temperature sensor into a temperature, or a temperature
+into the reading to expect, with the circuit that measures it.
+
+- **Pt100 / Pt1000**: resistance and temperature, the tolerance of the
+  sensor's class, and the error its connecting wires add with 2, 3 or 4 wires.
+  Below: the sensitivity, the resistance band the class allows, the class's
+  temperature range, the voltage across the sensor and its self-heating.
+- **Thermocouple**: voltage and temperature for types K, J, T, E, N, R and S,
+  with the cold junction at the temperature you give; the class tolerance and
+  the microvolts per degree. Below: what the voltage alone would say, what a
+  MAX31855 converter would read, the ranges and the converter to order.
+
+°C or °F applies to every temperature on the screen.
+
+### Sources
+
+- **Platinum curve, classes, wires, current:** IEC 60751:2022, third edition,
+  clauses 4.2, 5.2, 5.3 and 5.5, read as text in the publisher's free preview.
+  The preview stops at clause 6; the tables of Annex A were not read. In this
+  edition the formula is the standard and the tables are only informative.
+- **Circuits for 2, 3 and 4 wires, self-heating coefficients:** Texas
+  Instruments SBAA275A, *A Basic Guide to RTD Measurements*, read as text.
+- **Thermocouple curves:** the ITS-90 reference functions of NIST Monograph
+  175. The IEC 60584-1:2013 preview says the standard uses the same ones for
+  these types. NIST's own site was out of service, so the coefficients were
+  taken from a public-domain Python package (thermocouples_reference 0.20) that
+  copies NIST's files; see "How it was checked".
+- **Thermocouple classes:** Texas Instruments SBAA274A (types K, J, T, E, S)
+  and TC Direct's table (K, J, T, N, R, S). Both print the IEC values; the
+  clause itself was not read.
+- **Converter:** Maxim MAX31855 datasheet 19-5793 Rev 2: sensitivities, the
+  range of each version, pins and order codes.
+
+### What it means
+
+An **RTD** (resistance temperature detector) is a metal resistor used as a
+thermometer. A **Pt100** is platinum, 100 Ω at 0 °C; a Pt1000 is 1000 Ω. It
+gains about 0.385 Ω per °C for each 100 Ω, on a known, slightly bent curve.
+
+- **Class**: how far the sensor may be from the curve. Class B is
+  ±(0.3 + 0.005 |t|) °C: ±0.3 at 0 °C, ±0.8 at 100 °C. Each class holds only
+  over a range, wider for a wire-wound element than for a film one.
+- **2-wire**: the meter sees the sensor and its two leads. On a Pt100, 1 Ω of
+  wire reads as 2.6 °C; on a Pt1000, as 0.26 °C.
+- **3-wire**: two equal currents make equal drops in two leads, which cancel.
+- **4-wire**: two wires carry the current and two others, with no current in
+  them, measure the voltage. Their resistance does not matter.
+- **Self-heating**: the measuring current warms the sensor, by I² R divided by
+  the power needed for one degree.
+
+A **thermocouple** is two wires of different metals joined at one end. It makes
+a small voltage that depends on the temperature of the joined end, the hot
+junction, and on that of the other end, the **cold junction**, where the metals
+meet copper. The published curves assume a cold junction at 0 °C. Yours is at
+room temperature, so its voltage has to be added back before using the curve:
+
+    E(hot) = V + E(cold)
+
+TI's example: a type K gives 24.904 mV with its cold junction at 25 °C. The
+curve gives 1.000 mV for 25 °C, so the total is 25.904 mV: 623.5 °C. The voltage
+alone says 600 °C. Adding 25 °C to that gives 625 °C, wrong too, because the
+curve is not straight.
+
+The **MAX31855** measures its own temperature as the cold junction and corrects
+for it, but takes the curve as a straight line. The screen gives the number it
+returns, so software can be checked against it.
+
+### Why the values are these
+
+    R = R0 (1 + A t + B t²)                     0 to 850 °C
+    R = R0 (1 + A t + B t² + C (t − 100) t³)    −200 to 0 °C
+    A = 3.9083 × 10⁻³, B = −5.775 × 10⁻⁷, C = −4.183 × 10⁻¹²
+
+Above 0 °C the temperature is the solution of the quadratic; below, and for
+thermocouples, it is found by halving the interval until it closes.
+
+| Class | Tolerance, °C | Film, °C | Wire wound, °C |
+|---|---|---|---|
+| AA | 0.1 + 0.0017 \|t\| | 0 to 150 | −50 to 250 |
+| A | 0.15 + 0.002 \|t\| | −30 to 300 | −100 to 450 |
+| B | 0.3 + 0.005 \|t\| | −50 to 500 | −196 to 600 |
+| C | 0.6 + 0.01 \|t\| | −50 to 600 | −196 to 600 |
+
+These are the classes for complete thermometers. The standard asks for 3 or 4
+wires in any class better than B, and for a self-heating of no more than a
+quarter of the tolerance; the screen says so in both cases.
+
+| Type | Class 1 | Class 2 | Class 3 |
+|---|---|---|---|
+| K, N | 1.5 or 0.4 %, −40 to 1000 | 2.5 or 0.75 %, −40 to 1200 | 2.5 or 1.5 %, −200 to 40 |
+| J | 1.5 or 0.4 %, −40 to 750 | 2.5 or 0.75 %, −40 to 750 | none |
+| E | 1.5 or 0.4 %, −40 to 800 | 2.5 or 0.75 %, −40 to 900 | 2.5 or 1.5 %, −200 to 40 |
+| T | 0.5 or 0.4 %, −40 to 350 | 1 or 0.75 %, −40 to 350 | 1 or 1.5 %, −200 to 40 |
+| R, S | 1, plus 0.003 per °C over 1100, 0 to 1600 | 1.5 or 0.25 %, 0 to 1600 | none |
+
+The larger of the two figures applies, in °C.
+
+### Limits
+
+- The self-heating uses TI's typical 2.5 mW/°C for a small film element and
+  65 mW/°C for a large wire-wound one. Your sensor's datasheet has its own.
+- For 3 wires the leads are taken as equal. What does not match remains.
+- The tolerance is that of the sensor as delivered. Drift, the ADC, the
+  converter and the cold-junction sensor add their own errors.
+- Type B is left out: it has no MAX31855 version. Types C and A are too.
+- RREF, the ADC's gain and its filter are not calculated.
+
+### How it was checked
+
+- The platinum formula was calculated separately: 18.52 Ω at −200 °C,
+  138.51 Ω at 100 °C, 390.48 Ω at 850 °C.
+- The thermocouple polynomials join within 0.000001 mV where their pieces
+  meet, and give the end-of-range voltages TI prints, apart from the low end of
+  type E, where TI has −9.385 mV for −9.835. The slopes of the MAX31855
+  datasheet follow from them: 41.276 µV/°C for K, 57.953 for J. All the type K
+  coefficients match those in Adafruit's MAX31855 driver.
+- TI's worked example comes out at 623.5 °C, as printed.
 
 [↑ Index](#index)
 
