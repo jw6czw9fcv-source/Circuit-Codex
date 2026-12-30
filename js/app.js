@@ -4507,7 +4507,7 @@ function renderKirchhoff(domain, tool, favId) {
     const dir = state.mode === "kcl"
       ? (u > 0 ? "flows into the node" : "flows out of the node")
       : (u > 0 ? "is a rise, like a source" : "is a drop, like a resistor");
-    return `The missing term ${dir}, bringing the sum to zero.`;
+    return `It ${dir}, making the sum zero.`;
   }
 
   const shown = (r) => boxFmt(r.si / units()[r.unit]);
@@ -6240,7 +6240,7 @@ function renderAsciiTable(domain, tool, favId) {
         </div>
         <div class="result-value"><span class="num ascii-glyph${i.ctl ? " ctl" : ""}" data-res="main">${htmlEsc(i.label)}</span></div>
         <div class="result-sub" data-res="extras">${htmlEsc(i.extras)}</div>
-        <div class="result-sub ascii-meaning" data-res="meaning">${htmlEsc(i.meaning)}</div>
+        <div data-prose class="result-sub ascii-meaning" data-res="meaning">${htmlEsc(i.meaning)}</div>
       </div>`;
   }
 
@@ -6624,9 +6624,9 @@ function renderWireGauge(domain, tool, favId) {
     // The limit, what it is for, and how much of it the current uses.
     let limitNum = "—", limitSub;
     if (w.dT <= 0) {
-      limitSub = warn("the ambient is at or above the insulation's rating");
+      limitSub = warn("ambient over its rating");
     } else if (w.limit === null) {
-      limitSub = "the chart covers 26 AWG to 4/0 only";
+      limitSub = "26 AWG to 4/0 only";
     } else {
       limitNum = siFormat(w.limit, "A", 3);
       const n = Math.round(state.wires);
@@ -9350,7 +9350,7 @@ function renderLedSeriesResistor(domain, tool, favId) {
     app.querySelector('[data-res="e24"]').textContent = up.exact
       ? `${formatOhms(up.value)} is an ${series()} standard value.`
       : `Next ${series()} value up: ${formatOhms(up.value)} → ${siFormat(r.vr / up.value, "A", 3)} through the LED${state.n > 1 ? "s" : ""}.`;
-    shift.textContent = `${siFormat(r.vr, "V")} across R — 0.1 V more or less of Vf changes the current ${Number(r.shiftPct.toFixed(1))}%.`;
+    shift.textContent = `${siFormat(r.vr, "V")} across R; ±0.1 V of Vf moves the current ${Number(r.shiftPct.toFixed(1))}%.`;
     shift.className = r.tight ? "error-text" : "result-sub";
   }
 
@@ -9983,7 +9983,7 @@ const DB_ABS_KIND = {
   dbm: { label: "dBm", sub: "power against 1 mW", ref: 1e-3, qty: "power" },
   dbw: { label: "dBW", sub: "power against 1 W", ref: 1, qty: "power" },
   dbv: { label: "dBV", sub: "voltage against 1 V rms", ref: 1, qty: "voltage" },
-  dbu: { label: "dBu", sub: "voltage against 0.7746 V rms (1 mW in 600 Ω)", ref: DBU_REF_V, qty: "voltage" },
+  dbu: { label: "dBu", sub: "voltage against 0.7746 V rms (audio)", ref: DBU_REF_V, qty: "voltage" },
   dbmv: { label: "dBmV", sub: "voltage against 1 mV rms (cable TV)", ref: 1e-3, qty: "voltage" },
   dbuv: { label: "dBµV", sub: "voltage against 1 µV rms (RF, EMC)", ref: 1e-6, qty: "voltage" },
 };
@@ -10647,7 +10647,7 @@ function renderZenerRegulation(domain, tool, favId) {
       : `<div class="result-field">
           <div class="result-head"><span class="label">Series resistor</span></div>
           <div class="result-value"><span class="num" data-res="pick">${w.rMax >= w.rMin ? `no ${eSeriesForTolerance(state.tol)} value` : "none works"}</span></div>
-          <div class="result-sub" data-res="sub">${w.rMax >= w.rMin ? `only ${rangeTxt}` : warn(`it must be under ${formatOhms(w.rMax)} to feed the load and over ${formatOhms(w.rMin)} to spare the zener: a bigger zener, or a narrower supply or load range`)}</div>
+          <div class="result-sub" data-res="sub">${w.rMax >= w.rMin ? `only ${rangeTxt}` : warn(`no value: the load needs ≤ ${formatOhms(w.rMax)}, the zener ≥ ${formatOhms(w.rMin)}`)}</div>
         </div>`;
     // The resistor in use, at the two extremes.
     const r = s.rs;
@@ -10660,14 +10660,14 @@ function renderZenerRegulation(domain, tool, favId) {
     const ilFeed = (s.vinMin - z.vzMax) / r - s.izMin;
     const lowOk = izLow >= s.izMin * (1 - 1e-9), highOk = izHigh <= z.izMax * (1 + 1e-9);
     // ZZT is the slope at the test current; near the knee it is ZZK, steeper.
-    const shift = z.zzt ? `, plus about ${val(z.zzt * Math.max(izHigh - Math.max(izLow, 0), 0), "V")} over that current range (ZZT ${z.zzt} Ω; more near the knee, ZZK ${z.zzk} Ω)` : "";
+    const shift = z.zzt ? row("Current adds", `about ${val(z.zzt * Math.max(izHigh - Math.max(izLow, 0), 0), "V")} (ZZT ${z.zzt} Ω, ZZK ${z.zzk} Ω)`, "shift") : "";
     return `${head}
         <div class="field notation-box">
-          ${row(`Zener current with ${formatOhms(r)}`, !lowOk ? warn(`${izTxt}: under ${val(s.izMin, "A")} at the lowest supply and heaviest load, it drops out`) : !highOk ? warn(`${izTxt}: over its ${val(z.izMax, "A")} at the highest supply and lightest load`) : izTxt, "iz")}
-          ${row("Most load it feeds", ilFeed > 0 ? `${val(ilFeed, "A")}, a load of ${formatOhms(z.vzMax / ilFeed)} or more` : warn(`none: even with no load the zener gets under ${val(s.izMin, "A")}`), "feed")}
+          ${row("Zener current", !lowOk ? warn(`${izTxt}, drops out`) : !highOk ? warn(`${izTxt}: over its ${val(z.izMax, "A")}`) : izTxt, "iz")}
+          ${row("Most load it feeds", ilFeed > 0 ? `${val(ilFeed, "A")}, a load of ${formatOhms(z.vzMax / ilFeed)} or more` : warn(`none: the zener gets under ${val(s.izMin, "A")}`), "feed")}
           ${row("Zener heat, worst", pz > z.pz ? warn(`${val(pz, "W")}, over its ${val(z.pz, "W")}`) : `${val(pz, "W")} of its ${val(z.pz, "W")}`, "pz")}
           ${row("Resistor heat, worst", val(pr, "W"), "pr")}
-          ${row("Output", z.vzMin === z.vzMax ? `${val(z.vz, "V")}${shift}` : `${val(z.vzMin, "V")} to ${val(z.vzMax, "V")} (Vz tolerance)${shift}`, "vout")}
+          ${row(z.vzMin === z.vzMax ? "Output" : "Output, Vz tolerance", z.vzMin === z.vzMax ? val(z.vz, "V") : `${val(z.vzMin, "V")} to ${val(z.vzMax, "V")}`, "vout")}${shift}
         </div>`;
   }
 
@@ -10879,7 +10879,7 @@ function renderZenerTransistor(domain, tool, favId) {
         <div class="result-field">
           <div class="result-head"><span class="label">Output</span><span class="badge-calc">${ICONS.bolt2}Calculated</span></div>
           <div class="result-value"><span class="num" data-res="vout">${voutTxt}</span></div>
-          <div class="result-sub" data-res="sub">Vz less ${val(s.vbe, "V")} base-emitter; the zener's resistor ${w.pick ? `${formatOhms(w.pick)} (${eSeriesForTolerance(state.tol)}, any from ${rangeTxt})` : w.rMax >= w.rMin ? `only ${rangeTxt}, no ${eSeriesForTolerance(state.tol)} value` : warn(`none works: under ${formatOhms(w.rMax)} to feed the base, over ${formatOhms(w.rMin)} to spare the zener`)}</div>
+          <div class="result-sub" data-res="sub">${w.pick || w.rMax >= w.rMin ? "zener resistor " : ""}${w.pick ? `${formatOhms(w.pick)} (${eSeriesForTolerance(state.tol)}; ${rangeTxt} works)` : w.rMax >= w.rMin ? `only ${rangeTxt}, no ${eSeriesForTolerance(state.tol)} value` : warn(`no resistor: the base needs ≤ ${formatOhms(w.rMax)}, the zener ≥ ${formatOhms(w.rMin)}`)}</div>
         </div>`;
     // The resistor in use.
     const r = s.rs;
@@ -10896,17 +10896,17 @@ function renderZenerTransistor(domain, tool, favId) {
     if (!t.custom && vce > t.vceo) tLimits.push(warn(`over its ${t.vceo} V VCEO`));
     const heat = t.custom ? val(pt, "W")
       : t.pAir && pt <= t.pAir ? `${val(pt, "W")}, within its ${val(t.pAir, "W")} in free air`
-      : pt <= t.pCase ? `${val(pt, "W")}: it needs a heatsink (θJC ${t.thjc} °C/W, see Heat sink sizing)`
-      : warn(`${val(pt, "W")}, over even its ${val(t.pCase, "W")} with the case at 25 °C`);
+      : pt <= t.pCase ? `${val(pt, "W")}: heatsink, θJC ${t.thjc} °C/W`
+      : warn(`${val(pt, "W")}, over its ${val(t.pCase, "W")} maximum`);
     return `${head}
         <div class="field notation-box">
           ${row("Base current, full load", `${val(ib(), "A")} (hFE ${hfe()}${t.custom ? "" : ` min at ${t.hfeAt}`})`, "ib")}
-          ${row(`Zener current with ${formatOhms(r)}`, !lowOk ? warn(`${izTxt}: under ${val(s.izMin, "A")} at the lowest supply and full load`) : !highOk ? warn(`${izTxt}: over its ${val(z.izMax, "A")}`) : izTxt, "iz")}
+          ${row("Zener current", !lowOk ? warn(`${izTxt}, drops out`) : !highOk ? warn(`${izTxt}: over its ${val(z.izMax, "A")}`) : izTxt, "iz")}
           ${row("Zener heat, worst", pz > z.pz ? warn(`${val(pz, "W")}, over its ${val(z.pz, "W")}`) : `${val(pz, "W")} of its ${val(z.pz, "W")}`, "pz")}
           ${row("Resistor heat, worst", val(pr, "W"), "pr")}
           ${row(`${t.custom ? "Transistor" : t.label} heat, worst`, heat, "pt")}
           ${tLimits.length ? row("Ratings", tLimits.join(" · "), "limits") : ""}
-          ${t.custom ? "" : row("Base-emitter drop", `0.7 V is Kuphaldt's figure; the datasheet gives up to ${val(t.vbe, "V")} at ${t.vbeAt}`, "vbe")}
+          ${t.custom ? "" : row("Base-emitter drop", `0.7 V taken, up to ${val(t.vbe, "V")} at ${t.vbeAt}`, "vbe")}
         </div>`;
   }
 
@@ -11062,13 +11062,13 @@ const LDO_PARTS = {
     pkgs: [["TO-220", 24.8], ["TO-263", 25.3], ["TO-252", 30.3]] },
   custom: { label: "Custom", custom: true, pkgs: [] },
   lm7805: { label: "7805", fixed: 5, voutMin: 4.8, voutMax: 5.2, iq: 8e-3, iqIsMax: true,
-    need: () => 2.5, needText: "the 2.5 V it needs (7.5 V in)", imax: 1.5, vinMax: 35,
+    need: () => 2.5, needText: "the 2.5 V needed (7.5 V in)", imax: 1.5, vinMax: 35,
     pkgs: [["TO-220", 23.9], ["TO-263", 44.8], ["SOT-223", 62.1]] },
   lm7812: { label: "7812", fixed: 12, voutMin: 11.5, voutMax: 12.5, iq: 8e-3, iqIsMax: true,
-    need: () => 2.6, needText: "the 2.6 V it needs (14.6 V in)", imax: 1.5, vinMax: 35,
+    need: () => 2.6, needText: "the 2.6 V needed (14.6 V in)", imax: 1.5, vinMax: 35,
     pkgs: [["TO-220", 23.9], ["TO-263", 44.8]] },
   lm7815: { label: "7815", fixed: 15, voutMin: 14.4, voutMax: 15.6, iq: 8e-3, iqIsMax: true,
-    need: () => 2.7, needText: "the 2.7 V it needs (17.7 V in)", imax: 1.5, vinMax: 35,
+    need: () => 2.7, needText: "the 2.7 V needed (17.7 V in)", imax: 1.5, vinMax: 35,
     pkgs: [["TO-220", 23.9]] },
   ams1117_33: { label: "AMS1117-3.3", fixed: 3.3, voutMin: 3.251, voutMax: 3.349, iq: 5e-3,
     need: () => 1.1, imax: 1, vinMax: 15,
@@ -11174,9 +11174,9 @@ function renderLinearRegulator(domain, tool, favId) {
     const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
     const r1Current = (r1) => {
       const i = vref() / r1;
-      if (p.custom) return row("Current through R1", val(i, "A"), "ir1");
-      const ok = i >= p.iminMax ? "above the max minimum load" : i >= p.imin ? `above the typical minimum load, not the ${val(p.iminMax, "A")} max` : `below the ${val(p.imin, "A")} minimum load`;
-      return row("Current through R1", `${val(i, "A")}, ${ok}`, "ir1");
+      if (p.custom) return row("R1's current", val(i, "A"), "ir1");
+      const ok = i >= p.iminMax ? "over the max minimum load" : i >= p.imin ? `${val(p.iminMax, "A")} is the safe minimum` : `below the ${val(p.imin, "A")} minimum load`;
+      return row("R1's current", `${val(i, "A")}, ${ok}`, "ir1");
     };
     if (m === "vout") {
       const v = voutOf(s.r1, s.r2);
@@ -11214,12 +11214,12 @@ function renderLinearRegulator(domain, tool, favId) {
     const eff = (vo * s.iload) / (s.vin * (s.iload + iq)) * 100;
     const warn = (t) => `<span style="color:#E0A85E">${t}</span>`;
     const what = p.needText || `its dropout (${val(need, "V", 3)})`;
-    const headroomText = drop >= need ? `${val(drop, "V")} across it, above ${what}` : warn(`${val(drop, "V")} across it, under ${what}: it will not regulate`);
+    const headroomText = drop >= need ? `${val(drop, "V")}, over ${what}` : warn(`${val(drop, "V")}, under ${what}`);
     // The lower of the heat limit and the part's rating.
-    const capText = p.imax && iMaxHeat > p.imax ? `${val(p.imax, "A", 3)}, its rating (heat alone: ${val(iMaxHeat, "A", 3)})` : val(iMaxHeat, "A", 3);
+    const capText = p.imax && iMaxHeat > p.imax ? `${val(p.imax, "A", 3)} rating (heat: ${val(iMaxHeat, "A", 3)})` : val(iMaxHeat, "A", 3);
     const limits = [];
     if (p.imax && s.iload > p.imax) limits.push(warn(`over its ${val(p.imax, "A")} rating`));
-    if (p.vinMax && s.vin > p.vinMax) limits.push(warn(`input over its ${p.vinMax} V maximum`));
+    if (p.vinMax && s.vin > p.vinMax) limits.push(warn(`input over ${p.vinMax} V`));
     if (p.diffMax && drop > p.diffMax) limits.push(warn(`over the ${p.diffMax} V it takes across it`));
     return `
       <div class="result-pair">
@@ -11236,9 +11236,9 @@ function renderLinearRegulator(domain, tool, favId) {
       </div>
       <div class="field notation-box">
         ${p.fixed ? row("Output", `${val(p.voutMin, "V")} to ${val(p.voutMax, "V")}`, "range") : ""}
-        ${row("Headroom", headroomText, "headroom")}
+        ${row("Headroom", headroomText, "headroom")}${drop >= need ? "" : row("Regulation", warn("none: the output will sag"), "noreg")}
         ${p.fixed ? row("Its own current", `${p.iqIsMax ? "up to " : ""}${val(iq, "A", 2)} to ground: ${val(pIq, "W", 3)}`, "iq") : ""}
-        ${row(`Most current under ${LDO_TJ_MAX} °C`, capText, "imax")}
+        ${row(`Most current, ${LDO_TJ_MAX} °C`, capText, "imax")}
         ${limits.length ? row("Ratings", limits.join(" · "), "limits") : ""}
       </div>`;
   }
@@ -11462,7 +11462,6 @@ function renderDecoupling(domain, tool, favId) {
     if (state.kinds.length > 1) {
       for (const [f, v] of pts) if (f > fres[0] && f < fres[fres.length - 1] && (!peak || v > peak[1])) peak = [f, v];
     }
-    const kindTxt = state.kinds.map((k) => `${val(k.c, "F")} at ${val(srf(k), "Hz")}`).join(", ");
     const band = !under ? warn(`never: the lowest is ${val(pts[iMin][1], "Ω")} at ${val(pts[iMin][0], "Hz")}; more capacitors or lower ESR`)
       : `${a === 0 ? "below 1 kHz" : val(pts[a][0], "Hz")} to ${b === pts.length - 1 ? "past 10 GHz" : val(pts[b][0], "Hz")}`;
     return `
@@ -11474,9 +11473,9 @@ function renderDecoupling(domain, tool, favId) {
         <div class="field notation-box">
           ${row("Under the target", band, "band")}
           ${peak ? row("Anti-resonance", peak[1] > zt ? warn(`${val(peak[1], "Ω")} at ${val(peak[0], "Hz")}, over the target`) : `${val(peak[1], "Ω")} at ${val(peak[0], "Hz")}, under the target`, "peak") : ""}
-          ${row("Resonances", kindTxt, "res")}
-          ${row("Bulk capacitance", cTot >= bulk ? `${val(cTot, "F")} of the ${val(bulk, "F")} needed for ${val(s.tSlow, "s")}` : warn(`${val(cTot, "F")}, under the ${val(bulk, "F")} needed for ${val(s.tSlow, "s")}`), "bulk")}
-          ${row("Inductance", lTot <= lMax ? `${val(lTot, "H")}, under the ${val(lMax, "H")} a ${val(s.tFast, "s")} edge allows` : warn(`${val(lTot, "H")}, over the ${val(lMax, "H")} a ${val(s.tFast, "s")} edge allows`), "ind")}
+          ${state.kinds.map((k, i) => row(`${val(k.c, "F")} resonates at`, val(srf(k), "Hz"), i ? `res${i + 1}` : "res")).join("")}
+          ${row(`Bulk for ${val(s.tSlow, "s")}`, cTot >= bulk ? `${val(cTot, "F")} of the ${val(bulk, "F")} needed` : warn(`${val(cTot, "F")}, under the ${val(bulk, "F")} needed`), "bulk")}
+          ${row("Inductance", lTot <= lMax ? `${val(lTot, "H")}, under ${val(lMax, "H")} for a ${val(s.tFast, "s")} edge` : warn(`${val(lTot, "H")}, over ${val(lMax, "H")} for a ${val(s.tFast, "s")} edge`), "ind")}
         </div>`;
   }
 
@@ -11735,16 +11734,15 @@ function renderViaCurrent(domain, tool, favId) {
     const near = VC_CASES.map((c) => ({ c, d: Math.abs(c[0] * c[1] * TRACE_OZ_MIL * 0.0254 / (c[2] * VC_SIM_VIA_MM2) - ratio), di: Math.abs(c[3] - s.i) }))
       .sort((x, y) => x.d - y.d || x.di - y.di)[0].c;
     const [cw, coz, cn, ci, ctc, cvia] = near;
-    const hotter = cvia - ctc;
     const warn = (t) => `<span style="color:#E0A85E">${t}</span>`;
     const amps = `${Number(s.i.toPrecision(3))} A`, riseTxt = `${Number(s.rise.toPrecision(3))} °C`;
     // Which copper the vias match: the current's need, or a wider trace.
     const sub = a.need > a.trace
-      ? `${amps} needs a ${len(a.wNeed)} trace for ${riseTxt}: ${mm2(a.need)}, one via ${mm2(a.via)}`
-      : `the trace's ${mm2(a.trace)} (${amps} needs only ${len(a.wNeed)}), one via ${mm2(a.via)}`;
+      ? `${amps} needs a ${len(a.wNeed)} trace: ${mm2(a.need)}, one via ${mm2(a.via)}`
+      : `trace ${mm2(a.trace)} (${amps} needs ${len(a.wNeed)}), one via ${mm2(a.via)}`;
     // How hot the trace itself runs at this current.
     const tr = s.i > 0 ? traceSolve("rise", "external", state.oz, { wMil: s.w / 25.4e-6, amps: s.i }).rise : 0;
-    const trTxt = tr > 1000 ? "rises over 1000 °C: it would burn" : `rises ${Math.round(tr)} °C`;
+    const trTxt = tr > 1000 ? "burns: over 1000 °C" : `rises ${Math.round(tr)} °C`;
     return `
         <div class="result-field">
           <div class="result-head"><span class="label">Vias for ${amps}, IPC-2152</span><span class="badge-calc">${ICONS.bolt2}Calculated</span></div>
@@ -11752,12 +11750,13 @@ function renderViaCurrent(domain, tool, favId) {
           <div class="result-sub" data-res="sub">${sub}</div>
         </div>
         <div class="field notation-box">
-          ${row(`Your ${len(s.w)} trace at ${amps}`, tr > 1000 ? warn(trTxt) : Math.round(tr) > s.rise ? warn(`${trTxt}, over the ${riseTxt} allowed`) : trTxt, "trace")}
-          ${row(`Each of your ${n === 1 ? "via" : `${n} vias`}`, `${Number(iv.toPrecision(3))} A, ${Number((r * 1e3).toPrecision(3))} mΩ: ${Number((iv * r * 1e3).toPrecision(3))} mV, ${Number((iv * iv * r * 1e3).toPrecision(3))} mW`, "per")}
+          ${row(`Your ${len(s.w)} trace at ${amps}`, tr > 1000 ? warn(trTxt) : Math.round(tr) > s.rise ? warn(`${trTxt}, ${riseTxt} allowed`) : trTxt, "trace")}
+          ${row("Each via", `${Number(iv.toPrecision(3))} A, ${Number((r * 1e3).toPrecision(3))} mΩ: ${Number((iv * r * 1e3).toPrecision(3))} mV, ${Number((iv * iv * r * 1e3).toPrecision(3))} mW`, "per")}
           ${row("Trace area over vias' area", `${Number(ratio.toPrecision(3))}×`, "ratio")}
-          ${row("Nearest simulated case", ratio < 0.5 || ratio > 10
-            ? "none close: their trace-to-via ratios run from 0.64× to 8×"
-            : `${caseW(cw)}, ${coz} oz, ${cn} ${cn === 1 ? "via" : "vias"}, ${ci} A: via ${cvia} °C, trace ${ctc} °C (${hotter >= 0 ? `${Number(hotter.toFixed(1))} °C hotter` : `${Number((-hotter).toFixed(1))} °C cooler`})`, "near")}
+          ${row("Nearest simulated", ratio < 0.5 || ratio > 10
+            ? "none: they run from 0.64× to 8×"
+            : `${caseW(cw)}, ${coz} oz, ${cn} ${cn === 1 ? "via" : "vias"}, ${ci} A`, "near")}
+        ${ratio < 0.5 || ratio > 10 ? "" : row("There, it reached", `via ${cvia} °C, trace ${ctc} °C`, "near2")}
           ${row("Finished hole", len(s.drill - 2 * s.b), "hole")}
         </div>`;
   }
@@ -11979,7 +11978,7 @@ function renderThermalVias(domain, tool, favId) {
     const s = state.si, v = oneVia(), n = s.n, total = v.both / n;
     const row = (label, value, key) => `<div class="notation-row"><span>${label}</span><span data-res="${key}">${value}</span></div>`;
     // The same vias empty and filled, side by side.
-    const fills = Object.entries(TV_FILLS).map(([k, [name]]) => `${name.toLowerCase()} ${ohm(oneVia(k).both / n)}`).join(" · ");
+    const fills = Object.entries(TV_FILLS).map(([k]) => ohm(oneVia(k).both / n).replace(/ .*/, "")).join(" · ") + " °C/W";
     // A θ typed in the box: say the vias are the fewest that reach it.
     const hit = state.target !== null && total <= state.target;
     const sub = hit ? `${n} vias are the fewest under ${ohm(state.target)}` : `one via ${ohm(v.both)}${n > 1 ? `, ${n} in parallel` : ""}`;
@@ -11998,24 +11997,24 @@ function renderThermalVias(domain, tool, favId) {
     // The drill against Pierre's 13 mil, 10 mil for a smaller IC, and
     // AN-1520's 0.33 mm.
     const mil = drill() / 25.4e-6;
-    const size = mil >= 12.99 ? "the size AN-1520 recommends"
-      : mil >= 9.99 ? "fine for a smaller IC; 13 mil where it fits"
-      : warn("under 10 mil: AN-1520 found 0.2 mm vias raise θJA 15 to 25 % on a small pad");
+    const size = mil >= 12.99 ? "as AN-1520 advises"
+      : mil >= 9.99 ? "13 mil is better"
+      : warn("too small (AN-1520)");
     const fit = padFit();
-    const pitch = state.lUnit === "mil" ? "47 mil (1.2 mm)" : "1.2 mm";
+    const pitch = state.lUnit === "mil" ? "47 mil" : "1.2 mm";
     let fitRows = "";
     if (fit) {
-      const what = `${Number((s.pw / TV_LEN_UNITS[state.lUnit]).toPrecision(3))} × ${len(s.ph)}: ${fit.nx} × ${fit.ny} = ${fit.all} at ${pitch}`;
-      fitRows = row("Fit on the pad", !fit.all ? warn("the via is wider than the pad")
+      const what = `${fit.nx} × ${fit.ny} = ${fit.all} at ${pitch}`;
+      fitRows = row("Pad holds", !fit.all ? warn("the via is wider than the pad")
         : n > fit.all ? warn(`${what}; ${n} are too many`)
-        : n < fit.all ? `${what}; put the ${n} near its edge` : what, "fit");
-      if (n > 16 && n <= fit.all) fitRows += row("More vias", "past about 16, AN-1520 saw θJA fall little: the board limits", "more");
+        : n < fit.all ? `${what}, put ${n} at the edge` : what, "fit");
+      if (n > 16 && n <= fit.all) fitRows += row("More vias", "little gain past about 16 (AN-1520)", "more");
     }
     return `${main}
         <div class="field notation-box">
-          ${row(n === 1 ? "Empty or filled" : `The ${n}, empty or filled`, fills, "fills")}
+          ${row(`${n > 1 ? `${n} ` : ""}${Object.values(TV_FILLS).map(([name]) => name.toLowerCase()).join(" · ")}`.replace(/^[a-z]/, (c) => c.toUpperCase()), fills, "fills")}
           ${row("One via: sleeve, hole", `${ohm(v.sleeve)}, ${state.fill === "air" ? "air (negligible)" : ohm(v.hole)}`, "parts")}
-          ${row("Drill, before plating", `${len(drill())}${state.lUnit === "mil" ? "" : ` (${Number(mil.toPrecision(3))} mil)`}, ${size}`, "drill")}
+          ${row("Drilled at", `${len(drill())}${state.lUnit === "mil" ? "" : ` (${Number(mil.toPrecision(3))} mil)`}, ${size}`, "drill")}
           ${fitRows}
         </div>`;
   }
@@ -12243,7 +12242,7 @@ function renderHeatSink(domain, tool, favId) {
     const tjWith = (sa) => s.ta + s.p * (s.jc + s.cs + sa);
     if (m === "sink") {
       if (r.sa <= 0) {
-        return `${head("Heatsink needed", "none is enough", warn(`θJC and the interface alone take ${ohm(s.jc + s.cs)}, over the ${ohm(r.allowed)} allowed`))}
+        return `${head("Heatsink needed", "none is enough", warn(`θJC and θCS alone take ${ohm(s.jc + s.cs)}, over the ${ohm(r.allowed)} allowed`))}
           <div class="field notation-box">${row("Most power, ideal sink", val((s.tj - s.ta) / (s.jc + s.cs), "W"), "pideal")}</div>`;
       }
       // Each sink with what it fits, so it can be looked up by its code.
@@ -12259,7 +12258,7 @@ function renderHeatSink(domain, tool, favId) {
     }
     // The picked heatsink, named with what it fits.
     const chosen = HS_SINKS.find(([, sa]) => sa === s.sa);
-    const chosenRow = chosen ? row(chosen[0], chosen[2], "fits") : "";
+    const chosenRow = chosen ? row(`${chosen[0]}<span class="sink-fits" data-res="fits">${chosen[2]}</span>`, ohm(chosen[1]), "pick") : "";
     if (m === "tj") {
       const tc = s.ta + s.p * (s.cs + s.sa), ts = s.ta + s.p * s.sa;
       return `${head("Junction", deg(r.tj), r.tj > 125 ? warn(`over ${deg(125)}, the usual limit`) : `under ${deg(125)}, the usual limit`, "tj")}
@@ -12478,19 +12477,18 @@ function renderConstantCurrent(domain, tool, favId) {
       : `${eSeriesForTolerance(state.tol)} ${formatOhms(e24.lo)} gives ${val(currentOf(e24.lo), "A")}, ${formatOhms(e24.hi)} gives ${val(currentOf(e24.hi), "A")}`;
     const i = currentOf(s.r);
     // The current over the reference's spread.
-    const spread = p.custom ? "" : `${val(currentOf(s.r, p.vrefMin), "A")} to ${val(currentOf(s.r, p.vrefMax), "A")} over Vref's tolerance`;
+    const spread = p.custom ? "" : `${val(currentOf(s.r, p.vrefMin), "A")} to ${val(currentOf(s.r, p.vrefMax), "A")}`;
     // The most load voltage it can drive at the lowest supply.
     const need = p.custom ? s.cdrop : p.need(i);
     const vrefHi = p.custom ? vref() : p.vrefMax;
     const vlFree = s.vinMin - vrefHi - need;
-    const needTxt = p.needText ? p.needText.replace("it is specified from", "it needs") : `its ${val(need, "V", 3)} dropout`;
     const comp = vlFree >= s.vlMax
       ? `${val(vlFree, "V")}: the load's ${val(s.vlMax, "V")} fits`
-      : warn(`${val(Math.max(vlFree, 0), "V")}: under the load's ${val(s.vlMax, "V")}, the current will fall short`);
+      : warn(`${val(Math.max(vlFree, 0), "V")}, under the load's ${val(s.vlMax, "V")}`);
     // The regulator's heat at the highest supply and the lowest load voltage.
     const preg = Math.max(s.vinMax - s.vlMin - vref(), 0) * i;
     const lims = [];
-    if (!p.custom && i < p.iminMax) lims.push(warn(i < p.imin ? `under its ${val(p.imin, "A")} minimum load: it may not regulate` : `under its ${val(p.iminMax, "A")} guaranteed minimum load`));
+    if (!p.custom && i < p.iminMax) lims.push(warn(i < p.imin ? `under even its ${val(p.imin, "A")} typical minimum` : `under its ${val(p.iminMax, "A")} guaranteed minimum load`));
     if (p.imax && i > p.imax) lims.push(warn(`${val(i, "A")} with ${formatOhms(s.r)}: over its ${val(p.imax, "A")} rating`));
     return `
         <div class="result-field">
@@ -12499,9 +12497,11 @@ function renderConstantCurrent(domain, tool, favId) {
           <div class="result-sub" data-res="sub">${e24Txt}</div>
         </div>
         <div class="field notation-box">
-          ${row(`Current with ${formatOhms(s.r)}`, `${val(i, "A")}${spread ? `, ${spread}` : ""}`, "i")}
+          ${row(`Current with ${formatOhms(s.r)}`, val(i, "A"), "i")}
+          ${spread ? row("Over Vref's tolerance", spread, "ispan") : ""}
           ${row("Resistor heat", `${val(vref() * (i - iadj()), "W")} (Vref × I)`, "pr")}
-          ${row("Most load voltage", `${comp} (supply less Vref and ${needTxt})`, "comp")}
+          ${row("Most load voltage", comp, "comp")}
+          ${row("Vref and the regulator take", `${val(vrefHi, "V")} + ${val(need, "V", 3)}`, "take")}
           ${row("Regulator heat, worst", val(preg, "W"), "preg")}
           ${lims.length ? row("Ratings", lims.join(" · "), "lims") : ""}
         </div>`;
@@ -12695,16 +12695,16 @@ function renderInrushLimiter(domain, tool, favId) {
       const rr = rRun(p, s.i);
       const r = rr ?? p[6], drop = s.i * r, pct = drop / s.v * 100;
       if (pct > 2) lossy = true;
-      const lost = `${rr === null ? "over " : ""}${val(drop, "V")} lost (${Number(pct.toPrecision(2))} %)`;
-      return row(p[0], `${val(p[1], "Ω")}, ${p[4]} J, ${val(p[3], "A")}: ${rr !== null ? `${val(rr, "Ω")} running` : `over ${val(p[6], "Ω")} running (under half its current)`}, ${pct > 2 ? warn(lost) : lost}, ${rr === null ? "over " : ""}${val(s.i * drop, "W")}`, `part-${p[0]}`);
-    }).join("") + (lossy ? row("Voltage lost", warn("over 2 % of the supply: a bypass relay after start-up, or an active (MOSFET) soft-start, loses less"), "lossy") : "");
+      const lost = `${val(drop, "V")} lost (${Number(pct.toPrecision(2))} %)`;
+      return row(`${p[0]}<span class="sink-fits" data-res="run-${p[0]}">${rr === null ? "over " : ""}${val(r, "Ω")} hot: ${pct > 2 ? warn(lost) : lost}, ${val(s.i * drop, "W")}</span>`, `${val(p[1], "Ω")}, ${p[4]} J, ${val(p[3], "A")}`, `part-${p[0]}`);
+    }).join("") + (lossy ? row("Voltage lost", warn("over 2 %: bypass relay or MOSFET"), "lossy") : "");
     let why = "";
     if (!fits.length) {
       const byR = ICL_SL10.filter(([, r25, tol]) => r25 * (1 - tol / 100) >= rMin);
       why = !vOk ? "over the SL10's 265 Vac"
         : !byR.length ? `no SL10 has ${val(rMin, "Ω")} even at its low tolerance`
-        : !byR.some((p) => p[4] >= energy) ? `those with enough resistance hold at most ${Math.max(...byR.map((p) => p[4]))} J, under the ${val(energy, "J")} needed`
-        : `none with enough resistance and energy carries ${val(s.i, "A")}`;
+        : !byR.some((p) => p[4] >= energy) ? `at most ${Math.max(...byR.map((p) => p[4]))} J with enough resistance, not ${val(energy, "J")}`
+        : `with the resistance and energy, none takes ${val(s.i, "A")}`;
     }
     return `
         <div class="result-field">
@@ -12714,7 +12714,7 @@ function renderInrushLimiter(domain, tool, favId) {
         </div>
         <div class="field notation-box">
           ${row("Energy to absorb", `${val(energy, "J")} (½ C Vpeak²)`, "energy")}
-          ${fits.length ? row("Vishay Ametherm SL10", `${fits.length === 1 ? "one fits" : `${fits.length} fit`}${fits.length > 4 ? ", the 4 coolest:" : ", coolest first:"}`, "fits") + rows : row("Vishay Ametherm SL10", warn(`none fits: ${why}; a larger series is needed`), "fits")}
+          ${fits.length ? row("Vishay Ametherm SL10", `${fits.length === 1 ? "one fits" : `${fits.length} fit`}${fits.length > 4 ? ", the 4 coolest:" : ", coolest first:"}`, "fits") + rows : row(`Vishay Ametherm SL10<span class="sink-fits" data-res="why">${why}</span>`, warn("none fits"), "fits") + row("Instead", "an NTC of a larger series", "larger")}
         </div>`;
   }
 
@@ -13102,7 +13102,7 @@ function renderCoax(domain, tool, favId) {
         </div>`;
     return `${main}
         <div class="field notation-box">
-          ${cb ? `<div class="notation-row"><span data-res="fits">${cb.name.replace(/^[^,]*, /, "")}: ${cb.fits.replace(/^\d+ Ω, /, "")}</span></div>` : ""}
+          ${cb ? `<div class="notation-row"><span>${cb.name.replace(/^[^,]*, /, "")}<span class="sink-fits" data-res="fits">${cb.fits.replace(/^\d+ Ω, /, "")}</span></span></div>` : ""}
           ${cb ? row("Belden's figures", `${cb.z} Ω, VF ${Math.round(cb.vf * 100)} %, ${cb.c} pF/m`, "maker") : ""}
           ${row("Capacitance, inductance", `${n3(k.c * 1e12)} pF/m, ${n3(k.l * 1e9)} nH/m`, "lc")}
           ${row("Velocity factor, delay", `${n3(k.vf)}, ${n3(k.delay * 1e9)} ns/m`, "vf")}
@@ -13465,16 +13465,16 @@ function renderCoaxStandards(domain, tool, favId) {
         if (Math.abs(c.od - std.jacket[1]) > 0.0015) diffs.push(`${n3(c.od * 25.4)} against ${n3(std.jacket[1] * 25.4)} mm across`);
       }
       const bend = c.bend ? `${c.bend[0] ? `${mm(c.bend[0])} installing, ` : ""}${mm(c.bend[1])} repeated` : null;
-      const rated = `${c.v ? `${c.v} · ` : ""}${minus(c.t[0])} to ${c.t[1]} °C · DC–${c.fmax} GHz`;
+      const rated = `${c.v ? `${c.v.replace(" withstand", "")} · ` : ""}${minus(c.t[0])} to ${c.t[1]} °C · DC–${c.fmax} GHz`;
       const notes = [c.use ? c.use : "", diffs.length ? `This sheet differs from the standard: ${diffs.join(", ")}.` : ""].filter(Boolean);
       return `${head(`${c.name} · ${c.maker} ${c.code}`, `${c.z} Ω`, sub)}
         ${grid([cell("Velocity", `${n3(vp.v * 100)} %${vp.derived ? "*" : ""}`, "vp"), cell("Capacitance", c.c !== null ? `${n3(c.c)} pF/m` : "—", "cap"), cell("Diameter", mm(c.od), "dia")])}
         <div class="field notation-box">
-          ${row("Inner conductor", bare(c.inner), "inner")}
+          ${row("Inner", bare(c.inner), "inner")}
           ${row("Dielectric", bare(c.diel), "diel")}
           ${row("Shield", bare(c.shield), "shield")}
           ${row("Jacket", c.jacket, "jacket")}
-          ${row("Rated", rated, "rated")}
+          ${row(/withstand/.test(c.v || "") ? "Withstands" : "Rated", rated, "rated")}
           ${bend ? row("Bend radius", bend, "bend") : ""}
           ${notes.length ? `<div class="cx-note" data-res="note">${notes.join(" ")}${vp.derived ? " * From the capacitance: the sheet gives no velocity." : ""}</div>` : (vp.derived ? `<div class="cx-note" data-res="note">* From the capacitance: the sheet gives no velocity.</div>` : "")}
         </div>`;
@@ -13485,7 +13485,7 @@ function renderCoaxStandards(domain, tool, favId) {
       const pts = c.loss, ptsTxt = (k) => `${fTxt(pts[k][0])} ${n3(pts[k][1])}`;
       const atPoint = pts.findIndex((p) => Math.abs(p[0] - f) < f * 1e-9);
       const sub = atPoint >= 0 ? `the ${c.kind === "max" ? "maximum" : "typical"} figure on the sheet at ${fTxt(f)}`
-        : a.ex === "low" ? `${fTxt(f)} is under the sheet's first figure: scaled as √f, an estimate`
+        : a.ex === "low" ? `${fTxt(f)} is below the sheet: scaled as √f, an estimate`
         : a.ex === "high" ? `${fTxt(f)} is over the sheet's last figure (${fTxt(pts[pts.length - 1][0])}): an estimate`
         : `between the sheet's ${fTxt(pts[a.i][0])} and ${fTxt(pts[a.i + 1][0])} figures`;
       const pout = s.pin * Math.pow(10, -r.total / 10);
@@ -14444,7 +14444,7 @@ function renderCascade(domain, tool, favId) {
     if (!margins.length) tight = "no OP1dB entered";
     else {
       const m = margins.sort((a, b) => a[1] - b[1])[0];
-      tight = m[1] < 0 ? warn(`stage ${m[0] + 1} compresses: ${num(-m[1])} dB over its OP1dB`) : `stage ${m[0] + 1}, ${num(m[1])} dB below its OP1dB`;
+      tight = m[1] < 0 ? warn(`stage ${m[0] + 1}, ${num(-m[1])} dB over its OP1dB`) : `stage ${m[0] + 1}, ${num(m[1])} dB below its OP1dB`;
     }
     const dr = r.ipDb === null ? null : r.ipDb - r.floor;
     const bwTxt = siFormat(Number(state.bw.toPrecision(4)), "Hz", 4);
@@ -14727,8 +14727,8 @@ function renderInterceptPoint(domain, tool, favId) {
           <div class="result-value"><span class="num" data-res="big">${value}</span></div>
           <div class="result-sub" data-res="sub">${sub}</div>
         </div>`;
-  const near = (below) => (below < 0 ? warn(`${num(-below)} dB over its estimated P1dB: past the 3:1 rule`)
-    : below < 10 ? warn(`${num(below)} dB: close to P1dB, the 3:1 rule is optimistic`) : `${num(below)} dB (estimated)`);
+  const near = (below) => (below < 0 ? warn(`${num(-below)} dB over it: past the 3:1 rule`)
+    : below < 10 ? warn(`${num(below)} dB: close, 3:1 is optimistic`) : `${num(below)} dB (estimated)`);
 
   function resultHTML() {
     const err = problem();
@@ -14742,7 +14742,7 @@ function renderInterceptPoint(domain, tool, favId) {
           ${cell("IP1dB ≈", r.ip1 === null ? "—" : dbm(r.ip1), "ip1")}
         </div>
         <div class="field notation-box">
-          ${row("Tone below its P1dB", near(r.op1 - state.p), "below")}
+          ${row("Tone below P1dB", near(r.op1 - state.p), "below")}
           ${row("For 10 dB less tone", `IM3 ${num(r.dbc + 20)} dB below it`, "less")}
         </div>`;
     }
@@ -14756,7 +14756,7 @@ function renderInterceptPoint(domain, tool, favId) {
         </div>
         <div class="field notation-box">
           ${row(`Largest tone for ${num(state.want)} dB`, `${dbm(r.maxOut)} out, ${dbm(r.maxIn)} in`, "max")}
-          ${row("Tone below its P1dB", near(r.below), "below")}
+          ${row("Tone below P1dB", near(r.below), "below")}
         </div>`;
     }
     const r = ipChainOf(state.stages), st = state.stages;
@@ -15876,7 +15876,7 @@ function renderFresnel(domain, tool, favId) {
     const T = s.ho + bg + need;
     return { F1, bg, need, T, h2: s.h1 + ((T - s.h1) * s.d) / s.d1 };
   }
-  const closeMsg = () => (Math.min(s.d1, s.d - s.d1) < 5 * lambda() ? "under 5 wavelengths from an antenna: too close" : "");
+  const closeMsg = () => (Math.min(s.d1, s.d - s.d1) < 5 * lambda() ? "under 5 λ from an antenna: too close" : "");
 
   function problem() {
     if (!(s.f > 0)) return "Enter the frequency.";
@@ -15964,7 +15964,7 @@ function renderFresnel(domain, tool, favId) {
     if (state.mode === "clear") {
       const g = geometry(), spare = g.hz - s.wanted * g.F1, wn = n3(s.wanted * 100);
       const sub = g.hz < 0 ? `blocked: the top is ${hOf(-g.hz)} above the line of sight`
-        : spare >= 0 ? `${pct(g.ratio)} of the first zone clear · ${hOf(spare)} more than the ${wn} % wanted`
+        : spare >= 0 ? `${pct(g.ratio)} of the zone clear · ${hOf(spare)} over the ${wn} % wanted`
         : `${pct(g.ratio)} of the first zone · ${hOf(-spare)} short of the ${wn} % wanted`;
       return `${head(`Obstacle loss (knife-edge), ${where}`, `${db2(g.J)} dB`, sub)}
         ${grid([cell("Clearance", hSg(g.hz), "clr"), cell("Of zone 1", pct(g.ratio), "ratio"), cell("Zone 1 radius", hOf(g.F1), "f1")])}
@@ -15982,7 +15982,7 @@ function renderFresnel(domain, tool, favId) {
         <div class="field notation-box">
           ${row("Line needed there", `${hOf(s.ho)} + ${hOf(m.bg)} + ${hOf(m.need)} = ${hOf(m.T)}`, "target")}
           ${row("Zone 1 radius there", hOf(m.F1), "f1")}
-          ${m.h2 < 0 ? row("Rx antenna", warn("below the datum: the Tx antenna alone clears it"), "neg") : ""}
+          ${m.h2 < 0 ? row("Rx antenna", warn("below the datum: Tx alone clears it"), "neg") : ""}
           ${near}
         </div>`;
   }
@@ -16385,7 +16385,7 @@ function renderBeamwidth(domain, tool, favId) {
       return row(`Loss ${n3(s.psi)}° off axis`, `${lossText(d.g - pv)} dB → ${g1(pv)} dBi`, "off");
     })();
     const side = d.dl >= 1 && d.g > G1 ? row("Side lobe peaks", `≤ ${g1(G1)} dBi, ${g1(d.g - G1)} dB down`, "side") : "";
-    const small = d.dl < 1 ? row("Aperture", warn("under one wavelength across: the dish formulas do not hold"), "warn") : "";
+    const small = d.dl < 1 ? row("Aperture", warn("under 1 λ: the dish formulas do not hold"), "warn") : "";
     const rows = (itu) => `<div class="field notation-box">
           ${row("D / λ", n3(d.dl), "dl")}
           ${row("ITU-R F.699 rules", itu, "itu")}
@@ -16998,7 +16998,7 @@ function renderSmith(domain, tool, favId) {
     pick = Math.min(state.sel, qs.length - 1);
     const q = qs[pick], ll = lamLine();
     const b = band(qwGamma(q));
-    return `${head(`Quarter-wave section, ${loadLabel}`, `${n3(q.ZT)} Ω`, `${fOk() ? `λ/4 is ${lenTxt(ll / 4)} (velocity factor ${n3(s.vf)}) · ` : ""}at the voltage ${q.at}, where the line shows ${n3(q.R)} Ω`)}
+    return `${head(`Quarter-wave section, ${loadLabel}`, `${n3(q.ZT)} Ω`, `${fOk() ? `λ/4 is ${lenTxt(ll / 4)} · ` : ""}at the voltage ${q.at}, ${n3(q.R)} Ω there`)}
         ${grid([cell("Section Z", `${n3(q.ZT)} Ω`, "zt"), cell("Line before it", wl(q.d), "d"), cell("15 dB band", fOk() ? bandTxt(b) : "enter the frequency", "band")])}
         <div class="field notation-box">
           ${qs.map((o, i) => solRow(i, `${i + 1}  voltage ${o.at}`, `line ${wl(o.d)} · ${n3(o.ZT)} Ω`)).join("")}
@@ -17305,7 +17305,7 @@ function renderIfCalculator(domain, tool, favId) {
       const side = (q) => `${q.f > rf ? "+" : "−"}${one(Math.abs(q.f - rf))}`;
       const named = (q) => (q.m === 1 && q.n === 1 ? " · image" : q.m === 2 && q.n === 2 && Math.abs(q.f - (rf + r.lo) / 2) < 1e-9 * rf ? " · half-IF" : "");
       const rows = list.slice(0, 8).map((q, k) => row(`${q.m} × ${q.n}${named(q)}`, `${one(q.f)} · ${side(q)} ${state.fUnit}`, `r${k}`)).join("");
-      return `${head("Closest response", c ? fq(c.f) : "none", c ? `${c.m} × ${c.n} response, order ${c.m + c.n}, ${one(Math.abs(c.f - rf))} ${state.fUnit} ${c.f > rf ? "above" : "below"} the RF · LO ${fq(r.lo)}` : "no response of that order")}
+      return `${head("Closest response", c ? fq(c.f) : "none", c ? `${c.m} × ${c.n}, order ${c.m + c.n}, ${one(Math.abs(c.f - rf))} ${state.fUnit} ${c.f > rf ? "above" : "below"} the RF · LO ${fq(r.lo)}` : "no response of that order")}
         ${grid([cell("Image", im > 0 ? fq(im) : "none", "image"), cell("Half-IF", fq((rf + r.lo) / 2), "half"), cell("Responses", String(list.length), "count")])}
         <div class="field notation-box">${rows}</div>`;
     }
@@ -18072,7 +18072,7 @@ function renderMicrowaveBands(domain, tool, favId) {
     const sub = ie.length === 1 ? `${fr(ie[0].lo, ie[0].hi)} · ${ie[0].mean}`
       : ie.length > 1 ? `on the edge of ${ie.map((b) => b.k).join(" and ")}: ${fq(f)}`
         : f < 3e6 ? "below the IEEE letter bands (they start at 3 MHz)" : "above the IEEE letter bands (they end at 300 GHz)";
-    const wg = gs.length ? gs.map((w) => chip(w.n)).join(" · ") : `none: WR-2300 to WR-3 cover ${ghzRange([MWB_WR[0].rng[0], MWB_WR[MWB_WR.length - 1].rng[1]])}`;
+    const wg = gs.length ? gs.map((w) => chip(w.n)).join(" · ") : `none: these cover ${ghzRange([MWB_WR[0].rng[0], MWB_WR[MWB_WR.length - 1].rng[1]])}`;
     return `${head("IEEE letter band", bigTxt, sub)}
       ${grid([cell("ITU band", it ? `${it.n} · ${it.name || "—"}` : "—", "itu"), cell("NATO", na.length ? na.map((b) => b.k).join(" / ") : "—", "nato"),
         cell("ISM", ism.length ? ism.map((b) => fr(b.lo, b.hi)).join(" · ") : "no", "ism")])}
@@ -18086,10 +18086,10 @@ function renderMicrowaveBands(domain, tool, favId) {
   // The guide against the frequency: below the cut-off nothing propagates; the nominal range is the one to use; from twice the cut-off the next mode can.
   function verdict(g, f) {
     const fc = mwbCutoff(g);
-    if (f <= fc * (1 - 1e-12)) return warn("below the cut-off: nothing propagates");
-    if (f < g.rng[0] * 1e9 * (1 - 1e-12)) return warn("above the cut-off, under the nominal range");
+    if (f <= fc * (1 - 1e-12)) return warn("under the cut-off: nothing passes");
+    if (f < g.rng[0] * 1e9 * (1 - 1e-12)) return warn("over cut-off, under nominal range");
     if (f <= g.rng[1] * 1e9 * (1 + 1e-12)) return "inside the nominal range";
-    if (f < 2 * fc * (1 - 1e-12)) return warn("over the nominal range, still one mode");
+    if (f < 2 * fc * (1 - 1e-12)) return warn("over nominal range, still one mode");
     return warn("over twice the cut-off: other modes");
   }
 
@@ -18435,7 +18435,7 @@ const AMB_F_UNITS = { kHz: 1e3, MHz: 1e6, GHz: 1e9 };
 const AMB_KEYS = ["ca", "us", "r1", "r2", "r3"];
 const AMB_TAGS = { ca: "CAN", us: "USA", r1: "R1", r2: "R2", r3: "R3" };
 const AMB_LIGHT = 299792458;
-const AMB_QUAL = { H: "Basic + Morse 5, Basic with Honours, or Basic + Advanced", B: "Basic" };
+const AMB_QUAL = { H: "Basic with Morse 5, Honours or Advanced", B: "Basic" };
 // RBR-4's column III, in short; the long forms are in RBR-4.
 const AMB_PROV = {
   "-": "No condition is listed for it in RBR-4.",
@@ -18621,7 +18621,7 @@ function renderAmateurBands(domain, tool, favId) {
     const s = hits[0];
     if (s) return head(label, band[0], s[1] === s[2] ? `channel at ${fq(s[1])} in ${name}` : `${fr(s[1], s[2])} in ${name}`);
     const nr = nearest(k, band[0], state.f), at = nr ? (nr[1] === nr[2] ? fq(nr[1]) : fr(nr[1], nr[2])) : "";
-    return head(label, band[0], nr ? warn(`not allowed in ${name}: ${runsOf(k, band[0]).length > 1 ? `the nearest ${band[0]} segment is ${at}` : `${band[0]} is ${at} there`}`) : warn(`${name} has no ${band[0]} band`));
+    return head(label, band[0], nr ? warn(`not in ${name}: ${runsOf(k, band[0]).length > 1 ? `the nearest is ${at}` : `${band[0]} is ${at} there`}`) : warn(`${name} has no ${band[0]} band`));
   }
 
   function findHTML() {
@@ -18984,7 +18984,7 @@ function renderBalun(domain, tool, favId) {
     if (state.target > 0) {
       const al = allowed(state.target, b.r);
       rows += row(`For ${n3(state.target)} dB: the phase alone, up to`, `${n3(al.phase)}°`, "ta") + row("the amplitude alone, up to", `${n3(al.amp)} dB`, "tb")
-        + row("the phase, at this amplitude, up to", isFinite(al.at) ? `${n3(al.at)}°` : warn("none: the amplitude alone is too much"), "tc");
+        + row("the phase, at this amplitude, up to", isFinite(al.at) ? `${n3(al.at)}°` : warn("none left"), "tc");
     }
     return `${head("Common-mode rejection, CMRR", cmrrText(b.c), ideal ? "an ideal balun: equal outputs, exactly opposite" : none ? "the outputs are in phase: there is no differential signal" : `wanted : unwanted common-mode part = ${n3(1 / share)} : 1`)}
       ${grid([cell("Amplitude imbalance", `${n3(b.a)} dB`, "c1"), cell("Phase imbalance", `${n3(b.p)}°`, "c2"), cell("Common-mode part", none ? "only common mode" : `${n3(share * 100)} %`, "c3")])}
@@ -19284,7 +19284,7 @@ function renderCmChoke(domain, tool, favId) {
     let rows = row("Attenuation needed, common mode", `${n3(acm)} dB`, "acm") + row("Attenuation needed, differential mode", `${n3(adm)} dB`, "adm");
     if (acm > 0) { const u = e6(cy).up; rows += row("Y-capacitor, next E6 value", `${cap(u)} · ${n3(attOf(u, state.ln * 1e-3))} dB · ${ma(leak(u))}`, "ey"); }
     if (adm > 0) { const u = e6(cx).up; rows += row("X-capacitor, next E6 value", `${cap(u)} · ${n3(attOf(u, state.ls * 1e-6))} dB`, "ex"); }
-    if (p) rows += row("Choke", `${p[0]} · ${p[1]} A`, "part") + row("Saturation, 25 °C", `${n3(p[6])} A differential peak · ${n3(p[8])} A common mode`, "sat");
+    if (p) rows += row("Choke", `${p[0]} · ${p[1]} A`, "part") + row("Saturation, differential peak", `${n3(p[6])} A at 25 °C`, "sat") + row("Saturation, common mode", `${n3(p[8])} A at 25 °C`, "satc");
     return `${head(acm > 0 ? "Y-capacitor, each line" : "Common mode", acm > 0 ? cap(cy) : "none needed", acm > 0 ? `${n3(acm)} dB at ${n3(state.f)} kHz: corner ${fq(fcOf(acm))}` : "the common-mode noise is already under the limit")}
       ${grid([cell("X-capacitor", adm > 0 ? cap(cx) : "none needed", "c1"), cell("Differential corner", adm > 0 ? fq(fcOf(adm)) : "—", "c2"), cell("Leakage", acm > 0 ? ma(leak(cy)) : "—", "c3")])}
       <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${CMC_NOTE.filter}</div></div>`;
@@ -19951,7 +19951,7 @@ function renderRfDiodes(domain, tool, favId) {
 
   function typesHTML() {
     const t = type();
-    const rows = row("Parameter that matters", t[6], "kp") + row("Range", t[7], "rg") + row("Calculator here", t[8], "ca");
+    const rows = row("What matters", t[6], "kp") + row("Range", t[7], "rg") + row("Calculator here", t[8], "ca");
     return head("Diode", t[1], t[2]) + body([cell("Controlled by", t[3], "c1"), cell("Acts as", t[4], "c2"), cell("Used for", t[5], "c3")], rows, t[9]);
   }
   function pinHTML() {
@@ -21738,7 +21738,7 @@ function renderAntennaLength(domain, tool, favId) {
         </div>
         <div class="field notation-box">
           ${row("Wavelength in free space", `${inL(lam)} (${state.mode === "quarter" ? `λ/4 ${inL(lam / 4)}` : `λ/2 ${inL(lam / 2)}`})`, "lam")}
-          ${state.mode === "long" ? row("Correction", "N − 0.05 half waves (FM 24-18)", "corr") : row("Correction", inBand ? `${s.k} of the free-space length` : warn(`${s.k}; FM 24-18 gives 0.95 for 3 to 50 MHz only`), "corr")}
+          ${state.mode === "long" ? row("Correction", "N − 0.05 half waves (FM 24-18)", "corr") : row("Correction", inBand ? `${s.k} of the free-space length` : warn(`${s.k}, given for 3 to 50 MHz only`), "corr")}
         </div>`;
   }
 
@@ -22557,8 +22557,8 @@ function renderBuck(domain, tool, favId) {
         <div class="field notation-box">
           ${row("Duty cycle at the highest input", pct(D), "duty")}
           ${row("Ripple with this inductor", `${val(dIL, "A")} (${pct(dIL / s.iout)} of the output)`, "ripple")}
-          ${row("Peak current: inductor and switch", `${val(ipk, "A")}, its saturation rating at least`, "peak")}
-          ${icMax !== null ? row("The IC can deliver", icMax >= s.iout ? `${val(icMax, "A")}, enough` : warn(`${val(icMax, "A")}, under the ${val(s.iout, "A")} needed: more inductance, a higher frequency or a bigger IC`), "icmax") : ""}
+          ${row("Peak current, inductor and switch", val(ipk, "A"), "peak")}
+          ${icMax !== null ? row("The IC can deliver", icMax >= s.iout ? `${val(icMax, "A")}, enough` : warn(`${val(icMax, "A")}, under the ${val(s.iout, "A")} needed`), "icmax") + (icMax >= s.iout ? "" : row("To deliver more", "a higher L or f, or a bigger IC", "icfix")) : ""}
         </div>`;
     }
     if (state.pill === "d") {
@@ -22568,7 +22568,7 @@ function renderBuck(domain, tool, favId) {
           ${row("Power in the diode", val(iF * s.vf, "W"), "pd")}
           ${row("Reverse voltage, at least", val(s.vin, "V"), "vr")}
           ${row("Peak current", `${val(ipk, "A")}, within a Schottky's surge rating`, "dpeak")}
-          ${row("Synchronous converter", "a second switch replaces the diode: no diode loss", "sync")}
+          ${row("Synchronous converter", "a second switch, no diode", "sync")}
         </div>`;
     }
     if (state.pill === "c") {
@@ -22814,8 +22814,8 @@ function renderBoost(domain, tool, favId) {
           ${row("Duty cycle at the lowest input", pct(D), "duty")}
           ${row("Inductor current, average", `${val(iL(), "A")}, drawn from the input`, "il")}
           ${row("Ripple with this inductor", `${val(dIL, "A")} (${pct(dIL / iL())} of it)`, "ripple")}
-          ${row("Peak current: inductor and switch", `${val(ipk, "A")}, its saturation rating at least`, "peak")}
-          ${icMax !== null ? row("The IC can deliver", icMax >= s.iout ? `${val(icMax, "A")}, enough` : warn(`${val(Math.max(icMax, 0), "A")}, under the ${val(s.iout, "A")} needed: more inductance or a bigger IC`), "icmax") : ""}
+          ${row("Peak current, inductor and switch", val(ipk, "A"), "peak")}
+          ${icMax !== null ? row("The IC can deliver", icMax >= s.iout ? `${val(icMax, "A")}, enough` : warn(`${val(Math.max(icMax, 0), "A")}, under the ${val(s.iout, "A")} needed`), "icmax") + (icMax >= s.iout ? "" : row("To deliver more", "more inductance or a bigger IC", "icfix")) : ""}
         </div>`;
     }
     if (state.pill === "d") {
@@ -22824,7 +22824,7 @@ function renderBoost(domain, tool, favId) {
           ${row("Power in the diode", val(s.iout * s.vf, "W"), "pd")}
           ${row("Reverse voltage, at least", val(s.vout, "V"), "vr")}
           ${row("Peak current", `${val(ipk, "A")}, within a Schottky's surge rating`, "dpeak")}
-          ${row("Synchronous converter", "a second switch replaces the diode: no diode loss", "sync")}
+          ${row("Synchronous converter", "a second switch, no diode", "sync")}
         </div>`;
     }
     if (state.pill === "c") {
@@ -22832,7 +22832,7 @@ function renderBoost(domain, tool, favId) {
       const esrV = s.esr * (iL() + dIL / 2);
       return `${big("Output capacitance, at least", val(cr, "F"), `for ${val(s.dv, "V")} of ripple, the output alone while the switch is on`)}
         <div class="field notation-box">
-          ${row("The ESR adds", esrV > s.dv ? warn(`${val(esrV, "V")}, more than the ripple allowed: lower ESR`) : `${val(esrV, "V")} of ripple`, "esr")}
+          ${row("The ESR adds", esrV > s.dv ? warn(`${val(esrV, "V")}, over the ripple allowed`) : `${val(esrV, "V")} of ripple`, "esr")}
           ${row("Ripple in all, at most", val(s.dv + esrV, "V"), "vtot")}
           ${row("Current into it, peak", `${val(ipk, "A")}, the inductor's peak`, "cpeak")}
         </div>`;
@@ -23064,8 +23064,8 @@ function renderFlyback(domain, tool, favId) {
       return `${big(state.nTyped ? "Your turns ratio, Np : Ns" : "Turns ratio, Np : Ns", `${fmt(s.n)} : 1`, `${fmt(Number(nExact().toPrecision(3)))} : 1 gives ${s.dmax} % at ${val(s.vmin, "V")}`)}
         <div class="field notation-box">
           ${row("Duty cycle, lowest to highest input", `${pct(d)} to ${pct(dLow)}`, "duty")}
-          ${row(`Inductance for CCM down to ${val(pMin(), "W")}`, `${val(lMin(), "H")} at least${state.lTyped && s.l < lMin() ? `: ${warn(`yours, ${val(s.l, "H")}, leaves CCM sooner`)}` : ""}`, "lmin")}
-          ${row("Peak primary current", `${val(ipk, "A")}, the core's saturation at least`, "ipk")}
+          ${row(`For CCM down to ${val(pMin(), "W")}`, `${val(lMin(), "H")} at least${state.lTyped && s.l < lMin() ? `, ${warn(`yours ${val(s.l, "H")}`)}` : ""}`, "lmin")}
+          ${row("Peak primary current", val(ipk, "A"), "ipk")}
         </div>`;
     }
     if (state.pill === "s") {
@@ -23443,7 +23443,7 @@ function renderMicrostrip(domain, tool, favId) {
         <div class="field notation-box">
           ${masked() ? row("Without the mask", bare ? cmp(bare.z) : "…", "bare") : ""}
           ${row(masked() ? "Wadell's equations, no mask" : "Wadell's equations, for comparison", cmp(zAt(s.w)), "wadell")}
-          ${row(masked() ? "Older IPC formula, no mask" : "Older IPC formula, for comparison", ratio <= 2 ? ipcText : warn(`${ipcText}, outside its w ≤ 2h`), "ipc")}
+          ${row(masked() ? "Older IPC formula, no mask" : "Older IPC formula", ratio <= 2 ? ipcText : warn(`${ipcText}, outside w ≤ 2h`), "ipc")}
           ${row("Effective εr", Number(ee.toPrecision(3)), "eeff")}
           ${row("Delay", `${Number(td.toPrecision(3))} ps/${perU}`, "td")}
           ${row("Capacitance, inductance", `${Number((td / z).toPrecision(3))} pF/${perU}, ${Number((z * td / 1000).toPrecision(3))} nH/${perU}`, "lc")}
@@ -23737,7 +23737,7 @@ function renderStripline(domain, tool, favId) {
         <div class="field notation-box">
           ${row("Wheeler's formula, for comparison", cmp(zAt(s.w)), "wheeler")}
           ${row("IPC-2141A, for comparison", ipcOk ? `${cmp(zIpc())}, wide strip` : narrowOk ? `${cmp(zNarrow())}, narrow strip` : warn(s.t / s.b > 0.25 ? "narrow strip, t/b over 0.25" : `narrow, t/w ${Number((s.t / s.w).toPrecision(2))} over 0.11`), "ipc")}
-          ${row("AN-905 (MT-094), for comparison", anOk ? cmp(zAn()) : warn(`${cmp(zAn())}, out of range`), "an")}
+          ${row("AN-905 (MT-094)", anOk ? cmp(zAn()) : warn(`${cmp(zAn())}, out of range`), "an")}
           ${row(twoOn() ? "Delay" : "Delay, εr all round", `${Number(td.toPrecision(3))} ps/${perU}`, "td")}
           ${row("Capacitance, inductance", `${Number((td / z).toPrecision(3))} pF/${perU}, ${Number((z * td / 1000).toPrecision(3))} nH/${perU}`, "lc")}
         </div>`;
@@ -24063,7 +24063,7 @@ function renderDualStripline(domain, tool, favId) {
         </div>`;
     return `${main}
         <div class="field notation-box">
-          ${row("Robrish's formula (Wadell)", zr > 0 ? (robrishInRange(s.w) ? vs(zr) : warn(`${vs(zr)}, outside its ±2 % range`)) : warn("outside its range"), "robrish")}
+          ${row("Robrish (Wadell)", zr > 0 ? (robrishInRange(s.w) ? vs(zr) : warn(`${vs(zr)}, out of range`)) : warn("outside its range"), "robrish")}
           ${row("Hogan's formula (IPC-2141A)", zh > 0 ? vs(zh) : warn("outside its range"), "hogan")}
           ${row("IPC-2251 formula", dualRow(dual2251(s.w)), "ipc2251")}
           ${row("Older IPC formula", dualRow(dualOld(s.w)), "dualold")}
@@ -28347,7 +28347,7 @@ function renderRcFilter(domain, tool, favId) {
 
       <div class="section-label" style="color:#8FC1F5">Frequency response</div>
       <div class="diagram-box" style="padding:6px 6px 2px;">${chartSvg()}</div>
-      <div class="result-sub" style="margin:-4px 16px 14px;">Gray dashed line marks the single stage's fc${state.poles > 1 ? " · green marks the system's actual −3 dB point" : ""} · the dot tracks the slider below</div>
+      <div class="result-sub" style="margin:-4px 16px 14px;">Dashed: one stage's fc${state.poles > 1 ? " · green: −3 dB" : ""} · dot: the slider below</div>
 
       <div class="section-label" style="color:#8FC1F5">Explore a frequency</div>
       <div class="r-list">
@@ -28724,7 +28724,7 @@ function renderRlFilter(domain, tool, favId) {
 
       <div class="section-label" style="color:#8FC1F5">Frequency response</div>
       <div class="diagram-box" style="padding:6px 6px 2px;">${chartSvg()}</div>
-      <div class="result-sub" style="margin:-4px 16px 14px;">Gray dashed line marks the single stage's fc${state.poles > 1 ? " · green marks the system's actual −3 dB point" : ""} · the dot tracks the slider below</div>
+      <div class="result-sub" style="margin:-4px 16px 14px;">Dashed: one stage's fc${state.poles > 1 ? " · green: −3 dB" : ""} · dot: the slider below</div>
 
       <div class="section-label" style="color:#8FC1F5">Explore a frequency</div>
       <div class="r-list">
@@ -29104,7 +29104,7 @@ function renderLcFilter(domain, tool, favId) {
     const k = calc(), ok = isFinite(k.bw), ideal = !(state.q > 0);
     const between = `between ${si(state.rs, "Ω")} and ${si(state.rl, "Ω")}`;
     const big = state.given === "f" ? `${si(k.L, "H")} · ${si(k.C, "F")}` : hz(k.f0);
-    const sub = state.given === "f" ? `for ${hz(k.f0)}, ${hz(state.bw)} wide, ${between}` : ok ? `${hz(k.bw)} wide at −3 dB, ${between}` : `never 3 dB down: the coil loses too much, ${between}`;
+    const sub = state.given === "f" ? `for ${hz(k.f0)}, ${hz(state.bw)} wide, ${between}` : ok ? `${hz(k.bw)} wide at −3 dB, ${between}` : `never 3 dB down: the coil loses too much`;
     let rows = row(isPass() ? "Loss at f0" : "Depth at f0", `${db(k.db0)}${ideal ? " (ideal coil)" : ""}`, "d0") + row("Reactance of L and C at f0", si(k.x0, "Ω"), "x0")
       + row("The coil's loss", ideal ? "none (ideal coil)" : isSeries() ? `${si(k.r, "Ω")} in series with L` : `${si(k.rp, "Ω")} across the tank`, "rc");
     if (isPass() && ok) rows += isSeries() ? row("Voltage on L and C at f0", `${n3(k.ql)} × the source's`, "vq") : row("Current in L and C at f0", `${n3(k.ql)} × Vs / Rs`, "vq");
@@ -29121,7 +29121,7 @@ function renderLcFilter(domain, tool, favId) {
     const k = ladder(), ideal = !(state.q > 0), [name, rdb] = LCF_RESP[state.resp];
     // The parts, one tight line per section: the poles and the response are in the pickers above, the centre, the band and the load in the boxes and the rows below.
     const parts = k.secs.map((s, i) => `<div class="notation-row" style="padding-top:0;padding-bottom:0"><span>L${i + 1}, C${i + 1}, ${s.res} ${s.inLine ? "in the line" : "to ground"}</span><span data-res="${i ? `s${i + 1}` : "big"}">${si(s.L, "H")} · ${si(s.C, "F")}</span></div>`).join("");
-    const rows = row(isPass() ? "In the band" : "Outside the notch", rdb > 0 ? `ripples ${rdb} dB, ${rdb} dB down at f1, f2` : "flat, 3 dB down at f1 and f2", "rp")
+    const rows = row(isPass() ? "In the band" : "Outside the notch", rdb > 0 ? `${rdb} dB ripple, also at f1, f2` : "flat, 3 dB down at f1 and f2", "rp")
       + row("Load resistance", `${si(k.rl, "Ω")}${k.load !== 1 ? ", for an even order" : ""}`, "rl") + row("Prototype g1 … gn", k.g.map((x) => n3(x)).join(" · "), "gv")
       + row("The coils' loss", ideal ? "none (ideal coils)" : `Q ${n3(state.q)} in every coil`, "rc") + row(`At ${hz(state.chk)}`, db(ladderDb(k, state.chk)), "ck");
     return `<div class="result-field">
@@ -29823,7 +29823,7 @@ function renderSallenKey(domain, tool, favId) {
     if (k.stages.length === 1) {
       const s = k.stages[0], [names, vals] = stageParts(s);
       const sub = state.given === "equal" ? `with R3 ${si(s.R3, "Ω")} (gain ${n3(s.K)}) and C1 = C2 = ${si(s.C1, "F")}, Q ${n3(s.Q)}`
-        : lp() ? `with C1 ${si(s.C1, "F")} to ground and C2 the next E6 value over 4 Q² C1, Q ${n3(s.Q)}` : `with C1 = C2 = ${si(s.C1, "F")}, Q ${n3(s.Q)}`;
+        : lp() ? `with C1 ${si(s.C1, "F")}, C2 the next E6 over 4 Q² C1, Q ${n3(s.Q)}` : `with C1 = C2 = ${si(s.C1, "F")}, Q ${n3(s.Q)}`;
       head = `<div class="result-head"><span class="label">${names.join(", ")}</span></div>
           <div class="result-value"><span class="num" data-res="big">${vals.join(" · ")}</span></div>
           <div class="result-sub" data-res="sub">${sub}</div>`;
@@ -30193,7 +30193,7 @@ function renderPlanarInductor(domain, tool, favId) {
     let label, big, sub;
     if (state.given === "n") { label = "Inductance (current-sheet expression)"; big = si(b.gmd, "H"); sub = `${n3(k.nb)} turns, ${PI_SHAPES[state.shape].toLowerCase()}, ${dim(state.dout)} across`; }
     else { label = "Turns needed"; big = n3(k.want); sub = round() ? `a round spiral takes any fraction: ${si(b.gmd, "H")}` : `build ${n3(k.nb)} turns (a whole number of sides): ${si(b.gmd, "H")}`; }
-    let rows = row("Segment sum (Grover)", isFinite(k.seg) ? vs(k.seg) : `not summed: over ${PI_MAXSEG} straight pieces`, "sg");
+    let rows = row("Segment sum (Grover)", isFinite(k.seg) ? vs(k.seg) : `not summed: over ${PI_MAXSEG} pieces`, "sg");
     rows += row("Modified Wheeler", b.whe !== undefined ? vs(b.whe) : "no coefficients for a circle", "wh");
     rows += row("Monomial (fitted on-chip)", b.mon !== undefined ? vs(b.mon) : "no coefficients for a circle", "mo");
     rows += row("Trace length", dim(k.length), "tl") + row("DC resistance, 20 °C", si(k.rdc, "Ω"), "rd");
@@ -30488,18 +30488,18 @@ function renderViaRlc(domain, tool, favId) {
     const z = have ? Math.sqrt(k.L / Cv) : NaN, td = have ? Math.sqrt(k.L * Cv) : NaN;
     let rows = row(`At ${si(f, "Hz")}: X of L, X of C`, `${si(w * k.L, "Ω")} · ${have ? si(1 / (w * Cv), "Ω") : "…"}`, "xx");
     rows += row(`Resistance at ${si(f, "Hz")}`, `${si(k.rf, "Ω")}${k.delta < state.plating * 1e-6 ? " (skin effect)" : ""}`, "rf");
-    rows += row(`Loop L, a return via ${dim(state.s)} away`, state.planes >= 2 ? si(k.Lloop, "H") : "needs two planes or more", "ll");
+    rows += row(`Loop L, a return via ${dim(state.s)} away`, state.planes >= 2 ? si(k.Lloop, "H") : "needs two planes", "ll");
     rows += row("An edge on a 50 Ω line", have ? `slower by ${si(2.2 * Cv * 25, "s")} (10–90 %)` : "…", "ed");
     rows += row("Lumped model good to about", si(k.fmax, "Hz"), "fm");
-    rows += row("Johnson's coaxial estimate of C", isFinite(k.Cj) ? `${si(k.Cj, "F")}${solved !== null ? ` (${pct((100 * (k.Cj - Cv)) / Cv)})` : ""}` : "none: the clearance is not wider than the pad", "cj");
+    rows += row("Johnson's estimate of C", isFinite(k.Cj) ? `${si(k.Cj, "F")}${solved !== null ? ` (${pct((100 * (k.Cj - Cv)) / Cv)})` : ""}` : "none: no clearance", "cj");
     // how the via looks on a 50 Ω line: under it a small capacitor, over it a small inductor, within 2 % nearly nothing
     const look = !have ? "solving for the capacitance…" : Math.abs(z / 50 - 1) <= 0.02 ? "close to 50 Ω: nearly invisible on a 50 Ω line"
-      : z < 50 ? "under 50 Ω: on a 50 Ω line it acts as a small capacitor" : "over 50 Ω: on a 50 Ω line it acts as a small inductor";
+      : z < 50 ? "under 50 Ω: a small capacitor on a 50 Ω line" : "over 50 Ω: a small inductor on a 50 Ω line";
     // the impedance wanted: the clearance found is the answer, the impedance it gives under it
     const head = wantZ()
       ? `<div class="result-head"><span class="label">Clearance ⌀ for ${si(state.z, "Ω")}</span>${badge}</div>
           <div class="result-value"><span class="num" data-res="big">${have ? dim(clr()) : "…"}</span></div>
-          <div class="result-sub" data-res="sub">${have ? `the via is then ${si(z, "Ω")}; ${look}` : "searching for the clearance…"}</div>`
+          <div class="result-sub" data-res="sub">${have ? `${si(z, "Ω")}, ${look}` : "searching for the clearance…"}</div>`
       : `<div class="result-head"><span class="label">Via impedance √(L / C)</span>${badge}</div>
           <div class="result-value"><span class="num" data-res="big">${have ? si(z, "Ω") : "…"}</span></div>
           <div class="result-sub" data-res="sub">${look}</div>`;
@@ -31113,7 +31113,7 @@ function renderPoeClasses(domain, tool, favId) {
     const err = problem();
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
     const k = calc(), over = k.pse > k.k.pse, low = k.vpd < k.vmin;
-    const sub = over ? `but the PSE would source ${si(k.pse, "W")}, over the class's ${si(k.k.pse, "W")}: the cable is too long`
+    const sub = over ? `but the PSE gives ${si(k.pse, "W")}, over ${si(k.k.pse, "W")}: cable too long`
       : low ? `but only ${n3(k.vpd)} V reaches the device, under the ${n3(k.vmin)} V it may need`
       : `${k.k.std}: the PSE sources ${si(k.pse, "W")}`;
     let rows = row(`Class ${k.c}: the PSE sources at least`, `${si(k.k.pse, "W")} from ${k.k.v} V`, "cp");
@@ -32552,7 +32552,7 @@ function renderTvsSelection(domain, tool, favId) {
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
     const k = calc();
     const sub = k.over ? `but your ${si(state.Ipp, "A")} is over its ${si(k.cap, "A")} at ${degC(state.Tj)}: too much for one SMBJ`
-      : k.high ? `but it clamps at ${n3(k.vcI)} V, over your part's ${n3(state.Vabs)} V: no SMBJ clamps lower`
+      : k.high ? `but it clamps at ${n3(k.vcI)} V, over ${n3(state.Vabs)} V: no SMBJ is lower`
       : `stands off ${n3(k.vwm)} V, clamps at ${n3(k.vcI)} V at ${si(state.Ipp, "A")}`;
     let rows = row(`Breakdown VBR at ${n3(k.it)} mA`, `${n3(k.bmin)}–${n3(k.bmax)} V`, "vbr");
     rows += row("Leakage at the stand-off", `${si(k.id * 1e-6, "A")} at most`, "id");
@@ -32730,7 +32730,7 @@ function renderSpiClock(domain, tool, favId) {
     const err = problem();
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
     const k = calc(), name = SPI_CTRL[state.ctrl].label;
-    const slowest = state.ctrl === "rp" ? "CPSDVSR 254 × 256 is the slowest RP2040 setting" : state.ctrl === "avr" ? `÷${k.div} is AVR's slowest, and Arduino uses it anyway` : `÷${k.div} is the slowest STM32 prescaler`;
+    const slowest = state.ctrl === "rp" ? "254 × 256 is the RP2040's slowest" : state.ctrl === "avr" ? `÷${k.div} is AVR's slowest` : `÷${k.div} is the STM32's slowest`;
     const sub = k.over ? `but over your ${si(k.mx, "Hz")}: ${slowest}` : `÷${k.div} from ${si(k.f, "Hz")}, within your ${si(k.mx, "Hz")}`;
     let rows = row("Bit time", si(1 / k.sck, "s"), "bt");
     rows += row("Throughput", si(k.sck / 8, "B/s"), "tp");
@@ -32917,8 +32917,8 @@ function renderI2cTiming(domain, tool, favId) {
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
     const k = calc(), m = M();
     const capped = k.fBus > m.f * (1 + 1e-9);
-    const sub = k.trOver ? `but your rise time ${si(k.tr, "s")} is over the ${si(m.tr, "s")} ${m.name} allows: lower Rp or Cb`
-      : k.trFast ? `but your rise time ${si(k.tr, "s")} is under the ${si(m.trMin, "s")} minimum ${m.name} sets: raise Rp`
+    const sub = k.trOver ? `but the rise, ${si(k.tr, "s")}, is over ${si(m.tr, "s")}: lower Rp or Cb`
+      : k.trFast ? `but the rise, ${si(k.tr, "s")}, is under ${si(m.trMin, "s")}: raise Rp`
       : k.cbOver ?`but ${n3(state.cb)} pF is over the ${n3(m.cb * 1e12)} pF ${m.name} allows`
       : k.tfOut ? `but a fall time of ${n3(state.tf)} ns is outside what ${m.name} allows`
       : capped ? `${m.name}'s limit; your bus alone would reach ${si(k.fBus, "Hz")}`
@@ -33484,7 +33484,7 @@ function renderRcSnubber(domain, tool, favId) {
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
     if (state.mode === "relay") {
       const r = calcRelay(), bad = r.overMake;
-      const sub = r.overMake ? `but closing draws ${si(r.make, "A")}, over your ${n3(state.Imax)} A contacts: use at least ${si(r.Rmin, "Ω")}`
+      const sub = r.overMake ? `but closing draws ${si(r.make, "A")}, over ${n3(state.Imax)} A: use ${si(r.Rmin, "Ω")} or more`
         : `Bates gives ${si(r.Rx, "Ω")} and ${si(r.Cx, "F")}`;
       let rows = row(r.ac ? "Peaks used, √2 V and √2 I" : "Supply and load current", `${si(r.E, "V")}, ${si(r.I, "A")}`, "E");
       rows += row("Smallest Rs for the contacts", si(r.Rmin, "Ω"), "rmin", r.overMake ? RED : "");
@@ -33802,9 +33802,9 @@ function renderRelayDriver(domain, tool, favId) {
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
     if (state.dev === "mos") {
       const k = calcMos(), custom = state.relay === "custom", bad = k.weak || k.high || k.over || k.noZ;
-      const sub = k.weak ? `but the coil gets ${n3(k.pct)} % of its rating, under the 70 % it needs to operate`
+      const sub = k.weak ? `but the coil gets ${n3(k.pct)} % of its rating: it needs 70 %`
         : k.high ? `but the coil gets ${n3(k.pct)} % of its rating, over its 130 % maximum`
-        : k.noZ ? "but no zener fits: the supply leaves too little room under the SQ2364EES's 60 V"
+        : k.noZ ? "but no zener fits under the SQ2364EES's 60 V"
         : k.over ? `but the drain reaches ${si(k.peak, "V")} at turn-off, over the SQ2364EES's 60 V`
         : `fully on from ${n3(state.vpin)} V: RDS(on) ≤ ${n3(k.rds)} Ω, ${si(k.vds, "V")} across it`;
       let rows = row("Coil voltage", `${si(k.vcoil, "V")}, ${n3(k.pct)} % of rated`, "vc", k.weak || k.high ? RED : "");
@@ -33823,9 +33823,9 @@ function renderRelayDriver(domain, tool, favId) {
         <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${RELAY_NOTE_MOS}</div></div>`;
     }
     const k = calc(), custom = state.relay === "custom";
-    const sub = k.weak ? `but the coil gets ${n3(k.pct)} % of its rating, under the 70 % it needs to operate`
+    const sub = k.weak ? `but the coil gets ${n3(k.pct)} % of its rating: it needs 70 %`
       : k.high ? `but the coil gets ${n3(k.pct)} % of its rating, over its 130 % maximum`
-      : k.noZ ? "but no zener fits: the supply leaves too little room under the 2N3904's 40 V"
+      : k.noZ ? "but no zener fits under the 2N3904's 40 V"
       : k.over ? `but the collector reaches ${si(k.peak, "V")} at turn-off, over the 2N3904's 40 V`
       : `exact ${si(k.rbx, "Ω")}; ${si(k.ipin, "A")} from the pin, forced gain 10`;
     let rows = row("Coil current", si(k.ic, "A"), "ic");
@@ -36088,7 +36088,7 @@ function renderLoop420(domain, tool, favId) {
   function band(i) {
     if (i <= 3.6 + 1e-9) return { s: "failure, low", long: "a failure signal under NE 43 (3.6 mA or less)", red: true };
     if (i >= 21 - 1e-9) return { s: "failure, high", long: "a failure signal under NE 43 (21 mA or more)", red: true };
-    if (i <= 3.8 + 1e-9 || i >= 20.5 - 1e-9) return { s: "between bands", long: "between NE 43's measurement and failure bands", red: true };
+    if (i <= 3.8 + 1e-9 || i >= 20.5 - 1e-9) return { s: "between bands", long: "between NE 43's signal and fault bands", red: true };
     if (i < 4 - 1e-9) return { s: "under range", long: "under range, still a measurement under NE 43", red: false };
     if (i > 20 + 1e-9) return { s: "over range", long: "over range, still a measurement under NE 43", red: false };
     return { s: "measurement", long: "", red: false };
@@ -38368,7 +38368,7 @@ function renderAnnularRing(domain, tool, favId) {
     const k = calc();
     const sub = k.ok ? `Worst case ${len(k.worst)}, at least the ${len(k.b)} required: OK`
       : k.worst < 0 ? `The hole may break out of this land: make it ${len(k.land)} or more`
-      : `Worst case ${len(k.worst)}, under the ${len(k.b)} minimum: make the land ${len(k.land)} or more`;
+      : `Worst ${len(k.worst)}, under ${len(k.b)}: make the land ${len(k.land)}`;
     const adds = [k.addCu ? `+${len(k.addCu)} copper` : "", k.addLayers ? `+${len(k.addLayers)} layers` : ""].filter(Boolean).join(", ");
     let rows = row("Ring b (Table 9-2)", `${len(k.b)}, ${TYPE[state.type]}`, "b");
     rows += row("Allowance c (Table 9-1)", `${len(k.c)}, Level ${state.level}`, "c");
@@ -38581,7 +38581,7 @@ function renderViaAspect(domain, tool, favId) {
     const err = problem();
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
     const k = calc(), cl = `class ${state.cls}`;
-    let sub, rows = row("Finished + oversize", `${n3(k.f / U())} + ${n3(k.o / U())} = ${len(k.exact)}${k.rounded ? `, bit ${len(k.d)}` : ""}`, "sum");
+    let sub, rows = row("With oversize", `${n3(k.f / U())} + ${n3(k.o / U())} = ${len(k.exact)}${k.rounded ? `, bit ${len(k.d)}` : ""}`, "sum");
     rows += row("Proposed oversize", `${len(proposedO())}, Eurocircuits`, "osrc");   // a fab's practice: IPC-2221A gives no oversize
     let colour = GREEN, subColour = "";
     if (k.type === "pth") {
@@ -41653,7 +41653,7 @@ function renderDebounceRc(domain, tool, favId) {
     const ok = r.worst >= r.tb * (1 - 1e-6);
     const tb = siFormat(r.tb, "s");
     const verdict = r.r2e === 0
-      ? ["#E0A85E", "No R2: a press shows on the first contact, and the switch takes C's full discharge."]
+      ? ["#E0A85E", "No R2: a press shows at once, but the contact shorts C."]
       : ok ? ["#5DCAA5", `Both edges wait longer than the ${tb} bounce.`]
       : ["#E0A85E", `Shorter than the ${tb} bounce: raise C or the resistors.`];
     const cautions = [];
@@ -43382,7 +43382,7 @@ function renderTransistorSwitch(domain, tool, favId) {
           ? `<div class="error-text" data-res="warn">On, but with only ${od}× the base current needed: a transistor with lower gain, or a cold one, may not switch fully. Aim for Rb ${formatOhms(r.rbMax)} or less.</div>`
           : "";
     const pnpNote = r.isPnp && r.region !== "cutoff"
-      ? `<div class="result-sub" style="margin:4px 16px 0" data-res="pnp">To switch it off, the base must be pulled back up to Vcc (${trim(state.vcc)} V). A logic pin at a lower voltage cannot: drive the base with an NPN instead.</div>` : "";
+      ? `<div class="result-sub" data-prose style="margin:4px 16px 0" data-res="pnp">To switch it off, the base must be pulled back up to Vcc (${trim(state.vcc)} V). A logic pin at a lower voltage cannot: drive the base with an NPN instead.</div>` : "";
     return `
       <div class="section-label" style="color:#5DCAA5">Switch</div>
       <div class="result-field">
@@ -49892,7 +49892,7 @@ function renderKarnaugh(domain, tool, favId) {
           <span class="badge-calc">${ICONS.bolt2}Calculated</span>
         </div>
         <div class="result-value"><span class="num" style="font-size:22px;line-height:1.35" data-res="sop">${expressionHTML(result)}</span></div>
-        ${result.constant === null ? `<div class="result-sub">Product of sums: F = <span data-res="pos">${posHTML()}</span></div>` : ""}
+        ${result.constant === null ? `<div class="result-sub" data-prose>Product of sums: F = <span data-res="pos">${posHTML()}</span></div>` : ""}
         ${par ? `<div class="result-sub" style="color:${KM_XOR_COLOUR}">As exclusive-OR: F = <span data-res="xor">${kmParityText(par, n)}</span></div>` : ""}
       </div>
       <div class="eseries-grid eseries-grid--tight" style="grid-template-columns:repeat(3,1fr);">

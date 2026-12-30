@@ -82,6 +82,27 @@ function matches(actual, expected) {
   return actual === expected;
 }
 
+// Rows are written for one line on the phone: a label, a value or the line under a result that breaks over
+// two is reported. Pieces on one line share its height, whatever their sub- and superscripts. Left out:
+// prose marked data-prose, a line made of several unbreakable figures (it may break between them), and an
+// element with blocks or a <br> inside, whose own small second line (.sink-fits) is measured by itself.
+const ROW_SELECTORS = ".notation-row > *, .sink-fits, .result-head .label, .trio-label, .result-value, .result-sub";
+function wrappedRows(doc) {
+  const win = doc.defaultView, out = [];
+  doc.querySelectorAll(ROW_SELECTORS).forEach((el) => {
+    if (!el.getBoundingClientRect().height || el.closest("[data-prose]") || el.querySelector("br, div, p, table, select, input, button, svg")) return;
+    if (el.querySelectorAll('[style*="nowrap"]').length > 1) return;
+    const own = [...el.childNodes].filter((n) => n.nodeType === 3 || (n.nodeType === 1 && win.getComputedStyle(n).display !== "block"));
+    let lines = 0, bottom = -1e9;
+    own.flatMap((n) => { const range = doc.createRange(); range.selectNodeContents(n); return [...range.getClientRects()]; })
+      .filter((b) => b.width > 0.5).sort((a, b) => a.top - b.top).forEach((b) => {
+        if (b.top >= bottom - 3) { lines++; bottom = b.bottom; } else bottom = Math.max(bottom, b.bottom);
+      });
+    if (lines > 1) out.push(own.map((n) => n.textContent).join("").trim().replace(/\s+/g, " ").slice(0, 80));
+  });
+  return out;
+}
+
 async function checkTool(t) {
   const win = frame.contentWindow;
   const doc = frame.contentDocument;
@@ -92,8 +113,13 @@ async function checkTool(t) {
   await wait(120);
 
   const r = { calc: t.calc, name: t.name, problems: [], cases: 0, failed: [] };
+  // Every state visited at 430 px is searched for broken rows; each text is reported once, with where it was first met.
+  const broken = new Map();
+  const lookRows = (where) => wrappedRows(doc).forEach((x) => { if (!broken.has(x)) broken.set(x, where); });
   const h1 = doc.querySelector(".topbar h1");
   if (!h1 || h1.textContent.trim() !== t.name) r.problems.push(`did not open (title "${h1 ? h1.textContent.trim() : ""}")`);
+
+  lookRows("on opening");
 
   const sw = doc.documentElement.scrollWidth, w = win.innerWidth;
   if (sw > w + 1) r.problems.push(`page is ${sw - w} px wider than the screen`);
@@ -229,6 +255,7 @@ async function checkTool(t) {
       const title = item.querySelector(".example-title").textContent;
       item.click();
       await wait(40);
+      lookRows(`example "${title}"`);
       const res2 = firstResult(doc);
       const gap2 = res2 ? doc.querySelector(".tabbar").getBoundingClientRect().top - res2.getBoundingClientRect().bottom : 0;
       if (gap2 < 0) r.problems.push(`example "${title}": first result is ${Math.round(-gap2)} px under the tab bar`);
@@ -268,6 +295,7 @@ async function checkTool(t) {
       await wait(80);
       await play(doc, c.do || []);
       await fsIdle(win);
+      lookRows(`case "${c.name}"`);
       for (let [sel, expected] of c.expect) {
         const el = doc.querySelector(sel);
         // A field or picker is read by its value; "options:" compares a
@@ -281,6 +309,10 @@ async function checkTool(t) {
     } catch (e) {
       r.failed.push(`${c.name}: ${e.message}`);
     }
+  }
+  if (broken.size) {
+    const first = [...broken].slice(0, 4).map(([x, where]) => `"${x}" (${where})`);
+    r.problems.push(`${broken.size} row(s) break onto a second line: ${first.join("; ")}`);
   }
   if (errors.length) r.problems.push(...errors.map((e) => `JS error: ${e}`));
   return r;

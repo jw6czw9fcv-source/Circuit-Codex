@@ -17792,7 +17792,7 @@ How many vias a current needs, on one screen:
   - each via's current, resistance, voltage drop and heat;
   - the trace's area over your vias' area;
   - Brooks & Adam's nearest simulated case to that ratio, quoted as they
-    give it, or "none close" outside their 0.64× to 8×;
+    give it, or "none" outside their 0.64× to 8×;
   - the finished hole, the drill less twice the plating.
 - **Units:** metric (mm, plating in µm, areas in mm²) or mil for
   everything (areas in mil², the simulated cases' widths too); every
@@ -22118,7 +22118,7 @@ States, and the three ITU Regions (1 Europe, Africa and Russia; 2 the Americas;
 - **Find:** the frequency, in kHz, MHz or GHz (one picker), and, in the Output heading, the
   system to read it in (Canada, the default). The big result is the band's name (40 m)
   with where that system puts it ("7 to 7.3 MHz in Canada"), or, if the system does not
-  allow the frequency, why: "not allowed in Region 1: 40 m is 7 to 7.2 MHz there".
+  allow the frequency, why: "not in Region 1: 40 m is 7 to 7.2 MHz there".
   In three cells: the free-space wavelength; the maximum bandwidth (RBR-4's column II;
   the United States has none in its band table); and the provision. Under them: for
   Canada and the Regions, the operator qualifications; what the provision means; and a
@@ -22174,7 +22174,7 @@ Examples: 7.25 MHz on 40 m, a 60 m channel at 5.332 MHz, 221 MHz in Canada, 445 
   Certificate with Basic Qualification; 5 that with Morse Code (5 words per minute)
   Qualification; B/H a Basic with Honours (a score of 80 % or more); A the Advanced
   Qualification. "B and 5, B/H, B and A" (every band under 30 MHz) is written out as
-  "Basic + Morse 5, Basic with Honours, or Basic + Advanced"; "B" (50 MHz and up) is
+  "Basic with Morse 5, Honours or Advanced"; "B" (50 MHz and up) is
   "Basic".
 - **ITU Regions:** 1, 2 and 3, bounded by lines A, B and C (RR 5.3 to 5.9).
 - **e.i.r.p.:** the power radiated in the antenna's strongest direction, as if from an
