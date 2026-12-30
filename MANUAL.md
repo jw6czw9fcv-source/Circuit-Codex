@@ -71,6 +71,7 @@ will key on, since that is the id the app already holds for each tool.
 - Op-amps → [Differentiator](#differentiator)
 - Op-amps → [Summing](#summing)
 - Op-amps → [Differential](#differential)
+- Op-amps → [Current sensing](#current-sense)
 - Op-amps → [Sallen-Key filter](#sallen-key)
 - Optoelectronics → [Photocell / LDR](#photocell--ldr)
 - Optoelectronics → [Optocoupler](#optocoupler)
@@ -5128,6 +5129,119 @@ The review made these changes:
 - It limited the units to real ones and remembers them.
 - It rewrote the note in plain words and added examples.
 - The tool was renamed Differential, on Pierre's request.
+
+[↑ Index](#index)
+
+---
+
+<a id="current-sense"></a>
+## Current sensing
+
+`calc: current-sense` · Active & semiconductor devices › Op-amps
+
+### What it shows
+
+How to measure a current with a shunt, a small resistor in its path, and a
+chip that reads the shunt's voltage. The circuit is drawn, what is given in
+blue and what is calculated in green. Three modes:
+- **High side**: the shunt sits between the supply and the load, and an
+  amplifier with a fixed gain gives a voltage for an ADC.
+- **Low side**: the same with the shunt between the load and ground.
+- **I²C monitor**: the chip measures by itself and sends numbers. The tool
+  gives the calibration to write into it.
+
+The chip and the shunt's tolerance are picked in the inputs' heading. The
+**Current** box chooses one way or both ways, for a motor that brakes or a
+battery that charges. The shunt and the step (LSB) are proposed by the tool
+until you type your own; empty the box to get the proposal back.
+
+### Sources
+
+All read as text; the graphs were not used.
+- **Texas Instruments INA180 datasheet (SBOS741H) and INA181 datasheet
+  (SBOS793H).** The limits on the shunt and the gain, the error calculation,
+  and a complete example in each.
+- **TI INA240 datasheet (SBOS662C).** The error tables, which add the effect
+  of the bus voltage and of the reference to the offset.
+- **TI INA186 datasheet (SBOS318B).**
+- **TI INA226 (SBOS547C) and INA219 (SBOS448G) datasheets.** The calibration
+  register, the ranges and the size of a count.
+- **Vishay WSL datasheet (document 30100, 20 November 2026) and decade table
+  (30117).** Sizes, ratings at 70 °C, values made, drift and order codes.
+
+The order codes shown are listed as active in TI's datasheets. The shunt's
+code is built with Vishay's own part-number rules; check that a distributor
+stocks it.
+
+### What it means
+
+**The shunt is a compromise.** A larger one gives more signal, so less error,
+but it heats with the square of the current. You give the loss you accept;
+the tool takes the largest shunt that respects it.
+
+**The gain follows.** The amplifier comes in four or five fixed gains. The
+tool takes the highest that keeps the output below its supply at the maximum
+current. In both ways, 0 A sits at half the supply (the REF pin), so there is
+half the room.
+
+**Offset is what ruins small currents.** The amplifier adds a few µV of its
+own. At full current this hardly counts; at a tenth of it, it counts ten
+times more. The row "At …" gives the error at a tenth of the maximum, and
+"Offset reads as" the current the chip may show when there is none.
+
+**High or low side.** On the high side the load keeps its ground and a short
+to ground is seen, but the chip must stand the bus voltage. On the low side
+any bus voltage will do and the INA180's offset is smaller (150 µV instead of
+500), but the load's ground is lifted by the shunt's drop.
+
+**The calibration of a monitor.** The INA226 and INA219 measure the shunt's
+voltage. To give amperes they need one number, in register 05h, made from the
+shunt and the size of a count (the LSB) you choose. A round LSB is easier to
+use: with 100 µA, a reading of 12 345 is 1.2345 A.
+
+### Why the values are these
+
+- **Offsets and gain errors** are the datasheets' maximum at 25 °C. For the
+  INA219, the gain figure is its current measurement error.
+- **The offset is carried to your voltages.** The common-mode rejection adds
+  an error for every volt away from the 12 V of the test, the supply rejection
+  for every volt away from the test's supply, and the INA186 and INA240 add one
+  when REF is not at half the supply. The INA180 and INA181 give their offset
+  at 0 V directly, so it is used as it is on the low side.
+- **The errors are combined as TI does**, by the root of the sum of the
+  squares, because they do not depend on each other. The shunt's tolerance is
+  added the same way.
+- **On the high side the chip's own input current** crosses the shunt. It is
+  counted; it only matters for currents of a few mA, where the INA186, with
+  3 nA, is the one to choose.
+- **The proposed shunt is rounded down to one digit** (0.5, 1, 2 mΩ). Vishay
+  makes every two-digit value.
+- **The shunt part** is the smallest WSL made in that value whose rating
+  covers the loss. The rating is for 70 °C; take a larger size for a hot board.
+
+### Limits
+
+- The error is for 25 °C. Drift with temperature is not added: the row "Its
+  drift" gives the shunt's. A 0.5 mΩ WSL may drift by 400 ppm/°C, which is 2 %
+  for 50 °C.
+- The solder joints are not counted. On a shunt of 1 mΩ they matter: take the
+  two sense wires from inside the pads (Kelvin connection).
+- Noise, speed and filtering are not calculated; the bandwidth is given as
+  typical.
+- The offsets of the monitors are for a 3.3 V supply.
+
+### How it was checked
+
+A separate calculation in Python gives the same figures as the app for 19
+setups in the three modes. It also gives back the makers' own examples:
+- INA180, 40 A on the low side: 0.563 mΩ at most, so 0.5 mΩ; gain below 248.5,
+  so 200; amplifier error 1.25 %.
+- INA181, ±20 A on 12 V: 1.125 mΩ at most, so 1 mΩ; gain 100; 2.7 %. TI
+  prints 122.5 as the gain limit on the positive side. Its own equation gives
+  123.5; the choice of 100 is the same.
+- INA240, error tables 8-2 and 8-3, with the typical values TI uses: 0.07 %
+  and 0.15 %.
+- INA226, 15 A in 2 mΩ with a step of 1 mA: calibration 2560, or A00h.
 
 [↑ Index](#index)
 

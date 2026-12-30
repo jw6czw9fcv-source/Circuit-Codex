@@ -773,6 +773,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "temp-sensor") return renderTempSensor(domain, tool, favId);
   if (calcId === "level-shifter") return renderLevelShifter(domain, tool, favId);
   if (calcId === "diff-bus") return renderDiffBus(domain, tool, favId);
+  if (calcId === "current-sense") return renderCurrentSense(domain, tool, favId);
   if (calcId === "board-reference") return renderBoardReference(domain, tool, favId);
   if (calcId === "copper-weight") return renderCopperWeight(domain, tool, favId);
   if (calcId === "annular-ring") return renderAnnularRing(domain, tool, favId);
@@ -37609,6 +37610,246 @@ function renderDiffBus(domain, tool, favId) {
         state[key] = key === k.r ? v * RU[state[k.u]] : key === k.l ? v * LU[state.lu] : key === k.d ? v / LU[state.lu] : v;
         show();
       };
+    });
+  }
+
+  paint();
+}
+
+// ---------- Current sensing ----------
+// Read as text this session, all from the makers. TI INA180 (SBOS741H): RSENSE <= PDmax / Imax^2 (Eq. 1), Imax x RSENSE x gain < VSP (Eq. 2), offset error (Eq. 6),
+// root-sum-square total (Eq. 7), its 40 A example: 0.563, then 0.5 mOhm, gain 248.5 at most, so 200, 1.25 %. TI INA181 (SBOS793H): the same with VREF = VS / 2; its 20 A
+// example: 1 mOhm, gain 100, 2.7 % (it prints 122.5 for the positive limit, its own equation gives 123.5). TI INA240 (SBOS662C), Tables 8-2 and 8-3: the offset added by the
+// common-mode voltage away from the 12 V of the test, and by a reference away from VS / 2. TI INA186 (SBOS318B). TI INA226 (SBOS547C) and INA219 (SBOS448G): calibration
+// 0.00512 or 0.04096 / (current LSB x shunt), LSB >= Imax / 2^15, power LSB 25 or 20 times it. All limits are the datasheets' maximum at 25 C, the reference's and the
+// monitors' rejection figures where only one is given. Shunts: Vishay WSL (30100, 20-Nov-2026) and its decade table (30117): two-digit values, codes, ratings at 70 C, TCR.
+const SENSE_AMPS = {
+  ina180: { label: "INA180", gains: [20, 50, 100, 200], bw: [350, 210, 150, 105], vmin: -0.2, vmax: 26, vs: [2.7, 5.5], vos: 500e-6, vos0: 150e-6, cmrr: 84, psrr: 40e-6, vnom: 5, top: 0.03, bot: 5e-3, ge: 1, ib: 80e-6, one: true, order: (n) => `INA180A${n}IDBVR` },
+  ina181: { label: "INA181", gains: [20, 50, 100, 200], bw: [350, 210, 150, 105], vmin: -0.2, vmax: 26, vs: [2.7, 5.5], vos: 500e-6, vos0: 150e-6, cmrr: 84, psrr: 40e-6, vnom: 5, top: 0.03, bot: 5e-3, ge: 1, ib: 75e-6, order: (n) => `INA181A${n}IDBVR` },
+  ina186: { label: "INA186", gains: [25, 50, 100, 200, 500], bw: [45, 37, 35, 33, 27], vmin: -0.2, vmax: 40, vs: [1.7, 5.5], vos: 50e-6, cmrr: 120, psrr: 10e-6, vnom: 1.8, rvrr: [10e-6, 10e-6, 10e-6, 10e-6, 10e-6], top: 0.04, bot: 0.01, ge: 1, ib: 3e-9, order: (n) => `INA186A${n}IDCKR` },
+  ina240: { label: "INA240", gains: [20, 50, 100, 200], bw: [400, 400, 400, 400], vmin: -4, vmax: 80, vs: [2.7, 5.5], vos: 25e-6, cmrr: 120, psrr: 10e-6, vnom: 5, rvrr: [20e-6, 2e-6, 5e-6, 2e-6], top: 0.2, bot: 0.01, ge: 0.2, ib: 90e-6, order: (n) => `INA240A${n}DR` },
+};
+const SENSE_MONITORS = {
+  ina226: { label: "INA226", order: "INA226AIDGSR", vmax: 36, k: 0.00512, max: 32767, lsb: 2.5e-6, ranges: [[81.92e-3, 10e-6]], ge: 0.1, cmrr: 126, ib: 1e-10, pw: 25 },
+  ina219a: { label: "INA219A", order: "INA219AIDCNR", vmax: 26, k: 0.04096, max: 65534, even: true, lsb: 10e-6, ranges: [[0.04, 100e-6], [0.08, 125e-6], [0.16, 150e-6], [0.32, 200e-6]], ge: 0.5, cmrr: 100, ib: 20e-6, pw: 20 },
+  ina219b: { label: "INA219B", order: "INA219BIDCNR", vmax: 26, k: 0.04096, max: 65534, even: true, lsb: 10e-6, ranges: [[0.04, 50e-6], [0.08, 75e-6], [0.16, 75e-6], [0.32, 100e-6]], ge: 0.3, cmrr: 100, ib: 20e-6, pw: 20 },
+};
+// size, rating at 70 C, and the value range in mOhm at 1 % and at 0.5 %
+const SENSE_WSL = [["0603", 0.1, 10, 10, 100], ["0805", 0.125, 5, 5, 200], ["1206", 0.25, 1, 5, 200], ["2010", 0.5, 1, 4, 500], ["2512", 1, 0.5, 3, 500], ["2816", 2, 2, 3, 100]];
+const SENSE_NOTES = {
+  high: "The shunt is a small resistor in the path of the current; the amplifier multiplies its voltage by a fixed gain. High side means between the supply and the load: the load keeps its ground, and a short to ground is seen too, but the amplifier must stand the supply voltage (its common-mode voltage). The offset is a few µV the amplifier adds even at 0 A, so a small current reads badly. For both ways, the REF pin lifts 0 A to half the supply. Take the two sense wires from the shunt's own pads (Kelvin connection), or the solder and copper count as part of it.",
+  low: "The shunt is a small resistor in the path of the current; the amplifier multiplies its voltage by a fixed gain. Low side means between the load and ground: the amplifier sits near 0 V, so any supply voltage will do and its offset, the few µV it adds even at 0 A, is at its smallest. But the load's ground is lifted by the shunt's drop, and a short from the load to the chassis is not seen. For both ways, the REF pin lifts 0 A to half the supply. Take the two sense wires from the shunt's own pads (Kelvin connection).",
+  i2c: "The monitor converts the shunt's voltage and the bus voltage into numbers and sends them over I²C. It does not know your shunt: the calibration register tells it, for the current step (LSB) you choose. Current in amperes = current register × that step. The step can be any value from the maximum current / 2¹⁵ up; a round one is easier to read. Offset is the few µV the chip adds even at 0 A, so a small current reads badly. Take the two sense wires from the shunt's own pads (Kelvin connection).",
+};
+
+function renderCurrentSense(domain, tool, favId) {
+  const C = "current-sense";
+  const IU = { A: 1, mA: 1e-3 }, PU = { W: 1, mW: 1e-3 }, RU = { "mΩ": 1e-3, "Ω": 1 };
+  const state = {
+    mode: pref(C, "mode", "high", ["high", "low", "i2c"]), dir: pref(C, "dir", "one", ["one", "both"]), tol: pref(C, "tol", 1, [0.5, 1]),
+    amp: pref(C, "amp", "ina180", Object.keys(SENSE_AMPS)), mon: pref(C, "mon", "ina226", Object.keys(SENSE_MONITORS)),
+    i: 2, iu: pref(C, "iu", "A", Object.keys(IU)), p: 0.25, pu: pref(C, "pu", "mW", Object.keys(PU)), ru: pref(C, "ru", "mΩ", Object.keys(RU)), vb: 12, vs: 3.3,
+    rs: null, step: null, // null: the tool's own proposal, until a value is typed
+  };
+  if (state.dir === "both" && SENSE_AMPS[state.amp].one) state.amp = "ina181";
+  const n3 = (v) => String(Number(v.toPrecision(3))), si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3), fmt = boxFmt, pct = (v) => `±${n3(v)} %`, ohm = (r) => (r < 1 ? `${n3(r * 1000)} mΩ` : si(r, "Ω"));
+  const digital = () => state.mode === "i2c", both = () => state.dir === "both" && !digital();
+  const oneDigit = (v) => { const s = Math.pow(10, Math.floor(Math.log10(v) + 1e-9)); return Number((Math.floor(v / s + 1e-9) * s).toPrecision(1)); };
+  const round125 = (v) => { const s = Math.pow(10, Math.floor(Math.log10(v) + 1e-9)), m = v / s; return Number(([1, 2, 5, 10].find((x) => m <= x * (1 + 1e-9)) * s).toPrecision(1)); };
+  const rss = (...a) => Math.sqrt(a.reduce((s, x) => s + x * x, 0));
+
+  // ---------------- the numbers ----------------
+  function problem() {
+    if (!(state.i > 0)) return "Enter the highest current to measure.";
+    if (!(state.p > 0)) return "Enter the power the shunt may lose.";
+    if (state.mode !== "low" && !(state.vb >= 0)) return "Enter the bus voltage.";
+    if (state.rs !== null && !(state.rs > 0)) return "Enter the shunt's resistance.";
+    if (digital()) {
+      if (state.step !== null && !(state.step > 0)) return "Enter the current step, in µA.";
+      const k = calcMon();
+      return k.cal > k.m.max || k.cal < 1 ? `This step needs a calibration of ${k.cal}, outside the register.` : "";
+    }
+    const a = SENSE_AMPS[state.amp];
+    return state.vs >= a.vs[0] && state.vs <= a.vs[1] ? "" : `The ${a.label} runs from ${a.vs[0]} to ${a.vs[1]} V.`;
+  }
+  function shunt(limit) {
+    const byLoss = state.p / (state.i * state.i), most = Math.min(byLoss, limit), r = state.rs === null ? oneDigit(most) : state.rs;
+    return { most, lossRules: byLoss <= limit, r, drop: state.i * r, loss: state.i * state.i * r };
+  }
+  function calcAmp() {
+    const a = SENSE_AMPS[state.amp], low = state.mode === "low", ref = both() ? state.vs / 2 : 0, top = state.vs - a.top;
+    const room = both() ? Math.min(top - ref, ref - a.bot) : top, s = shunt(room / (state.i * a.gains[0]));
+    const fits = a.gains.filter((g) => s.drop * g <= room * (1 + 1e-9)), n = Math.max(0, fits.length - 1), g = a.gains[n];
+    // the INA180 and INA181 give their offset at 0 V apart; the others are carried from the 12 V of the test by their CMRR
+    const cm = low && a.vos0 ? 0 : Math.pow(10, -a.cmrr / 20) * ((low ? 0 : state.vb) - 12);
+    const vos = rss(low && a.vos0 ? a.vos0 : a.vos, cm, a.psrr * (state.vs - a.vnom), a.rvrr ? a.rvrr[n] * (state.vs / 2 - ref) : 0, low ? 0 : a.ib * s.r);
+    const own = (i) => rss((vos / (i * s.r)) * 100, a.ge, 0.01);
+    return { a, ...s, ref, top, n, g, fits: fits.length > 0, out: ref + s.drop * g, min: ref - s.drop * g, vos, own: own(state.i), all: rss(own(state.i), state.tol), tenth: rss(own(state.i / 10), state.tol) };
+  }
+  function calcMon() {
+    const m = SENSE_MONITORS[state.mon], full = m.ranges[m.ranges.length - 1][0], s = shunt(full / state.i), at = m.ranges.findIndex(([v]) => s.drop <= v * (1 + 1e-9));
+    const [range, off] = m.ranges[at < 0 ? m.ranges.length - 1 : at], least = state.i / 32768, step = state.step === null ? round125(least) : state.step;
+    let cal = Math.floor((m.k / (step * s.r)) * (1 + 1e-12));
+    if (m.even) cal -= cal % 2;
+    const vos = rss(off, Math.pow(10, -m.cmrr / 20) * (state.vb - 12), m.ib * s.r), own = (i) => rss((vos / (i * s.r)) * 100, m.ge);
+    return { m, ...s, fits: at >= 0, at, range, least, step, cal, upto: Math.min(32768 * step, range / s.r), vos, own: own(state.i), all: rss(own(state.i), state.tol), tenth: rss(own(state.i / 10), state.tol) };
+  }
+  const calc = () => (digital() ? calcMon() : calcAmp());
+  // the smallest Vishay WSL that is made in this value and stands the loss
+  function wsl(r, loss) {
+    const mo = Number((r * 1000).toPrecision(6)), two = Math.abs(mo - Number(mo.toPrecision(2))) < 1e-9;
+    if (!two) return { text: "no standard WSL value" };
+    const made = SENSE_WSL.filter(([, , one, half, max]) => mo >= (state.tol === 1 ? one : half) - 1e-9 && mo <= max + 1e-9);
+    if (!made.length) return { text: `not made in WSL at ±${state.tol} %` };
+    // the 2512 loses rating in a straight line above 0.1 ohm, to 80 % at 0.5 ohm
+    const hit = made.find(([size, w]) => loss <= w * (size === "2512" && mo > 100 ? 1 - (0.2 * (mo - 100)) / 400 : 1) * (1 + 1e-9));
+    if (!hit) return { text: "no WSL stands this loss" };
+    const digits = mo < 10 ? `${mo.toFixed(4).replace(/^0/, "").replace(".", "L")}`.slice(0, 5) : `R${String(Math.round(mo * 10)).padStart(4, "0")}`;
+    const tcr = hit[0] === "0603" ? (mo >= 50 ? 75 : 110) : mo >= 7 ? 75 : mo >= 5 ? 110 : mo >= 3 ? 150 : mo >= 1 ? 275 : 400;
+    return { text: `Vishay WSL${hit[0]}${digits}${state.tol === 1 ? "F" : "D"}${hit[0] === "2816" ? "EH" : "EA"}, ${si(hit[1], "W")}`, tcr };
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE) => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`;
+  const gnd = (x, y) => w(`M${x - 10} ${y} H${x + 10} M${x - 6} ${y + 4} H${x + 6} M${x - 2} ${y + 8} H${x + 2}`);
+  const zigH = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + 2 + i * 4} ${y + (i % 2 ? 5 : -5)}`; return `${z} L${x + 24} ${y}`; };
+  const zigV = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + (i % 2 ? -5 : 5)} ${y + 2 + i * 4}`; return `${z} L${x} ${y + 24}`; };
+  const load = (x, y) => `<rect x="${x - 26}" y="${y}" width="52" height="22" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", x, y + 15, "load", BLUE);
+  const amps = () => `${both() ? "±" : ""}${si(state.i, "A")}`;
+  // the amplifier: a triangle on x = 150 to 210 around the line y, its supply, ground and, for both ways, its reference
+  function amplifier(y, k, up, down) {
+    let o = `<path d="M150 ${y - 30} V${y + 30} L210 ${y} Z" stroke="${BLUE}" stroke-width="1.5" stroke-linejoin="round"/>` + lbl("", 160, y - 14, up, BLUE) + lbl("", 160, y + 22, down, BLUE) + lbl("dgain", 176, y + 4, k ? `×${k.g}` : "gain", GREEN);
+    o += w(`M174 ${y - 18} V${y - 32} M174 ${y + 18} V${y + 32} M210 ${y} H232`) + gnd(174, y + 32) + lbl("", 180, y - 27, k ? `${n3(state.vs)} V` : "VS", BLUE, "start");
+    if (both()) o += w(`M194 ${y + 8} V${y + 24} H200`) + lbl("dref", 204, y + 28, k ? `REF ${si(k.ref, "V")}` : "REF", GREEN, "start");
+    else if (!SENSE_AMPS[state.amp].one) o += w(`M194 ${y + 8} V${y + 32} H174`) + lbl("dref", 200, y + 28, "REF", GREY, "start");
+    return o + lbl("dout", 237, y + 4, k ? (both() ? `${n3(Math.max(0, k.min))} to ${n3(k.out)} V` : si(k.out, "V")) : "OUT", k && !k.fits ? RED : GREEN, "start");
+  }
+  function drawHigh(k) {
+    const y = 30, a = 72, c = 124, chip = digital();
+    let o = w(`M20 ${y} H86 M110 ${y} H292 V40 M292 62 V70`) + w(zigH(86, y), GREEN) + load(292, 40) + gnd(292, 70) + dot(a, y) + dot(c, y);
+    o += lbl("", 14, y - 10, k ? si(state.vb, "V") : "bus", BLUE, "start") + lbl("dshunt", 98, y - 12, k ? ohm(k.r) : "shunt", GREEN) + lbl("", 208, y - 10, k ? `${amps()} ${both() ? "↔" : "→"}` : "current", BLUE);
+    if (!chip) return `<svg width="330" height="138" viewBox="0 0 330 138" fill="none">${o + w(`M${c} ${y} V78 H150 M${a} ${y} V114 H150`) + amplifier(96, k, "−", "+")}</svg>`;
+    o += w(`M${c} ${y} V74 H146 M${a} ${y} V110 H146`) + `<rect x="146" y="58" width="86" height="68" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", 189, 96, SENSE_MONITORS[state.mon].label, BLUE);
+    o += lbl("", 151, 78, "IN−", GREY, "start") + lbl("", 151, 114, "IN+", GREY, "start") + lbl("", 227, 78, "SDA", GREY, "end") + lbl("", 227, 114, "SCL", GREY, "end") + w("M232 74 H254 M232 110 H254") + lbl("", 262, 96, "to the MCU", GREY, "start");
+    if (state.mon === "ina226") o += w(`M189 ${y} V58`) + dot(189, y) + lbl("", 195, 50, "VBUS", GREY, "start");
+    return `<svg width="330" height="132" viewBox="0 0 330 132" fill="none">${o}</svg>`;
+  }
+  function drawLow(k) {
+    const x = 72, y = 78;
+    let o = w(`M${x} 12 V22 M${x} 44 V66 M${x} 90 V112 M${x - 8} 12 H${x + 8}`) + load(x, 22) + w(zigV(x, 66), GREEN) + gnd(x, 112) + dot(x, 60) + dot(x, 96) + w(`M${x} 60 H150 M${x} 96 H150`);
+    o += lbl("", x + 14, 14, "supply", GREY, "start") + lbl("dshunt", x + 12, 82, k ? ohm(k.r) : "shunt", GREEN, "start") + lbl("", x - 12, 82, k ? `${amps()} ${both() ? "↕" : "↓"}` : "current", BLUE, "end");
+    return `<svg width="330" height="126" viewBox="0 0 330 126" fill="none">${o + amplifier(y, k, "+", "−")}</svg>`;
+  }
+  const diagram = () => { const k = problem() ? null : calc(); return state.mode === "low" ? drawLow(k) : drawHigh(k); };
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), hot = k.loss > state.p * (1 + 1e-6), part = wsl(k.r, k.loss), name = digital() ? k.m.label : k.a.label, vmax = digital() ? k.m.vmax : k.a.vmax;
+    const over = state.mode !== "low" && state.vb > vmax, neg = state.mode === "low" && both() && k.drop > -k.a.vmin + 1e-9, short = digital() && k.upto < state.i * (1 - 1e-9);
+    const sub = over ? `${n3(state.vb)} V is above the ${name}'s ${vmax} V` : !k.fits ? `${si(k.drop, "V")} is too much for the ${name}: lower the shunt` : neg ? `the reverse current goes below the ${name}'s input range` : short ? `the step is too small: it stops at ${si(k.upto, "A")}` :
+      hot ? `the shunt loses ${si(k.loss, "W")}, more than the ${si(state.p, "W")} allowed` : digital() ? `${si(k.step, "A")} a count, ${si(k.m.pw * k.step, "W")} a count of power` : both() ? `0 A gives ${si(k.ref, "V")}, and the output can reach ${n3(k.top)} V` : `of the ${n3(k.top)} V the output can reach`;
+    const bad = over || !k.fits || neg || short || hot;
+    const common = row("Shunt, at most", `${ohm(k.most)}, by ${k.lossRules ? "its loss" : digital() ? "the input range" : "the output range"}`, "most") + row("Drop and loss", `${si(k.drop, "V")}, ${si(k.loss, "W")}`, "loss", hot ? RED : "") + row("Shunt part", part.text, "part") + (part.tcr ? row("Its drift", `up to ±${part.tcr} ppm/°C`, "tcr") : "");
+    const errors = row(digital() ? "Monitor alone" : "Amplifier alone", pct(k.own), "own") + row(`At ${si(state.i / 10, "A")}`, `${pct(k.tenth)}, shunt included`, "tenth") + row("Offset reads as", `up to ${si(k.vos / k.r, "A")}`, "zero");
+    let trio, rows;
+    if (digital()) {
+      trio = cell("Calibration", `0x${k.cal.toString(16).toUpperCase().padStart(4, "0")}`, "t1") + cell("Reads up to", si(k.upto, "A"), "t2", short ? RED : "") + cell("Error at max", pct(k.all), "t3");
+      rows = common + row("Register 05h", `${k.cal} in decimal`, "cal") + row("Input range", k.m.even ? `±${n3(k.range * 1000)} mV, PGA /${[1, 2, 4, 8][k.fits ? k.at : 3]}` : "±81.92 mV", "range", k.fits ? "" : RED) + row("Finest step", `${si(k.m.lsb / k.r, "A")}, ${si(k.m.lsb, "V")} on the shunt`, "fine") + errors + row("Monitor", `TI ${k.m.order}, up to ${vmax} V`, "chip", over ? RED : "");
+    } else {
+      trio = cell("Gain", `${k.g} V/V`, "t1") + cell("Output at max", k.fits ? si(k.out, "V") : "too high", "t2", k.fits ? "" : RED) + cell("Error at max", pct(k.all), "t3");
+      rows = common + row("Scale", `${state.iu === "mA" ? `${si((k.r * k.g) / 1000, "V")} per mA` : `${si(k.r * k.g, "V")} per A`}${both() ? `, from ${si(k.ref, "V")}` : ""}`, "scale") + errors + row("Bandwidth", `${k.a.bw[k.n]} kHz typical`, "bw") + row("Amplifier", `TI ${k.a.order(k.n + 1)}, ${String(k.a.vmin).replace("-", "−")} to ${vmax} V`, "chip", over ? RED : "");
+    }
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">${digital() ? "I²C current monitor" : `${state.mode === "low" ? "Low-side" : "High-side"} amplifier`}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${bad ? ` style="color:${RED}"` : ""}>${sub}</div>
+        </div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${SENSE_NOTES[state.mode]}</div></div>`;
+  }
+  // the proposed boxes: what the tool would pick, until a value is typed
+  const proposed = (key) => { const ok = state.i > 0 && state.p > 0 && (digital() || state.vs > 1); if (!ok) return ""; const k = calc(); return key === "rs" ? fmt(Number((k.r / RU[state.ru]).toPrecision(6))) : fmt(k.step * 1e6); };
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    ["rs", "step"].forEach((key) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && state[key] === null && el !== document.activeElement) el.value = proposed(key); });
+  }
+
+  const example = (st) => () => {
+    Object.assign(state, { rs: null, step: null, tol: 1, ru: "mΩ" }, st);
+    ["mode", "dir", "amp", "mon", "tol", "iu", "pu", "ru"].forEach((key) => { if (key in st) setPref(C, key, st[key]); });
+    paint();
+  };
+  useExamples([
+    { title: "TI's low-side example, 40 A", note: "0.5 mΩ and a gain of 200: 4 V at 40 A, within 1.25 % before the shunt's own 1 %.",
+      apply: example({ mode: "low", dir: "one", amp: "ina180", i: 40, iu: "A", p: 0.9, pu: "mW", vs: 5 }) },
+    { title: "TI's two-way example, ±20 A", note: "1 mΩ and a gain of 100 around 2.5 V: a battery, charging or not.",
+      apply: example({ mode: "high", dir: "both", amp: "ina181", i: 20, iu: "A", p: 0.45, pu: "mW", vb: 12, vs: 5 }) },
+    { title: "A 48 V motor, both ways", note: "The INA240 stands 80 V and its 25 µV offset keeps 1 A readable on a 10 A scale.",
+      apply: example({ mode: "high", dir: "both", amp: "ina240", i: 10, iu: "A", p: 0.5, pu: "mW", vb: 48, vs: 3.3 }) },
+    { title: "A sensor that draws 10 mA", note: "The INA186 takes only nanoamperes itself, so a 10 Ω shunt is possible.",
+      apply: example({ mode: "high", dir: "one", amp: "ina186", i: 0.01, iu: "mA", p: 0.002, pu: "mW", ru: "Ω", vb: 3.3, vs: 3.3 }) },
+    { title: "INA219 with a 0.1 Ω shunt", note: "2 A on 5 V with a 100 µA step: calibration 4096, and up to 3.2 A.",
+      apply: example({ mode: "i2c", mon: "ina219a", i: 2, iu: "A", p: 0.5, pu: "mW", vb: 5, rs: 0.1 }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const sel = (attr, list, cur, cls = "") => `<select ${cls ? `class="${cls}" ` : ""}${attr}>${list.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const box = (name, key, v, unit, extra = "") => `<div class="field"${key === "rs" ? ' style="flex:1.5"' : ""}><label><span class="field-name"${extra ? ' style="flex:none"' : ""}>${name}</span>${extra}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${v}" />${unit}</div></div>`;
+    const MODES = [["high", "High side"], ["low", "Low side"], ["i2c", "I²C monitor"]], chip = digital();
+    const parts = chip ? Object.keys(SENSE_MONITORS).map((p) => [p, `${SENSE_MONITORS[p].label} · ${SENSE_MONITORS[p].vmax} V`]) : Object.keys(SENSE_AMPS).filter((p) => !(both() && SENSE_AMPS[p].one)).map((p) => [p, `${SENSE_AMPS[p].label} · ${SENSE_AMPS[p].vmax} V`]);
+    const iBox = box(chip ? "Max current" : "Current", "i", fmt(state.i / IU[state.iu]), sel("data-iu", [["A", "A"], ["mA", "mA"]], state.iu), chip ? "" : sel("data-dir", [["one", "one way"], ["both", "both ways"]], state.dir, "label-select"));
+    const pBox = box("Shunt loss, max", "p", fmt(state.p / PU[state.pu]), sel("data-pu", [["mW", "mW"], ["W", "W"]], state.pu));
+    const bus = box("Bus voltage", "vb", fmt(state.vb), fixed("V")), sup = box("Amp supply", "vs", fmt(state.vs), fixed("V"));
+    const rBox = box("Shunt", "rs", state.rs === null ? proposed("rs") : fmt(state.rs / RU[state.ru]), sel("data-ru", [["mΩ", "mΩ"], ["Ω", "Ω"]], state.ru)), sBox = box("Step (LSB)", "step", state.step === null ? proposed("step") : fmt(state.step * 1e6), fixed("µA"));
+    const F = chip
+      ? [["Shunt ≤ loss / I²", "Step ≥ I / 2¹⁵", state.mon === "ina226" ? "Calibration = 0.00512 / (step × shunt)" : "Calibration = 0.04096 / (step × shunt)", "Error² = (offset / drop)² + gain² + shunt²"],
+        "From the INA226 and INA219 datasheets. The calibration is cut to a whole number, an even one for the INA219, whose last bit is always 0. The offset is the datasheet's maximum, carried from the 12 V of the test to your bus voltage by the common-mode rejection. The proposed shunt is rounded down to one digit and the proposed step up to 1, 2 or 5."]
+      : [["Shunt ≤ loss / I²", both() ? "I × shunt × gain ≤ VS / 2 − swing" : "I × shunt × gain ≤ VS − swing", both() ? "Output = VS / 2 + I × shunt × gain" : "Output = I × shunt × gain", "Error² = (offset / drop)² + gain² + shunt²"],
+        "TI's method (INA180 and INA181 datasheets), with the tolerance of the shunt added. The proposed shunt is the largest that respects the loss and the lowest gain, rounded down to one digit; the gain is then the highest the output has room for. The offset is the datasheet's maximum at 25 °C, carried to your voltages by the rejection figures, as in the INA240's error tables."];
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Size a shunt and read it accurately")}
+
+      <div class="mode-pills">${MODES.map(([key, name]) => `<button class="pill ${key === state.mode ? "active" : ""}" data-pill="${key}" style="${key === state.mode ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        ${sel("data-part", parts, chip ? state.mon : state.amp, "label-select")}${sel("data-tol", [[1, "±1%"], [0.5, "±0.5%"]], state.tol, "label-select")}
+      </div>
+      <div class="field-pair">${iBox}${pBox}</div>
+      <div class="field-pair">${chip ? bus + rBox + sBox : state.mode === "low" ? sup + rBox : bus + sup + rBox}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(F[0], F[1])}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (m) => { state.mode = m; state.step = null; setPref(C, "mode", m); paint(); });
+    const on = (attr, fn) => { const el = app.querySelector(`[${attr}]`); if (el) el.onchange = () => { fn(el.value); paint(); }; };
+    on("data-iu", (v) => { state.iu = v; setPref(C, "iu", v); });
+    on("data-pu", (v) => { state.pu = v; setPref(C, "pu", v); });
+    on("data-ru", (v) => { state.ru = v; setPref(C, "ru", v); });
+    on("data-tol", (v) => { state.tol = Number(v); setPref(C, "tol", state.tol); });
+    on("data-part", (v) => { const key = digital() ? "mon" : "amp"; state[key] = v; setPref(C, key, v); });
+    on("data-dir", (v) => { state.dir = v; setPref(C, "dir", v); if (v === "both" && SENSE_AMPS[state.amp].one) { state.amp = "ina181"; setPref(C, "amp", "ina181"); } });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key, own = key === "rs" || key === "step", scale = { i: () => IU[state.iu], p: () => PU[state.pu], rs: () => RU[state.ru], step: () => 1e-6 }[key] || (() => 1);
+      el.oninput = () => {
+        const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
+        // an emptied shunt or step goes back to the proposal
+        state[key] = own && Number.isNaN(v) ? null : v * scale();
+        show();
+      };
+      if (own) el.onblur = () => { if (state[key] === null) el.value = proposed(key); };
     });
   }
 
