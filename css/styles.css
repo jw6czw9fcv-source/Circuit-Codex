@@ -1041,6 +1041,8 @@ div.tool-row { cursor: default; }
   font-size: 13px;
   margin: -4px 16px 10px;
 }
+/* Takes no room until there is an error to show. */
+.error-text--fold:empty { display: none; }
 .diagram-box {
   margin: 0 16px 10px;
   background: var(--card);

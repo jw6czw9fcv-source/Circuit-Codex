@@ -17877,7 +17877,7 @@ The inductance, capacitance and resistance of a plated through via, and what the
 with their clearance holes, the plated barrel and its pads, to scale in height.
 
 - **Inputs:** the via's length T (the board's thickness), the drill, the pad and clearance diameters, the gap from the outer copper to the first plane, εr, a frequency and
-  the distance to a return via, centre to centre. The **Your inputs** heading picks the copper layers and planes (“4 layers · 2 planes”: the two outer layers plus the planes), the outer copper (the pads, as finished after plating), the inner copper (the planes) and the plating thickness.
+  the pitch to a return via, centre to centre. The **Your inputs** heading picks the copper layers and planes (“4 layers · 2 planes”: the two outer layers plus the planes), the outer copper (the pads, as finished after plating), the inner copper (the planes) and the plating thickness.
 - **Big result:** the via's impedance √(L / C), with a line saying how it looks on a 50 Ω line (under 50 Ω a small capacitor, over it a small inductor, within 2 % nearly invisible) and a badge saying the solver answered (**Solving…** for a moment after typing; **Formula** if the solver cannot run, Johnson's coaxial estimate then standing in for C).
 - **Given: impedance** (the **Output** heading's picker): an impedance replaces the clearance among the inputs, and the big result becomes the clearance diameter that gives
   it, with the drill, pad, board and planes as entered (the line under it repeats the impedance and how it looks on a 50 Ω line). Switching keeps the screen's state: going to

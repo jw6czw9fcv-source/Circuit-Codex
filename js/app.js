@@ -3418,15 +3418,15 @@ function renderWheatstoneBridge(domain, tool, favId) {
     const known = inputsFor(state.solve);
     const tone = (n) => (known.includes(n) ? "#8FC1F5" : "#5DCAA5");
     const wire = "#5A6169";
-    const cx = 110, cy = 62, rad = 42;
+    const cx = 110, cy = 57, rad = 38;
     const A = [cx, cy - rad], B = [cx - rad, cy], D = [cx + rad, cy], C = [cx, cy + rad];
     const labelPos = {
-      r1: [79, 38, "end"], r2: [141, 38, "start"],
-      r3: [79, 94, "end"], rx: [141, 94, "start"],
+      r1: [81, 35, "end"], r2: [139, 35, "start"],
+      r3: [81, 87, "end"], rx: [139, 87, "start"],
     };
     const edges = [["r1", A, B], ["r2", A, D], ["r3", B, C], ["rx", D, C]];
-    return `<svg width="220" height="120" viewBox="0 0 220 120" fill="none">
-      <path d="M${cx} 15 V${A[1]} M${cx} ${C[1]} V108" stroke="${wire}" stroke-width="1.6" stroke-linecap="round"/>
+    return `<svg width="220" height="110" viewBox="0 0 220 110" fill="none">
+      <path d="M${cx} 14 V${A[1]} M${cx} ${C[1]} V101" stroke="${wire}" stroke-width="1.6" stroke-linecap="round"/>
       <path d="M${B[0]} ${B[1]} H${D[0]}" stroke="${wire}" stroke-width="1.6" stroke-linecap="round"/>
       <circle cx="${cx}" cy="${cy}" r="11" fill="#15181D" stroke="${wire}" stroke-width="1.6"/>
       <text x="${cx}" y="${cy + 4}" fill="${wire}" font-size="10" font-weight="700" text-anchor="middle">G</text>
@@ -3436,8 +3436,8 @@ function renderWheatstoneBridge(domain, tool, favId) {
       ${Object.entries(labelPos).map(([name, [x, y, anchor]]) =>
         `<text x="${x}" y="${y}" fill="${tone(name)}" font-size="11" font-weight="600" text-anchor="${anchor}">${name === "rx" ? "Rx" : name.toUpperCase()}</text>`
       ).join("")}
-      <text x="${cx}" y="11" fill="${wire}" font-size="11" font-weight="600" text-anchor="middle">V</text>
-      <path d="M103 108 H117 M105.5 111 H114.5 M108 114 H112" stroke="${wire}" stroke-width="1.5" stroke-linecap="round"/>
+      <text x="${cx}" y="10" fill="${wire}" font-size="11" font-weight="600" text-anchor="middle">V</text>
+      <path d="M103 101 H117 M105.5 104 H114.5 M108 107 H112" stroke="${wire}" stroke-width="1.5" stroke-linecap="round"/>
     </svg>`;
   }
 
@@ -3477,7 +3477,7 @@ function renderWheatstoneBridge(domain, tool, favId) {
           </div>
           ${seriesSliderHTML(name, eSeriesForTolerance(state.tol), si(name), unitSliderBounds(DIVIDER_R_UNITS[state.units[name]]))}
         </div>`).join("")}
-      <div class="error-text" data-res="err">${problem(r)}</div>
+      <div class="error-text error-text--fold" data-res="err">${problem(r)}</div>
 
       <div class="section-label" style="color:#5DCAA5">Result</div>
       <div class="result-field">
@@ -29172,7 +29172,8 @@ function renderLcFilter(domain, tool, favId) {
     const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
     const first = state.given === "f" || multi() ? pair(box(isPass() ? "Centre frequency" : "Notch frequency", "f0"), box("Bandwidth", "bw")) : pair(box("Inductance", "l"), box("Capacitance", "c"));
     const qBox = box("Coil Q", "q", '<span class="field-hint">0: ideal</span>'), chkBox = box("Check at", "chk", state.chkAuto ? '<span class="field-hint" data-hint="chk">2 f0</span>' : "");
-    const fields = multi() ? first + pair(box("Source R", "rs"), qBox) + pair(chkBox, "") : first + pair(box("Source R", "rs"), box("Load R", "rl")) + pair(qBox, chkBox);
+    // a ladder's result lists its sections, one line each: two rows of boxes keep it above the tab bar on a 375 px phone
+    const fields = multi() ? first + pair(box("Source R", "rs"), qBox.replace('class="field"', 'class="field" style="flex:1.08"') + chkBox) : first + pair(box("Source R", "rs"), box("Load R", "rl")) + pair(qBox, chkBox);
     const topoSel = sel('class="label-select" data-topo', Object.entries(LCF_TOPOS), state.topo);
     const givenSel = multi() ? sel('class="label-select" data-resp', Object.entries(LCF_RESP).map(([k, v]) => [k, v[0]]), state.resp)
       : sel('class="label-select" data-given', [["f", "Given: f0 and bandwidth"], ["lc", "Given: L and C"]], state.given);
@@ -30530,7 +30531,8 @@ function renderViaRlc(domain, tool, favId) {
       const v = kind ? state[key] / VIA_U[kind][state.u[kind]] : state[key];
       return `<div class="field"><label><span class="field-name">${name}</span>${hint}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${u}</div></div>`;
     };
-    const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
+    // three rows, not four: the drawing grows with the layers, and at 14 the result must still clear the tab bar on a 375 px phone
+    const row = (...b) => `<div class="field-pair">${b.join("")}</div>`;
     // the planes with the copper layers they make (the two outer layers added); the plating in the tool's length unit
     const heading = `${sel('class="label-select" data-planes', Array.from({ length: 12 }, (_, i) => [i + 1, `${i + 3} layers · ${i + 1} plane${i ? "s" : ""}`]), state.planes)} ${sel('class="label-select" data-ozo', VIA_OZ.map((o) => [o, `${o} oz outer`]), state.ozo)} ${sel('class="label-select" data-ozi', VIA_OZ.map((o) => [o, `${o} oz inner`]), state.ozi)} ${sel('class="label-select" data-plating', VIA_PLATING.map((p) => [p, `${dim(p * 1e-6)} plating`]), state.plating)}`;
     ask(now);
@@ -30542,7 +30544,7 @@ function renderViaRlc(domain, tool, favId) {
       <div class="section-label split" style="color:#8FC1F5;grid-template-columns:auto 1fr auto">
         <span>Your inputs</span><span></span><span>${heading}</span>
       </div>
-      ${pair(box("Length T", "T"), box("Drill ⌀", "d"))}${pair(box("Pad ⌀", "pad"), wantZ() ? box("Impedance", "z") : box("Clearance ⌀", "clr"))}${pair(box("Gap to plane", "H"), box("εr", "er"))}${pair(box("Frequency", "f"), box("Return via at", "s", '<span class="field-hint">centre to centre</span>'))}
+      ${row(box("Length T", "T"), box("Drill ⌀", "d"), box("Pad ⌀", "pad"))}${row(wantZ() ? box("Impedance", "z") : box("Clearance ⌀", "clr"), box("Gap to plane", "H"), box("εr", "er"))}${row(box("Frequency", "f"), box("Return via pitch", "s"))}
 
       <div class="section-label split" style="color:#5DCAA5;grid-template-columns:auto 1fr auto">
         <span>Output</span><span></span><span>${sel('class="label-select" data-given', [["sizes", "Given: sizes"], ["z", "Given: impedance"]], state.given)}</span>
@@ -36176,7 +36178,7 @@ function renderLoop420(domain, tool, favId) {
   function paint() {
     const box = (name, key, v, unit) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${unit}</div></div>`;
     const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
-    const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`;
+    const pair = (a, b) => `<div class="field-pair">${a}${b}</div>`, trio = (a, b, c) => pair(a, b + c);
     app.innerHTML = `
       ${calcHeader(tool, favId, "A value as a loop current, and the loop's supply")}
 
@@ -36186,9 +36188,8 @@ function renderLoop420(domain, tool, favId) {
       <div class="diagram-box">${diagram()}</div>
 
       <div class="section-label" style="color:${domain.color}">Your inputs</div>
-      ${pair(box("Value at 4 mA", "lo", state.lo, ""), box("Value at 20 mA", "hi", state.hi, ""))}
-      ${pair(state.dir === "v2i" ? box("Value", "x", state.x, "") : box("Loop current", "ma", state.ma, fixed("mA")), box("Sense resistor", "rs", state.rs, fixed("Ω")))}
-      ${pair(box("Loop supply", "vs", state.vs, fixed("V")), box("Wire, both ways", "rw", state.rw, fixed("Ω")))}
+      ${trio(box("At 4 mA", "lo", state.lo, ""), box("At 20 mA", "hi", state.hi, ""), state.dir === "v2i" ? box("Value", "x", state.x, "") : box("Loop current", "ma", state.ma, fixed("mA")))}
+      ${trio(box("Loop supply", "vs", state.vs, fixed("V")), box("Sense R", "rs", state.rs, fixed("Ω")), box("Both wires", "rw", state.rw, fixed("Ω")))}
       ${state.dev === "oth" ? pair(box("Transmitter minimum", "vt", state.vt, fixed("V")), box("Protection drop", "vd", state.vd, fixed("V"))) : box("Protection drop", "vd", state.vd, fixed("V"))}
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
