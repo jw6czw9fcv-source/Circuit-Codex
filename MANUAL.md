@@ -8769,7 +8769,9 @@ A development board from its maker's own document. The pills choose the
 board: the **Arduino UNO R3**, the **Arduino Nano**, the **Arduino Mega 2560
 Rev3**, the **Espressif ESP32-DevKitC V4**, the
 **Raspberry Pi 5**, **ST's NUCLEO-F103RB**, the **Raspberry Pi Pico**, TI's
-**MSP-EXP430G2ET LaunchPad** or the **BeagleBone Black**. For each it shows:
+**MSP-EXP430G2ET LaunchPad**, the **BeagleBone Black**, or one of four small
+computers built like the Pi 5: the **Orange Pi 5**, the **Banana Pi BPI-M5**,
+the **NanoPi M5** and the **ODROID-M1**. For each it shows:
 - **the I/O level**, **the digital I/O pins** and **the analog inputs**,
   shown large;
 - **the pinout**: the board seen from above, with its connectors, its chip
@@ -8783,9 +8785,10 @@ Rev3**, the **Espressif ESP32-DevKitC V4**, the
 
 **Chip details** opens the Microcontroller reference on the board's chip,
 with its pin levels and limits. The view (Pinout or Power path) and the
-board are remembered. The Pi 5 and the BeagleBone have no Chip details, as
-their processors are not microcontrollers, and neither do the LaunchPad and the Mega: the MSP430 and
-the ATmega2560 are not in the Microcontroller reference.
+board are remembered. The Pi 5, the four boards like it and the BeagleBone
+have no Chip details, as their processors are not microcontrollers, and
+neither do the LaunchPad and the Mega: the MSP430 and the ATmega2560 are not
+in the Microcontroller reference.
 
 ### Sources
 
@@ -8865,6 +8868,28 @@ the ATmega2560 are not in the Microcontroller reference.
   rates the header's supplies per pin: VDD_3V3B 250 mA, VDD_5V 1 A, SYS_5V
   250 mA. The order code, 102110420, is the one the distributor links on
   BeagleBoard's product page lead to.
+- **NanoPi M5: FriendlyElec's wiki page (wiki.friendlyelec.com) and its
+  schematic (NanoPi_M5_LP5_2411).** Rockchip RK3576, four Cortex-A72 and four
+  Cortex-A53, no clock given; 4 GB of LPDDR4X, or 8 or 16 GB of LPDDR5; USB-C,
+  6 to 20 V. "The logic level of all signals is 3.3V"; the 3.3 V pins give
+  500 mA at most, the 5 V pins 1 A. The power tree (sheet 3, rendered): a DC/DC
+  converter makes 5 V, and the RK806S-5 makes 3.3 V from it.
+- **Banana Pi BPI-M5: the maker's page (docs.banana-pi.org) and its schematic
+  V1.0.** Amlogic S905X3, four Cortex-A55 at 2.0 GHz; 4 GB of LPDDR4, 16 GB of
+  eMMC; 5 V, 3 A on USB-C. On the schematic (sheets 3, 5 and 8, rendered) an
+  SY8120B converter (U9) makes 3.3 V from the 5 V, and an adjustable regulator
+  (U28) feeds the GPIOX pins; the GPIOA, GPIOAO and GPIOH pins are on 3.3 V.
+- **ODROID-M1: Hardkernel's user guide**, read in a distributor's copy (the
+  maker's wiki refuses automated reading). Rockchip RK3568B2, four Cortex-A55
+  at 1.992 GHz; 4 or 8 GB of LPDDR4X; DC jack 7.5 to 15.5 V. The header's
+  signals are 3.3 V "except for the analog input signal"; pin 38 is the 1.8 V
+  reference. The guide links to the schematic, which was not read: the power
+  path shows its regulators as one box.
+- **Orange Pi 5: Xunlong's user manual, version 0.7**, read in a distributor's
+  copy; newer versions exist. Rockchip RK3588S, four Cortex-A76 up to 2.4 GHz
+  and four Cortex-A55 up to 1.8 GHz; 4 to 32 GB of LPDDR4 or LPDDR4X; USB-C 5 V,
+  4 A, without PD. Section 3.16: 26 pins, 17 of them GPIO, all at 3.3 V. The
+  manual has no power schematic: its regulators are one box here too.
 
 **Where the pinouts come from.**
 - UNO R3: the manual's tables 5.1 JANALOG and 5.2 JDIGITAL (page 10); the
@@ -8901,6 +8926,18 @@ the ATmega2560 are not in the Microcontroller reference.
   GPIO number, as pins 27 to 46 do. GPIO1_16 is line 16 of GPIO bank 1. The
   dimmed pins are those of Tables 90 and 91, which the HDMI and the eMMC use.
   The side of each header and its pin 1 come from Figure 465, a photo.
+- NanoPi M5: the wiki's 30-pin table, the same as sheet 24 of the schematic;
+  the board's photo gives the sides (pin 1 has a dot).
+- BPI-M5: the page's 40-pin table, the same on all 40 pins as sheet 8 of the
+  schematic. Pins 19, 21, 23 and 24 carry the SPI names of the schematic; the
+  page gives their audio (PCM) function.
+- ODROID-M1: the guide's J1 table, and the figure after it for the PWM names.
+  The table calls pins 3 and 5 I2C0 and the figure I2C3, so the drawing says
+  only SDA and SCL. The analog pins are AIN1 and AIN0 in the table, SARADC_VIN7
+  and VIN6 in the figure. The processor and the RAM are under the board.
+- Orange Pi 5: a table the manual prints as an image, read by eye. It also
+  prints each pin's GPIO number, which is 32 × bank + 8 × group + line (A = 0,
+  B = 1...): all 17 names agree with theirs.
 
 ### What it means
 
@@ -8918,6 +8955,22 @@ the ATmega2560 are not in the Microcontroller reference.
   to 3.6 V on J4 with the 3V3 jumper removed.
   The BeagleBone takes 5 V on its DC jack, or its mini-USB (under the board);
   on USB, its VDD_5V pins are dead and only SYS_5V carries 5 V.
+  The NanoPi M5 takes 6 to 20 V on USB-C and the ODROID-M1 7.5 to 15.5 V on a
+  DC jack; the BPI-M5 and the Orange Pi 5 take 5 V on USB-C. The Orange Pi 5 has
+  two USB-C ports that look the same: only one powers the board. Its 5V pins may
+  also power it, if the supply is strong enough.
+- **Pin names such as 4A5** are Rockchip's, on the NanoPi, the ODROID and the
+  Orange Pi: GPIO4_A5 is bank 4, group A, line 5. X17 on the BPI-M5 is Amlogic's
+  GPIOX_17. The word after it is one function the pin can take (SDA, SPI, PWM...).
+- **The BPI-M5's X pins** share one supply, which software can move from 3.3 V
+  to 1.8 V (the schematic names it for Wi-Fi). Check it before wiring a 3.3 V
+  part: at 1.8 V, a 3.3 V signal is above their supply. Its other 8 pins stay at
+  3.3 V.
+- **A header like the Pi's is not the Pi's.** Power, ground and the first I2C
+  are in the same places on all five, but the other pins are not the same GPIO,
+  and the NanoPi (30 pins) and the Orange Pi 5 (26) stop earlier. On the
+  ODROID-M1, pins 37 and 40 are analog inputs and pin 38 is their 1.8 V
+  reference, where the Pi has GPIO. Check a Pi add-on board pin by pin.
 - **The BeagleBone's pins** need care. Never apply a voltage to one while the
   board is off, nor drive one before its RESET goes high: the maker warns
   that this damages the processor. Pins 31 to 46 of P8 also choose the boot
@@ -8926,7 +8979,7 @@ the ATmega2560 are not in the Microcontroller reference.
 - **The 3.3 V pin** can power small circuits outside the board, within what
   its regulator gives beyond the chip's own needs. The figures given are:
   under 300 mA on the Pico, 500 mA at most from the Nucleo's U4, 150 mA at
-  most on the Mega, 250 mA per pin on the BeagleBone (two pins, from a 500 mA
+  most on the Mega, 500 mA at most on the NanoPi M5, 250 mA per pin on the BeagleBone (two pins, from a 500 mA
   regulator that also feeds the board) and only 50 mA at most on the Nano, whose 3.3 V comes from
   its USB chip.
 
@@ -8958,13 +9011,22 @@ the ATmega2560 are not in the Microcontroller reference.
   (derived). It gives "69 max" because pins 41 and 42 of P9 are each wired to
   two GPIO, of which one is used at a time. As sold, 30 of the 67 are busy
   with the eMMC (10) and the HDMI (20), which leaves 37.
+- **The BPI-M5's two levels** come from U28's resistors (derived): its 0.746 V
+  reference, 499 kΩ above, 127 kΩ and 20 kΩ below, and 127 kΩ to the control
+  line give 3.3 V with the line low and 1.8 V with it high (3.3 V).
+- **GPIO counts of the Pi-style boards** are counted in the makers' tables
+  (derived): 20 on the NanoPi M5, 28 on the BPI-M5 (20 of them X pins), 25 on
+  the ODROID-M1 plus 2 analog inputs, 17 on the Orange Pi 5. The first two and
+  the last agree with the figure the maker gives.
 - **The UNO's clock** is its 16 MHz crystal; the ATmega328P itself could run
   at 20 MHz from 4.5 V.
 
 ### Limits
 
-- Nine boards. A board's other variants (the Pico W, the other Nucleo-64
-  boards) are not covered.
+- Thirteen boards. A board's other variants (the Pico W, the other Nucleo-64
+  boards, the Orange Pi 5 Plus) are not covered.
+- The Cubieboard is not covered: its maker's documentation site no longer
+  answers, and shops list the board as discontinued.
 - Where a maker gives no figure, the tool says "no spec" rather than guess.
 - The pinouts are diagrams: pin order and sides follow the makers' tables,
   but the positions of the parts are only roughly placed. The Pi 5's ports

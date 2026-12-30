@@ -37118,7 +37118,17 @@ function renderMcuReference(domain, tool, favId) {
 // jack's 5 V is also the header's VDD_5V, absent on USB power; Table 96, "current ratings listed are per pin": VDD_3V3B 250 mA, VDD_5V 1 A, SYS_5V 250 mA.
 // "GPIO (69 max)": the P8 and P9 tables give 67 pins with a GPIO (counted, derived), 41 and 42 of P9 carrying two each. Order code 102110420
 // (BeagleBoard, made by Seeed): the number the distributor links of beagleboard.org's product page lead to.
-const BOARD_NOTE = "A development board puts a microcontroller (on the Pi 5 and the BeagleBone, a processor) on a circuit board with what it needs to run: a regulator that makes its supply, a crystal, a USB port to program it, and headers that bring its pins out. Its I/O level is the chip's: a 3.3 V board must not see 5 V on a pin. The board's own 3.3 V and 5 V pins can power small external circuits, within what its regulator can give beyond the chip's own needs.";
+// FriendlyElec NanoPi M5 wiki (wiki.friendlyelec.com) and its schematic (NanoPi_M5_LP5_2411, sheets 3 and 24): RK3576, 4 Cortex-A72 and 4 Cortex-A53 (no
+// clock given), 4 GB LPDDR4X or 8/16 GB LPDDR5; USB-C, PD or DC, 6-20 V -> DC/DC (8 A) -> VCC5V0_SYS_S5 -> RK806S-5, BUCK4 -> VCC_3V3_S3; "The logic level
+// of all signals is 3.3V", 3.3 V pins 500 mA max, 5 V pins 1 A max; 20 GPIO.
+// Banana Pi BPI-M5 (docs.banana-pi.org) and its schematic V1.0 (sheets 3, 5, 7, 8): S905X3, 4 x Cortex-A55, 2.0 GHz, 4 GB LPDDR4, 16 GB eMMC, 5 V 3 A on USB-C;
+// 5 V -> U9 SY8120B1ABC -> VDDAO_3.3V, on header pins 1 and 17. GPIOX is powered by VDDIO_X from U28, an adjustable LDO the WiFi_3V3_1V8 line moves
+// between 3.3 V and 1.8 V (derived from its resistors: 3.3 V low, 1.8 V high); GPIOA, GPIOAO and GPIOH are on 3.3 V. 28 GPIO, 20 of them GPIOX.
+// Hardkernel ODROID-M1 user guide (a distributor's copy, ameriDroid): RK3568B2, 4 x Cortex-A55, 1.992 GHz, 4/8 GB LPDDR4x; DC jack 7.5-15.5 V; "All signals on
+// the expansion headers are 3.3V except for the analog input signal"; REF 1.8V on pin 38; 25 GPIO (counted), 2 ADC. The guide has no power schematic.
+// Orange Pi 5 user manual v0.7 (Xunlong; a distributor's copy, ameriDroid): RK3588S, 4 x A76 to 2.4 GHz, 4 x A55 to 1.8 GHz, 4-32 GB LPDDR4/4x; USB-C 5 V 4 A, "does not support
+// the PD negotiation"; 3.16: 26 pins, 17 GPIO, "the voltage of all GPIO ports is 3.3v"; 2.15: the 5V pins may power the board. No power schematic.
+const BOARD_NOTE = "A development board puts a microcontroller (on the Pi 5 and boards like it, a processor) on a circuit board with what it needs to run: a regulator that makes its supply, a crystal, a USB port to program it, and headers that bring its pins out. Its I/O level is the chip's: a 3.3 V board must not see 5 V on a pin. The board's own 3.3 V and 5 V pins can power small external circuits, within what its regulator can give beyond the chip's own needs.";
 const BOARDS = {
   uno: {
     label: "Uno R3", name: "Arduino UNO R3", chip: "atmega", chipName: "Microchip ATmega328P-PU", io: "5 V", dig: "14", an: "6",
@@ -37184,9 +37194,39 @@ const BOARDS = {
     boxes: [[4, 14, 56, "USB 5 V"], [78, 14, 72, "TPS65217C"], [168, 14, 52, "SYS_5V"], [236, 14, 34, "LDO"], [286, 14, 40, "3.3 V"], [4, 56, 56, "DC 5 V"], [4, 92, 56, "VDD_5V"], [104, 92, 60, "AM3358"]],
     edges: [[[60, 24], [78, 24]], [[150, 24], [168, 24]], [[220, 24], [236, 24]], [[270, 24], [286, 24]], [[60, 66], [96, 66], [96, 34]], [[32, 76], [32, 92]], [[134, 34], [134, 92]]],
   },
+  nanom5: {
+    label: "NanoPi M5", name: "FriendlyElec NanoPi M5", chip: "", chipName: "Rockchip RK3576", io: "3.3 V", dig: "20", an: "none",
+    sub: "the 5 V pins give 1 A at most", power: "USB-C, 6 to 20 V (PD or DC)", rail3: "500 mA max", clock: "no spec; 4 × A72 + 4 × A53",
+    mem: "4 to 16 GB LPDDR4X or 5", order: "no code published, by RAM size",
+    boxes: [[4, 14, 80, "USB-C 6–20 V"], [100, 14, 44, "DC/DC"], [160, 14, 32, "5 V"], [208, 14, 62, "RK806S-5"], [284, 14, 42, "3.3 V"], [148, 56, 56, "5V pins"], [270, 56, 56, "3V3 pins"], [208, 92, 60, "RK3576"]],
+    edges: [[[84, 24], [100, 24]], [[144, 24], [160, 24]], [[192, 24], [208, 24]], [[270, 24], [284, 24]], [[176, 34], [176, 56]], [[305, 34], [305, 56]], [[238, 34], [238, 92]]],
+  },
+  odroid: {
+    label: "ODROID-M1", name: "Hardkernel ODROID-M1", chip: "", chipName: "Rockchip RK3568B2", io: "3.3 V", dig: "25", an: "2",
+    sub: "the analog inputs read up to 1.8 V, not 3.3 V", power: "DC jack 7.5 to 15.5 V", rail3: "no spec", clock: "1.99 GHz, 4 × Cortex-A55",
+    mem: "4 or 8 GB LPDDR4X", order: "no code in the guide, by RAM size",
+    boxes: [[4, 14, 92, "DC 7.5–15.5 V"], [114, 14, 72, "regulators"], [210, 14, 42, "5 V"], [270, 14, 56, "5V pins"], [210, 56, 42, "3.3 V"], [270, 56, 56, "3V3 pins"], [210, 92, 72, "RK3568B2"]],
+    edges: [[[96, 24], [114, 24]], [[186, 24], [210, 24]], [[252, 24], [270, 24]], [[150, 34], [150, 66], [210, 66]], [[252, 66], [270, 66]], [[150, 66], [150, 102], [210, 102]]],
+    joins: [[[150, 60], [150, 66]]],
+  },
+  bpim5: {
+    label: "BPI-M5", name: "Banana Pi BPI-M5", chip: "", chipName: "Amlogic S905X3", io: "3.3 V", dig: "28", an: "none",
+    sub: "software can switch its 20 X pins to 1.8 V", power: "USB-C 5 V, 3 A", rail3: "no spec", clock: "2.0 GHz, 4 × Cortex-A55",
+    mem: "4 GB LPDDR4, 16 GB eMMC", order: "no code published",
+    boxes: [[4, 14, 60, "USB-C 5 V"], [80, 14, 36, "5 V"], [142, 14, 58, "SY8120B"], [216, 14, 42, "3.3 V"], [274, 14, 52, "S905X3"], [64, 56, 52, "5V pins"], [209, 56, 56, "3V3 pins"], [142, 92, 32, "U28"], [190, 92, 136, "X pins 3.3 or 1.8 V"]],
+    edges: [[[64, 24], [80, 24]], [[116, 24], [142, 24]], [[200, 24], [216, 24]], [[258, 24], [274, 24]], [[98, 34], [98, 56]], [[237, 34], [237, 56]], [[128, 24], [128, 102], [142, 102]], [[174, 102], [190, 102]]],
+    joins: [[[128, 40], [128, 24]]],
+  },
+  opi5: {
+    label: "Orange Pi 5", name: "Orange Pi 5", chip: "", chipName: "Rockchip RK3588S", io: "3.3 V", dig: "17", an: "none",
+    sub: "a 26-pin header, shorter than the Pi 5's 40", power: "USB-C 5 V, 4 A (no PD)", rail3: "no spec", clock: "2.4 GHz, 4 × A76 + 4 × A55",
+    mem: "4 to 32 GB LPDDR4 or 4X", order: "no code published, by RAM size",
+    boxes: [[4, 14, 92, "USB-C 5 V, 4 A"], [116, 14, 40, "5 V"], [176, 14, 70, "regulators"], [266, 14, 48, "3.3 V"], [108, 56, 56, "5V pins"], [262, 56, 56, "3V3 pins"], [176, 92, 70, "RK3588S"]],
+    edges: [[[96, 24], [116, 24]], [[156, 24], [176, 24]], [[246, 24], [266, 24]], [[136, 34], [136, 56]], [[290, 34], [290, 56]], [[211, 34], [211, 92]]],
+  },
 };
 // The picker's rows: microcontroller boards, then the small computers.
-const BOARD_ROWS = [["uno", "nano", "mega", "pico"], ["devkitc", "nucleo", "launchpad"], ["pi5", "bbb"]];
+const BOARD_ROWS = [["uno", "nano", "mega", "pico"], ["devkitc", "nucleo", "launchpad"], ["pi5", "opi5", "bpim5"], ["nanom5", "odroid", "bbb"]];
 
 // Our own top view of each board with its header pins, drawn from the makers' pin tables (not copied from their pictures). Board coordinates are
 // in px from the board's top-left corner; the drawing is schematic, not to scale. Pins: "label:kind" top to bottom, "_" an empty place, "^" the
@@ -37203,7 +37243,60 @@ const BOARD_ROWS = [["uno", "nano", "mega", "pico"], ["devkitc", "nucleo", "laun
 // Arduino's core (variants/mega/pins_arduino.h, digitalPinHasPWM: 2 to 13 and 44 to 46) do not, so they carry none here.
 // BeagleBone Black documentation, Tables 87 (P8) and 88 (P9), names as printed (EHRPWM as PWM) except P8 31 to 38, given their GPIO (MODE7) and not a UART handshake name;
 // Tables 90 and 91: the P8 pins the HDMI framer and the eMMC use, dimmed. Figure 465 (a photo): P9 on the left, P8 on the right, pin 1 top left.
+// NanoPi M5 wiki, "30-pin GPIO", and sheet 24 of its schematic; its layout picture for the sides (pin 1 dotted, 29 on the inner row, 30 on the outer).
+// ODROID-M1 guide, "J1 - 2x20 PINS" and the figure after it for the PWM names. The table calls pins 3, 5 I2C0, the figure I2C3: SDA and SCL here. The analog
+// inputs are AIN1 and AIN0 in the table (SARADC_VIN7 and VIN6 in the figure). BPI-M5 page, "BPI-M5 40PIN GPIO", all 40 pins as on sheet 8 of the schematic;
+// pins 19 to 24 named for the SPI the schematic gives them, not the page's PCM. Orange Pi 5 manual 3.16, a table printed as an image, read by eye:
+// its GPIO numbers (bank x 32 + letter x 8 + line) check all 17 names.
 const BOARD_PINS = {
+  nanom5: {
+    bx: 40, by: 34, w: 230, h: 366, outline: "round",
+    parts: [["vrect", -12, 24, 26, 42, "HDMI"], ["vrect", -12, 76, 26, 52, "2 × USB"], ["vrect", -12, 138, 26, 58, "Ethernet"], ["vrect", -12, 206, 26, 58, "Ethernet"], ["vrect", -12, 274, 26, 72, "USB-C power"],
+      ["rect", 50, 12, 62, 44, "microSD"], ["btn", 134, 10, "POWER"], ["btn", 188, 10, "USER"], ["chip", 24, 130, 66, 60, "RK3576"], ["chip", 24, 216, 66, 50, "RAM"],
+      ["text", 206, 108, "1"], ["text", 220, 108, "2"]],
+    headers: [
+      { x: 206, y: 122, side: "L", pins: "3V3:p|0C2 I2C0_SDA:d|0C1 I2C0_SCL:d|4A5:d|GND:g|2A6 UART8_TX:d|2A7 UART8_RX:d|4A2 PWM2_CH5:d|3V3:p|4B1 SPI4_MOSI:d|4B2 SPI4_MISO:d|4B0 SPI4_CLK:d|GND:g|4A7 SPI3_CLK:d|4A3 SPI3_CS:d" },
+      { x: 220, y: 122, side: "R", out: true, pins: "5V:p|5V:p|GND:g|4B5 UART2_TX:d|4B4 UART2_RX:d|0B5 PWM1_CH1:d|GND:g|3A0 UART3_TX:d|3A1 UART3_RX:d|GND:g|0C4 PWM0_CH0:d|4B3 SPI4_CS:d|4A6 SPI3_MISO:d|4A4 SPI3_MOSI:d|GND:g" },
+    ],
+    legend: { d: "GPIO" },
+    foot: ["Pins 1 and 2 at the top: odd pins on the inner row.", "4A5 is GPIO4_A5: bank 4, group A, line 5."],
+  },
+  odroid: {
+    bx: 16, by: 34, w: 254, h: 372, outline: "round",
+    parts: [["chip", 24, 60, 76, 60, "RK3568B2", "(underside)"], ["chip", 24, 142, 76, 40, "RAM", "(underside)"], ["rect", 24, 212, 76, 40, "M.2 SSD"],
+      ["rect", 8, 336, 38, 48, "DC"], ["rect", 52, 336, 46, 48, "USB 3"], ["rect", 104, 336, 46, 48, "USB 2"], ["rect", 156, 336, 38, 48, "HDMI"], ["rect", 200, 336, 48, 48, "LAN"],
+      ["text", 230, 14, "1"], ["text", 244, 14, "2"]],
+    headers: [
+      { x: 230, y: 28, side: "L", pins: "3V3:p|3B6 SDA:d|3B5 SCL:d|0B6 PWM2:d|GND:g|0C0 UART0_RX:d|0C1 UART0_TX:d|3B2 PWM9:d|3V3:p|2D1 SPI0_MOSI:d|2D0 SPI0_MISO:d|2D3 SPI0_CLK:d|GND:g|0B4 I2C1_SDA:d|4C1 UART1_CTS:d|4B6 UART1_RTS:d|0B5 PWM1:d|3D5:d|AIN1:a|GND:g" },
+      { x: 244, y: 28, side: "R", out: true, pins: "5V:p|5V:p|GND:g|3D6 UART1_TX:d|3D7 UART1_RX:d|3D0:d|GND:g|3C6:d|3C7:d|GND:g|3D1:d|2D2 SPI0_CS0:d|3D2:d|0B3 I2C1_SCL:d|GND:g|3D3:d|GND:g|3D4:d|1V8 REF:p|AIN0:a" },
+    ],
+    legend: { a: "ADC", d: "GPIO" },
+    foot: ["Pins 1 and 2 at the top: odd pins on the inner row.", "3B6 is GPIO3_B6: bank 3, group B, line 6."],
+  },
+  bpim5: {
+    bx: 40, by: 34, w: 230, h: 356, outline: "round",
+    parts: [["vrect", -12, 30, 26, 72, "USB-C power"], ["btn", 24, 12, "RESET"], ["vrect", -12, 124, 26, 44, "HDMI"], ["vrect", -12, 190, 26, 44, "Audio"], ["chip", 24, 64, 66, 44, "eMMC"],
+      ["chip", 24, 128, 66, 56, "S905X3"], ["chip", 24, 204, 66, 44, "RAM"], ["rect", 14, 322, 62, 46, "Ethernet"], ["rect", 88, 322, 56, 46, "2 × USB"], ["rect", 156, 322, 56, 46, "2 × USB"],
+      ["text", 206, 12, "1"], ["text", 220, 12, "2"]],
+    headers: [
+      { x: 206, y: 26, side: "L", pins: "3V3:p|X17 SDA:d|X18 SCL:d|X5 SDIO_CMD:d|GND:g|X3 SDIO_D3:d|X4 SDIO_CLK:d|X7 PWM_F:d|3V3:p|X8 SPI_MOSI:d|X9 SPI_MISO:d|X11 SPI_CLK:d|GND:g|A14 SDA:d|X14 UART_CTS:d|X15 UART_RTS:d|X6 PWM_A:d|AO7 TDMB_FS:d|AO9 I2S_MCLK:d|GND:g" },
+      { x: 220, y: 26, side: "R", out: true, pins: "5V:p|5V:p|GND:g|X12 UART_TX:d|X13 UART_RX:d|AO8 TDMB_CLK:d|GND:g|X0 SDIO_D0:d|X1 SDIO_D1:d|GND:g|X2 SDIO_D2:d|X10 SPI_CS:d|X16 PWM_E:d|A15 SCL:d|GND:g|X19 PWM_B:d|GND:g|H5 SPDIF_IN:d|AO10 TDMB_IN:d|AO4 TDMB_OUT:d" },
+    ],
+    legend: { d: "GPIO" },
+    foot: ["Pins 1 and 2 at the top: odd pins on the inner row.", "X17 is GPIOX_17. The A, AO and H pins stay at 3.3 V;", "the X pins share a supply that can go to 1.8 V."],
+  },
+  opi5: {
+    bx: 40, by: 34, w: 230, h: 316, outline: "round",
+    parts: [["vrect", -12, 16, 26, 72, "USB-C power"], ["vrect", -12, 100, 26, 44, "Audio"], ["vrect", -12, 156, 26, 44, "HDMI"], ["vrect", -12, 212, 26, 44, "USB-C"], ["chip", 24, 24, 66, 32, "RK806"],
+      ["chip", 24, 76, 66, 44, "RAM"], ["chip", 24, 140, 66, 60, "RK3588S"], ["rect", 14, 282, 56, 46, "USB 2"], ["rect", 82, 282, 62, 46, "Ethernet"], ["rect", 156, 282, 56, 46, "USB 3, 2"],
+      ["text", 206, 12, "1"], ["text", 220, 12, "2"]],
+    headers: [
+      { x: 206, y: 26, side: "L", pins: "3V3:p|1B7 I2C5_SDA:d|1B6 I2C5_SCL:d|1C6 PWM15:d|GND:g|4B2 CAN1_RX:d|4B3 CAN1_TX:d|0D4 CAN2_RX:d|3V3:p|1C1 SPI4_MOSI:d|1C0 SPI4_MISO:d|1C2 SPI4_CLK:d|GND:g" },
+      { x: 220, y: 26, side: "R", out: true, pins: "5V:p|5V:p|GND:g|4A3 UART0_TX:d|4A4 UART0_RX:d|0D5 CAN2_TX:d|GND:g|1D3 I2C1_SDA:d|1D2 I2C1_SCL:d|GND:g|2D4:d|1C4 SPI4_CS1:d|1A3 PWM1:d" },
+    ],
+    legend: { d: "GPIO" },
+    foot: ["Pins 1 and 2 at the top: odd pins on the inner row.", "1B7 is GPIO1_B7: bank 1, group B, line 7.", "The other USB-C port does not power the board."],
+  },
   bbb: {
     bx: 80, by: 34, w: 223, h: 462, outline: "round",
     parts: [["rect", 16, -14, 40, 46, "DC 5 V"], ["rect", 72, -14, 56, 46, "Ethernet"], ["btn", 146, 8, "POWER"], ["btn", 194, 8, "RESET"], ["chip", 72, 48, 56, 30, "AM3358"],
@@ -37330,7 +37423,7 @@ function renderBoardReference(domain, tool, favId) {
       const [k, x, y] = q, ax = X0 + x, ay = Y0 + y;
       if (k === "rect" || k === "chip" || k === "vrect") {
         const [, , , w, h, t, s] = q;
-        o += `<rect x="${ax}" y="${ay}" width="${w}" height="${h}" rx="${k === "chip" ? 2 : 3}" stroke="${BLUE}" stroke-width="1.5"/>`;
+        o += `<rect x="${ax}" y="${ay}" width="${w}" height="${h}" rx="${k === "chip" ? 2 : 3}" fill="var(--card)" stroke="${BLUE}" stroke-width="1.5"/>`;
         if (k === "vrect") o += `<text x="${ax + w / 2 + 4}" y="${ay + h / 2}" transform="rotate(-90 ${ax + w / 2 + 4} ${ay + h / 2})" fill="${BLUE}" font-size="11" font-weight="600" text-anchor="middle">${t}</text>`;
         else o += s ? T(ax + w / 2, ay + h / 2 - 2, t) + T(ax + w / 2, ay + h / 2 + 12, s, BLUE, "middle", false) : T(ax + w / 2, ay + h / 2 + 4, t);
       } else if (k === "dip") {
