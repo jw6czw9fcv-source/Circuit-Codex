@@ -37069,7 +37069,12 @@ function renderMcuReference(domain, tool, favId) {
 // features list still says VIN 7-15 V: the newer, tighter figure is used.
 // Arduino Mega 2560 Rev3 user manual (SKU A000067, revision 5, 10/12/2026): ATmega2560 at 16 MHz, 256 KB flash, 8 KB SRAM, 54 digital (15 PWM), 16 analog,
 // 4 UARTs; VIN 7 to 12 V; power tree (rendered): PWRIN -> SPX1117M3-L-5-0 (750 mA) -> 5V, USBVCC -> 5V, 5V -> LP2985-33DBVR (150 mA) -> +3V3.
-const BOARD_NOTE = "A development board puts a microcontroller (on the Pi 5, a processor) on a circuit board with what it needs to run: a regulator that makes its supply, a crystal, a USB port to program it, and headers that bring its pins out. Its I/O level is the chip's: a 3.3 V board must not see 5 V on a pin. The board's own 3.3 V and 5 V pins can power small external circuits, within what its regulator can give beyond the chip's own needs.";
+// BeagleBone Black documentation (docs.beagleboard.org, chapters 4 to 8): AM3358BZCZ100, 1 GHz ARM Cortex-A8, 512 MB DDR3L, 4 GB eMMC; "5V logic level
+// signals" on a pin damage the board, AIN "1.8V MAX", 7 of them; power: 5 V DC jack or mini-USB -> TPS65217C -> SYS_5V -> TL5209A LDO (U4) -> VDD_3V3B; the
+// jack's 5 V is also the header's VDD_5V, absent on USB power; Table 96, "current ratings listed are per pin": VDD_3V3B 250 mA, VDD_5V 1 A, SYS_5V 250 mA.
+// "GPIO (69 max)": the P8 and P9 tables give 67 pins with a GPIO (counted, derived), 41 and 42 of P9 carrying two each. Order code 102110420
+// (BeagleBoard, made by Seeed): the number the distributor links of beagleboard.org's product page lead to.
+const BOARD_NOTE = "A development board puts a microcontroller (on the Pi 5 and the BeagleBone, a processor) on a circuit board with what it needs to run: a regulator that makes its supply, a crystal, a USB port to program it, and headers that bring its pins out. Its I/O level is the chip's: a 3.3 V board must not see 5 V on a pin. The board's own 3.3 V and 5 V pins can power small external circuits, within what its regulator can give beyond the chip's own needs.";
 const BOARDS = {
   uno: {
     label: "Uno R3", name: "Arduino UNO R3", chip: "atmega", chipName: "Microchip ATmega328P-PU", io: "5 V", dig: "14", an: "6",
@@ -37128,9 +37133,16 @@ const BOARDS = {
     boxes: [[4, 14, 56, "USB 5 V"], [78, 14, 36, "LDO"], [132, 14, 46, "switch"], [196, 14, 52, "jumper"], [266, 14, 48, "3.3 V"], [4, 56, 56, "5V pins"], [144, 56, 86, "J4 1.8–3.6 V"], [220, 92, 106, "MSP430G2553"]],
     edges: [[[60, 24], [78, 24]], [[114, 24], [132, 24]], [[178, 24], [196, 24]], [[248, 24], [266, 24]], [[32, 34], [32, 56]], [[230, 66], [280, 66], [280, 34]], [[302, 34], [302, 92]]],
   },
+  bbb: {
+    label: "BeagleBone", name: "BeagleBone Black", chip: "", chipName: "TI AM3358BZCZ100", io: "3.3 V", dig: "67", an: "7",
+    sub: "not 5 V tolerant; analog inputs 1.8 V at most", power: "5 V DC jack, or mini-USB", rail3: "250 mA max per pin", clock: "1 GHz, Cortex-A8",
+    mem: "512 MB DDR3L, 4 GB eMMC", order: "BeagleBoard 102110420",
+    boxes: [[4, 14, 56, "USB 5 V"], [78, 14, 72, "TPS65217C"], [168, 14, 52, "SYS_5V"], [236, 14, 34, "LDO"], [286, 14, 40, "3.3 V"], [4, 56, 56, "DC 5 V"], [4, 92, 56, "VDD_5V"], [104, 92, 60, "AM3358"]],
+    edges: [[[60, 24], [78, 24]], [[150, 24], [168, 24]], [[220, 24], [236, 24]], [[270, 24], [286, 24]], [[60, 66], [96, 66], [96, 34]], [[32, 76], [32, 92]], [[134, 34], [134, 92]]],
+  },
 };
-// The picker's rows.
-const BOARD_ROWS = [["uno", "nano", "mega", "pico"], ["devkitc", "nucleo", "launchpad", "pi5"]];
+// The picker's rows: microcontroller boards, then the small computers.
+const BOARD_ROWS = [["uno", "nano", "mega", "pico"], ["devkitc", "nucleo", "launchpad"], ["pi5", "bbb"]];
 
 // Our own top view of each board with its header pins, drawn from the makers' pin tables (not copied from their pictures). Board coordinates are
 // in px from the board's top-left corner; the drawing is schematic, not to scale. Pins: "label:kind" top to bottom, "_" an empty place, "^" the
@@ -37145,7 +37157,22 @@ const BOARD_ROWS = [["uno", "nano", "mega", "pico"], ["devkitc", "nucleo", "laun
 // Nano user manual, pinout figure (page 9, an image): table 5.1 leaves out AREF and numbers pin 12 twice. VIN is pin 30, 5V pin 27 (page 2).
 // Mega user manual, pinout figures (pages 9 and 11, images) and tables 5.1 to 5.6. Its figure puts a ~ on D0 and D1 too; the text's "15 PWM" and
 // Arduino's core (variants/mega/pins_arduino.h, digitalPinHasPWM: 2 to 13 and 44 to 46) do not, so they carry none here.
+// BeagleBone Black documentation, Tables 87 (P8) and 88 (P9), names as printed (EHRPWM as PWM) except P8 31 to 38, given their GPIO (MODE7) and not a UART handshake name;
+// Tables 90 and 91: the P8 pins the HDMI framer and the eMMC use, dimmed. Figure 465 (a photo): P9 on the left, P8 on the right, pin 1 top left.
 const BOARD_PINS = {
+  bbb: {
+    bx: 80, by: 34, w: 223, h: 462, outline: "round",
+    parts: [["rect", 16, -14, 40, 46, "DC 5 V"], ["rect", 72, -14, 56, 46, "Ethernet"], ["btn", 146, 8, "POWER"], ["btn", 194, 8, "RESET"], ["chip", 72, 48, 56, 30, "AM3358"],
+      ["text", 17, 94, "P9"], ["text", 206, 94, "P8"], ["rect", 30, 432, 44, 42, "USB"], ["text", 106, 454, "HDMI, SD"], ["btn", 160, 426, "BOOT"]],
+    headers: [
+      { x: 10, y: 108, side: "L", out: true, pins: "GND:g|3V3:p|VDD_5V:p|SYS_5V:p|PWR_BUT:d|UART4_RXD:d|UART4_TXD:d|GPIO1_16:d|I2C1_SCL:d|I2C2_SCL:d|UART2_TXD:d|GPIO1_17:d|GPIO3_21:d|GPIO3_19:d|SPI1_D0:d|SPI1_SCLK:d|AIN4:a|AIN6:a|AIN2:a|AIN0:a|CLKOUT2:d|GND:g|GND:g" },
+      { x: 24, y: 108, side: "R", pins: "GND:g|3V3:p|VDD_5V:p|SYS_5V:p|RESET:d|GPIO1_28:d|PWM1A:d|PWM1B:d|I2C1_SDA:d|I2C2_SDA:d|UART2_RXD:d|UART1_TXD:d|UART1_RXD:d|SPI1_CS0:d|SPI1_D1:d|VADC:p|AGND:g|AIN5:a|AIN3:a|AIN1:a|GPIO0_7:d|GND:g|GND:g" },
+      { x: 199, y: 108, side: "L", pins: "GND:g|GPIO1_6:n|GPIO1_2:n|TIMER4:d|TIMER5:d|GPIO1_13:d|PWM2B:d|GPIO1_15:d|GPIO0_27:d|PWM2A:d|GPIO1_30:n|GPIO1_4:n|GPIO1_0:n|GPIO2_22:n|GPIO2_23:n|GPIO0_10:n|GPIO0_9:n|GPIO0_8:n|GPIO2_14:n|GPIO2_12:n|GPIO2_10:n|GPIO2_8:n|GPIO2_6:n" },
+      { x: 213, y: 108, side: "R", out: true, pins: "GND:g|GPIO1_7:n|GPIO1_3:n|TIMER7:d|TIMER6:d|GPIO1_12:d|GPIO0_26:d|GPIO1_14:d|GPIO2_1:d|GPIO1_31:n|GPIO1_5:n|GPIO1_1:n|GPIO1_29:d|GPIO2_24:n|GPIO2_25:n|GPIO0_11:n|GPIO2_17:n|GPIO2_16:n|GPIO2_15:n|GPIO2_13:n|GPIO2_11:n|GPIO2_9:n|GPIO2_7:n" },
+    ],
+    legend: { a: "ADC", d: "I/O", n: "In use" },
+    foot: ["Dim P8 pins: in use by the eMMC (3 to 6, 20 to 25) and", "the HDMI (27 to 46), free only when these are turned off.", "Odd pins in the left row of each header, 1 at the top."],
+  },
   uno: {
     bx: 90, by: 34, w: 196, h: 366, outline: "uno",
     parts: [["rect", 20, -14, 40, 54, "DC", "7–12 V"], ["rect", 118, -22, 46, 58, "USB-B"], ["btn", 170, 46], ["dip", 62, 150, 34, 150, "ATmega328P"],

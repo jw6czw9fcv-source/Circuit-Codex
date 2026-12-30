@@ -8735,8 +8735,8 @@ remembered.
 A development board from its maker's own document. The pills choose the
 board: the **Arduino UNO R3**, the **Arduino Nano**, the **Arduino Mega 2560
 Rev3**, the **Espressif ESP32-DevKitC V4**, the
-**Raspberry Pi 5**, **ST's NUCLEO-F103RB**, the **Raspberry Pi Pico** or TI's
-**MSP-EXP430G2ET LaunchPad**. For each it shows:
+**Raspberry Pi 5**, **ST's NUCLEO-F103RB**, the **Raspberry Pi Pico**, TI's
+**MSP-EXP430G2ET LaunchPad** or the **BeagleBone Black**. For each it shows:
 - **the I/O level**, **the digital I/O pins** and **the analog inputs**,
   shown large;
 - **the pinout**: the board seen from above, with its connectors, its chip
@@ -8750,8 +8750,8 @@ Rev3**, the **Espressif ESP32-DevKitC V4**, the
 
 **Chip details** opens the Microcontroller reference on the board's chip,
 with its pin levels and limits. The view (Pinout or Power path) and the
-board are remembered. The Pi 5 has no Chip details, as its processor is not a
-microcontroller, and neither do the LaunchPad and the Mega: the MSP430 and
+board are remembered. The Pi 5 and the BeagleBone have no Chip details, as
+their processors are not microcontrollers, and neither do the LaunchPad and the Mega: the MSP430 and
 the ATmega2560 are not in the Microcontroller reference.
 
 ### Sources
@@ -8822,6 +8822,16 @@ the ATmega2560 are not in the Microcontroller reference.
   guide gives no current for the 3V3 pin.
 - **TI SLAS735J, MSP430G2x53 datasheet.** The MSP430G2553IN20 fitted on the
   board has 16 I/O pins; any pin takes at most VCC + 0.3 V (absolute maximum).
+- **BeagleBone Black documentation (docs.beagleboard.org), chapters 4 to 8.**
+  TI AM3358BZCZ100, a 1 GHz ARM Cortex-A8; 512 MB of DDR3L and 4 GB of eMMC
+  flash; 3.3 V I/O, which 5 V signals damage; 7 analog inputs, "1.8V MAX".
+  Power from a 5 V, 1 A supply on the DC jack or from the mini-USB; if both
+  are connected, the TPS65217C takes the DC jack. The TPS65217C makes the
+  processor's rails and SYS_5V; an LDO (U4, a TL5209) makes VDD_3V3B from
+  SYS_5V (the power rails figure, a schematic, read as an image). Table 96
+  rates the header's supplies per pin: VDD_3V3B 250 mA, VDD_5V 1 A, SYS_5V
+  250 mA. The order code, 102110420, is the one the distributor links on
+  BeagleBoard's product page lead to.
 
 **Where the pinouts come from.**
 - UNO R3: the manual's tables 5.1 JANALOG and 5.2 JDIGITAL (page 10); the
@@ -8853,6 +8863,11 @@ the ATmega2560 are not in the Microcontroller reference.
   J2 (20 to 11), J3 (5V, GND), J4 and J5. TI marks P2.1 and P2.2 as the I2C
   SCL and SDA, made in software; the chip's own I2C (UCB0) is on P1.6 (SCL)
   and P1.7 (SDA).
+- BeagleBone Black: Table 87 (P8) and Table 88 (P9), the pins' names after
+  power-up; EHRPWM is shortened to PWM, and pins 31 to 38 of P8 show their
+  GPIO number, as pins 27 to 46 do. GPIO1_16 is line 16 of GPIO bank 1. The
+  dimmed pins are those of Tables 90 and 91, which the HDMI and the eMMC use.
+  The side of each header and its pin 1 come from Figure 465, a photo.
 
 ### What it means
 
@@ -8868,10 +8883,18 @@ the ATmega2560 are not in the Microcontroller reference.
   but holds its USB ports to 600 mA. The Nucleo takes USB, 7 to 12 V on
   VIN, 5 V on E5V, or 3.3 V on its 3V3 pin. The LaunchPad takes USB, or 1.8
   to 3.6 V on J4 with the 3V3 jumper removed.
+  The BeagleBone takes 5 V on its DC jack, or its mini-USB (under the board);
+  on USB, its VDD_5V pins are dead and only SYS_5V carries 5 V.
+- **The BeagleBone's pins** need care. Never apply a voltage to one while the
+  board is off, nor drive one before its RESET goes high: the maker warns
+  that this damages the processor. Pins 31 to 46 of P8 also choose the boot
+  source at power-up. Leave I2C2 (P9 pins 19 and 20) connected: add-on boards
+  (capes) are recognised through it.
 - **The 3.3 V pin** can power small circuits outside the board, within what
   its regulator gives beyond the chip's own needs. The figures given are:
   under 300 mA on the Pico, 500 mA at most from the Nucleo's U4, 150 mA at
-  most on the Mega and only 50 mA at most on the Nano, whose 3.3 V comes from
+  most on the Mega, 250 mA per pin on the BeagleBone (two pins, from a 500 mA
+  regulator that also feeds the board) and only 50 mA at most on the Nano, whose 3.3 V comes from
   its USB chip.
 
 ### Why the values are these
@@ -8898,12 +8921,16 @@ the ATmega2560 are not in the Microcontroller reference.
   Arduino's core gives these 15.
 - **The Nano's VIN.** The manual's features list says 7 to 15 V, its newer
   power tree 7 to 12 V. The tool shows the tighter one.
+- **The BeagleBone's 67 digital pins** were counted in the maker's two tables
+  (derived). It gives "69 max" because pins 41 and 42 of P9 are each wired to
+  two GPIO, of which one is used at a time. As sold, 30 of the 67 are busy
+  with the eMMC (10) and the HDMI (20), which leaves 37.
 - **The UNO's clock** is its 16 MHz crystal; the ATmega328P itself could run
   at 20 MHz from 4.5 V.
 
 ### Limits
 
-- Eight boards. A board's other variants (the Pico W, the other Nucleo-64
+- Nine boards. A board's other variants (the Pico W, the other Nucleo-64
   boards) are not covered.
 - Where a maker gives no figure, the tool says "no spec" rather than guess.
 - The pinouts are diagrams: pin order and sides follow the makers' tables,
