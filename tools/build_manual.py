@@ -154,6 +154,7 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 def serve():
     socketserver.TCPServer.allow_reuse_address = True
+    socketserver.TCPServer.request_queue_size = 128  # several pages load at once; the default 5 drops some of their files
     httpd = socketserver.ThreadingTCPServer(("127.0.0.1", PORT), QuietHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd

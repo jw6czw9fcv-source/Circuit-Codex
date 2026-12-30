@@ -308,8 +308,20 @@ async function main() {
   // moved on, so the field solver runs on the page here (js/app.js FS).
   win.__fsSync = true;
 
+  // ?part=i&parts=n checks one share of the tools, so check_app.py can run
+  // several pages at once. The shares are dealt by number of cases, the
+  // heaviest first to the lightest share, and together hold every tool once.
+  const q = new URLSearchParams(location.search), parts = Number(q.get("parts")) || 1, part = Number(q.get("part")) || 0;
+  const all = tools().map((t, order) => ({ ...t, order, cost: 5 + (CHECK_CASES[t.calc] || []).length }));
+  const load = Array(parts).fill(0), mine = [];
+  [...all].sort((a, b) => b.cost - a.cost || a.order - b.order).forEach((t) => {
+    const p = load.indexOf(Math.min(...load));
+    load[p] += t.cost;
+    if (p === part) mine.push(t);
+  });
+  mine.sort((a, b) => a.order - b.order);
   const report = [];
-  for (const t of tools()) report.push(await checkTool(t));
+  for (const t of mine) report.push({ ...(await checkTool(t)), order: t.order, total: all.length });
   document.getElementById("report").textContent = "REPORT" + JSON.stringify(report) + "END";
 }
 main().catch((e) => { document.getElementById("report").textContent = "REPORT" + JSON.stringify({ fatal: String(e) }) + "END"; });
