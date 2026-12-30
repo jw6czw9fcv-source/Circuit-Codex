@@ -8733,7 +8733,8 @@ remembered.
 ### What it shows
 
 A development board from its maker's own document. The pills choose the
-board: the **Arduino UNO R3**, the **Espressif ESP32-DevKitC V4**, the
+board: the **Arduino UNO R3**, the **Arduino Nano**, the **Arduino Mega 2560
+Rev3**, the **Espressif ESP32-DevKitC V4**, the
 **Raspberry Pi 5**, **ST's NUCLEO-F103RB**, the **Raspberry Pi Pico** or TI's
 **MSP-EXP430G2ET LaunchPad**. For each it shows:
 - **the I/O level**, **the digital I/O pins** and **the analog inputs**,
@@ -8750,8 +8751,8 @@ board: the **Arduino UNO R3**, the **Espressif ESP32-DevKitC V4**, the
 **Chip details** opens the Microcontroller reference on the board's chip,
 with its pin levels and limits. The view (Pinout or Power path) and the
 board are remembered. The Pi 5 has no Chip details, as its processor is not a
-microcontroller, and neither does the LaunchPad: its MSP430 is not in the
-Microcontroller reference.
+microcontroller, and neither do the LaunchPad and the Mega: the MSP430 and
+the ATmega2560 are not in the Microcontroller reference.
 
 ### Sources
 
@@ -8765,6 +8766,22 @@ Microcontroller reference.
   op-amp switch to +5V, and +5V through a second LDO to +3V3. The manual
   gives no current for the 3.3 V rail, and prints the board's maximum power
   consumption as "xx": no figure.
+- **Arduino Nano user manual (SKU A000005, revision 6, 10 December 2026).**
+  ATmega328 at 16 MHz, 32 KB of flash, 2 KB of SRAM; 20 digital pins, 8
+  analog inputs, 6 PWM outputs. Its power tree (page 7, an image, updated in
+  June 2025): VIN 7 to 12 V through an LM1117IMPX-5.0 (800 mA at most) to
+  +5V, USB straight to +5V, and the FT232RL's own regulator (50 mA at most)
+  to +3V3.
+- **Arduino Mega 2560 Rev3 user manual (SKU A000067, revision 5, 10 December
+  2026).** ATmega2560 at 16 MHz, 256 KB of flash, 8 KB of SRAM; 54 digital
+  pins, 15 of them with PWM, 16 analog inputs, 4 serial ports; VIN or the
+  jack 7 to 12 V, USB 4.8 to 5.5 V. Its power tree (page 7, rendered): the
+  jack through an SPX1117M3-L-5-0 (750 mA at most) to 5 V, USB to 5 V, and an
+  LP2985-33DBVR (150 mA at most) to +3V3. The 16 MHz crystal is from
+  Arduino's Mega 2560 page (docs.arduino.cc).
+- **Arduino's core for its AVR boards (ArduinoCore-avr on GitHub)**, the
+  pin files of the Mega and of the boards with eight analog inputs: which
+  pins have PWM, SPI and I2C.
 - **Espressif ESP32-DevKitC V4 user guide (docs.espressif.com).** An
   ESP32-WROOM-32E module; "three mutually exclusive ways to provide power":
   the Micro USB port, the 5V and GND pins, or the 3V3 and GND pins, "one
@@ -8810,6 +8827,13 @@ Microcontroller reference.
 - UNO R3: the manual's tables 5.1 JANALOG and 5.2 JDIGITAL (page 10); the
   PWM pins, marked ~, from its pinout figure (page 9). The manual prints
   the duplicated I2C pins as "A4/SD4" and "A5/SD5"; they are SDA and SCL.
+- Nano: the pinout figure (page 9, an image). The manual's own table 5.1
+  leaves out AREF and gives two pins the number 12, so the figure decides.
+  VIN is pin 30 and 5V is pin 27, as the manual says.
+- Mega: the two pinout figures (pages 9 and 11, images) and tables 5.1 to
+  5.6. The table prints pin 0 as "Tx1"; it is RX0. The double row of 36 pins
+  at the board's end is drawn turned, in a dashed box, so that its names can
+  be read.
 - DevKitC: the guide's J2 and J3 tables; a pin is shown as ADC when its
   Function column names an ADC channel (16 of them); D0 to D3, CMD and
   CLK are dimmed, since the module's flash uses them.
@@ -8833,9 +8857,10 @@ Microcontroller reference.
 ### What it means
 
 - **The I/O level** is the voltage the board's pins work at: 5 V on the UNO,
-  3.3 V on the others. A 3.3 V board must not see 5 V on a
+  Nano and Mega, 3.3 V on the others. A 3.3 V board must not see 5 V on a
   pin; see the Microcontroller reference for each chip's limits.
-- **Power inputs.** The UNO takes 7 to 12 V on its barrel jack, or USB. The
+- **Power inputs.** The UNO and the Mega take 7 to 12 V on their barrel jack,
+  or USB. The Nano takes 7 to 12 V on its VIN pin, or USB. The
   DevKitC takes USB, or 5 V on its 5V pin, or 3.3 V on its 3V3 pin, never
   two at once. The Pico takes USB, or 1.8 to 5.5 V on VSYS: a single
   lithium cell works, since its buck-boost regulator raises or lowers the
@@ -8844,8 +8869,10 @@ Microcontroller reference.
   VIN, 5 V on E5V, or 3.3 V on its 3V3 pin. The LaunchPad takes USB, or 1.8
   to 3.6 V on J4 with the 3V3 jumper removed.
 - **The 3.3 V pin** can power small circuits outside the board, within what
-  its regulator gives beyond the chip's own needs. Two makers give a figure:
-  under 300 mA on the Pico, 500 mA at most from the Nucleo's U4.
+  its regulator gives beyond the chip's own needs. The figures given are:
+  under 300 mA on the Pico, 500 mA at most from the Nucleo's U4, 150 mA at
+  most on the Mega and only 50 mA at most on the Nano, whose 3.3 V comes from
+  its USB chip.
 
 ### Why the values are these
 
@@ -8861,12 +8888,22 @@ Microcontroller reference.
 - **The LaunchPad's 16 I/O.** The guide says "24 GPIOs", which is the count
   of the 28-pin MSP430G2553. The 20-pin one on this board has 16 (P1.0 to
   P1.7 and P2.0 to P2.7), and all 16 reach the headers.
+- **The Nano's 20 digital pins** count A0 to A5, as its manual does; the
+  UNO's manual gives 14 for the same chip and does not count them. A6 and A7
+  reach only the converter: they cannot be digital pins.
+- **The Mega's 54** do not count A0 to A15, which also work as D54 to D69:
+  70 digital pins in all.
+- **The Mega's PWM pins** are 2 to 13 and 44 to 46. Its pinout figure also
+  puts a ~ on pins 0 and 1, but the manual counts 15 PWM outputs, and
+  Arduino's core gives these 15.
+- **The Nano's VIN.** The manual's features list says 7 to 15 V, its newer
+  power tree 7 to 12 V. The tool shows the tighter one.
 - **The UNO's clock** is its 16 MHz crystal; the ATmega328P itself could run
   at 20 MHz from 4.5 V.
 
 ### Limits
 
-- Six boards. A board's other variants (the Pico W, the other Nucleo-64
+- Eight boards. A board's other variants (the Pico W, the other Nucleo-64
   boards) are not covered.
 - Where a maker gives no figure, the tool says "no spec" rather than guess.
 - The pinouts are diagrams: pin order and sides follow the makers' tables,

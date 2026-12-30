@@ -37064,6 +37064,11 @@ function renderMcuReference(domain, tool, favId) {
 // an 8-channel 10-bit ADC"; its "24 GPIOs" is the 28-pin chip's count, the datasheet (SLAS735J, Table 1) gives 16 I/O for the MSP430G2553IN20 fitted here.
 // Power (2.3 and the schematics, sheets 2 to 4): USB 5 V -> TPS73533 LDO (U101) -> TPS22968 switch (U105) -> the 3V3 jumper of J101 -> the 3.3 V rail; or
 // J4 "to supply external power directly", 1.8 V to 3.6 V. No current is given for the 3V3 pin. SLAS735J absolute maximum on any pin: VCC + 0.3 V.
+// Arduino Nano user manual (SKU A000005, revision 6, 10/12/2026): ATmega328 at 16 MHz, 32 KB flash, 2 KB SRAM, "20 Digital, 8 Analog, 6 PWM"; power tree
+// (an image, updated June 2025): VIN 7-12 V -> LM1117IMPX-5.0 (800 mA) -> +5V, V USB -> +5V, +5V -> the FT232RL's own regulator (50 mA) -> +3V3. The
+// features list still says VIN 7-15 V: the newer, tighter figure is used.
+// Arduino Mega 2560 Rev3 user manual (SKU A000067, revision 5, 10/12/2026): ATmega2560 at 16 MHz, 256 KB flash, 8 KB SRAM, 54 digital (15 PWM), 16 analog,
+// 4 UARTs; VIN 7 to 12 V; power tree (rendered): PWRIN -> SPX1117M3-L-5-0 (750 mA) -> 5V, USBVCC -> 5V, 5V -> LP2985-33DBVR (150 mA) -> +3V3.
 const BOARD_NOTE = "A development board puts a microcontroller (on the Pi 5, a processor) on a circuit board with what it needs to run: a regulator that makes its supply, a crystal, a USB port to program it, and headers that bring its pins out. Its I/O level is the chip's: a 3.3 V board must not see 5 V on a pin. The board's own 3.3 V and 5 V pins can power small external circuits, within what its regulator can give beyond the chip's own needs.";
 const BOARDS = {
   uno: {
@@ -37072,6 +37077,20 @@ const BOARDS = {
     mem: "32 KB flash, 2 KB SRAM", order: "Arduino A000066",
     boxes: [[4, 14, 72, "VIN 7–12 V"], [96, 14, 40, "LDO"], [156, 14, 40, "5 V"], [216, 14, 40, "LDO"], [276, 14, 48, "3.3 V"], [4, 56, 72, "USB 5 V"], [96, 56, 48, "op-amp"], [136, 92, 80, "ATmega328P"]],
     edges: [[[76, 24], [96, 24]], [[136, 24], [156, 24]], [[196, 24], [216, 24]], [[256, 24], [276, 24]], [[76, 66], [96, 66]], [[144, 66], [166, 66], [166, 34]], [[186, 34], [186, 92]]],
+  },
+  nano: {
+    label: "Nano", name: "Arduino Nano", chip: "atmega", chipName: "Microchip ATmega328P", io: "5 V", dig: "20", an: "8",
+    sub: "A0–A5 are digital too; A6 and A7 analog only", power: "VIN 7 to 12 V, or USB", rail3: "50 mA max (FT232RL)", clock: "16 MHz",
+    mem: "32 KB flash, 2 KB SRAM", order: "Arduino A000005",
+    boxes: [[4, 14, 72, "VIN 7–12 V"], [96, 14, 40, "LDO"], [156, 14, 40, "5 V"], [214, 14, 56, "FT232RL"], [286, 14, 40, "3.3 V"], [4, 56, 72, "USB 5 V"], [136, 92, 80, "ATmega328P"]],
+    edges: [[[76, 24], [96, 24]], [[136, 24], [156, 24]], [[196, 24], [214, 24]], [[270, 24], [286, 24]], [[76, 66], [166, 66], [166, 34]], [[186, 34], [186, 92]]],
+  },
+  mega: {
+    label: "Mega", name: "Arduino Mega 2560 Rev3", chip: "", chipName: "Microchip ATmega2560", io: "5 V", dig: "54", an: "16",
+    sub: "A0–A15 are digital too, as D54–D69", power: "VIN 7 to 12 V, or USB", rail3: "150 mA max (LP2985)", clock: "16 MHz crystal",
+    mem: "256 KB flash, 8 KB SRAM", order: "Arduino A000067",
+    boxes: [[4, 14, 72, "VIN 7–12 V"], [96, 14, 40, "LDO"], [156, 14, 40, "5 V"], [216, 14, 40, "LDO"], [276, 14, 48, "3.3 V"], [4, 56, 72, "USB 5 V"], [136, 92, 80, "ATmega2560"]],
+    edges: [[[76, 24], [96, 24]], [[136, 24], [156, 24]], [[196, 24], [216, 24]], [[256, 24], [276, 24]], [[76, 66], [166, 66], [166, 34]], [[186, 34], [186, 92]]],
   },
   devkitc: {
     label: "DevKitC", name: "Espressif ESP32-DevKitC V4", chip: "esp32", chipName: "Espressif ESP32-WROOM-32E", io: "3.3 V", dig: "26", an: "16",
@@ -37111,7 +37130,7 @@ const BOARDS = {
   },
 };
 // The picker's rows.
-const BOARD_ROWS = [["uno", "pico", "devkitc"], ["nucleo", "launchpad", "pi5"]];
+const BOARD_ROWS = [["uno", "nano", "mega", "pico"], ["devkitc", "nucleo", "launchpad", "pi5"]];
 
 // Our own top view of each board with its header pins, drawn from the makers' pin tables (not copied from their pictures). Board coordinates are
 // in px from the board's top-left corner; the drawing is schematic, not to scale. Pins: "label:kind" top to bottom, "_" an empty place, "^" the
@@ -37123,6 +37142,9 @@ const BOARD_ROWS = [["uno", "pico", "devkitc"], ["nucleo", "launchpad", "pi5"]];
 // ST UM1724 Rev 17, Table 27 (ST morpho CN7, CN10 on NUCLEO-F103RB) and Table 12 (ARDUINO connectors); Figure 13 for which row faces out;
 // ADC pins from DS5319 (ADC12_IN0-15 on PA0-PA7, PB0, PB1, PC0-PC5).
 // TI SLAU772A, Figure 10 and the BoosterPack Headers schematic (Figure 19), images read by eye: J1 (1 to 10), J3 (21, 22), J2 (20 to 11), J4, J5.
+// Nano user manual, pinout figure (page 9, an image): table 5.1 leaves out AREF and numbers pin 12 twice. VIN is pin 30, 5V pin 27 (page 2).
+// Mega user manual, pinout figures (pages 9 and 11, images) and tables 5.1 to 5.6. Its figure puts a ~ on D0 and D1 too; the text's "15 PWM" and
+// Arduino's core (variants/mega/pins_arduino.h, digitalPinHasPWM: 2 to 13 and 44 to 46) do not, so they carry none here.
 const BOARD_PINS = {
   uno: {
     bx: 90, by: 34, w: 196, h: 366, outline: "uno",
@@ -37134,6 +37156,29 @@ const BOARD_PINS = {
     ],
     legend: { a: "Analog", d: "Digital", n: "Not connected" },
     foot: ["~ marks the PWM pins. SCL and SDA repeat A5 and A4."],
+  },
+  nano: {
+    bx: 118, by: 26, w: 140, h: 272, outline: "round",
+    parts: [["rect", 50, -12, 40, 48, "USB"], ["chip", 40, 78, 60, 44, "ATmega", "328P"], ["btn", 62, 144, "RESET"], ["pins", 54, 242, 3, 2, "ICSP"]],
+    headers: [
+      { x: 12, y: 30, side: "L", out: true, pins: "13 SCK:d|3V3:p|AREF:a|A0:a|A1:a|A2:a|A3:a|A4 SDA:a|A5 SCL:a|A6:a|A7:a|5V:p|RESET:d|GND:g|VIN:p" },
+      { x: 128, y: 30, side: "R", out: true, pins: "12 MISO:d|~11 MOSI:d|~10 SS:d|~9:d|8:d|7:d|~6:d|~5:d|4:d|~3:d|2:d|GND:g|RESET:d|0 RX:d|1 TX:d" },
+    ],
+    legend: { a: "Analog", d: "Digital" },
+    foot: ["Pins 1 to 15 up the right, 16 to 30 down the left.", "~ marks the PWM pins."],
+  },
+  mega: {
+    bx: 56, by: 34, w: 258, h: 504, outline: "round",
+    parts: [["rect", 24, -14, 40, 54, "DC", "7–12 V"], ["rect", 150, -22, 46, 58, "USB-B"], ["btn", 214, 10], ["chip", 88, 58, 82, 34, "ATmega2560"],
+      ["call", 40, 108, 178, 288, 464], ["text", 129, 124, "the end header, turned"], ["pins", 21, 470, 18, 2]],
+    headers: [
+      { x: 12, y: 96, side: "L", out: true, pins: "NC:n|IOREF:p|RESET:d|3V3:p|5V:p|GND:g|GND:g|VIN:p|_|A0:a|A1:a|A2:a|A3:a|A4:a|A5:a|A6:a|A7:a|_|A8:a|A9:a|A10:a|A11:a|A12:a|A13:a|A14:a|A15:a" },
+      { x: 246, y: 46, side: "R", out: true, pins: "SCL:d|SDA:d|AREF:a|GND:g|~13:d|~12:d|~11:d|~10:d|~9:d|~8:d|^|~7:d|~6:d|~5:d|~4:d|~3:d|~2:d|1 TX0:d|0 RX0:d|_|14 TX3:d|15 RX3:d|16 TX2:d|17 RX2:d|18 TX1:d|19 RX1:d|20 SDA:d|21 SCL:d" },
+      { x: 122, y: 144, side: "L", pins: "5V:p|22:d|24:d|26:d|28:d|30:d|32:d|34:d|36:d|38:d|40:d|42:d|~44:d|~46:d|48:d|50 MISO:d|52 SCK:d|GND:g" },
+      { x: 136, y: 144, side: "R", pins: "5V:p|23:d|25:d|27:d|29:d|31:d|33:d|35:d|37:d|39:d|41:d|43:d|~45:d|47:d|49:d|51 MOSI:d|53 SS:d|GND:g" },
+    ],
+    legend: { a: "Analog", d: "Digital", n: "Not connected" },
+    foot: ["Dashed box: the double row at the board's end, seen with", "the USB on the left. ~ marks the PWM pins.", "SCL and SDA at the top repeat 21 and 20."],
   },
   devkitc: {
     bx: 118, by: 40, w: 140, h: 304, outline: "round",
@@ -37231,6 +37276,8 @@ function renderBoardReference(domain, tool, favId) {
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) o += `<rect x="${ax + c * 12}" y="${ay + r * 10}" width="7" height="7" fill="${WIRE}"/>`;
         if (t) o += T(ax + cols * 6 - 2, ay - 9, t, MUTED, "middle", false);
       } else if (k === "text") o += T(ax, ay, q[3], MUTED, q[4] || "middle", false);
+      // A callout: a dashed box and a dashed line down to the part it details.
+      else if (k === "call") o += `<rect x="${ax}" y="${ay}" width="${q[3]}" height="${q[4]}" rx="4" stroke="${WIRE}" stroke-width="1" stroke-dasharray="4 3"/><path d="M${ax + q[3] / 2} ${ay + q[4]} V${Y0 + q[5]}" stroke="${WIRE}" stroke-width="1" stroke-dasharray="4 3"/>`;
       else if (k === "line") o += `<path d="M${ax} ${ay} H${X0 + q[3]}" stroke="${WIRE}" stroke-width="1" stroke-dasharray="4 3"/>`;
     }
     p.headers.forEach((h, hi) => {
@@ -37253,7 +37300,7 @@ function renderBoardReference(domain, tool, favId) {
     let ly = Y1 + 30, lx = 0, leg = "";
     for (const [k, t] of [["p", "Power"], ["g", "Ground"], ...Object.entries(p.legend)]) {
       leg += `<rect x="${lx}" y="${ly - 9}" width="10" height="10" rx="2" fill="${KC[k]}"/>` + T(lx + 15, ly, t, MUTED, "start", false);
-      lx += t.length * 6.6 + 30;
+      lx += t.length * 5.8 + 30;
     }
     o += `<g transform="translate(${Math.round((376 - lx + 15) / 2)} 0)">${leg}</g>`;
     p.foot.forEach((f, i) => { o += `<text data-res="foot${i}" x="188" y="${ly + 20 + i * 16}" fill="${MUTED}" font-size="11" text-anchor="middle">${f}</text>`; });
