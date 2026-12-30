@@ -1454,6 +1454,7 @@ a.icon-btn { text-decoration: none; }
 :root[data-theme="light"] [style*="color:#8A9099" i] { color: var(--label) !important; }
 :root[data-theme="light"] [style*="color:#E0A85E" i] { color: var(--amber) !important; }
 :root[data-theme="light"] [style*="color:#E08585" i] { color: var(--soft-red) !important; }
+:root[data-theme="light"] [style*="color:#E24B4A" i] { color: var(--danger) !important; }
 :root[data-theme="light"] [style*="border-color:#8FC1F5" i] { border-color: var(--part) !important; }
 :root[data-theme="light"] [style*="border-color:#E08585" i] { border-color: var(--soft-red) !important; }
 
@@ -1472,6 +1473,8 @@ a.icon-btn { text-decoration: none; }
 :root[data-theme="light"] svg [fill="#E0A85E" i] { fill: var(--amber); }
 :root[data-theme="light"] svg [stroke="#E08585" i] { stroke: var(--soft-red); }
 :root[data-theme="light"] svg [fill="#E08585" i] { fill: var(--soft-red); }
+:root[data-theme="light"] svg [stroke="#E24B4A" i] { stroke: var(--danger); }
+:root[data-theme="light"] svg [fill="#E24B4A" i] { fill: var(--danger); }
 :root[data-theme="light"] svg [stroke="#22262D" i],
 :root[data-theme="light"] svg [stroke="#2A2F36" i] { stroke: var(--grid); }
 :root[data-theme="light"] svg [stroke="#3A4048" i] { stroke: var(--grid-dash); }
