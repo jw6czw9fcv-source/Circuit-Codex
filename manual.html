@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=79439afc9e" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=ff01172017" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -8130,12 +8130,12 @@ remembered.</p>
 <section class="tool" id="board-reference" style="--accent:#5DCAA5">
   <div class="crumb">Digital &amp; logic circuits › Boards &amp; MCUs</div>
   <h2>Board reference</h2>
-  <figure class="shot"><img src="manual/img/board-reference.jpg?h=89d0c0b97b" loading="lazy" alt="Board reference as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/board-reference.jpg?h=3aad08a190" loading="lazy" alt="Board reference as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
 <p>A development board from its maker's own document. The pills choose the
 board: the <strong>Arduino UNO R3</strong>, the <strong>Espressif ESP32-DevKitC V4</strong>, the
-<strong>Raspberry Pi 5</strong>, <strong>ST's NUCLEO-F103RB</strong> or the <strong>Raspberry Pi Pico</strong>. For
-each it shows:
+<strong>Raspberry Pi 5</strong>, <strong>ST's NUCLEO-F103RB</strong>, the <strong>Raspberry Pi Pico</strong> or TI's
+<strong>MSP-EXP430G2ET LaunchPad</strong>. For each it shows:
 - <strong>the I/O level</strong>, <strong>the digital I/O pins</strong> and <strong>the analog inputs</strong>,
   shown large;
 - <strong>the pinout</strong>: the board seen from above, with its connectors, its chip
@@ -8148,8 +8148,9 @@ each it shows:
   memory and the order code.</p>
 <p><strong>Chip details</strong> opens the Microcontroller reference on the board's chip,
 with its pin levels and limits. The view (Pinout or Power path) and the
-board are remembered. The Pi 5 has no Chip details: its processor is not a
-microcontroller.</p>
+board are remembered. The Pi 5 has no Chip details, as its processor is not a
+microcontroller, and neither does the LaunchPad: its MSP430 is not in the
+Microcontroller reference.</p>
 <h3>Sources</h3>
 <ul>
 <li><strong>Arduino UNO R3 user manual (SKU A000066, revision 5, 12 November
@@ -8193,6 +8194,15 @@ microcontroller.</p>
   capability of the regulator U4 (500 mA max)". The ST morpho headers give
   "full access to all STM32 I/Os". ST's DS5319 gives the STM32F103RB: 51
   GPIO, 16 ADC channels, 128 KB of flash, 20 KB of SRAM, 72 MHz.</li>
+<li><strong>TI SLAU772A (March 2020), MSP-EXP430G2ET LaunchPad user's guide.</strong> An
+  MSP430G2553 in a 20-pin DIP socket: 16 KB of flash, 512 bytes of RAM, up
+  to 16 MHz, an 8-channel 10-bit ADC. Power from USB, regulated to 3.3 V and
+  passed through the 3V3 jumper of J101, or "external power directly" on
+  header J4, within the chip's 1.8 to 3.6 V. The regulator (U101, TPS73533)
+  and the power switch (U105, TPS22968) are read from its schematics. The
+  guide gives no current for the 3V3 pin.</li>
+<li><strong>TI SLAS735J, MSP430G2x53 datasheet.</strong> The MSP430G2553IN20 fitted on the
+  board has 16 I/O pins; any pin takes at most VCC + 0.3 V (absolute maximum).</li>
 </ul>
 <p><strong>Where the pinouts come from.</strong>
 - UNO R3: the manual's tables 5.1 JANALOG and 5.2 JDIGITAL (page 10); the
@@ -8211,7 +8221,12 @@ microcontroller.</p>
   the Arduino name of the pin beside each one (D0 to D15, A0 to A5). The
   ADC pins are those DS5319 gives an ADC12_IN channel: PA0 to PA7, PB0,
   PB1 and PC0 to PC5. The twin checks that the morpho headers carry all
-  51 I/Os.</p>
+  51 I/Os.
+- LaunchPad: the guide's Figure 10 and its BoosterPack Headers schematic
+  (Figure 19), both images, read by eye and in agreement: J1 (pins 1 to 10),
+  J2 (20 to 11), J3 (5V, GND), J4 and J5. TI marks P2.1 and P2.2 as the I2C
+  SCL and SDA, made in software; the chip's own I2C (UCB0) is on P1.6 (SCL)
+  and P1.7 (SDA).</p>
 <h3>What it means</h3>
 <ul>
 <li><strong>The I/O level</strong> is the voltage the board's pins work at: 5 V on the UNO,
@@ -8223,7 +8238,8 @@ microcontroller.</p>
   lithium cell works, since its buck-boost regulator raises or lowers the
   voltage to 3.3 V. The Pi 5 wants a 5 V, 5 A USB-C supply; a 3 A one works
   but holds its USB ports to 600 mA. The Nucleo takes USB, 7 to 12 V on
-  VIN, 5 V on E5V, or 3.3 V on its 3V3 pin.</li>
+  VIN, 5 V on E5V, or 3.3 V on its 3V3 pin. The LaunchPad takes USB, or 1.8
+  to 3.6 V on J4 with the 3V3 jumper removed.</li>
 <li><strong>The 3.3 V pin</strong> can power small circuits outside the board, within what
   its regulator gives beyond the chip's own needs. Two makers give a figure:
   under 300 mA on the Pico, 500 mA at most from the Nucleo's U4.</li>
@@ -8239,12 +8255,15 @@ microcontroller.</p>
   It has no analog inputs.</li>
 <li><strong>The Nucleo's 51 I/Os</strong> are the STM32F103RB's, all on the morpho headers;
   fewer reach the Arduino headers.</li>
+<li><strong>The LaunchPad's 16 I/O.</strong> The guide says "24 GPIOs", which is the count
+  of the 28-pin MSP430G2553. The 20-pin one on this board has 16 (P1.0 to
+  P1.7 and P2.0 to P2.7), and all 16 reach the headers.</li>
 <li><strong>The UNO's clock</strong> is its 16 MHz crystal; the ATmega328P itself could run
   at 20 MHz from 4.5 V.</li>
 </ul>
 <h3>Limits</h3>
 <ul>
-<li>Five boards. A board's other variants (the Pico W, the other Nucleo-64
+<li>Six boards. A board's other variants (the Pico W, the other Nucleo-64
   boards) are not covered.</li>
 <li>Where a maker gives no figure, the tool says "no spec" rather than guess.</li>
 <li>The pinouts are diagrams: pin order and sides follow the makers' tables,

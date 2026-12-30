@@ -37060,6 +37060,10 @@ function renderMcuReference(domain, tool, favId) {
 // ST UM1724 Rev 17 (September 2025), Nucleo-64: NUCLEO-F103RB with STM32F103RBT6; power from USB (300 mA max, 100 mA with JP1), VIN 7-12 V (800 mA at
 // 7 V, 450 mA to 9 V, 250 mA to 12 V), E5V 4.75-5.25 V (500 mA) or +3.3V 3-3.6 V; +3.3V output "limited by ... the regulator U4 (500 mA max)"; ST morpho
 // headers give "full access to all STM32 I/Os" (DS5319: 51 GPIO and 16 ADC channels on the Rx, 128 KB flash on the xB).
+// TI SLAU772A (March 2020), MSP-EXP430G2ET LaunchPad: MSP430G2553IN20 in a 20-pin DIP socket, "16KB of flash, 512 bytes of RAM, up to 16-MHz CPU speed,
+// an 8-channel 10-bit ADC"; its "24 GPIOs" is the 28-pin chip's count, the datasheet (SLAS735J, Table 1) gives 16 I/O for the MSP430G2553IN20 fitted here.
+// Power (2.3 and the schematics, sheets 2 to 4): USB 5 V -> TPS73533 LDO (U101) -> TPS22968 switch (U105) -> the 3V3 jumper of J101 -> the 3.3 V rail; or
+// J4 "to supply external power directly", 1.8 V to 3.6 V. No current is given for the 3V3 pin. SLAS735J absolute maximum on any pin: VCC + 0.3 V.
 const BOARD_NOTE = "A development board puts a microcontroller (on the Pi 5, a processor) on a circuit board with what it needs to run: a regulator that makes its supply, a crystal, a USB port to program it, and headers that bring its pins out. Its I/O level is the chip's: a 3.3 V board must not see 5 V on a pin. The board's own 3.3 V and 5 V pins can power small external circuits, within what its regulator can give beyond the chip's own needs.";
 const BOARDS = {
   uno: {
@@ -37098,7 +37102,16 @@ const BOARDS = {
     boxes: [[4, 14, 60, "VBUS 5 V"], [80, 14, 40, "diode"], [136, 14, 44, "VSYS"], [196, 14, 52, "RT6150"], [264, 14, 48, "3.3 V"], [4, 56, 104, "VSYS pin 1.8–5.5 V"], [248, 92, 60, "RP2040"]],
     edges: [[[64, 24], [80, 24]], [[120, 24], [136, 24]], [[180, 24], [196, 24]], [[248, 24], [264, 24]], [[108, 66], [158, 66], [158, 34]], [[288, 34], [288, 92]]],
   },
+  launchpad: {
+    label: "LaunchPad", name: "TI MSP-EXP430G2ET LaunchPad", chip: "", chipName: "TI MSP430G2553IN20", io: "3.3 V", dig: "16", an: "8",
+    sub: "not 5 V tolerant: a pin takes VCC + 0.3 V at most", power: "USB, or 1.8 to 3.6 V on J4", rail3: "no spec", clock: "16 MHz, 16-bit MSP430",
+    mem: "16 KB flash, 512 B SRAM", order: "TI MSP-EXP430G2ET",
+    boxes: [[4, 14, 56, "USB 5 V"], [78, 14, 36, "LDO"], [132, 14, 46, "switch"], [196, 14, 52, "jumper"], [266, 14, 48, "3.3 V"], [4, 56, 56, "5V pins"], [144, 56, 86, "J4 1.8–3.6 V"], [220, 92, 106, "MSP430G2553"]],
+    edges: [[[60, 24], [78, 24]], [[114, 24], [132, 24]], [[178, 24], [196, 24]], [[248, 24], [266, 24]], [[32, 34], [32, 56]], [[230, 66], [280, 66], [280, 34]], [[302, 34], [302, 92]]],
+  },
 };
+// The picker's rows.
+const BOARD_ROWS = [["uno", "pico", "devkitc"], ["nucleo", "launchpad", "pi5"]];
 
 // Our own top view of each board with its header pins, drawn from the makers' pin tables (not copied from their pictures). Board coordinates are
 // in px from the board's top-left corner; the drawing is schematic, not to scale. Pins: "label:kind" top to bottom, "_" an empty place, "^" the
@@ -37109,6 +37122,7 @@ const BOARDS = {
 // Raspberry Pi hardware documentation, "Pin names, types, and typical functions" (pins 1-40, odd pins on the inner row).
 // ST UM1724 Rev 17, Table 27 (ST morpho CN7, CN10 on NUCLEO-F103RB) and Table 12 (ARDUINO connectors); Figure 13 for which row faces out;
 // ADC pins from DS5319 (ADC12_IN0-15 on PA0-PA7, PB0, PB1, PC0-PC5).
+// TI SLAU772A, Figure 10 and the BoosterPack Headers schematic (Figure 19), images read by eye: J1 (1 to 10), J3 (21, 22), J2 (20 to 11), J4, J5.
 const BOARD_PINS = {
   uno: {
     bx: 90, by: 34, w: 196, h: 366, outline: "uno",
@@ -37145,7 +37159,7 @@ const BOARD_PINS = {
   },
   nucleo: {
     bx: 52, by: 34, w: 272, h: 372, outline: "round",
-    parts: [["rect", 118, -12, 36, 28, "USB"], ["text", 136, 46, "ST-LINK"], ["line", 0, 70, 272, 70], ["btn", 108, 140, "USER"], ["btn", 148, 140, "RESET"],
+    parts: [["rect", 118, -12, 36, 36, "USB"], ["text", 136, 46, "ST-LINK"], ["line", 0, 70, 272, 70], ["btn", 108, 140, "USER"], ["btn", 148, 140, "RESET"],
       ["chip", 100, 210, 66, 66, "STM32", "F103RB"]],
     headers: [
       { x: 10, y: 90, side: "L", out: true, pins: "PC10:d|PC12:d|VDD:p|BOOT0:d|-:n|-:n|PA13:d|PA14:d|PA15:d|GND:g|PB7:d|PC13:d|PC14:d|PC15:d|PD0:d|PD1:d|VBAT:p|PC2:a|PC3:a" },
@@ -37158,7 +37172,7 @@ const BOARD_PINS = {
   },
   pico: {
     bx: 133, by: 34, w: 110, h: 316, outline: "round",
-    parts: [["rect", 39, -12, 32, 26, "USB"], ["btn", 30, 34, "BOOTSEL"], ["chip", 31, 130, 48, 48, "RP2040"], ["pins", 41, 300, 3, 1], ["text", 55, 292, "SWD"],
+    parts: [["rect", 39, -12, 32, 36, "USB"], ["btn", 30, 34, "BOOTSEL"], ["chip", 31, 130, 48, 48, "RP2040"], ["pins", 41, 300, 3, 1], ["text", 55, 292, "SWD"],
       ["text", 18, 34, "1", "start"], ["text", 18, 300, "20", "start"], ["text", 92, 34, "40", "end"], ["text", 92, 300, "21", "end"]],
     headers: [
       { x: 8, y: 30, side: "L", out: true, pins: "GP0:d|GP1:d|GND:g|GP2:d|GP3:d|GP4:d|GP5:d|GND:g|GP6:d|GP7:d|GP8:d|GP9:d|GND:g|GP10:d|GP11:d|GP12:d|GP13:d|GND:g|GP14:d|GP15:d" },
@@ -37166,6 +37180,20 @@ const BOARD_PINS = {
     ],
     legend: { a: "ADC", d: "GPIO" },
     foot: ["Pins 1 to 20 down the left, 21 to 40 up the right.", "SWD at the bottom edge: SWCLK, GND, SWDIO."],
+  },
+  launchpad: {
+    bx: 104, by: 34, w: 168, h: 318, outline: "round",
+    parts: [["rect", 22, -12, 40, 36, "USB"], ["text", 100, 30, "eZ-FET"], ["btn", 138, 8, "RESET"], ["line", 0, 68, 168, 68], ["pins", 48, 61, 7, 2, "J101"],
+      ["btn", 10, 74, "P1.3"], ["dip", 72, 114, 34, 134, "MSP430G2553"]],
+    headers: [
+      { x: 12, y: 118, side: "L", out: true, pins: "3V3:p|P1.0 A0:a|P1.1 A1 RXD:a|P1.2 A2 TXD:a|P1.3 A3:a|P1.4 A4:a|P1.5 A5 SCLK:a|P2.0:d|P2.1 SCL:d|P2.2 SDA:d" },
+      { x: 26, y: 118, side: "R", pins: "5V:p|GND:g" },
+      { x: 156, y: 118, side: "R", out: true, pins: "GND:g|P2.6:d|P2.7:d|TEST:d|RST:d|P1.7 A7 MOSI:a|P1.6 A6 MISO:a|P2.5:d|P2.4:d|P2.3:d" },
+      { x: 12, y: 272, side: "L", out: true, pins: "GND:g|GND:g|5V:p" },
+      { x: 156, y: 272, side: "R", out: true, pins: "GND:g|GND:g|3V3:p" },
+    ],
+    legend: { a: "ADC", d: "I/O" },
+    foot: ["Pins 1 to 10 down the left, 20 to 11 down the right.", "SCL and SDA here are a software I2C; the chip's own", "I2C is on P1.6 (SCL) and P1.7 (SDA)."],
   },
 };
 
@@ -37274,7 +37302,8 @@ function renderBoardReference(domain, tool, favId) {
     app.innerHTML = `
       ${calcHeader(tool, favId, "Power, pins and chip of a development board")}
 
-      ${pillRow(Object.entries(BOARDS).map(([k, b]) => [k, b.label]), state.board, domain.bg)}
+      <div class="mode-pills lp-pick">${BOARD_ROWS.map((r) => `<div class="lp-row">${r.map((k) =>
+        `<button class="pill ${k === state.board ? "active" : ""}" data-pill="${k}" style="${k === state.board ? `background:${domain.bg};color:#8FC1F5` : ""}">${BOARDS[k].label}</button>`).join("")}</div>`).join("")}</div>
 
       <div class="section-label" style="color:#5DCAA5">Board</div>
       <div data-res="result">${resultHTML()}</div>

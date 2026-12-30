@@ -8734,8 +8734,8 @@ remembered.
 
 A development board from its maker's own document. The pills choose the
 board: the **Arduino UNO R3**, the **Espressif ESP32-DevKitC V4**, the
-**Raspberry Pi 5**, **ST's NUCLEO-F103RB** or the **Raspberry Pi Pico**. For
-each it shows:
+**Raspberry Pi 5**, **ST's NUCLEO-F103RB**, the **Raspberry Pi Pico** or TI's
+**MSP-EXP430G2ET LaunchPad**. For each it shows:
 - **the I/O level**, **the digital I/O pins** and **the analog inputs**,
   shown large;
 - **the pinout**: the board seen from above, with its connectors, its chip
@@ -8749,8 +8749,9 @@ each it shows:
 
 **Chip details** opens the Microcontroller reference on the board's chip,
 with its pin levels and limits. The view (Pinout or Power path) and the
-board are remembered. The Pi 5 has no Chip details: its processor is not a
-microcontroller.
+board are remembered. The Pi 5 has no Chip details, as its processor is not a
+microcontroller, and neither does the LaunchPad: its MSP430 is not in the
+Microcontroller reference.
 
 ### Sources
 
@@ -8795,6 +8796,15 @@ microcontroller.
   capability of the regulator U4 (500 mA max)". The ST morpho headers give
   "full access to all STM32 I/Os". ST's DS5319 gives the STM32F103RB: 51
   GPIO, 16 ADC channels, 128 KB of flash, 20 KB of SRAM, 72 MHz.
+- **TI SLAU772A (March 2020), MSP-EXP430G2ET LaunchPad user's guide.** An
+  MSP430G2553 in a 20-pin DIP socket: 16 KB of flash, 512 bytes of RAM, up
+  to 16 MHz, an 8-channel 10-bit ADC. Power from USB, regulated to 3.3 V and
+  passed through the 3V3 jumper of J101, or "external power directly" on
+  header J4, within the chip's 1.8 to 3.6 V. The regulator (U101, TPS73533)
+  and the power switch (U105, TPS22968) are read from its schematics. The
+  guide gives no current for the 3V3 pin.
+- **TI SLAS735J, MSP430G2x53 datasheet.** The MSP430G2553IN20 fitted on the
+  board has 16 I/O pins; any pin takes at most VCC + 0.3 V (absolute maximum).
 
 **Where the pinouts come from.**
 - UNO R3: the manual's tables 5.1 JANALOG and 5.2 JDIGITAL (page 10); the
@@ -8814,6 +8824,11 @@ microcontroller.
   ADC pins are those DS5319 gives an ADC12_IN channel: PA0 to PA7, PB0,
   PB1 and PC0 to PC5. The twin checks that the morpho headers carry all
   51 I/Os.
+- LaunchPad: the guide's Figure 10 and its BoosterPack Headers schematic
+  (Figure 19), both images, read by eye and in agreement: J1 (pins 1 to 10),
+  J2 (20 to 11), J3 (5V, GND), J4 and J5. TI marks P2.1 and P2.2 as the I2C
+  SCL and SDA, made in software; the chip's own I2C (UCB0) is on P1.6 (SCL)
+  and P1.7 (SDA).
 
 ### What it means
 
@@ -8826,7 +8841,8 @@ microcontroller.
   lithium cell works, since its buck-boost regulator raises or lowers the
   voltage to 3.3 V. The Pi 5 wants a 5 V, 5 A USB-C supply; a 3 A one works
   but holds its USB ports to 600 mA. The Nucleo takes USB, 7 to 12 V on
-  VIN, 5 V on E5V, or 3.3 V on its 3V3 pin.
+  VIN, 5 V on E5V, or 3.3 V on its 3V3 pin. The LaunchPad takes USB, or 1.8
+  to 3.6 V on J4 with the 3V3 jumper removed.
 - **The 3.3 V pin** can power small circuits outside the board, within what
   its regulator gives beyond the chip's own needs. Two makers give a figure:
   under 300 mA on the Pico, 500 mA at most from the Nucleo's U4.
@@ -8842,12 +8858,15 @@ microcontroller.
   It has no analog inputs.
 - **The Nucleo's 51 I/Os** are the STM32F103RB's, all on the morpho headers;
   fewer reach the Arduino headers.
+- **The LaunchPad's 16 I/O.** The guide says "24 GPIOs", which is the count
+  of the 28-pin MSP430G2553. The 20-pin one on this board has 16 (P1.0 to
+  P1.7 and P2.0 to P2.7), and all 16 reach the headers.
 - **The UNO's clock** is its 16 MHz crystal; the ATmega328P itself could run
   at 20 MHz from 4.5 V.
 
 ### Limits
 
-- Five boards. A board's other variants (the Pico W, the other Nucleo-64
+- Six boards. A board's other variants (the Pico W, the other Nucleo-64
   boards) are not covered.
 - Where a maker gives no figure, the tool says "no spec" rather than guess.
 - The pinouts are diagrams: pin order and sides follow the makers' tables,
