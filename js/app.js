@@ -38192,7 +38192,7 @@ const LP_BALL = {   // Table 3-17 (balls) and 3-21 (columns, lands): the land's 
   n: { tab: "Table 3-17", what: "non-collapsing balls", r: [0.15, 0.1, 0.05], cy: [2, 1, 0.5] },
   g: { tab: "Table 3-21", what: "CGA and LGA", r: [0, 0, 0], cy: [1, 1, 1] },
 };
-const LP_BTTXT = { c: "Collapsing balls", n: "Non-collapsing balls", g: "Columns, lands: CGA, LGA" };
+const LP_BTTXT = { c: "Collapsing balls", n: "Non-collapsing", g: "CGA or LGA" };
 const LP_T145 = {   // Tables 14-5 (collapsing) and 14-6 (non-collapsing): the nominal ball, the change in %, the nominal land, mm
   c: [[0.75, -25, 0.55], [0.65, -25, 0.5], [0.6, -25, 0.45], [0.55, -25, 0.4], [0.5, -20, 0.4], [0.45, -20, 0.35], [0.4, -20, 0.3], [0.35, -20, 0.28],
     [0.3, -20, 0.25], [0.25, -20, 0.2], [0.2, -15, 0.17], [0.17, -15, 0.15], [0.15, -15, 0.13]],
@@ -38732,8 +38732,8 @@ function renderLandPattern(domain, tool, favId) {
       <div class="section-label" style="color:${domain.color}">Your inputs
         ${ball ? `<select id="lp-bt" class="label-select">${Object.keys(LP_BALL).map((v) => `<option value="${v}" ${v === state.bt ? "selected" : ""}>${LP_BTTXT[v]}</option>`).join("")}</select>`
           : `<select id="lp-fp" class="label-select">${Object.keys(LP_FP).map((v) => `<option value="${v}" ${v === state.fp ? "selected" : ""}>${LP_FPTXT[v]}</option>`).join("")}</select>`}
+        <select id="lp-lvl" class="label-select" aria-label="Density level">${[["A", "A · Most"], ["B", "B · Nominal"], ["C", "C · Least"]].map(([v, t]) => `<option value="${v}" ${v === state.lvl ? "selected" : ""}>${t}</option>`).join("")}</select>
       </div>
-      ${pillRow([["A", "A · Most"], ["B", "B · Nominal"], ["C", "C · Least"]], state.lvl, domain.bg)}
       ${ball ? `<div class="field-pair">${field("Dmin", `${W}Ø min`)}${field("Dmax", `${W}Ø max`)}${field("e", "Pitch e")}</div>
       <div class="field-pair">${intf("nr", "Rows")}${intf("nc", "Columns")}</div>
       <div class="field-pair">${field("Bd", "Body D max")}${field("Be", "Body E max")}</div>`
@@ -38754,10 +38754,11 @@ function renderLandPattern(domain, tool, favId) {
       ${calcFooter("")}
     `;
     wireCalc(favId, () => paint(), (v) => {
-      if (LVLS.includes(v)) { state.lvl = v; setPref(C, "lvl", v); }
-      else { state.fam = v; setPref(C, "fam", v); }
+      state.fam = v; setPref(C, "fam", v);
       paint();
     });
+    // the density level rides the heading, not a pill row: a third row of inputs then still leaves the result above the tab bar at 375 px
+    document.getElementById("lp-lvl").onchange = (e) => { state.lvl = e.target.value; setPref(C, "lvl", state.lvl); paint(); };
     app.querySelectorAll("input[data-key]").forEach((el) => {
       const key = el.dataset.key;
       el.oninput = () => {

@@ -12193,18 +12193,18 @@ placement's tolerances.
   - no leads: LCC (castellated ceramic), OSCCC (an oscillator or crystal
     with a pad in each corner), SON and QFN, and PSON, whose terminals
     stop short of the body's edge (pull-back; DFNs too).
-- **The picker on "Your inputs":** the board's tolerance F and the
-  placement's P:
-  - F = P = 0, as IPC-7352's model now takes them (the default);
-  - F 0.05, P 0.025 mm, the values that model says were once typical;
-  - F 0.1, P 0.05 mm, the values IPC-7351B's own example assumes.
-  - On BGA, which has no F or P, the ball type instead: collapsing balls,
-    non-collapsing balls, or columns and lands (CGA, LGA).
-- **Density pills:** IPC's three levels:
+- **Two pickers on "Your inputs".** The left one is the density, IPC's three
+  levels:
   - A, Most: the biggest fillets, for wave soldering or a wide process
     window;
   - B, Nominal: for reflow, the usual choice;
   - C, Least: for dense boards; IPC asks you to qualify it first.
+- **The right one** is the board's tolerance F and the placement's P:
+  - F = P = 0, as IPC-7352's model now takes them (the default);
+  - F 0.05, P 0.025 mm, the values that model says were once typical;
+  - F 0.1, P 0.05 mm, the values IPC-7351B's own example assumes.
+  - On BGA, which has no F or P, the ball type instead: collapsing balls,
+    non-collapsing balls, or CGA or LGA (columns and flat lands).
 - **Boxes, min and max** (mm or mil; changing one picker changes them all):
   - L, T and W, read from the part's drawing (what each means for the
     package is in the note at the bottom);
@@ -12651,7 +12651,7 @@ and processes. IPC's level B pads mostly run longer, by the toe fillet.
   come out the same but whose count differs. Depopulated and staggered
   BGA matrices are drawn full; the land is the same.
 - **BGA level B only on CGA and LGA:** Table 3-21 gives no level A or C;
-  the A and C pills then give level B, as the line under the results says.
+  levels A and C then give level B, as the line under the results says.
 - **One pad a side** is this tool's reading, not an IPC equation: see
   "How it works".
 - **Your fab, your process.** IPC itself puts the land pattern's

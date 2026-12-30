@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=07f3d5f1e9" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=ff766b2195" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -22672,7 +22672,7 @@ and typed elongations. Both passed.</p>
 <section class="tool" id="land-pattern" style="--accent:#5BC4E0">
   <div class="crumb">PCB &amp; interconnect › Manufacturing &amp; fabrication</div>
   <h2>IPC-7351 land pattern</h2>
-  <figure class="shot"><img src="manual/img/land-pattern.jpg?h=6f4c42833d" loading="lazy" alt="IPC-7351 land pattern as it appears in the app" width="430" height="932"></figure>
+  <figure class="shot"><img src="manual/img/land-pattern.jpg?h=74ca7787f2" loading="lazy" alt="IPC-7351 land pattern as it appears in the app" width="430" height="932"></figure>
   <h3>What it shows</h3>
 <p>The copper pads a surface-mount part solders to, sized from the part's
 own drawing by IPC-7351B's equations. Each pad gets the solder fillet IPC
@@ -22694,18 +22694,18 @@ placement's tolerances.</p>
 <li>no leads: LCC (castellated ceramic), OSCCC (an oscillator or crystal
     with a pad in each corner), SON and QFN, and PSON, whose terminals
     stop short of the body's edge (pull-back; DFNs too).</li>
-<li><strong>The picker on "Your inputs":</strong> the board's tolerance F and the
-  placement's P:</li>
-<li>F = P = 0, as IPC-7352's model now takes them (the default);</li>
-<li>F 0.05, P 0.025 mm, the values that model says were once typical;</li>
-<li>F 0.1, P 0.05 mm, the values IPC-7351B's own example assumes.</li>
-<li>On BGA, which has no F or P, the ball type instead: collapsing balls,
-    non-collapsing balls, or columns and lands (CGA, LGA).</li>
-<li><strong>Density pills:</strong> IPC's three levels:</li>
+<li><strong>Two pickers on "Your inputs".</strong> The left one is the density, IPC's three
+  levels:</li>
 <li>A, Most: the biggest fillets, for wave soldering or a wide process
     window;</li>
 <li>B, Nominal: for reflow, the usual choice;</li>
 <li>C, Least: for dense boards; IPC asks you to qualify it first.</li>
+<li><strong>The right one</strong> is the board's tolerance F and the placement's P:</li>
+<li>F = P = 0, as IPC-7352's model now takes them (the default);</li>
+<li>F 0.05, P 0.025 mm, the values that model says were once typical;</li>
+<li>F 0.1, P 0.05 mm, the values IPC-7351B's own example assumes.</li>
+<li>On BGA, which has no F or P, the ball type instead: collapsing balls,
+    non-collapsing balls, or CGA or LGA (columns and flat lands).</li>
 <li><strong>Boxes, min and max</strong> (mm or mil; changing one picker changes them all):</li>
 <li>L, T and W, read from the part's drawing (what each means for the
     package is in the note at the bottom);</li>
@@ -23254,7 +23254,7 @@ and processes. IPC's level B pads mostly run longer, by the toe fillet.</p>
   come out the same but whose count differs. Depopulated and staggered
   BGA matrices are drawn full; the land is the same.</li>
 <li><strong>BGA level B only on CGA and LGA:</strong> Table 3-21 gives no level A or C;
-  the A and C pills then give level B, as the line under the results says.</li>
+  levels A and C then give level B, as the line under the results says.</li>
 <li><strong>One pad a side</strong> is this tool's reading, not an IPC equation: see
   "How it works".</li>
 <li><strong>Your fab, your process.</strong> IPC itself puts the land pattern's
