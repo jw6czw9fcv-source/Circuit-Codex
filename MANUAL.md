@@ -100,6 +100,7 @@ will key on, since that is the id the app already holds for each tool.
 - Data conversion → [SNR estimation](#snr-estimation)
 - Boards & MCUs → [Microcontroller reference](#mcu-reference)
 - Boards & MCUs → [Board reference](#board-reference)
+- Boards & MCUs → [Logic level shifter](#level-shifter)
 
 ### RF & microwave
 
@@ -9031,6 +9032,134 @@ in the Microcontroller reference.
 - The pinouts are diagrams: pin order and sides follow the makers' tables,
   but the positions of the parts are only roughly placed. The Pi 5's ports
   are shown as one box, not port by port.
+
+[↑ Index](#index)
+
+---
+
+<a id="level-shifter"></a>
+## Logic level shifter
+
+`calc: level-shifter` · Digital & logic circuits › Boards & MCUs
+
+### What it shows
+
+Whether two chips that run at different voltages can be wired together, and
+the parts to add when they cannot. Three modes:
+- **Check levels**: a signal from one chip to another, each at its own
+  supply. It gives three margins, drawn on one voltage scale: the **high**
+  (what the sender puts out above what the receiver needs), the **low**, and
+  the **pin limit** (what the receiver's pin takes above what it gets). All
+  three must be positive. Below, the levels themselves, a buffer that does
+  the job, and the verdict for the other direction. **Swap** turns the
+  signal round; **Divider** and **MOSFET, both ways** open the other modes
+  at these two voltages.
+- **Divider**: two resistors that bring a high down to a lower supply. R2 is
+  calculated from R1, with the output, its spread and the fastest bit rate.
+- **MOSFET**: one BSS138 and two pull-ups per line, which work both ways, as
+  I²C needs. The pull-ups are calculated for the bus speed, with the current
+  the pin that pulls low must sink.
+
+The chips are the six of the Microcontroller reference and two buffers, the
+74AHCT125 and the 74LVC245A.
+
+### Sources
+
+- **Texas Instruments SCEA035A, "Selecting the Right Level-Translation
+  Solution" (June 2004).** The three conditions (page 3): VOH above VIH, VOL
+  below VIL, and the driver's voltage within what the receiver tolerates.
+  Section 3.2: do not put a pull-up to the higher supply on a CMOS
+  (push-pull) output.
+- **Philips Semiconductors AN97055, "Bi-directional level shifter for
+  I²C-bus and other systems" (4 August 1997)**, read in a distributor's
+  copy. The circuit of the MOSFET mode (its Figure 2), its three states, the
+  rule that the threshold be about 1 V below the lower supply, and the use
+  in standard mode and fast mode (to 400 kbit/s). NXP's later AN10441 could
+  not be fetched and was not read.
+- **NXP UM10204, the I²C-bus specification.** Rise time at most 1000, 300 and
+  120 ns (Table 11); a low of 0.4 V at 3 mA, 20 mA in Fast-mode Plus (Table
+  10); the 30 to 70 % rise is 0.8473 × R × C (section 7.1).
+- **onsemi BSS138 datasheet (Rev. 7, April 2024).** VDS 50 V, VGS(th) 0.8 to
+  1.5 V at 1 mA, SOT-23.
+- **TI SN74AHCT125 (SCLS264R, February 2024).** VCC 4.5 to 5.5 V, VIH 2 V,
+  VIL 0.8 V, inputs to 5.5 V; at VCC 4.5 V and 8 mA, VOH at least 3.8 V and
+  VOL at most 0.44 V. SN74AHCT125N: PDIP, active.
+- **TI SN74LVC245A (SCAS218Y).** Inputs to 5.5 V; from 2.7 to 3.6 V, VIH 2 V
+  and VIL 0.8 V; at 2.7 V and 12 mA, VOH at least 2.2 V and VOL at most
+  0.4 V (−40 to 85 °C). SN74LVC245AN: PDIP, active.
+- **TI TXS0108E (SCES642L, November 2024).** A side 1.4 to 3.6 V, B side 1.65
+  to 5.5 V, 8 bits, for open-drain and push-pull lines.
+- The microcontrollers' levels: the sources of the
+  [Microcontroller reference](#mcu-reference).
+
+### What it means
+
+The usual question is a 3.3 V board on a 5 V Arduino. From the ESP32 to the
+ATmega328P, the ATmega reads a high from 0.6 × VCC, 3 V at 5 V. The ESP32
+puts out almost its full 3.3 V, so on the bench it works with 0.3 V to spare.
+But let the 3.3 V supply sit 5 % low and the 5 V supply 5 % high: 3.13 V is
+sent, 3.15 V is needed, and the reading is no longer guaranteed. A 74AHCT125
+run from 5 V reads a high from 2 V and settles it.
+
+The other way, 5 V on an ESP32 pin exceeds what the pin takes: it must be
+shifted down, by a divider, by a 74LVC245A run from 3.3 V, or by the MOSFET.
+The STM32F103's FT pins take 5.5 V and need nothing.
+
+**Which one.** A divider costs two resistors, works one way and slows the
+edges. A buffer is fast, but one way at a time. The MOSFET works both ways
+without a direction signal, and only on lines with a pull-up, such as I²C.
+
+**The divider's speed.** 10 kΩ and 19.1 kΩ in parallel are 6.56 kΩ; with 20 pF
+of input and trace the edges take 288 ns. The input crosses its level after
+160 ns, and a UART or an SPI input is read in the middle of the bit, so a bit
+cannot be shorter than 320 ns: 3.13 Mbit/s. With 1 kΩ it is ten times faster
+and takes ten times the current.
+
+**The MOSFET's pull-ups.** The largest pull-up is the one that still charges
+the line within the I²C rise time. The pin that pulls low sinks the current
+of both, (3.3 − 0.4) / Rp + (5 − 0.4) / Rp. At 400 pF a side that is 9.6 mA,
+three times what an I²C pin must sink: the line is too long for this speed.
+
+### Why the values are these
+
+- **The output levels.** Datasheets give VOH and VOL at a heavy current: the
+  ESP32's 0.8 VDD is at 40 mA. An input draws microamperes, so taking 2.64 V
+  would condemn connections that are sound. A MOSFET output's voltage drop
+  grows at least in proportion to its current, so at a lower current the
+  drop is at most that proportion of the datasheet's figure. The tool scales
+  it to the line's current, 0.1 mA at the start. The ESP8266's levels are
+  given without a current and are used unscaled.
+- **The drops used** (supply less VOH, VOL, each at its current): ATmega328P
+  0.8 V and 0.9 V at 20 mA from 4.5 V up, 0.7 V and 0.6 V at 10 mA below;
+  PIC16F877A 0.7 V at 3 mA, 0.6 V at 8.5 mA; STM32F103 0.4 V at 8 mA (6 mA
+  below 2.7 V); ESP32 0.2 VDD at 40 mA, 0.15 VDD at 28 mA; RP2040 the
+  table's levels at the 4 mA drive setting; 74AHCT125 0.7 V and 0.44 V at
+  8 mA; 74LVC245A 0.5 V and 0.4 V at 12 mA.
+- **The tolerance.** Each margin is the worst over the two supplies' extremes.
+  Two chips at the same voltage are taken to share a rail, so they move
+  together. The levels shown are rounded to the safe side.
+- **R2 is rounded down**, so that the divider's nominal output never exceeds
+  the lower supply.
+- **The input behind the divider** is taken as an ordinary CMOS input, 0.7 and
+  0.3 of its supply.
+- **2.5 V on the low side** is the BSS138's 1.5 V maximum threshold plus
+  AN97055's 1 V.
+
+### Limits
+
+- The PIC16F877A is checked on its Schmitt trigger inputs, the most
+  demanding; a row gives the margin on ports A and B when they do better.
+- The STM32F103's pin limit is that of its FT pins; its other pins take only
+  VDD + 0.3 V.
+- The pin limits of the ATmega328P, ESP32, ESP8266, PIC16F877A and RP2040 are
+  absolute maximums, not levels to run at.
+- A sender that is powered while the receiver is not can feed it through its
+  pin; the check does not cover it.
+- The MOSFET's own capacitance is not added: the BSS138 has 27 pF of input
+  and 13 pF of output capacitance (typical, at 25 V). Count it in the
+  capacitance of each side. Its on-resistance, a few ohms, is left out.
+- At 1 Mbit/s the pull-ups follow the I²C specification, but AN97055 covers
+  only 100 and 400 kbit/s.
 
 [↑ Index](#index)
 

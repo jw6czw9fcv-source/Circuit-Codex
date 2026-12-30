@@ -770,6 +770,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "pll-loop-filter") return renderPllLoopFilter(domain, tool, favId);
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
   if (calcId === "mcu-reference") return renderMcuReference(domain, tool, favId);
+  if (calcId === "level-shifter") return renderLevelShifter(domain, tool, favId);
   if (calcId === "board-reference") return renderBoardReference(domain, tool, favId);
   if (calcId === "copper-weight") return renderCopperWeight(domain, tool, favId);
   if (calcId === "annular-ring") return renderAnnularRing(domain, tool, favId);
@@ -36870,15 +36871,92 @@ const MCU_CHIPS = {
 // The picker's rows.
 const MCU_ROWS = [["atmega", "pic16", "stm32"], ["esp32", "esp8266", "rp2040"]];
 
+// A chip's datasheet figures at a supply state.v and a pin current state.i; the Logic level shifter reads its input levels here too.
+const mcuN3 = (v) => {
+  let s = String(Number(v.toPrecision(3)));
+  if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
+  return s.replace("-", "−");
+};
+function mcuFigures(state) {
+  const n3 = mcuN3, V = (v) => `${n3(v)} V`;
+  const v = state.v, i = state.i;
+  if (state.chip === "atmega") {
+    const hi = v >= 2.4 - 1e-9, at5 = v >= 4.5 - 1e-9;
+    const fmax = v >= 4.5 - 1e-9 ? 20 : v >= 2.7 - 1e-9 ? 10 + ((v - 2.7) * 10) / 1.8 : 4 + ((v - 1.8) * 6) / 0.9;
+    const itest = at5 ? 20 : 10;
+    return {
+      vih: (hi ? 0.6 : 0.7) * v, vil: (hi ? 0.3 : 0.2) * v, voh: at5 ? 4.2 : 2.3, vol: at5 ? 0.9 : 0.6, ohAt: `${itest} mA and VCC = ${at5 ? 5 : 3} V`,
+      vpin: v + 0.5, fmax, bad: i > 40 + 1e-9, warn: i > itest + 1e-9,
+      drive: i > 40 + 1e-9 ? `over the 40 mA absolute maximum` : i > itest + 1e-9 ? `over the ${itest} mA VOH test current` : `within the ${itest} mA test current`,
+      total: i > 0 ? `${Math.floor(150 / i + 1e-9)} pins per port group (150 mA)` : "port group: 150 mA, sunk 100 mA",
+      clock: `${n3(fmax)} MHz at ${V(v)}`, mem: "32 KB flash, 2 KB SRAM, 1 KB EEPROM",
+      adc: "10 bits; AVCC or internal 1.1 V", adcBits: 10, adcRef: v,
+      order: "Microchip ATmega328P-PU, -AU, -MU",
+    };
+  }
+  if (state.chip === "esp32") {
+    return {
+      vih: 0.75 * v, vil: 0.25 * v, voh: 0.8 * v, vol: 0.1 * v, ohAt: "VDD = 3.3 V and 25 °C", pmin: -0.3,
+      vpin: v + 0.3, fmax: 240, bad: i > 40 + 1e-9, warn: false,
+      drive: i > 40 + 1e-9 ? "over the strongest drive, 40 mA" : "within the strongest drive, 40 mA",
+      total: "1200 mA for all pins together", clock: "240 MHz, dual core", mem: "520 KB SRAM, flash external",
+      adc: "12 bits, to 2.45 V (attenuation 3)", adcBits: 0, adcRef: 0,
+      order: "Espressif ESP32-D0WD-V3 (QFN 5×5)",
+    };
+  }
+  if (state.chip === "stm32") {
+    const low = v < 2.7 - 1e-9, it = low ? 6 : i <= 8 + 1e-9 ? 8 : 20, drop = it === 20 ? 1.3 : 0.4;
+    const bad = i > 25 + 1e-9, warn = !bad && (low ? i > 6 + 1e-9 : i > 20 + 1e-9);
+    return {
+      vih: 0.65 * v, vil: 0.35 * v, voh: v - drop, vol: drop, ohAt: `${it} mA, 8 pins at once`, pmin: -0.3, vpin: v <= 2 + 1e-9 ? 5.2 : 5.5, ft: true, bad, warn,
+      drive: bad ? "over the 25 mA absolute maximum" : warn ? (low ? "over the 6 mA tested below 2.7 V" : "over the 20 mA of the datasheet") : `within the ${it} mA test current`,
+      total: i > 0 ? `${Math.floor(150 / i + 1e-9)} pins at this current (150 mA in all)` : "150 mA in all, sourced or sunk",
+      clock: "72 MHz, Cortex-M3", mem: "64 KB flash, 20 KB SRAM", adc: "12 bits, 10 channels, 0 to VREF+", adcBits: 12, adcRef: v,
+      order: "ST STM32F103C8T6 (LQFP48)",
+    };
+  }
+  if (state.chip === "esp8266") {
+    const bad = i > 12 + 1e-9;
+    return {
+      vih: 0.75 * v, vil: 0.25 * v, voh: 0.8 * v, vol: 0.1 * v, sub: "no test current given for the output levels", pmin: -0.3, vpin: 3.6, bad, warn: false,
+      drive: bad ? "over the 12 mA maximum" : "within the 12 mA maximum",
+      total: "no spec", clock: "160 MHz, Tensilica L106", mem: "about 50 KB RAM free, flash external",
+      adc: "10 bits, one input, 0 to 1 V", adcBits: 10, adcRef: 1,
+      order: "Espressif ESP8266EX (QFN 5×5)", extra: [["Status", "not for new designs: ESP8684 instead", "x0"]],
+    };
+  }
+  if (state.chip === "pic16") {
+    // The levels shown hold on every I/O pin: the Schmitt trigger's high (ports C, D, E, RA4), the TTL buffer's low (ports A, B).
+    const at5 = v >= 4.5 - 1e-9, tl = at5 ? 0.8 : 0.15 * v, th = at5 ? 2 : 0.25 * v + 0.8;
+    const bad = i > 25 + 1e-9, all = i > 0 ? Math.floor(250 / i + 1e-9) : 33, grp = i > 0 ? Math.floor(200 / i + 1e-9) : 33;
+    return {
+      vih: 0.8 * v, vil: tl, voh: v - 0.7, vol: 0.6, ohAt: "3 mA and VDD = 4.5 V", pmin: -0.3, vpin: v + 0.3, bad, warn: !bad && i > 3 + 1e-9,
+      drive: bad ? "over the 25 mA absolute maximum" : i > 3 + 1e-9 ? "over the 3 mA VOH test current" : "within the 3 mA test current",
+      total: all >= 33 ? "all 33 pins may carry it (250 mA in all)" : grp >= 17 ? `${all} pins at this current (250 mA in all)` : `${all} pins at this current, ${grp} per port group`,
+      clock: "20 MHz", mem: "8K-word flash, 368 B RAM, 256 B EEPROM",
+      adc: "10 bits, 8 inputs; VDD or VREF+", adcBits: 10, adcRef: v,
+      order: "Microchip PIC16F877A-I/P, -I/PT",
+      extra: [["Ports A, B", `high ≥ ${V(th)}, low ≤ ${V(tl)} (not RA4)`, "x0"], ["RA4 output", "open drain: needs a pull-up", "x1"]],
+    };
+  }
+  const row = v < 2.15 ? 1.8 : v < 2.9 ? 2.5 : 3.3;
+  const lv = { 1.8: [0.65 * v, 0.35 * v, 1.24, 0.3], 2.5: [1.7, 0.7, 1.78, 0.4], 3.3: [2, 0.8, 2.62, 0.5] }[row];
+  const step = [2, 4, 8, 12].find((s) => s >= i - 1e-9);
+  return {
+    vih: lv[0], vil: lv[1], voh: lv[2], vol: lv[3], ohAt: `IOVDD = ${row} V`, vpin: v + 0.5, fmax: 133, bad: i > 12 + 1e-9, warn: false,
+    drive: i > 12 + 1e-9 ? "over the strongest drive, 12 mA" : `drive setting ${step} mA`,
+    total: i > 0 ? `${Math.floor(50 / i + 1e-9)} pins at this current (50 mA in all)` : "50 mA in all, sourced or sunk",
+    clock: "133 MHz, dual Cortex-M0+", mem: "264 kB SRAM, flash external (QSPI)",
+    adc: "12 bits (8.7 effective), 0 to ADC_AVDD", adcBits: 12, adcRef: v,
+    order: "Raspberry Pi RP2040, SC0914(7)", row,
+  };
+}
+
 function renderMcuReference(domain, tool, favId) {
   const C = "mcu-reference";
   const state = { chip: pref(C, "chip", "atmega", Object.keys(MCU_CHIPS)), v: 5, i: 10 };
   state.v = MCU_CHIPS[state.chip].vdef;
-  const n3 = (v) => {
-    let s = String(Number(v.toPrecision(3)));
-    if (s.includes("e-")) s = Number(s).toFixed(20).replace(/0+$/, "");
-    return s.replace("-", "−");
-  };
+  const n3 = mcuN3;
   const fmt = boxFmt;
   const V = (v) => `${n3(v)} V`;
 
@@ -36890,79 +36968,7 @@ function renderMcuReference(domain, tool, favId) {
     if (!(state.i >= 0)) return "Enter the current one pin drives, 0 mA or more.";
     return "";
   }
-  function calc() {
-    const v = state.v, i = state.i;
-    if (state.chip === "atmega") {
-      const hi = v >= 2.4 - 1e-9, at5 = v >= 4 - 1e-9;
-      const fmax = v >= 4.5 - 1e-9 ? 20 : v >= 2.7 - 1e-9 ? 10 + ((v - 2.7) * 10) / 1.8 : 4 + ((v - 1.8) * 6) / 0.9;
-      const itest = at5 ? 20 : 10;
-      return {
-        vih: (hi ? 0.6 : 0.7) * v, vil: (hi ? 0.3 : 0.2) * v, voh: at5 ? 4.2 : 2.3, vol: at5 ? 0.9 : 0.6, ohAt: `${itest} mA and VCC = ${at5 ? 5 : 3} V`,
-        vpin: v + 0.5, fmax, bad: i > 40 + 1e-9, warn: i > itest + 1e-9,
-        drive: i > 40 + 1e-9 ? `over the 40 mA absolute maximum` : i > itest + 1e-9 ? `over the ${itest} mA VOH test current` : `within the ${itest} mA test current`,
-        total: i > 0 ? `${Math.floor(150 / i + 1e-9)} pins per port group (150 mA)` : "port group: 150 mA, sunk 100 mA",
-        clock: `${n3(fmax)} MHz at ${V(v)}`, mem: "32 KB flash, 2 KB SRAM, 1 KB EEPROM",
-        adc: "10 bits; AVCC or internal 1.1 V", adcBits: 10, adcRef: v,
-        order: "Microchip ATmega328P-PU, -AU, -MU",
-      };
-    }
-    if (state.chip === "esp32") {
-      return {
-        vih: 0.75 * v, vil: 0.25 * v, voh: 0.8 * v, vol: 0.1 * v, ohAt: "VDD = 3.3 V and 25 °C", pmin: -0.3,
-        vpin: v + 0.3, fmax: 240, bad: i > 40 + 1e-9, warn: false,
-        drive: i > 40 + 1e-9 ? "over the strongest drive, 40 mA" : "within the strongest drive, 40 mA",
-        total: "1200 mA for all pins together", clock: "240 MHz, dual core", mem: "520 KB SRAM, flash external",
-        adc: "12 bits, to 2.45 V (attenuation 3)", adcBits: 0, adcRef: 0,
-        order: "Espressif ESP32-D0WD-V3 (QFN 5×5)",
-      };
-    }
-    if (state.chip === "stm32") {
-      const low = v < 2.7 - 1e-9, it = low ? 6 : i <= 8 + 1e-9 ? 8 : 20, drop = it === 20 ? 1.3 : 0.4;
-      const bad = i > 25 + 1e-9, warn = !bad && (low ? i > 6 + 1e-9 : i > 20 + 1e-9);
-      return {
-        vih: 0.65 * v, vil: 0.35 * v, voh: v - drop, vol: drop, ohAt: `${it} mA, 8 pins at once`, pmin: -0.3, vpin: v <= 2 + 1e-9 ? 5.2 : 5.5, ft: true, bad, warn,
-        drive: bad ? "over the 25 mA absolute maximum" : warn ? (low ? "over the 6 mA tested below 2.7 V" : "over the 20 mA of the datasheet") : `within the ${it} mA test current`,
-        total: i > 0 ? `${Math.floor(150 / i + 1e-9)} pins at this current (150 mA in all)` : "150 mA in all, sourced or sunk",
-        clock: "72 MHz, Cortex-M3", mem: "64 KB flash, 20 KB SRAM", adc: "12 bits, 10 channels, 0 to VREF+", adcBits: 12, adcRef: v,
-        order: "ST STM32F103C8T6 (LQFP48)",
-      };
-    }
-    if (state.chip === "esp8266") {
-      const bad = i > 12 + 1e-9;
-      return {
-        vih: 0.75 * v, vil: 0.25 * v, voh: 0.8 * v, vol: 0.1 * v, sub: "no test current given for the output levels", pmin: -0.3, vpin: 3.6, bad, warn: false,
-        drive: bad ? "over the 12 mA maximum" : "within the 12 mA maximum",
-        total: "no spec", clock: "160 MHz, Tensilica L106", mem: "about 50 KB RAM free, flash external",
-        adc: "10 bits, one input, 0 to 1 V", adcBits: 10, adcRef: 1,
-        order: "Espressif ESP8266EX (QFN 5×5)", extra: [["Status", "not for new designs: ESP8684 instead", "x0"]],
-      };
-    }
-    if (state.chip === "pic16") {
-      // The levels shown hold on every I/O pin: the Schmitt trigger's high (ports C, D, E, RA4), the TTL buffer's low (ports A, B).
-      const at5 = v >= 4.5 - 1e-9, tl = at5 ? 0.8 : 0.15 * v, th = at5 ? 2 : 0.25 * v + 0.8;
-      const bad = i > 25 + 1e-9, all = i > 0 ? Math.floor(250 / i + 1e-9) : 33, grp = i > 0 ? Math.floor(200 / i + 1e-9) : 33;
-      return {
-        vih: 0.8 * v, vil: tl, voh: v - 0.7, vol: 0.6, ohAt: "3 mA and VDD = 4.5 V", pmin: -0.3, vpin: v + 0.3, bad, warn: !bad && i > 3 + 1e-9,
-        drive: bad ? "over the 25 mA absolute maximum" : i > 3 + 1e-9 ? "over the 3 mA VOH test current" : "within the 3 mA test current",
-        total: all >= 33 ? "all 33 pins may carry it (250 mA in all)" : grp >= 17 ? `${all} pins at this current (250 mA in all)` : `${all} pins at this current, ${grp} per port group`,
-        clock: "20 MHz", mem: "8K-word flash, 368 B RAM, 256 B EEPROM",
-        adc: "10 bits, 8 inputs; VDD or VREF+", adcBits: 10, adcRef: v,
-        order: "Microchip PIC16F877A-I/P, -I/PT",
-        extra: [["Ports A, B", `high ≥ ${V(th)}, low ≤ ${V(tl)} (not RA4)`, "x0"], ["RA4 output", "open drain: needs a pull-up", "x1"]],
-      };
-    }
-    const row = v < 2.15 ? 1.8 : v < 2.9 ? 2.5 : 3.3;
-    const lv = { 1.8: [0.65 * v, 0.35 * v, 1.24, 0.3], 2.5: [1.7, 0.7, 1.78, 0.4], 3.3: [2, 0.8, 2.62, 0.5] }[row];
-    const step = [2, 4, 8, 12].find((s) => s >= i - 1e-9);
-    return {
-      vih: lv[0], vil: lv[1], voh: lv[2], vol: lv[3], ohAt: `IOVDD = ${row} V`, vpin: v + 0.5, fmax: 133, bad: i > 12 + 1e-9, warn: false,
-      drive: i > 12 + 1e-9 ? "over the strongest drive, 12 mA" : `drive setting ${step} mA`,
-      total: i > 0 ? `${Math.floor(50 / i + 1e-9)} pins at this current (50 mA in all)` : "50 mA in all, sourced or sunk",
-      clock: "133 MHz, dual Cortex-M0+", mem: "264 kB SRAM, flash external (QSPI)",
-      adc: "12 bits (8.7 effective), 0 to ADC_AVDD", adcBits: 12, adcRef: v,
-      order: "Raspberry Pi RP2040, SC0914(7)", row,
-    };
-  }
+  const calc = () => mcuFigures(state);
 
   // ---------------- the drawing ----------------
   const BLUE = "#8FC1F5", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
@@ -37081,6 +37087,292 @@ function renderMcuReference(domain, tool, favId) {
     app.querySelectorAll("input[data-key]").forEach((el) => {
       const key = el.dataset.key;
       el.oninput = () => { state[key] = el.value.trim() === "" ? NaN : parseFloat(el.value); show(); };
+    });
+  }
+
+  paint();
+}
+
+// ---------- Logic level shifter ----------
+// The chips a signal can go between: the six of the Microcontroller reference and two buffers. dh / ih: the drop below the supply of a high output
+// and the current it is given at; dl / il: the same for a low output above 0 V. A MOSFET output's drop falls at least in proportion to its current.
+const LS_CHIPS = {
+  atmega: { label: "ATmega328P", vmin: 2.7, vmax: 5.5, vdef: 5 },
+  pic16: { label: "PIC16F877A", vmin: 4, vmax: 5.5, vdef: 5 },
+  stm32: { label: "STM32F103", vmin: 2, vmax: 3.6, vdef: 3.3 },
+  esp32: { label: "ESP32", vmin: 2.3, vmax: 3.6, vdef: 3.3 },
+  esp8266: { label: "ESP8266", vmin: 2.5, vmax: 3.6, vdef: 3.3 },
+  rp2040: { label: "RP2040", vmin: 1.62, vmax: 3.63, vdef: 3.3 },
+  ahct: { label: "74AHCT125", vmin: 4.5, vmax: 5.5, vdef: 5 },
+  lvc: { label: "74LVC245A", vmin: 2.7, vmax: 3.6, vdef: 3.3 },
+};
+function lsLevels(key, v) {
+  if (key === "ahct") return { vih: 2, vil: 0.8, vpin: 5.5, dh: 0.7, ih: 8, dl: 0.44, il: 8 };
+  if (key === "lvc") return { vih: 2, vil: 0.8, vpin: 5.5, dh: 0.5, ih: 12, dl: 0.4, il: 12 };
+  const k = mcuFigures({ chip: key, v, i: 0 }), o = { vih: k.vih, vil: k.vil, vpin: k.vpin };
+  if (key === "atmega") return Object.assign(o, v >= 4.5 ? { dh: 0.8, ih: 20, dl: 0.9, il: 20 } : { dh: 0.7, ih: 10, dl: 0.6, il: 10 });
+  if (key === "pic16") return Object.assign(o, { dh: 0.7, ih: 3, dl: 0.6, il: 8.5 });
+  if (key === "stm32") return Object.assign(o, { dh: 0.4, ih: v < 2.7 ? 6 : 8, dl: 0.4, il: v < 2.7 ? 6 : 8 });
+  if (key === "esp32") return Object.assign(o, { dh: 0.2 * v, ih: 40, dl: 0.15 * v, il: 28 });
+  if (key === "esp8266") return Object.assign(o, { dh: 0.2 * v, ih: 12, dl: 0.1 * v, il: 12, flat: true });
+  return Object.assign(o, { dh: k.row - k.voh, ih: 4, dl: k.vol, il: 4 });
+}
+const LS_SPEEDS = { std: { label: "100 kbit/s", tr: 1000e-9, io: 3e-3 }, fast: { label: "400 kbit/s", tr: 300e-9, io: 3e-3 }, plus: { label: "1 Mbit/s", tr: 120e-9, io: 20e-3 } };
+const LS_NOTES = {
+  check: "A chip reads an input as high above VIH and as low below VIL; between the two the reading is not guaranteed. The chip that sends must therefore put out more than VIH for a high and less than VIL for a low, and never more than the other pin takes. A margin is what is left over: all three must be positive. They are worst cases, with the two supplies at opposite ends of their tolerance; two chips at the same voltage are taken to share one rail. A negative high margin often works on the bench and fails on some boards.",
+  div: "Two resistors scale the high of the 5 V side down to the supply of the 3.3 V side. It works one way only, from the higher voltage to the lower. The resistors must charge the capacitance of the input and its trace, so each edge is rounded: smaller resistors are faster but take more current. The fastest rate is the one at which the input has crossed its level by the middle of the bit, where a UART or SPI input is read. Do not use it on I²C, whose lines go both ways.",
+  mos: "One N-channel MOSFET per line, its gate on the lower supply. With the line high its gate and source are at the same voltage, so it is off and each side is pulled up to its own supply. When the low side pulls down, the MOSFET turns on and pulls the high side down too; when the high side pulls down, the body diode does it first, then the MOSFET turns on. It works both ways, for I²C or any open-drain line. Whichever chip pulls low carries the current of both pull-ups.",
+};
+
+function renderLevelShifter(domain, tool, favId) {
+  const C = "level-shifter", KEYS = Object.keys(LS_CHIPS);
+  const state = {
+    mode: pref(C, "mode", "check", ["check", "div", "mos"]), from: pref(C, "from", "esp32", KEYS), to: pref(C, "to", "atmega", KEYS), vf: 3.3, vt: 5, st: 5, i: 0.1,
+    vh: 5, vl: 3.3, r1: 10e3, c: 20e-12, tol: pref(C, "tol", 1, STD_TOLS), cb: 50e-12, speed: pref(C, "speed", "fast", Object.keys(LS_SPEEDS)),
+  };
+  state.vf = LS_CHIPS[state.from].vdef; state.vt = LS_CHIPS[state.to].vdef;
+  const n3 = mcuN3, V = (v) => `${n3(v)} V`, fmt = boxFmt;
+  // worst cases, to the safe side: up for a level that must not be passed, down for one that must be reached
+  const up = (v) => n3(Math.ceil(v * 100 - 1e-6) / 100), dn = (v) => n3(Math.floor(v * 100 + 1e-6) / 100);
+  const v2 = (v) => n3(Math.round(v * 100) / 100 || 0), sg = (v) => `${v >= 0 ? "+" : ""}${v2(v)} V`;
+  const si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3);
+  const nextDown = (v, name) => {
+    const vals = eSeriesValues(name), places = vals[0] >= 100 ? 3 : 2;
+    const scale = Math.pow(10, Math.floor(Math.log10(v) + 1e-12) - (places - 1)), m = v / scale;
+    const hit = vals.filter((x) => x <= m * (1 + 1e-9)).pop();
+    return (hit === undefined ? vals[vals.length - 1] / 10 : hit) * scale;
+  };
+
+  // ---------------- the numbers ----------------
+  function problem() {
+    if (state.mode === "check") {
+      for (const [key, v] of [[state.from, state.vf], [state.to, state.vt]]) {
+        const k = LS_CHIPS[key];
+        if (!(v > 0)) return `Enter the supply of the ${k.label}.`;
+        if (v < k.vmin - 1e-9 || v > k.vmax + 1e-9) return `The ${k.label} is covered from ${n3(k.vmin)} V to ${n3(k.vmax)} V.`;
+      }
+      if (!(state.st >= 0 && state.st <= 10)) return "Enter the supplies' tolerance, 0 to 10 %.";
+      const f = lsLevels(state.from, state.vf), top = Math.min(f.ih, f.il);
+      if (!(state.i >= 0)) return "Enter the current the line carries, 0 mA or more.";
+      if (state.i > top + 1e-9) return `The ${LS_CHIPS[state.from].label}'s output levels are given up to ${n3(top)} mA.`;
+      return "";
+    }
+    if (!(state.vl > 0) || !(state.vh > 0)) return "Enter both supplies.";
+    if (state.mode === "div") {
+      if (!(state.vh > state.vl)) return "A divider only shifts down: the sender's voltage must be the higher.";
+      if (!(state.r1 > 0)) return "Enter R1.";
+      if (!(state.c > 0)) return "Enter the input and trace capacitance.";
+      return "";
+    }
+    if (state.vh < state.vl) return "The high side must be at or above the low side.";
+    if (state.vh > 50) return "The BSS138 takes 50 V at most.";
+    if (state.vl <= 0.4) return "The low side must be above the 0.4 V of a low.";
+    if (!(state.cb > 0)) return "Enter the capacitance of each side.";
+    return "";
+  }
+  // the worst case of a signal from chip a at va to chip b at vb, over the corners of the supplies' tolerance
+  function margins(a, va, b, vb) {
+    const t = state.st / 100, same = Math.abs(va - vb) < 1e-9;
+    const corners = same ? [[-t, -t], [t, t]] : [[-t, -t], [-t, t], [t, -t], [t, t]];
+    let o = null;
+    for (const [p, q] of corners) {
+      const f = lsLevels(a, va * (1 + p)), r = lsLevels(b, vb * (1 + q)), i = state.i;
+      const voh = va * (1 + p) - (f.flat ? f.dh : (f.dh * i) / f.ih), vol = f.flat ? f.dl : (f.dl * i) / f.il, vmax = va * (1 + p);
+      if (!o) o = { hi: Infinity, lo: Infinity, pin: Infinity };
+      if (voh - r.vih < o.hi) Object.assign(o, { hi: voh - r.vih, voh, vih: r.vih });
+      if (r.vil - vol < o.lo) Object.assign(o, { lo: r.vil - vol, vol, vil: r.vil });
+      if (r.vpin - vmax < o.pin) Object.assign(o, { pin: r.vpin - vmax, vpin: r.vpin, vmax });
+    }
+    const e = 1e-9;
+    o.over = o.pin < -e; o.badH = o.hi < -e; o.badL = o.lo < -e; o.ok = !o.over && !o.badH && !o.badL;
+    return o;
+  }
+  function calcDiv() {
+    const { vh, vl, r1, c } = state, t = state.tol / 100, series = eSeriesForTolerance(state.tol);
+    const r2 = nextDown((r1 * vl) / (vh - vl), series), out = (r) => (vh * r[1]) / (r[0] + r[1]);
+    const vo = out([r1, r2]), rth = (r1 * r2) / (r1 + r2);
+    const th = Math.max(Math.log(vo / (vo - 0.7 * vl)), Math.log(vo / (0.3 * vl))) * rth * c;
+    return { r2, vo, lo: out([r1 * (1 + t), r2 * (1 - t)]), hi: out([r1 * (1 - t), r2 * (1 + t)]), i: vh / (r1 + r2), rth, tr: Math.log(9) * rth * c, th, rate: 1 / (2 * th), series };
+  }
+  function calcMos() {
+    const { vh, vl, cb } = state, t = state.tol / 100, s = LS_SPEEDS[state.speed], series = eSeriesForTolerance(state.tol);
+    const k = Math.log(7 / 3), rmax = s.tr / (k * cb), r = nextDown(rmax / (1 + t), series);
+    const sink = (vl - 0.4 + (vh - 0.4)) / (r * (1 - t));
+    return { r, rmax, tr: k * r * cb, sink, over: sink > s.io * (1 + 1e-9), weak: vl < 2.5 - 1e-9, s, series, ic: vl >= 1.4 - 1e-9 && vl <= 3.6 + 1e-9 && vh >= 1.65 - 1e-9 && vh <= 5.5 + 1e-9 };
+  }
+
+  // ---------------- the drawings ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE) => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`;
+  const gnd = (x, y) => w(`M${x - 10} ${y} H${x + 10} M${x - 6} ${y + 4} H${x + 6} M${x - 2} ${y + 8} H${x + 2}`);
+  const zigV = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + (i % 2 ? -5 : 5)} ${y + 2 + i * 4}`; return `${z} L${x} ${y + 24}`; };
+  const zigH = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + 2 + i * 4} ${y + (i % 2 ? 5 : -5)}`; return `${z} L${x + 24} ${y}`; };
+  const chip = (x, y, a, b) => `<rect x="${x}" y="${y}" width="58" height="36" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", x + 29, y + 15, a, BLUE) + lbl("", x + 29, y + 30, b, BLUE);
+  // What the sender puts out over what the receiver reads, on one voltage scale.
+  function drawCheck(ok) {
+    const m = ok ? margins(state.from, state.vf, state.to, state.vt) : null, x0 = 14, x1 = 316, top = Math.max(state.vf, state.vt) * 1.02;
+    const X = (v) => Math.round((x0 + ((x1 - x0) * v) / top) * 10) / 10;
+    const bar = (y, end, lo, hi, cl, ch) => `<rect x="${x0}" y="${y}" width="${X(end) - x0}" height="14" rx="3" fill="${GREY}" opacity="0.25"/><rect x="${x0}" y="${y}" width="${Math.max(3, X(lo) - x0)}" height="14" rx="3" fill="${cl}" opacity="0.85"/><rect x="${Math.min(X(hi), X(end) - 3)}" y="${y}" width="${Math.max(3, X(end) - X(hi))}" height="14" rx="3" fill="${ch}" opacity="0.85"/>`;
+    let o = lbl("", x0, 12, `${LS_CHIPS[state.from].label} sends`, BLUE, "start") + lbl("", x0, 109, `${LS_CHIPS[state.to].label} reads`, BLUE, "start");
+    if (!m) return `<svg width="330" height="114" viewBox="0 0 330 114" fill="none">${o}<rect x="${x0}" y="34" width="${x1 - x0}" height="14" rx="3" fill="${GREY}" opacity="0.25"/><rect x="${x0}" y="58" width="${x1 - x0}" height="14" rx="3" fill="${GREY}" opacity="0.25"/></svg>`;
+    const cl = m.badL ? RED : GREEN, ch = m.badH ? RED : GREEN;
+    const at = (v) => Math.min(X(v), x1);
+    o += bar(34, state.vf, m.vol, m.voh, cl, m.over ? RED : ch) + bar(58, state.vt, m.vil, m.vih, cl, ch);
+    o += lbl("dvol", x0, 29, `≤ ${up(m.vol)} V`, cl, "start") + lbl("dvoh", at(state.vf), 29, `≥ ${dn(m.voh)} V`, m.over ? RED : ch, "end");
+    o += lbl("dvil", Math.max(X(m.vil), x0 + 46), 87, `≤ ${dn(m.vil)} V`, cl, "end") + lbl("dvih", Math.min(X(m.vih), x1 - 52), 87, `≥ ${up(m.vih)} V`, ch, "start");
+    o += lbl("", at(state.vf), 12, V(state.vf), BLUE, "end") + lbl("", at(state.vt), 109, V(state.vt), BLUE, "end");
+    return `<svg width="330" height="114" viewBox="0 0 330 114" fill="none">${o}</svg>`;
+  }
+  // The sender, R1 in the line, R2 to ground, the input with its capacitance.
+  function drawDiv(ok) {
+    const k = ok ? calcDiv() : null, y = 36, xn = 176, xc = 222;
+    let o = chip(8, 18, ok ? V(state.vh) : "high", "output") + chip(264, 18, ok ? V(state.vl) : "low", "input");
+    o += w(`M66 ${y} H104 M128 ${y} H264 M${xn} ${y} V56 M${xn} 80 V94 M${xc} ${y} V66 M${xc} 71 V94`) + dot(xn, y) + dot(xc, y) + gnd(xn, 94) + gnd(xc, 94);
+    o += w(zigH(104, y), BLUE) + w(zigV(xn, 56), GREEN) + w(`M${xc - 8} 66 H${xc + 8} M${xc - 8} 71 H${xc + 8}`, BLUE);
+    o += lbl("", 116, 23, `R1 ${ok ? si(state.r1, "Ω") : ""}`, BLUE) + lbl("dr2", xn - 11, 72, `R2 ${k ? si(k.r2, "Ω") : ""}`, GREEN, "end") + lbl("", xc + 13, 73, `C ${ok ? si(state.c, "F") : ""}`, BLUE, "start");
+    o += lbl("dvo", 196, 23, k ? `${v2(k.vo)} V` : "", GREEN);
+    return `<svg width="330" height="108" viewBox="0 0 330 108" fill="none">${o}</svg>`;
+  }
+  // One line of AN97055's circuit: source on the low side, drain on the high side, gate on the low supply, a pull-up on each side.
+  function drawMos(ok) {
+    const k = ok ? calcMos() : null, c = k && (k.over || k.weak) ? RED : GREEN, y = 88, xa = 88, xb = 236, xm = 165;
+    let o = chip(4, 70, ok ? V(state.vl) : "low", "chip") + chip(268, 70, ok ? V(state.vh) : "high", "chip");
+    o += w(`M62 ${y} H156 M174 ${y} H268 M${xa} 16 V32 M${xa} 56 V${y} M${xb} 16 V32 M${xb} 56 V${y} M${xa} 16 H${xm} V70`) + dot(xa, y) + dot(xb, y) + dot(xa, 16);
+    o += w(zigV(xa, 32), c) + w(zigV(xb, 32), c);
+    o += w(`M152 70 H178 M152 76 H159 M161.5 76 H168.5 M171 76 H178 M156 76 V${y} M174 76 V${y} M${xm} 76 V83 H156`, BLUE) + `<path d="M${xm} 76.5 l-3 5 h6 z" fill="${BLUE}"/>`;
+    o += w(`M156 ${y} V101 H161 M161 97 V105 L168 101 Z M168 97 V105 M168 101 H174 V${y}`, BLUE);
+    o += lbl("", xa - 7, 20, ok ? V(state.vl) : "low", BLUE, "end") + lbl("", xb + 7, 20, ok ? V(state.vh) : "high", BLUE, "start");
+    o += lbl("dra", xa + 11, 48, k ? si(k.r, "Ω") : "Rp", c, "start") + lbl("drb", xb + 11, 48, k ? si(k.r, "Ω") : "Rp", c, "start");
+    o += lbl("", 146, 82, "S", GREY, "end") + lbl("", 184, 82, "D", GREY, "start") + lbl("", xm - 7, 62, "G", GREY, "end") + lbl("", xm, 120, "BSS138", BLUE);
+    return `<svg width="330" height="126" viewBox="0 0 330 126" fill="none">${o}</svg>`;
+  }
+  const diagram = () => { const ok = !problem(); return state.mode === "check" ? drawCheck(ok) : state.mode === "div" ? drawDiv(ok) : drawMos(ok); };
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  const btn = (key, text) => `<button class="chip-btn" data-go="${key}" style="padding:7px 10px;font-size:13px">${text}</button>`;
+  const block = (head, trio, sub, bad, btns, rows) => `<div class="result-field">
+          <div class="result-head"><span class="label">${head}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${bad ? ` style="color:${RED}"` : ""}>${sub}</div>
+        </div>
+        ${btns ? `<div class="chip-row" style="margin:8px 0 0;gap:6px">${btns}</div>` : ""}
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${LS_NOTES[state.mode]}</div></div>`;
+  const verdict = (m) => (m.over ? "too high" : m.badH ? "high not sure" : m.badL ? "low not sure" : "direct");
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    if (state.mode === "check") {
+      const a = LS_CHIPS[state.from], b = LS_CHIPS[state.to], m = margins(state.from, state.vf, state.to, state.vt), r = margins(state.to, state.vt, state.from, state.vf);
+      const sub = m.over ? `too high: the pin takes ${dn(m.vpin)} V, shift it down` : m.badH ? "the high is not guaranteed: shift it up" : m.badL ? "the low is not guaranteed" : "connect directly";
+      let rows = row("High", `sends ≥ ${dn(m.voh)} V, read from ${up(m.vih)} V`, "rh", m.badH ? RED : "") + row("Low", `sends ≤ ${up(m.vol)} V, read to ${dn(m.vil)} V`, "rl", m.badL ? RED : "");
+      rows += row("On the pin", `up to ${up(m.vmax)} V, takes ${dn(m.vpin)} V`, "rp", m.over ? RED : "");
+      if (state.to === "pic16" && m.badH && !m.over) { const p = m.voh - (state.vt >= 4.5 - 1e-9 ? 2 : 0.25 * state.vt + 0.8); rows += row("Ports A, B", `high margin ${sg(p)} (not RA4)`, "rab"); }
+      if (m.over && state.vt >= 2.7 - 1e-9 && state.vt <= 3.6 + 1e-9 && state.vf <= 5.5) rows += row("Buffer", `TI SN74LVC245AN at ${V(state.vt)}`, "buf");
+      if (m.badH && !m.over && state.vt >= 4.5 - 1e-9 && m.voh >= 2) rows += row("Buffer", `TI SN74AHCT125N at ${V(state.vt)}`, "buf");
+      rows += row("Other way", `to ${a.label}: ${verdict(r)}`, "back", r.ok ? "" : RED);
+      const btns = btn("swap", "Swap") + (m.over && state.vf > state.vt ? btn("div", "Divider") : "") + (!m.ok || !r.ok ? btn("mos", "MOSFET, both ways") : "");
+      return block(`${a.label} to ${b.label}, margins`, cell("High", sg(m.hi), "t1", m.badH ? RED : "") + cell("Low", sg(m.lo), "t2", m.badL ? RED : "") + cell("Pin limit", sg(m.pin), "t3", m.over ? RED : ""), sub, !m.ok, btns, rows);
+    }
+    if (state.mode === "div") {
+      const k = calcDiv();
+      const rows = row("Output range", `${v2(k.lo)} to ${v2(k.hi)} V, resistors ±${state.tol} %`, "rng") + row("Input reads high", `above ${V(0.7 * state.vl)} (0.7 × supply)`, "vih") +
+        row("Edges, 10 to 90 %", si(k.tr, "s"), "tr") + row("Crosses its level", `after ${si(k.th, "s")}`, "th") + row("Source resistance", si(k.rth, "Ω"), "rth");
+      return block(`Divider, ${V(state.vh)} to ${V(state.vl)}`, cell(`R2 (${k.series})`, si(k.r2, "Ω"), "t1") + cell("Output", `${v2(k.vo)} V`, "t2") + cell("Fastest", si(k.rate, "bit/s"), "t3"), `takes ${si(k.i, "A")} while the line is high`, false, "", rows);
+    }
+    const k = calcMos();
+    const sub = k.weak ? "the BSS138 needs 2.5 V or more on the low side" : k.over ? `over the ${si(k.s.io, "A")} an I²C pin sinks: less capacitance or speed` : `within the ${si(k.s.io, "A")} an I²C pin sinks`;
+    const rows = row("Largest pull-up", `${si(k.rmax, "Ω")} for a ${si(k.s.tr, "s")} rise`, "rmax") + row("MOSFET", "onsemi BSS138 (SOT-23)", "part", k.weak ? RED : "") +
+      row("Threshold", "≤ 1.5 V: low side from 2.5 V", "vth", k.weak ? RED : "") + (k.ic ? row("Or one IC", "TI TXS0108EPWR, 8 lines", "ic") : "");
+    return block(`MOSFET, ${V(state.vl)} and ${V(state.vh)}`, cell(`Pull-ups (${k.series})`, si(k.r, "Ω"), "t1", k.over ? RED : "") + cell("Rise time", si(k.tr, "s"), "t2") + cell("Sink current", si(k.sink, "A"), "t3", k.over ? RED : ""), sub, k.weak || k.over, "", rows);
+  }
+  const setMode = (m) => { state.mode = m; setPref(C, "mode", m); };
+  const setChip = (side, key) => { state[side] = key; setPref(C, side, key); state[side === "from" ? "vf" : "vt"] = LS_CHIPS[key].vdef; };
+  function wireGo() {
+    app.querySelectorAll("[data-go]").forEach((b) => {
+      b.onclick = () => {
+        if (b.dataset.go === "swap") {
+          Object.assign(state, { from: state.to, to: state.from, vf: state.vt, vt: state.vf });
+          setPref(C, "from", state.from); setPref(C, "to", state.to);
+        } else {
+          state.vh = Math.max(state.vf, state.vt); state.vl = Math.min(state.vf, state.vt);
+          setMode(b.dataset.go);
+        }
+        paint();
+      };
+    });
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    wireGo();
+  }
+
+  const example = (st) => () => {
+    Object.assign(state, { st: 5, i: 0.1 }, st);
+    ["mode", "from", "to", "tol", "speed"].forEach((key) => { if (key in st) setPref(C, key, st[key]); });
+    paint();
+  };
+  useExamples([
+    { title: "ESP32 into an Arduino Uno", note: "3.3 V into a 5 V ATmega328P: short of its input high by 0.02 V with both supplies 5 % off.",
+      apply: example({ mode: "check", from: "esp32", vf: 3.3, to: "atmega", vt: 5 }) },
+    { title: "Arduino Uno into an ESP32", note: "5 V on a pin that takes 3.43 V at worst: it must be shifted down.",
+      apply: example({ mode: "check", from: "atmega", vf: 5, to: "esp32", vt: 3.3 }) },
+    { title: "Arduino Uno into a Blue Pill", note: "The STM32F103's FT pins take 5.5 V, so 5 V goes straight in.",
+      apply: example({ mode: "check", from: "atmega", vf: 5, to: "stm32", vt: 3.3 }) },
+    { title: "Divider, 5 V to 3.3 V", note: "10 kΩ and 19.1 kΩ give 3.28 V; 20 pF limits it to 3.13 Mbit/s.",
+      apply: example({ mode: "div", vh: 5, vl: 3.3, r1: 10e3, c: 20e-12, tol: 1 }) },
+    { title: "I²C between 3.3 V and 5 V", note: "One BSS138 per line, 6.2 kΩ pull-ups for 50 pF a side at 400 kbit/s.",
+      apply: example({ mode: "mos", vl: 3.3, vh: 5, cb: 50e-12, speed: "fast", tol: 5 }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const box = (name, key, v, unit) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${fixed(unit)}</div></div>`;
+    const chipBox = (name, side, key, v) => `<div class="field"><label><span class="field-name" style="flex:none">${name}</span><select class="label-select" data-chip="${side}">${KEYS.map((c) => `<option value="${c}" ${state[side] === c ? "selected" : ""}>${LS_CHIPS[c].label}</option>`).join("")}</select></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${fixed("V")}</div></div>`;
+    const MODES = [["check", "Check levels"], ["div", "Divider"], ["mos", "MOSFET"]];
+    const plain = `<div class="section-label" style="color:${domain.color}">Your inputs</div>`;
+    const inputs = state.mode === "check"
+      ? `${plain}<div class="field-pair">${chipBox("From", "from", "vf", state.vf)}${chipBox("To", "to", "vt", state.vt)}</div><div class="field-pair">${box("Supplies, ±", "st", state.st, "%")}${box("Line current", "i", state.i, "mA")}</div>`
+      : state.mode === "div"
+      ? `${tolHeading("ls-tol", state.tol)}<div class="field-pair">${box("From", "vh", state.vh, "V")}${box("To", "vl", state.vl, "V")}</div><div class="field-pair">${box("R1", "r1", state.r1 / 1e3, "kΩ")}${box("Input + trace C", "c", state.c * 1e12, "pF")}</div>`
+      : `${tolHeading("ls-tol", state.tol)}<div class="field-pair">${box("Low side", "vl", state.vl, "V")}${box("High side", "vh", state.vh, "V")}</div><div class="field-pair">${box("C of each side", "cb", state.cb * 1e12, "pF")}<div class="field"><label><span class="field-name">I²C speed</span></label><div class="field-row"><select data-speed>${Object.keys(LS_SPEEDS).map((s) => `<option value="${s}" ${state.speed === s ? "selected" : ""}>${LS_SPEEDS[s].label}</option>`).join("")}</select></div></div></div>`;
+    const F = {
+      check: [["High margin = VOH − VIH", "Low margin = VIL − VOL", "Pin margin = pin maximum − sender's supply", "VOH = VDD − ΔV × I / Itest"],
+        "The three conditions are those of TI's application report SCEA035A. The input levels and pin maximums are the makers' datasheet figures, the same as in the Microcontroller reference. An output's level is given at a heavy test current, but an input draws almost none, so the drop is scaled down to the line's current: a MOSFET output's drop falls at least in proportion, so this is a safe bound. The ESP8266's levels are given with no current and are used as they are."],
+      div: [["R2 = R1 × VL / (VH − VL)   (next value down)", "Vout = VH × R2 / (R1 + R2)", "Rth = R1 ∥ R2,  edges = 2.2 × Rth × C", "Fastest = 1 / (2 × t),  t to 0.7 or 0.3 of VL"],
+        "R2 is rounded down so that the output never sits above the lower supply at nominal values. The edges are those of the two resistors in parallel charging the capacitance. The input's levels are taken as the usual CMOS 0.7 and 0.3 of its supply; t is the later of the rise to 0.7 and the fall to 0.3."],
+      mos: [["Rp ≤ tr / (0.8473 × C)", "Isink = (VL − 0.4 V) / Rp + (VH − 0.4 V) / Rp", "VGS(th) max ≤ VL − 1 V"],
+        "The circuit and its threshold rule are from Philips' application note AN97055 (1997). The rise time limits, 1000, 300 and 120 ns, the 0.8473 between 30 and 70 % of the supply and the 0.4 V low at 3 mA (20 mA at 1 Mbit/s) are from the I²C specification, NXP UM10204; AN97055 itself covers 100 and 400 kbit/s. Both pull-ups are made equal, the largest standard value that still meets the rise time at the top of its tolerance; the sink current is taken at the bottom of it."],
+    }[state.mode];
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Connect chips that run at different voltages")}
+
+      <div class="mode-pills">${MODES.map(([key, name]) => `<button class="pill ${key === state.mode ? "active" : ""}" data-pill="${key}" style="${key === state.mode ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      ${inputs}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(F[0], F[1])}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (m) => { setMode(m); paint(); });
+    wireTol("ls-tol", state, C, () => paint());
+    wireGo();
+    app.querySelectorAll("[data-chip]").forEach((el) => { el.onchange = () => { setChip(el.dataset.chip, el.value); paint(); }; });
+    const sp = app.querySelector("[data-speed]");
+    if (sp) sp.onchange = () => { state.speed = sp.value; setPref(C, "speed", sp.value); show(); };
+    const SCALE = { r1: 1e3, c: 1e-12, cb: 1e-12 };
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => { state[key] = el.value.trim() === "" ? NaN : parseFloat(el.value) * (SCALE[key] || 1); show(); };
     });
   }
 
