@@ -36830,7 +36830,7 @@ function renderSchematicSymbols(domain, tool, favId) {
 }
 
 // ---------- Microcontroller reference ----------
-// Three microcontrollers from their makers' datasheets, read this session. Microchip ATmega48A/PA/88A/PA/168A/PA/328/P (DS40002061B, 2020), ch. 30:
+// Six microcontrollers from their makers' datasheets. Microchip ATmega48A/PA/88A/PA/168A/PA/328/P (DS40002061B, 2020), ch. 30:
 // any pin -0.5 V to VCC + 0.5 V, maximum operating voltage 6.0 V, 40 mA DC per I/O pin, 200 mA per VCC and GND pin; VIL 0.2 VCC (1.8-2.4 V) or 0.3 VCC
 // (2.4-5.5 V), VIH 0.7 VCC or 0.6 VCC; VOL 0.9 V at IOL 20 mA, VCC 5 V and 0.6 V at 10 mA, 3 V; VOH 4.2 V at IOH -20 mA, 5 V and 2.3 V at -10 mA, 3 V
 // (85 C); sums of IOH per port group 150 mA, of IOL 100 mA; pins "not ensured to source current greater than the listed test condition"; speed
@@ -36849,14 +36849,26 @@ function renderSchematicSymbols(domain, tool, favId) {
 // 150 mA total each way; VIL 0.35 VDD, VIH 0.65 VDD (tested); VOH VDD - 0.4 V and VOL 0.4 V at 8 mA, VDD - 1.3 V and 1.3 V at 20 mA (2.7-3.6 V), VDD - 0.4
 // and 0.4 V at 6 mA (2-2.7 V), 8 pins switching at once; Cortex-M3 72 MHz, 64 KB flash (8), 20 KB SRAM; 12-bit ADC, 10 channels (48 pins), VDDA 2.4
 // to 3.6 V; ordering: C 48 pins, 8 64 KB, T LQFP, 6 -40 to 85 C.
+// Espressif ESP8266EX datasheet v7.1 (November 2025, "not recommended for new designs", ESP8684 instead): working voltage 2.5-3.6 V; Table 5-1: VIL -0.3 V
+// to 0.25 VIO, VIH 0.75 VIO to 3.6 V, VOL 0.1 VIO, VOH 0.8 VIO (no test current given), IMAX 12 mA; no total given; L106 to 160 MHz; "around 50 kB" of
+// RAM for the program in station mode, flash external; 10-bit ADC on TOUT, 0 to 1.0 V; QFN32 5x5.
+// Microchip PIC16F87XA datasheet DS39582C (2013), chapter 17: VDD 4.0-5.5 V (PIC16LF877A 2.0-5.5 V); any pin -0.3 V to VDD + 0.3 V but RA4 (to 8.5 V, open
+// drain) and MCLR; 25 mA per I/O pin, 200 mA for ports A, B, E and 200 mA for C, D, each way, 250 mA into VDD, 300 mA out of VSS. TTL buffers (ports A, B
+// but RA4): VIL 0.15 VDD, or 0.8 V at 4.5-5.5 V; VIH 0.25 VDD + 0.8 V, or 2.0 V at 4.5-5.5 V. Schmitt triggers (RA4, ports C, D, E): VIL 0.2 VDD, VIH 0.8 VDD
+// (RC3, RC4 0.3 and 0.7 VDD). VOH VDD - 0.7 V at 3 mA, VOL 0.6 V at 8.5 mA, both at VDD 4.5 V. Figure 17-1 (rendered): 20 MHz from 4.0 to 5.5 V. 8K words
+// of 14 bits, 368 bytes RAM, 256 bytes EEPROM; 33 I/O; 10-bit ADC, 8 channels, VDD or VREF+ (RA3). Ordering (page 231): I -40 to 85 C, P PDIP, PT TQFP.
 let MCU_ADC_HANDOFF = null;
-const MCU_NOTE = "A logic input reads high above VIH and low below VIL; between the two its reading is not guaranteed. An output drives at least VOH when high and at most VOL when low, at the current the datasheet tests, so a pin that drives a second chip must give its VOH above that chip's VIH, and its VOL below its VIL. A pin is 5 V tolerant when it may see 5 V while the chip runs from less: the STM32F103's FT pins are, up to 5.5 V; the ESP32's and RP2040's are not, and the ATmega328P's only when it runs from 4.5 V or more. Each pin also has a current limit, and the chip a total for all its pins together.";
+const MCU_NOTE = "A logic input reads high above VIH and low below VIL; between the two its reading is not guaranteed. An output drives at least VOH when high and at most VOL when low, at the current the datasheet tests, so a pin that drives a second chip must give its VOH above that chip's VIH, and its VOL below its VIL. A pin is 5 V tolerant when it may see 5 V while the chip runs from less: the STM32F103's FT pins are, up to 5.5 V; the ESP32's, ESP8266's and RP2040's are not, and the ATmega328P's and PIC16F877A's only when the chip itself runs from about 5 V. Each pin also has a current limit, and the chip a total for all its pins together.";
 const MCU_CHIPS = {
   atmega: { label: "ATmega328P", maker: "Microchip", vmin: 1.8, vmax: 5.5, vdef: 5, supplyName: "VCC" },
   esp32: { label: "ESP32", maker: "Espressif", vmin: 2.3, vmax: 3.6, vdef: 3.3, supplyName: "VDD" },
   rp2040: { label: "RP2040", maker: "Raspberry Pi", vmin: 1.62, vmax: 3.63, vdef: 3.3, supplyName: "IOVDD" },
   stm32: { label: "STM32F103", maker: "ST", vmin: 2, vmax: 3.6, vdef: 3.3, supplyName: "VDD" },
+  esp8266: { label: "ESP8266", maker: "Espressif", vmin: 2.5, vmax: 3.6, vdef: 3.3, supplyName: "VDD" },
+  pic16: { label: "PIC16F877A", maker: "Microchip", vmin: 4, vmax: 5.5, vdef: 5, supplyName: "VDD" },
 };
+// The picker's rows.
+const MCU_ROWS = [["atmega", "pic16", "stm32"], ["esp32", "esp8266", "rp2040"]];
 
 function renderMcuReference(domain, tool, favId) {
   const C = "mcu-reference";
@@ -36887,8 +36899,8 @@ function renderMcuReference(domain, tool, favId) {
       return {
         vih: (hi ? 0.6 : 0.7) * v, vil: (hi ? 0.3 : 0.2) * v, voh: at5 ? 4.2 : 2.3, vol: at5 ? 0.9 : 0.6, ohAt: `${itest} mA and VCC = ${at5 ? 5 : 3} V`,
         vpin: v + 0.5, fmax, bad: i > 40 + 1e-9, warn: i > itest + 1e-9,
-        drive: i > 40 + 1e-9 ? `over the 40 mA absolute maximum per pin` : i > itest + 1e-9 ? `over the ${itest} mA at which VOH is ensured` : `within the ${itest} mA test current`,
-        total: i > 0 ? `${Math.floor(150 / i + 1e-9)} pins per port group at this current (150 mA)` : "150 mA per port group sourced, 100 mA sunk",
+        drive: i > 40 + 1e-9 ? `over the 40 mA absolute maximum` : i > itest + 1e-9 ? `over the ${itest} mA VOH test current` : `within the ${itest} mA test current`,
+        total: i > 0 ? `${Math.floor(150 / i + 1e-9)} pins per port group (150 mA)` : "port group: 150 mA, sunk 100 mA",
         clock: `${n3(fmax)} MHz at ${V(v)}`, mem: "32 KB flash, 2 KB SRAM, 1 KB EEPROM",
         adc: "10 bits; AVCC or internal 1.1 V", adcBits: 10, adcRef: v,
         order: "Microchip ATmega328P-PU, -AU, -MU",
@@ -36898,7 +36910,7 @@ function renderMcuReference(domain, tool, favId) {
       return {
         vih: 0.75 * v, vil: 0.25 * v, voh: 0.8 * v, vol: 0.1 * v, ohAt: "VDD = 3.3 V and 25 °C", pmin: -0.3,
         vpin: v + 0.3, fmax: 240, bad: i > 40 + 1e-9, warn: false,
-        drive: i > 40 + 1e-9 ? "over the 40 mA the strongest drive gives" : "within the 40 mA of the strongest drive",
+        drive: i > 40 + 1e-9 ? "over the strongest drive, 40 mA" : "within the strongest drive, 40 mA",
         total: "1200 mA for all pins together", clock: "240 MHz, dual core", mem: "520 KB SRAM, flash external",
         adc: "12 bits, to 2.45 V (attenuation 3)", adcBits: 0, adcRef: 0,
         order: "Espressif ESP32-D0WD-V3 (QFN 5×5)",
@@ -36909,10 +36921,34 @@ function renderMcuReference(domain, tool, favId) {
       const bad = i > 25 + 1e-9, warn = !bad && (low ? i > 6 + 1e-9 : i > 20 + 1e-9);
       return {
         vih: 0.65 * v, vil: 0.35 * v, voh: v - drop, vol: drop, ohAt: `${it} mA, 8 pins at once`, pmin: -0.3, vpin: v <= 2 + 1e-9 ? 5.2 : 5.5, ft: true, bad, warn,
-        drive: bad ? "over the 25 mA absolute maximum per pin" : warn ? (low ? "over the 6 mA tested below 2.7 V" : "over the 20 mA of the datasheet's table") : `within the ${it} mA test current`,
+        drive: bad ? "over the 25 mA absolute maximum" : warn ? (low ? "over the 6 mA tested below 2.7 V" : "over the 20 mA of the datasheet") : `within the ${it} mA test current`,
         total: i > 0 ? `${Math.floor(150 / i + 1e-9)} pins at this current (150 mA in all)` : "150 mA in all, sourced or sunk",
         clock: "72 MHz, Cortex-M3", mem: "64 KB flash, 20 KB SRAM", adc: "12 bits, 10 channels, 0 to VREF+", adcBits: 12, adcRef: v,
         order: "ST STM32F103C8T6 (LQFP48)",
+      };
+    }
+    if (state.chip === "esp8266") {
+      const bad = i > 12 + 1e-9;
+      return {
+        vih: 0.75 * v, vil: 0.25 * v, voh: 0.8 * v, vol: 0.1 * v, sub: "no test current given for the output levels", pmin: -0.3, vpin: 3.6, bad, warn: false,
+        drive: bad ? "over the 12 mA maximum" : "within the 12 mA maximum",
+        total: "no spec", clock: "160 MHz, Tensilica L106", mem: "about 50 KB RAM free, flash external",
+        adc: "10 bits, one input, 0 to 1 V", adcBits: 10, adcRef: 1,
+        order: "Espressif ESP8266EX (QFN 5×5)", extra: [["Status", "not for new designs: ESP8684 instead", "x0"]],
+      };
+    }
+    if (state.chip === "pic16") {
+      // The levels shown hold on every I/O pin: the Schmitt trigger's high (ports C, D, E, RA4), the TTL buffer's low (ports A, B).
+      const at5 = v >= 4.5 - 1e-9, tl = at5 ? 0.8 : 0.15 * v, th = at5 ? 2 : 0.25 * v + 0.8;
+      const bad = i > 25 + 1e-9, all = i > 0 ? Math.floor(250 / i + 1e-9) : 33, grp = i > 0 ? Math.floor(200 / i + 1e-9) : 33;
+      return {
+        vih: 0.8 * v, vil: tl, voh: v - 0.7, vol: 0.6, ohAt: "3 mA and VDD = 4.5 V", pmin: -0.3, vpin: v + 0.3, bad, warn: !bad && i > 3 + 1e-9,
+        drive: bad ? "over the 25 mA absolute maximum" : i > 3 + 1e-9 ? "over the 3 mA VOH test current" : "within the 3 mA test current",
+        total: all >= 33 ? "all 33 pins may carry it (250 mA in all)" : grp >= 17 ? `${all} pins at this current (250 mA in all)` : `${all} pins at this current, ${grp} per port group`,
+        clock: "20 MHz", mem: "8K-word flash, 368 B RAM, 256 B EEPROM",
+        adc: "10 bits, 8 inputs; VDD or VREF+", adcBits: 10, adcRef: v,
+        order: "Microchip PIC16F877A-I/P, -I/PT",
+        extra: [["Ports A, B", `high ≥ ${V(th)}, low ≤ ${V(tl)} (not RA4)`, "x0"], ["RA4 output", "open drain: needs a pull-up", "x1"]],
       };
     }
     const row = v < 2.15 ? 1.8 : v < 2.9 ? 2.5 : 3.3;
@@ -36920,7 +36956,7 @@ function renderMcuReference(domain, tool, favId) {
     const step = [2, 4, 8, 12].find((s) => s >= i - 1e-9);
     return {
       vih: lv[0], vil: lv[1], voh: lv[2], vol: lv[3], ohAt: `IOVDD = ${row} V`, vpin: v + 0.5, fmax: 133, bad: i > 12 + 1e-9, warn: false,
-      drive: i > 12 + 1e-9 ? "over the strongest 12 mA drive setting" : `drive setting ${step} mA`,
+      drive: i > 12 + 1e-9 ? "over the strongest drive, 12 mA" : `drive setting ${step} mA`,
       total: i > 0 ? `${Math.floor(50 / i + 1e-9)} pins at this current (50 mA in all)` : "50 mA in all, sourced or sunk",
       clock: "133 MHz, dual Cortex-M0+", mem: "264 kB SRAM, flash external (QSPI)",
       adc: "12 bits (8.7 effective), 0 to ADC_AVDD", adcBits: 12, adcRef: v,
@@ -36958,9 +36994,10 @@ function renderMcuReference(domain, tool, favId) {
     const err = problem();
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
     const k = calc(), chip = MCU_CHIPS[state.chip], tol5 = k.vpin >= 5 - 1e-9;
-    const sub = k.bad || k.warn ? `but ${n3(state.i)} mA is ${k.drive}` : `output high at ${k.ohAt}`;
+    const sub = k.bad || k.warn ? `but ${n3(state.i)} mA is ${k.drive}` : k.sub || `output high at ${k.ohAt}`;
     let rows = row("Output low ≤", `${V(k.vol)}`, "vol");
-    rows += row("I/O pin current", `${n3(state.i)} mA: ${k.drive}`, "drv", k.bad || k.warn ? RED : "");
+    for (const [l, t, key] of k.extra || []) rows += row(l, t, key);
+    rows += row("I/O pin current", k.drive, "drv", k.bad || k.warn ? RED : "");
     rows += row("All I/O pins", k.total, "tot");
     rows += row("Pins take", `${V(k.pmin === undefined ? -0.5 : k.pmin)} to ${V(k.vpin)}${k.ft ? " on FT pins" : ""}; 5 V ${tol5 ? "allowed" : "not allowed"}`, "vpin", tol5 ? "" : RED);
     rows += row("Clock", k.clock, "clk");
@@ -37004,6 +37041,10 @@ function renderMcuReference(domain, tool, favId) {
       apply: example({ chip: "rp2040", v: 3.3, i: 10 }) },
     { title: "STM32F103 Blue Pill at 20 mA", note: "Output high falls to 2 V at 20 mA; its FT pins still take 5 V signals.",
       apply: example({ chip: "stm32", v: 3.3, i: 20 }) },
+    { title: "PIC16F877A driving an LED", note: "8 mA from a pin at 5 V: over the 3 mA at which its 4.3 V output high is ensured.",
+      apply: example({ chip: "pic16", v: 5, i: 8 }) },
+    { title: "ESP8266 at its limit", note: "12 mA is the most one pin may carry; 5 V on a pin is not allowed.",
+      apply: example({ chip: "esp8266", v: 3.3, i: 12 }) },
   ]);
 
   function paint() {
@@ -37013,7 +37054,8 @@ function renderMcuReference(domain, tool, favId) {
     app.innerHTML = `
       ${calcHeader(tool, favId, "Pin levels and limits from the datasheets")}
 
-      ${pillRow(Object.entries(MCU_CHIPS).map(([key, c]) => [key, c.label]), state.chip, domain.bg)}
+      <div class="mode-pills lp-pick">${MCU_ROWS.map((r) => `<div class="lp-row">${r.map((key) =>
+        `<button class="pill ${key === state.chip ? "active" : ""}" data-pill="${key}" style="${key === state.chip ? `background:${domain.bg};color:#8FC1F5` : ""}">${MCU_CHIPS[key].label}</button>`).join("")}</div>`).join("")}</div>
 
       <div class="diagram-box">${diagram()}</div>
 
@@ -37027,8 +37069,10 @@ function renderMcuReference(domain, tool, favId) {
         state.chip === "atmega" ? ["VIH ≥ 0.6 VCC,  VIL ≤ 0.3 VCC   (2.4 to 5.5 V)", "VOH ≥ 4.2 V at 20 mA (5 V),  2.3 V at 10 mA (3 V)", "fmax = 10 + (VCC − 2.7) × 10/1.8 MHz   (2.7 to 4.5 V)"]
           : state.chip === "esp32" ? ["VIH ≥ 0.75 VDD,  VIL ≤ 0.25 VDD", "VOH ≥ 0.8 VDD,  VOL ≤ 0.1 VDD", "IOH 40 mA at VOH ≥ 2.64 V (strongest drive)"]
           : state.chip === "stm32" ? ["VIH ≥ 0.65 VDD,  VIL ≤ 0.35 VDD", "VOH ≥ VDD − 0.4 V at 8 mA,  VDD − 1.3 V at 20 mA", "FT pins: −0.3 V to 5.5 V (pull-ups off)"]
+          : state.chip === "esp8266" ? ["VIH ≥ 0.75 VDD,  VIL ≤ 0.25 VDD", "VOH ≥ 0.8 VDD,  VOL ≤ 0.1 VDD", "I/O pin current ≤ 12 mA"]
+          : state.chip === "pic16" ? ["C, D, E: VIH ≥ 0.8 VDD, VIL ≤ 0.2 VDD", "A, B: VIH ≥ 2 V, VIL ≤ 0.8 V", "VOH ≥ VDD − 0.7 V at 3 mA", "VOL ≤ 0.6 V at 8.5 mA"]
           : ["VIH ≥ 2 V,  VIL ≤ 0.8 V   (IOVDD 3.3 V)", "VOH ≥ 2.62 V,  VOL ≤ 0.5 V at the drive setting", "Σ IOH ≤ 50 mA,  Σ IOL ≤ 50 mA"],
-        "The levels come from each maker's DC characteristics table, at the supply the table gives them for: the ATmega328P's as fractions of VCC, with its output levels at 5 V and at 3 V only; the ESP32's as fractions of VDD, measured at 3.3 V and 25 °C; the RP2040's at IOVDD of 1.8, 2.5 and 3.3 V, the nearest of which is used; the STM32F103's as fractions of VDD, with its output levels at 8 mA and 20 mA (6 mA below 2.7 V), 8 pins switching at once. A pin's absolute limit is the supply plus 0.5 V (ATmega328P, RP2040) or plus 0.3 V (ESP32, STM32F103's standard pins), so 5 V on a pin is allowed only when that sum reaches 5 V; the STM32F103's FT pins take 5.5 V whatever their supply, with their pull-up and pull-down off. The ATmega328P's top clock depends on VCC: 4 MHz at 1.8 V, 10 MHz at 2.7 V, 20 MHz from 4.5 V, linear between."
+        "The levels come from each maker's DC characteristics table, at the supply the table gives them for: the ATmega328P's as fractions of VCC, with its output levels at 5 V and at 3 V only; the ESP32's as fractions of VDD, measured at 3.3 V and 25 °C; the RP2040's at IOVDD of 1.8, 2.5 and 3.3 V, the nearest of which is used; the STM32F103's as fractions of VDD, with its output levels at 8 mA and 20 mA (6 mA below 2.7 V), 8 pins switching at once; the ESP8266's as fractions of its I/O supply, with no test current. The PIC16F877A has two kinds of input: TTL on ports A and B, Schmitt trigger on ports C, D and E and on RA4. The large values hold on both, the Schmitt trigger's high and the TTL's low; below 4.5 V the TTL levels are 0.25 VDD + 0.8 V and 0.15 VDD. A pin's absolute limit is the supply plus 0.5 V (ATmega328P, RP2040) or plus 0.3 V (ESP32, PIC16F877A, STM32F103's standard pins), and 3.6 V on the ESP8266, so 5 V on a pin is allowed only when that sum reaches 5 V; the STM32F103's FT pins take 5.5 V whatever their supply, with their pull-up and pull-down off. The ATmega328P's top clock depends on VCC: 4 MHz at 1.8 V, 10 MHz at 2.7 V, 20 MHz from 4.5 V, linear between."
       )}
       ${calcFooter("")}
     `;

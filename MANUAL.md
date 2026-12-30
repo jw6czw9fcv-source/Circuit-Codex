@@ -8604,8 +8604,9 @@ The review made these changes:
 
 The pin levels and limits of a microcontroller, from its maker's datasheet,
 at the supply you give it. The pills choose the chip: the Microchip
-**ATmega328P** (the Arduino Uno's), the Espressif **ESP32**, the Raspberry
-Pi **RP2040** (the Pico's) or the ST **STM32F103C8T6** (the "Blue Pill"'s).
+**ATmega328P** (the Arduino Uno's) or **PIC16F877A**, the Espressif **ESP32**
+or **ESP8266**, the Raspberry Pi **RP2040** (the Pico's) or the ST
+**STM32F103C8T6** (the "Blue Pill"'s).
 From the supply and the current one I/O pin drives it gives:
 - **the input and output levels**, shown large: input high (VIH), input low
   (VIL) and output high (VOH), drawn on a chart from 0 V to the supply, with
@@ -8620,7 +8621,7 @@ From the supply and the current one I/O pin drives it gives:
 
 **Relay driver from this pin** opens the Relay driver with the supply as the
 pin's high voltage; **ADC resolution** opens that tool with the chip's ADC
-bits and its reference (the supply, AVCC or ADC_AVDD). The chip is
+bits and its reference (the supply, AVCC or ADC_AVDD; 1 V for the ESP8266). The chip is
 remembered.
 
 ### Sources
@@ -8672,6 +8673,27 @@ remembered.
   Cortex-M3 at 72 MHz, 64 KB flash and 20 KB SRAM for the C8; a 12-bit ADC
   on 10 channels (48 pins), VDDA 2.4 to 3.6 V. Ordering: C = 48 pins, 8 =
   64 KB, T = LQFP, 6 = −40 to 85 °C: STM32F103C8T6.
+- **Espressif ESP8266EX datasheet, version 7.1 (November 2025).** Its cover
+  reads "not recommended for new designs" and points to the ESP8684. Working
+  voltage 2.5 to 3.6 V. Table 5-1: VIL −0.3 V to 0.25 VIO, VIH 0.75 VIO to
+  3.6 V, VOL at most 0.1 VIO, VOH at least 0.8 VIO, with no test current; at
+  most 12 mA per pin. VIO is the supply of the I/O pins (VDDPST); the tool
+  takes it equal to VDD. No total for all the pins is given. 32-bit L106 to
+  160 MHz; around 50 kB of RAM left to the program with Wi-Fi connected, the
+  program in an external flash; a 10-bit ADC on one pin (TOUT), 0 to 1.0 V.
+- **Microchip PIC16F87XA datasheet (DS39582C, 2013), chapter 17.** VDD 4.0 to
+  5.5 V (2.0 to 5.5 V for the PIC16LF877A); 20 MHz over that whole range
+  (Figure 17-1, rendered). Any pin −0.3 V to VDD + 0.3 V, except MCLR and RA4
+  (to 8.5 V). 25 mA per I/O pin; 200 mA each way for ports A, B and E
+  together, 200 mA for ports C and D together; 250 mA into VDD, 300 mA out of
+  VSS. TTL inputs: VIL at most 0.8 V and VIH at least 2.0 V from 4.5 to 5.5 V,
+  0.15 VDD and 0.25 VDD + 0.8 V over the entire range. Schmitt trigger
+  inputs: 0.2 VDD and 0.8 VDD (0.3 and 0.7 VDD on RC3 and RC4). VOH at least
+  VDD − 0.7 V at 3 mA, VOL at most 0.6 V at 8.5 mA, both at VDD = 4.5 V. 8K
+  words of 14 bits of flash (14.3 KB), 368 bytes of RAM, 256 bytes of EEPROM,
+  33 I/O pins; a 10-bit ADC on 8 pins, its reference VDD or the VREF+ pin.
+  Table 1-3 gives each pin's input type. Ordering (page 231): I = −40 to
+  85 °C, P = 40-pin PDIP, PT = 44-pin TQFP.
 
 ### What it means
 
@@ -8682,10 +8704,16 @@ remembered.
   another, the driver's VOH must be above the receiver's VIH, and its VOL
   below the receiver's VIL.
 - **5 V tolerance.** A pin may see 5 V only when its absolute limit, the
-  supply plus 0.5 V (0.3 V for the ESP32), reaches 5 V; the ATmega328P run
-  from 4.5 V or more allows it. The STM32F103's FT pins are designed for it:
+  supply plus 0.5 V (0.3 V for the ESP32 and the PIC16F877A), reaches 5 V;
+  the ATmega328P run from 4.5 V or more allows it, the PIC16F877A from 4.7 V. The STM32F103's FT pins are designed for it:
   they take 5.5 V while the chip runs from 3.3 V. A 5 V signal into a 3.3 V
-  ESP32 or RP2040 needs a level shifter or a divider.
+  ESP32, ESP8266 or RP2040 needs a level shifter or a divider.
+- **TTL and Schmitt trigger inputs (PIC16F877A).** At 5 V, a pin of port A or
+  B reads 2 V as high, so a 3.3 V chip can drive it. A pin of port C, D or E,
+  or RA4, needs 4 V: a 3.3 V output does not reach it. The large values hold
+  on every I/O pin; the row "Ports A, B" gives the easier TTL levels.
+- **Open drain (RA4 of the PIC16F877A).** This pin can only pull low. It needs
+  a resistor to a supply to give a high level.
 - **I/O pin and total current.** Each I/O (GPIO) pin has its own limit, and
   the chip a total for all its I/O pins together: the RP2040's 50 mA is shared by every pin, so
   ten pins at 5 mA already reach it.
@@ -8702,20 +8730,25 @@ remembered.
   its output levels at 5 V and at 3 V only: from 4 V up the tool shows the
   5 V row, below it the 3 V row, and says which. The RP2040 gives its levels
   at IOVDD 1.8, 2.5 and 3.3 V: the tool uses the nearest.
+- **The PIC16F877A's output high** is ensured at 3 mA only, far under the 25 mA
+  a pin survives. Above 3 mA the tool shows it in red: the pin still drives,
+  but its voltage is no longer guaranteed. The large "input low" is the TTL
+  one, the lower of the two kinds; "input high" is the Schmitt trigger's, the
+  higher.
 - **The ATmega328P's top clock** follows its speed-grade figure: 4 MHz at
   1.8 V, 10 MHz at 2.7 V, 20 MHz from 4.5 V, linear between. At 3.3 V:
   10 + (3.3 − 2.7) × 10/1.8 = 13.3 MHz.
 - **Pins at once.** The total divided by the current per pin, rounded down:
   50 mA / 10 mA = 5 pins for the RP2040; 150 mA / 20 mA = 7 pins per port
-  group for the ATmega328P.
+  group for the ATmega328P. For the PIC16F877A, 250 mA into VDD over all the
+  pins, and 200 mA per port group: at 20 mA, 12 pins, 10 of them in one group.
 - **The ESP32's ADC** reads 0 to about 2.45 V at its widest attenuation, with
   no fixed full-scale reference; ADC resolution, which assumes one, is not
   offered for it.
 
 ### Limits
 
-- Four chips so far; other microcontrollers and the boards built on them
-  follow.
+- Six chips. The PIC16LF877A, which runs from 2 V, is not covered.
 - The ESP32's levels are given at 3.3 V and 25 °C; the ATmega328P's at 85 °C.
 - The current limits are the datasheets' per pin and in total; a pin's own
   resistance makes its output level fall as it sources more, beyond what the
