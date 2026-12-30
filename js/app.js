@@ -772,6 +772,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "mcu-reference") return renderMcuReference(domain, tool, favId);
   if (calcId === "temp-sensor") return renderTempSensor(domain, tool, favId);
   if (calcId === "level-shifter") return renderLevelShifter(domain, tool, favId);
+  if (calcId === "diff-bus") return renderDiffBus(domain, tool, favId);
   if (calcId === "board-reference") return renderBoardReference(domain, tool, favId);
   if (calcId === "copper-weight") return renderCopperWeight(domain, tool, favId);
   if (calcId === "annular-ring") return renderAnnularRing(domain, tool, favId);
@@ -37365,6 +37366,247 @@ function renderTempSensor(domain, tool, favId) {
         state[key] = key === "t" || key === "th" || key === "cj" ? fromU(v) : v;
         if (key === "t" || key === "r") state.by = key;
         if (key === "v" || key === "th") state.tby = key === "v" ? "v" : "t";
+        show();
+      };
+    });
+  }
+
+  paint();
+}
+
+// ---------- RS-485 & CAN bus ----------
+// Read as text this session. TI SLLA272D, The RS-485 Design Guide (May 2021): 32 unit loads of about 12 kOhm, 120 Ohm at each end, stub = tr x v x c / 10 (Eq. 1),
+// 200 mV threshold plus noise, 375 Ohm common-mode limit, "line length [m] times the data rate [bps] should be < 10^7", "far more conservative than today's
+// cable"; about 1200 m for 22 AWG, where the wire's resistance nears the terminator's. TI SLLA070D: the same product up to 10^8 (500 m at 200 kbps).
+// TI SLYT324 (1Q 2009): the bias network, RFS = (VS / VAB + 1) x 27.8 Ohm, RT2 matched with the bias, 10 unit loads left; its example 549, 133 and 120 Ohm.
+// Microchip AN754 (2001): tprop = 2 (tbus + tcmp + tdrv), PropSeg + PS1 >= tprop. TI SLLA270 (January 2008): table of length and rate, Mbps x m <= 50 above
+// 100 m, 0.3 m stubs and 30 nodes of ISO 11898, stub = a third of the critical length, 5 ns/m, sample point near 75 %, split ends 2 x 60 Ohm and 4.7 nF.
+// Bosch CAN 2.0 (1991): 8 to 25 quanta per bit, SYNC_SEG 1. Parts, from TI's datasheets: SLLS562O (HVD308xE: rise 500 ns min, 200 and 7 ns typ), SLLSEY3E
+// (THVD14xx: 250 and 1 ns min), TCAN1042-Q1 (loop 175 ns max, edges 45 ns typ, 100 nodes), SLLSEQ7F (TCAN330: 135, 17, 120), SLOS346O (SN65HVD230: 135, 55, 120).
+const BUS_485 = {
+  hvd3082: { label: "SN65HVD3082E", order: "SN65HVD3082EDR", max: 200e3, tr: 500 },
+  thvd1410: { label: "THVD1410", order: "THVD1410DR", max: 500e3, tr: 250 },
+  hvd3085: { label: "SN65HVD3085E", order: "SN65HVD3085EDR", max: 1e6, tr: 200, typ: true },
+  hvd3088: { label: "SN65HVD3088E", order: "SN65HVD3088EDR", max: 20e6, tr: 7, typ: true },
+  thvd1450: { label: "THVD1450", order: "THVD1450DR", max: 50e6, tr: 1 },
+};
+const BUS_CAN = {
+  tcan1042: { label: "TCAN1042-Q1", box: "TCAN1042", order: "TCAN1042DRQ1", vcc: "5 V", loop: 175, tt: 45, nodes: 100 },
+  tcan330: { label: "TCAN330", box: "TCAN330", order: "TCAN330DR", vcc: "3.3 V", loop: 135, tt: 17, nodes: 120 },
+  hvd230: { label: "SN65HVD230", box: "HVD230", order: "SN65HVD230DR", vcc: "3.3 V", loop: 135, tt: 55, nodes: 120 },
+};
+const BUS_NOTES = {
+  bias: "When no driver talks, the two terminators pull A and B together, and an older receiver, which needs 200 mV between them, may read noise as data. Two bias resistors hold A above B while the bus is idle (fail-safe biasing). They go at one end only. The terminator there is raised, so that in parallel with them it still matches the cable. A unit load (UL) is the 12 kΩ a standard receiver puts on the bus: a driver must feed 32 of them, and the bias takes up part of that. Newer parts read an idle bus as high by themselves and need no bias.",
+  cable: "Termination: a resistor equal to the cable's impedance Z0 at each end absorbs the signal, which would otherwise reflect and come back over the next bits. A stub, the branch from the cable to a node, has no resistor, so it must be short against the rise time of the driver's edge: a slow driver allows longer stubs. The length falls as the bit rate rises, because the cable smears the edges; past about 1200 m the wire's own resistance halves the signal.",
+  can: "Every node must see a bit, and answer it, before that bit is sampled: when two nodes start together, the lower identifier wins bit by bit. So the signal must reach the far node and come back, through two transceivers each way, ahead of the sample point, the place in the bit where the level is read. A bit is counted in time quanta; the first one only aligns the clocks. This, not the wire, limits a fast bus. On a long one the loss does. With CAN FD, enter the arbitration rate, the slower of the two.",
+};
+
+function renderDiffBus(domain, tool, favId) {
+  const C = "diff-bus";
+  const LU = { m: 1, ft: 0.3048 }, RU = { "kbit/s": 1e3, "Mbit/s": 1e6 }, UL = { "1": 1, "2": 1 / 2, "4": 1 / 4, "8": 1 / 8 };
+  const state = {
+    mode: pref(C, "mode", "bias", ["bias", "cable", "can"]), tol: pref(C, "tol", 1, STD_TOLS), lu: pref(C, "lu", "m", Object.keys(LU)),
+    vs: 4.75, vn: 50, z0: 120, nodes: 32, ul: pref(C, "ul", "8", Object.keys(UL)),
+    p485: pref(C, "p485", "hvd3082", Object.keys(BUS_485)), pcan: pref(C, "pcan", "tcan1042", Object.keys(BUS_CAN)),
+    r485: 115200, l485: 500, d485: 4.3, u485: "kbit/s", rcan: 500e3, lcan: 40, dcan: 5, ucan: "kbit/s", sp: 75, tq: 16,
+  };
+  const n3 = (v) => String(Number(v.toPrecision(3))), si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3), fmt = boxFmt;
+  const floor3 = (v) => { const s = Math.pow(10, Math.floor(Math.log10(v) + 1e-9) - 2); return Math.floor(v / s + 1e-6) * s; };
+  // a limit in metres, printed in the chosen unit and rounded to the safe side
+  const len = (m) => { const v = m / LU[state.lu]; return v >= 0.1 ? `${n3(floor3(v))} ${state.lu}` : state.lu === "m" ? `${n3(floor3(v * 100))} cm` : `${n3(floor3(v * 12))} in`; };
+  const own = (m) => `${n3(m / LU[state.lu])} ${state.lu}`, rate = (r) => si(floor3(r), "bit/s"), given = (r) => siFormat(Number(r.toPrecision(5)), "bit/s", 5);
+  const nextDown = (v, name) => {
+    const vals = eSeriesValues(name), places = vals[0] >= 100 ? 3 : 2;
+    const scale = Math.pow(10, Math.floor(Math.log10(v) + 1e-12) - (places - 1)), m = v / scale;
+    const hit = vals.filter((x) => x <= m * (1 + 1e-9)).pop();
+    return (hit === undefined ? vals[vals.length - 1] / 10 : hit) * scale;
+  };
+  const K = () => (state.mode === "can" ? { r: "rcan", l: "lcan", d: "dcan", u: "ucan" } : { r: "r485", l: "l485", d: "d485", u: "u485" });
+
+  // ---------------- the numbers ----------------
+  function problem() {
+    if (state.mode === "bias") {
+      if (!(state.vs > 0)) return "Enter the lowest supply voltage.";
+      if (!(state.vn >= 0)) return "Enter the noise margin, 0 mV or more.";
+      if (!(state.z0 > 0)) return "Enter the cable's impedance.";
+      if (!(state.nodes >= 1)) return "Enter the number of nodes.";
+      return "";
+    }
+    const k = K();
+    if (!(state[k.r] > 0)) return "Enter the bit rate.";
+    if (!(state[k.l] > 0)) return "Enter the cable length.";
+    if (!(state[k.d] > 0)) return "Enter the cable's delay.";
+    if (state.mode === "cable") return state.z0 > 0 ? "" : "Enter the cable's impedance.";
+    if (state.rcan > 1e6 * (1 + 1e-9)) return "Classic CAN and CAN FD arbitration stop at 1 Mbit/s.";
+    if (!(state.tq >= 8 && state.tq <= 25)) return "A CAN bit has 8 to 25 time quanta.";
+    if (!(state.sp >= 50 && state.sp <= 90)) return "Enter a sample point from 50 to 90 % of the bit.";
+    return "";
+  }
+  function calcBias() {
+    const { vs, z0, nodes } = state, t = state.tol / 100, series = eSeriesForTolerance(state.tol), vab = 0.2 + state.vn / 1000, u = UL[state.ul];
+    const rx = (vs / vab + 1) / (1 / 375 + 4 / z0), r = nextDown(rx, series), rt2 = nearestESeries(1 / (1 / z0 - 1 / (2 * r)), series).value;
+    const left = Math.max(0, Math.floor(12000 * (1 / 375 - 1 / r) + 1e-9)), g = (nodes * u) / 12000;
+    const idle = (a, b) => vs / (r * a) / (g + 1 / (r * a) + 2 * (1 / (z0 * b) + 1 / (rt2 * b)));
+    const ends = 1 / (1 / z0 + 1 / rt2);
+    return { rx, r, rt2, left, max: Math.round(left / u), used: nodes * u, idle: idle(1, 1), low: idle(1 + t, 1 - t), drv: 1 / (1 / ends + 1 / (2 * r)), i: vs / (2 * r + ends), series };
+  }
+  function calcCable() {
+    const p = BUS_485[state.p485], r = state.r485, l = state.l485, max = Math.min(1200, 1e8 / r);
+    return { p, max, wire: 1e8 / r >= 1200, safe: Math.min(1200, 1e7 / r), stub: (0.1 * p.tr) / state.d485, fast: l > 1200 ? 0 : Math.min(p.max, 1e8 / l), delay: state.d485 * l * 1e-9, over: l > max * (1 + 1e-9), quick: r > p.max * (1 + 1e-9) };
+  }
+  function calcCan() {
+    const p = BUS_CAN[state.pcan], r = state.rcan, l = state.lcan, d = state.dcan, part = state.sp / 100 - 1 / state.tq;
+    const allowed = (part / r) * 1e9, time = (allowed / 2 - p.loop) / d, trip = 2 * (d * l + p.loop);
+    const max = Math.min(1000, time <= 100 ? Math.max(0, time) : Math.max(100, Math.min(time, 50e6 / r)));
+    const f = (part / trip) * 1e9, fast = l > 1000 ? 0 : Math.min(1e6, l > 100 ? Math.min(f, 50e6 / l) : f);
+    return { p, allowed, trip, max, loss: time > max * (1 + 1e-9), stub: p.tt / (6 * d), fast, over: l > max * (1 + 1e-9) };
+  }
+
+  // ---------------- the drawings ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE) => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`;
+  const zigV = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + (i % 2 ? -5 : 5)} ${y + 2 + i * 4}`; return `${z} L${x} ${y + 24}`; };
+  const node = (cx, y, wd, name, ya, yb) => `<rect x="${cx - wd / 2}" y="${y}" width="${wd}" height="22" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", cx, y + 15, name, BLUE) + w(`M${cx - 7} ${ya} V${y} M${cx + 7} ${yb} V${y}`) + dot(cx - 7, ya) + dot(cx + 7, yb);
+  // The bias pair and the raised terminator at one end, the cable's own terminator at the other (TI SLYT324, Figure 3).
+  function drawBias(ok) {
+    const k = ok ? calcBias() : null, a = 50, b = 82, xb = 46, xt = 118, xe = 300;
+    let o = w(`M${xb} 10 V16 M${xb} 40 V${a} H${xe} V54 M${xe} 78 V${b} H${xb} V90 M${xb} 114 V120 M${xb - 8} 10 H${xb + 8} M${xt} ${a} V54 M${xt} 78 V${b} M${xb - 10} 120 H${xb + 10} M${xb - 6} 124 H${xb + 6} M${xb - 2} 128 H${xb + 2}`);
+    o += dot(xb, a) + dot(xb, b) + dot(xt, a) + dot(xt, b) + node(184, 102, 50, "node 1", a, b) + node(248, 102, 50, "node n", a, b);
+    o += w(zigV(xb, 16), GREEN) + w(zigV(xb, 90), GREEN) + w(zigV(xt, 54), GREEN) + w(zigV(xe, 54), BLUE);
+    o += lbl("", xb + 13, 14, ok ? `${n3(state.vs)} V` : "supply", BLUE, "start") + lbl("dra", xb + 13, 33, k ? si(k.r, "Ω") : "RB", GREEN, "start") + lbl("drb", xb + 13, 107, k ? si(k.r, "Ω") : "RB", GREEN, "start");
+    o += lbl("drt", xt + 11, 70, k ? si(k.rt2, "Ω") : "RT", GREEN, "start") + lbl("", xe - 11, 70, ok ? si(state.z0, "Ω") : "Z0", BLUE, "end") + lbl("", xe + 9, a + 4, "A", GREY, "start") + lbl("", xe + 9, b + 4, "B", GREY, "start");
+    return `<svg width="330" height="132" viewBox="0 0 330 132" fill="none">${o}</svg>`;
+  }
+  // The trunk with a terminator at each end and the nodes on stubs.
+  function drawTrunk(ok) {
+    const can = state.mode === "can", k = ok ? (can ? calcCan() : calcCable()) : null, a = 46, b = 74, x0 = 24, x1 = 306, c = k && k.over ? RED : GREEN, z = can ? "120 Ω" : ok ? si(state.z0, "Ω") : "Z0";
+    let o = w(`M${x0} 48 V${a} H${x1} V48 M${x0} 72 V${b} H${x1} V72`) + w(zigV(x0, 48), BLUE) + w(zigV(x1, 48), BLUE);
+    const name = can ? BUS_CAN[state.pcan].box : "", wd = can ? 66 : 50, xs = can ? [78, 150, 222] : [82, 148, 214], last = xs[2] + wd / 2;
+    o += xs.map((x, i) => node(x, 104, wd, can ? name : ["node 1", "node 2", "node n"][i], a, b)).join("");
+    o += w(`M${x0} 22 H${x1} M${x0} 17 V27 M${x1} 17 V27 M${x0 + 6} 19 L${x0} 22 L${x0 + 6} 25 M${x1 - 6} 19 L${x1} 22 L${x1 - 6} 25`, GREY);
+    o += lbl("dlen", 165, 13, k ? (k.max > 0 ? `cable up to ${len(k.max)}` : "no cable") : "cable", c);
+    const xs2 = last - 6;
+    o += w(`M${xs2 + 14} ${b + 3} V103 M${xs2 + 10} ${b + 3} H${xs2 + 18} M${xs2 + 10} 103 H${xs2 + 18}`, GREY) + lbl("dstub", xs2 + 22, 94, k ? `≤ ${len(can ? 0.3 : k.stub)}` : "stub", GREEN, "start");
+    o += lbl("", x0 + 11, 64, z, BLUE, "start") + lbl("", x1 - 11, 64, z, BLUE, "end") + lbl("", x0, 40, can ? "CANH" : "A", GREY, "start") + lbl("", x0, 88, can ? "CANL" : "B", GREY, "start");
+    return `<svg width="330" height="130" viewBox="0 0 330 130" fill="none">${o}</svg>`;
+  }
+  const diagram = () => { const ok = !problem(); return state.mode === "bias" ? drawBias(ok) : drawTrunk(ok); };
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  const block = (head, trio, sub, bad, rows) => `<div class="result-field">
+          <div class="result-head"><span class="label">${head}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${bad ? ` style="color:${RED}"` : ""}>${sub}</div>
+        </div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${BUS_NOTES[state.mode]}</div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    if (state.mode === "bias") {
+      const k = calcBias(), many = k.used > k.left + 1e-9, weak = k.drv < 54 - 1e-9, mv = (v) => `${Math.floor(v * 1000 + 1e-6)} mV`;
+      const sub = !k.left ? "the bias alone takes the whole load a driver may feed" : many ? `${n3(k.used)} unit loads, but the bias leaves room for ${k.left}` : weak ? "the ends load the driver below its rated 54 Ω" : `${n3(k.used)} of the ${k.left} unit loads the bias leaves`;
+      const rows = row("Far end", `${si(state.z0, "Ω")}, the cable's Z0`, "far") + row("Idle, A above B", `${mv(k.idle)}, ${mv(k.low)} at worst`, "idle", k.low < 0.2 ? RED : "") +
+        row("Driver sees", `${n3(k.drv)} Ω, rated from 54 Ω`, "drv", weak ? RED : "") + row("Bias current", `${si(k.i, "A")} while idle`, "ib") + row("Needs no bias", "TI THVD1450DR and its kind", "alt");
+      return block("Fail-safe bias", cell(`Bias, 2 × (${k.series})`, si(k.r, "Ω"), "t1") + cell("Bias end", si(k.rt2, "Ω"), "t2") + cell("Most nodes", String(k.max), "t3", many ? RED : ""), sub, many || weak, rows);
+    }
+    if (state.mode === "cable") {
+      const k = calcCable();
+      const sub = k.quick ? `the ${k.p.label} stops at ${si(k.p.max, "bit/s")}` : k.over ? `${own(state.l485)} is too long at ${given(state.r485)}` : `${own(state.l485)} fits at ${given(state.r485)}`;
+      const rows = row("Limited by", k.wire ? "the wire's resistance (22 AWG)" : "bit rate × length, 10⁸ bit·m/s", "lim") + row("Cautious rule", `${len(k.safe)} (TI's 10⁷ bit·m/s)`, "safe") +
+        row(`At ${own(state.l485)}`, k.fast ? `up to ${rate(k.fast)}` : "too long at any rate", "fast", k.fast ? "" : RED) + row("Cable delay", `${si(k.delay, "s")} one way`, "delay") +
+        row("Driver's edge", `${n3(k.p.tr)} ns ${k.p.typ ? "typical" : "at least"}`, "edge") + row("Transceiver", `TI ${k.p.order}, 1/8 unit load`, "part", k.quick ? RED : "");
+      return block(`RS-485 at ${given(state.r485)}`, cell("Longest cable", len(k.max), "t1", k.over ? RED : "") + cell("Longest stub", len(k.stub), "t2") + cell("Most nodes", "256", "t3"), sub, k.over || k.quick, rows);
+    }
+    const k = calcCan();
+    const sub = k.max <= 0 ? "no time left for any cable: slow down" : k.over ? `${own(state.lcan)} is too long at ${given(state.rcan)}` : `${own(state.lcan)} fits at ${given(state.rcan)}`;
+    const rows = row("Limited by", k.max >= 1000 ? "TI's table, which ends at 1000 m" : k.loss ? "signal loss, 50 Mbit·m/s" : "the round trip in one bit", "lim") +
+      row("Round trip", `${si(k.trip * 1e-9, "s")} of the ${si(k.allowed * 1e-9, "s")} allowed`, "trip", k.trip > k.allowed * (1 + 1e-9) ? RED : "") + row(`At ${own(state.lcan)}`, k.fast ? `up to ${rate(k.fast)}` : "too long at any rate", "fast", k.fast ? "" : RED) +
+      row("Stub, by the edge", `${len(k.stub)}, when below 1 Mbit/s`, "stub") + row("Each end", "120 Ω, or 2 × 60 Ω + 4.7 nF", "ends") + row("Nodes", `30 in ISO 11898, ${k.p.nodes} by the datasheet`, "iso") + row("Transceiver", `TI ${k.p.order}, ${k.p.vcc}`, "part");
+    return block(`CAN at ${given(state.rcan)}`, cell("Longest cable", k.max > 0 ? len(k.max) : "none", "t1", k.over ? RED : "") + cell("Longest stub", len(0.3), "t2") + cell("Most nodes", String(k.p.nodes), "t3"), sub, k.over, rows);
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => {
+    Object.assign(state, st);
+    ["mode", "ul", "p485", "pcan", "tol"].forEach((key) => { if (key in st) setPref(C, key, st[key]); });
+    paint();
+  };
+  useExamples([
+    { title: "TI's bias example, 5 V supply", note: "4.75 V at worst and 50 mV of noise: 549 Ω, 133 Ω, and 10 unit loads left.",
+      apply: example({ mode: "bias", vs: 4.75, vn: 50, z0: 120, nodes: 10, ul: "1", tol: 1 }) },
+    { title: "The same bias on 3.3 V", note: "3.135 V needs 374 Ω, which alone takes the whole load a driver may feed.",
+      apply: example({ mode: "bias", vs: 3.135, vn: 50, z0: 120, nodes: 8, ul: "8", tol: 1 }) },
+    { title: "A long RS-485 line", note: "9600 bit/s: the wire's resistance stops it at 1200 m, not the bit rate.",
+      apply: example({ mode: "cable", r485: 9600, u485: "kbit/s", l485: 1000, d485: 4.3, z0: 120, p485: "hvd3082" }) },
+    { title: "CAN at 1 Mbit/s", note: "A 3.3 V TCAN330 leaves time for 41.7 m, close to the 40 m of ISO 11898.",
+      apply: example({ mode: "can", rcan: 1e6, ucan: "Mbit/s", lcan: 40, dcan: 5, sp: 75, tq: 16, pcan: "tcan330" }) },
+    { title: "CAN over 300 m", note: "At 125 kbit/s the loss, not the timing, sets the limit: 400 m.",
+      apply: example({ mode: "can", rcan: 125e3, ucan: "kbit/s", lcan: 300, dcan: 5, sp: 75, tq: 16, pcan: "tcan1042" }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const box = (name, key, v, unit) => `<div class="field"><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${fmt(v)}" />${unit}</div></div>`;
+    const unitSel = (attr, list, cur) => `<select ${attr}>${list.map(([v, t]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const MODES = [["bias", "RS-485 bias"], ["cable", "RS-485 cable"], ["can", "CAN"]], can = state.mode === "can", k = K();
+    const partHead = () => {
+      const P = can ? BUS_CAN : BUS_485, cur = can ? state.pcan : state.p485;
+      return `<div class="section-label" style="color:#8FC1F5">Your inputs
+        <select class="label-select" data-part>${Object.keys(P).map((p) => `<option value="${p}" ${p === cur ? "selected" : ""}>${P[p].label} · ${can ? P[p].vcc : si(P[p].max, "bit/s")}</option>`).join("")}</select>
+      </div>`;
+    };
+    const ulBox = `<div class="field"><label><span class="field-name" style="flex:none">Nodes</span><select class="label-select" data-ul>${[["1", "1 UL"], ["2", "1/2 UL"], ["4", "1/4 UL"], ["8", "1/8 UL"]].map(([v, t]) => `<option value="${v}" ${v === state.ul ? "selected" : ""}>${t}</option>`).join("")}</select></label><div class="field-row"><input type="number" inputmode="numeric" step="1" data-key="nodes" value="${fmt(state.nodes)}" />${fixed("each")}</div></div>`;
+    const lineBoxes = () => {
+      const f = LU[state.lu];
+      const first = `<div class="field-pair">${box("Bit rate", k.r, state[k.r] / RU[state[k.u]], unitSel("data-ru", Object.keys(RU).map((u) => [u, u]), state[k.u]))}${box("Cable", k.l, state[k.l] / f, unitSel("data-lu", [["m", "m"], ["ft", "ft"]], state.lu))}</div>`;
+      const delay = box("Cable delay", k.d, state[k.d] * f, unitSel("data-lu", [["m", "ns/m"], ["ft", "ns/ft"]], state.lu));
+      return first + (can ? `<div class="field-pair">${box("Sample point", "sp", state.sp, fixed("%"))}${box("Quanta/bit", "tq", state.tq, "")}${delay}</div>` : `<div class="field-pair">${delay}${box("Cable Z0", "z0", state.z0, fixed("Ω"))}</div>`);
+    };
+    const inputs = state.mode === "bias"
+      ? `${tolHeading("db-tol", state.tol)}<div class="field-pair">${box("Lowest supply", "vs", state.vs, fixed("V"))}${box("Noise margin", "vn", state.vn, fixed("mV"))}</div><div class="field-pair">${ulBox}${box("Cable Z0", "z0", state.z0, fixed("Ω"))}</div>`
+      : partHead() + lineBoxes();
+    const F = {
+      bias: [["VAB = 200 mV + noise", "RB = (VS / VAB + 1) / (1/375 + 4 / Z0)", "RT = 1 / (1 / Z0 − 1 / (2 RB))", "Unit loads = 12 kΩ × (1/375 − 1 / RB)"],
+        "TI's method (SLYT324). 200 mV is the threshold of a standard RS-485 receiver and 375 Ω the lowest common-mode resistance a driver must feed. RB is rounded down, so the idle voltage is not lost to rounding; RT is the nearest value. The worst idle voltage has RB high and the terminators low by their tolerance."],
+      cable: [["Cable = 10⁸ / bit rate,  1200 m at most", "Stub = 0.1 × rise time / cable delay", "Terminators = Z0, one at each end"],
+        "The product of rate and length is TI's rule of thumb in SLLA070D. SLLA272D gives 10⁷ and calls it far more conservative than today's cables; it is the cautious row. The 1200 m is where 22 AWG wire has about the resistance of the terminator. The stub rule is SLLA272D's Equation 1, with the shortest rise time the datasheet gives, or the typical one where it gives no minimum."],
+      can: [["Round trip = 2 × (cable + transceiver delay)", "Allowed = (sample point − 1 quantum) × bit", "Above 100 m: Mbit/s × m ≤ 50", "Stub, by the edge = edge / (6 × cable delay)"],
+        "The timing is that of Microchip's AN754: the propagation and first phase segments must cover the round trip. The transceiver delay is the longest TXD to RXD of the datasheet. An isolator adds its delay to it. The rule above 100 m, the 0.3 m stub and the split end are from TI's SLLA270."],
+    }[state.mode];
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Terminate, bias and size a two-wire bus")}
+
+      <div class="mode-pills">${MODES.map(([key, name]) => `<button class="pill ${key === state.mode ? "active" : ""}" data-pill="${key}" style="${key === state.mode ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      ${inputs}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(F[0], F[1])}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (m) => { state.mode = m; setPref(C, "mode", m); paint(); });
+    wireTol("db-tol", state, C, () => paint());
+    app.querySelectorAll("[data-lu]").forEach((el) => { el.onchange = () => { state.lu = el.value; setPref(C, "lu", el.value); paint(); }; });
+    const ru = app.querySelector("[data-ru]"), ul = app.querySelector("[data-ul]"), part = app.querySelector("[data-part]");
+    if (ru) ru.onchange = () => { state[k.u] = ru.value; paint(); };
+    if (ul) ul.onchange = () => { state.ul = ul.value; setPref(C, "ul", ul.value); show(); };
+    if (part) part.onchange = () => { const key = can ? "pcan" : "p485"; state[key] = part.value; setPref(C, key, part.value); show(); };
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
+        state[key] = key === k.r ? v * RU[state[k.u]] : key === k.l ? v * LU[state.lu] : key === k.d ? v / LU[state.lu] : v;
         show();
       };
     });

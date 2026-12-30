@@ -96,6 +96,7 @@ will key on, since that is the id the app already holds for each tool.
 - Serial interfaces → [SPI clock & modes](#spi-clock)
 - Serial interfaces → [I2C bus timing](#i2c-timing)
 - Serial interfaces → [I2C pull-up resistor](#i2c-pull-up-resistor)
+- Serial interfaces → [RS-485 & CAN bus](#diff-bus)
 - Data conversion → [ADC resolution](#adc-resolution)
 - Data conversion → [DAC resolution](#dac-resolution)
 - Data conversion → [SNR estimation](#snr-estimation)
@@ -8227,6 +8228,116 @@ The review made these changes:
   window.
 - It added examples, remembered the mode, series and Vdd, enlarged the
   10 px labels to 11 px, and added plain definitions.
+
+[↑ Index](#index)
+
+---
+
+<a id="diff-bus"></a>
+## RS-485 & CAN bus
+
+`calc: diff-bus` · Digital & logic circuits › Serial interfaces
+
+### What it shows
+
+How to end, bias and size the two buses that run on a twisted pair. The bus is
+drawn, what is given in blue and what is calculated in green. Three modes:
+- **RS-485 bias**: the two resistors that hold an idle bus at a known level,
+  the terminator that goes with them, and how many nodes the bus can still
+  carry.
+- **RS-485 cable**: the longest cable at a bit rate, the longest stub (the
+  branch from the cable to a node) for the transceiver chosen, and TI's
+  cautious figure.
+- **CAN**: the longest cable at a bit rate from the timing of the bit, the
+  stub, the nodes, and the two ways to end the cable.
+
+The transceiver is picked in the inputs' heading. Lengths are in metres or
+feet; changing one unit changes them all.
+
+### Sources
+
+All read as text; the graphs were not used.
+- **Texas Instruments SLYT324, "RS-485: Passive failsafe for an idle bus"
+  (Analog Applications Journal, 1Q 2009).** The bias calculation and its
+  example.
+- **TI SLLA272D, "The RS-485 Design Guide" (May 2021).** 32 unit loads of
+  about 12 kΩ, 120 Ω at each end, the 200 mV threshold, the stub rule and its
+  table, the 10⁷ rule, and about 1200 m for 22 AWG cable.
+- **TI SLLA070D, "RS-422 and RS-485 Standards Overview" (May 2010).** The
+  10⁸ rule, with its example: 500 m, 200 kbit/s.
+- **Microchip AN754, "Understanding Microchip's CAN Module Bit Timing"
+  (2001).** The round trip, and the segments that must cover it.
+- **TI SLLA270, "CAN Physical Layer Requirements" (January 2008).** Length
+  against rate, the product of 50 above 100 m, the split end, the stub by the
+  edge; and, as TI reports them, the 40 m, 30 nodes and 0.3 m of ISO 11898.
+- **Bosch, "CAN Specification 2.0" (1991).** 8 to 25 time quanta in a bit.
+- **TI datasheets**: SN65HVD3082E, 3085E and 3088E (SLLS562O), THVD1410 and
+  THVD1450 (SLLSEY3E), TCAN1042-Q1, TCAN330 (SLLSEQ7F), SN65HVD230 (SLOS346O).
+  The order codes shown are listed there as active.
+
+The standards themselves, TIA-485-A and ISO 11898-2, were not read.
+
+### What it means
+
+**Why bias an idle bus.** Between two messages no driver holds the line, and
+the terminators pull A and B together. A standard receiver is only sure above
++200 mV or below −200 mV, so it may see false characters. Two resistors, one
+from A to the supply and one from B to ground, keep A about 250 mV above B.
+Recent parts have moved their threshold below zero (−20 mV at most for the
+THVD1450), so 0 V already reads as high; they need no bias.
+
+**What it costs.** A driver must feed at most 32 unit loads, which is 375 Ω.
+Two resistors of 549 Ω leave room for 10 of them: 10 old transceivers, or 80
+rated 1/8 of a load. On a 3.3 V supply the resistors must be so small that
+nothing is left. Lower the noise margin, or use parts that need no bias.
+
+**Which cable length to believe.** TI gives two rules ten times apart. The
+large result is the 10⁸ one, which comes close to the design guide's own
+figures, 40 ft (12 m) at 10 Mbit/s and 4000 ft (1200 m) at 100 kbit/s. The cautious row is the 10⁷ one.
+Between the two, test with the real cable.
+
+**Why CAN is shorter.** On RS-485 a bit only has to arrive. On CAN every node
+answers within the bit, so the signal must go out and back before the level is
+sampled. At 1 Mbit/s and a sample point of 75 % there are 688 ns. A TCAN330
+uses 270 of them, which leaves 41.7 m.
+
+### Why the values are these
+
+- 4.75 V is a 5 V supply 5 % low, and 50 mV the noise TI assumes for a
+  well-balanced line.
+- 4.3 ns/m is the 1.3 ns/ft of the cable in TI's guide; 5 ns/m is TI's figure
+  for CAN cable.
+- A sample point of 75 % is the one TI calls typical. 16 quanta is a choice
+  of this tool within Bosch's 8 to 25.
+- The terminator on the bias side is higher than 120 Ω because the two bias
+  resistors are in parallel with it. Together they make 120 Ω.
+- The rise time is the shortest the datasheet guarantees. The SN65HVD3085E and
+  3088E have only a typical one; the row says so.
+
+### Limits
+
+- The cable rules are rules of thumb. A thin or lossy cable reaches less.
+- The number of nodes counts their resistance, not their capacitance. Nodes
+  packed close together lower the cable's impedance: TI's SLLA279A puts half a
+  metre between CAN nodes of 20 pF on a 40 pF/m cable.
+- An isolator, or a slow controller, adds to the round trip of CAN. Shorten
+  the cable to match: 35 ns more per node costs 7 m.
+- CAN FD's fast data phase is not covered, only its arbitration rate.
+- Ground differences, surge protection and isolation are not covered.
+
+### How it was checked
+
+A separate Python calculation gave the same values as the tool in all three
+modes. The makers' own examples come out:
+- TI SLYT324: 549 Ω, 133 Ω, 59.7 Ω at the driver, 10 unit loads.
+- TI SLLA272D, Table 6-1: stubs of 19 ft for a 250 ns edge and 38 ft for
+  500 ns.
+- TI SLLA270, Table 1: 100, 200, 500 and 1000 m at 500, 250, 100 and
+  50 kbit/s. At 1 Mbit/s the tool gives 33.7 to 41.7 m, by the part, for 40 m
+  in the table.
+- Microchip AN754, Example 3, 800 kbit/s: the tool allows the same 750 ns. The
+  example's 50 m, with its 100 ns transceiver, comes out in the Python version;
+  the tool lists no part that fast.
 
 [↑ Index](#index)
 
