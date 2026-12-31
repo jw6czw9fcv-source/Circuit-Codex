@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=4201bbeb55" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=b38357f517" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -4793,7 +4793,9 @@ chip that reads the shunt's voltage. The circuit is drawn, what is given in
 blue and what is calculated in green. Three modes:
 - <strong>High side</strong>: the shunt sits between the supply and the load, and an
   amplifier with a fixed gain gives a voltage for an ADC.
-- <strong>Low side</strong>: the same with the shunt between the load and ground.
+- <strong>Low side</strong>: the same with the shunt between the load and ground. The
+  load's supply is on the drawing, and "Supply lost" gives the part of it
+  the shunt takes. It changes nothing else: the amplifier sits near 0 V.
 - <strong>I²C monitor</strong>: the chip measures by itself and sends numbers. The tool
   gives the calibration to write into it.</p>
 <p>The chip and the shunt's tolerance are picked in the inputs' heading. The
@@ -4860,6 +4862,8 @@ use: with 100 µA, a reading of 12 345 is 1.2345 A.</p>
 <li>The error is for 25 °C. Drift with temperature is not added: the row "Its
   drift" gives the shunt's. A 0.5 mΩ WSL may drift by 400 ppm/°C, which is 2 %
   for 50 °C.</li>
+<li>On the low side the amplifier is only spared the supply in normal use. If the
+  shunt fails open, or the load shorts, its inputs can see far more.</li>
 <li>The solder joints are not counted. On a shunt of 1 mΩ they matter: take the
   two sense wires from inside the pads (Kelvin connection).</li>
 <li>Noise, speed and filtering are not calculated; the bandwidth is given as

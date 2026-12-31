@@ -5146,7 +5146,9 @@ chip that reads the shunt's voltage. The circuit is drawn, what is given in
 blue and what is calculated in green. Three modes:
 - **High side**: the shunt sits between the supply and the load, and an
   amplifier with a fixed gain gives a voltage for an ADC.
-- **Low side**: the same with the shunt between the load and ground.
+- **Low side**: the same with the shunt between the load and ground. The
+  load's supply is on the drawing, and "Supply lost" gives the part of it
+  the shunt takes. It changes nothing else: the amplifier sits near 0 V.
 - **I²C monitor**: the chip measures by itself and sends numbers. The tool
   gives the calibration to write into it.
 
@@ -5224,6 +5226,8 @@ use: with 100 µA, a reading of 12 345 is 1.2345 A.
 - The error is for 25 °C. Drift with temperature is not added: the row "Its
   drift" gives the shunt's. A 0.5 mΩ WSL may drift by 400 ppm/°C, which is 2 %
   for 50 °C.
+- On the low side the amplifier is only spared the supply in normal use. If the
+  shunt fails open, or the load shorts, its inputs can see far more.
 - The solder joints are not counted. On a shunt of 1 mΩ they matter: take the
   two sense wires from inside the pads (Kelvin connection).
 - Noise, speed and filtering are not calculated; the bandwidth is given as

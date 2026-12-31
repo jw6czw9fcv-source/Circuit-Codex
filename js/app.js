@@ -37653,6 +37653,7 @@ function renderCurrentSense(domain, tool, favId) {
   };
   if (state.dir === "both" && SENSE_AMPS[state.amp].one) state.amp = "ina181";
   const n3 = (v) => String(Number(v.toPrecision(3))), si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3), fmt = boxFmt, pct = (v) => `±${n3(v)} %`, ohm = (r) => (r < 1 ? `${n3(r * 1000)} mΩ` : si(r, "Ω"));
+  const v4 = (v) => `${Number(v.toPrecision(4))} V`; // a voltage as given, 3.135 V included
   const digital = () => state.mode === "i2c", both = () => state.dir === "both" && !digital();
   const oneDigit = (v) => { const s = Math.pow(10, Math.floor(Math.log10(v) + 1e-9)); return Number((Math.floor(v / s + 1e-9) * s).toPrecision(1)); };
   const round125 = (v) => { const s = Math.pow(10, Math.floor(Math.log10(v) + 1e-9)), m = v / s; return Number(([1, 2, 5, 10].find((x) => m <= x * (1 + 1e-9)) * s).toPrecision(1)); };
@@ -37662,7 +37663,7 @@ function renderCurrentSense(domain, tool, favId) {
   function problem() {
     if (!(state.i > 0)) return "Enter the highest current to measure.";
     if (!(state.p > 0)) return "Enter the power the shunt may lose.";
-    if (state.mode !== "low" && !(state.vb >= 0)) return "Enter the bus voltage.";
+    if (state.mode === "low" ? !(state.vb > 0) : !(state.vb >= 0)) return state.mode === "low" ? "Enter the load's supply voltage." : "Enter the bus voltage.";
     if (state.rs !== null && !(state.rs > 0)) return "Enter the shunt's resistance.";
     if (digital()) {
       if (state.step !== null && !(state.step > 0)) return "Enter the current step, in µA.";
@@ -37722,7 +37723,7 @@ function renderCurrentSense(domain, tool, favId) {
   // the amplifier: a triangle on x = 150 to 210 around the line y, its supply, ground and, for both ways, its reference
   function amplifier(y, k, up, down) {
     let o = `<path d="M150 ${y - 30} V${y + 30} L210 ${y} Z" stroke="${BLUE}" stroke-width="1.5" stroke-linejoin="round"/>` + lbl("", 160, y - 14, up, BLUE) + lbl("", 160, y + 22, down, BLUE) + lbl("dgain", 176, y + 4, k ? `×${k.g}` : "gain", GREEN);
-    o += w(`M174 ${y - 18} V${y - 32} M174 ${y + 18} V${y + 32} M210 ${y} H232`) + gnd(174, y + 32) + lbl("", 180, y - 27, k ? `${n3(state.vs)} V` : "VS", BLUE, "start");
+    o += w(`M174 ${y - 18} V${y - 32} M174 ${y + 18} V${y + 32} M210 ${y} H232`) + gnd(174, y + 32) + lbl("dvs", 180, y - 27, k ? v4(state.vs) : "VS", BLUE, "start");
     if (both()) o += w(`M194 ${y + 8} V${y + 24} H200`) + lbl("dref", 204, y + 28, k ? `REF ${si(k.ref, "V")}` : "REF", GREEN, "start");
     else if (!SENSE_AMPS[state.amp].one) o += w(`M194 ${y + 8} V${y + 32} H174`) + lbl("dref", 200, y + 28, "REF", GREY, "start");
     return o + lbl("dout", 237, y + 4, k ? (both() ? `${n3(Math.max(0, k.min))} to ${n3(k.out)} V` : si(k.out, "V")) : "OUT", k && !k.fits ? RED : GREEN, "start");
@@ -37730,7 +37731,7 @@ function renderCurrentSense(domain, tool, favId) {
   function drawHigh(k) {
     const y = 30, a = 72, c = 124, chip = digital();
     let o = w(`M20 ${y} H86 M110 ${y} H292 V40 M292 62 V70`) + w(zigH(86, y), GREEN) + load(292, 40) + gnd(292, 70) + dot(a, y) + dot(c, y);
-    o += lbl("", 14, y - 10, k ? si(state.vb, "V") : "bus", BLUE, "start") + lbl("dshunt", 98, y - 12, k ? ohm(k.r) : "shunt", GREEN) + lbl("", 208, y - 10, k ? `${amps()} ${both() ? "↔" : "→"}` : "current", BLUE);
+    o += lbl("dvb", 14, y - 10, k ? v4(state.vb) : "bus", BLUE, "start") + lbl("dshunt", 98, y - 12, k ? ohm(k.r) : "shunt", GREEN) + lbl("", 208, y - 10, k ? `${amps()} ${both() ? "↔" : "→"}` : "current", BLUE);
     if (!chip) return `<svg width="330" height="138" viewBox="0 0 330 138" fill="none">${o + w(`M${c} ${y} V78 H150 M${a} ${y} V114 H150`) + amplifier(96, k, "−", "+")}</svg>`;
     o += w(`M${c} ${y} V74 H146 M${a} ${y} V110 H146`) + `<rect x="146" y="58" width="86" height="68" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", 189, 96, SENSE_MONITORS[state.mon].label, BLUE);
     o += lbl("", 151, 78, "IN−", GREY, "start") + lbl("", 151, 114, "IN+", GREY, "start") + lbl("", 227, 78, "SDA", GREY, "end") + lbl("", 227, 114, "SCL", GREY, "end") + w("M232 74 H254 M232 110 H254") + lbl("", 262, 96, "to the MCU", GREY, "start");
@@ -37740,7 +37741,7 @@ function renderCurrentSense(domain, tool, favId) {
   function drawLow(k) {
     const x = 72, y = 78;
     let o = w(`M${x} 12 V22 M${x} 44 V66 M${x} 90 V112 M${x - 8} 12 H${x + 8}`) + load(x, 22) + w(zigV(x, 66), GREEN) + gnd(x, 112) + dot(x, 60) + dot(x, 96) + w(`M${x} 60 H150 M${x} 96 H150`);
-    o += lbl("", x + 14, 14, "supply", GREY, "start") + lbl("dshunt", x + 12, 82, k ? ohm(k.r) : "shunt", GREEN, "start") + lbl("", x - 12, 82, k ? `${amps()} ${both() ? "↕" : "↓"}` : "current", BLUE, "end");
+    o += lbl("dvb", x + 14, 14, k ? v4(state.vb) : "supply", BLUE, "start") + lbl("dshunt", x + 12, 82, k ? ohm(k.r) : "shunt", GREEN, "start") + lbl("", x - 12, 82, k ? `${amps()} ${both() ? "↕" : "↓"}` : "current", BLUE, "end");
     return `<svg width="330" height="126" viewBox="0 0 330 126" fill="none">${o + amplifier(y, k, "+", "−")}</svg>`;
   }
   const diagram = () => { const k = problem() ? null : calc(); return state.mode === "low" ? drawLow(k) : drawHigh(k); };
@@ -37752,11 +37753,11 @@ function renderCurrentSense(domain, tool, favId) {
     const err = problem();
     if (err) return `<div class="error-text" data-res="err">${err}</div>`;
     const k = calc(), hot = k.loss > state.p * (1 + 1e-6), part = wsl(k.r, k.loss), name = digital() ? k.m.label : k.a.label, vmax = digital() ? k.m.vmax : k.a.vmax;
-    const over = state.mode !== "low" && state.vb > vmax, neg = state.mode === "low" && both() && k.drop > -k.a.vmin + 1e-9, short = digital() && k.upto < state.i * (1 - 1e-9);
-    const sub = over ? `${n3(state.vb)} V is above the ${name}'s ${vmax} V` : !k.fits ? `${si(k.drop, "V")} is too much for the ${name}: lower the shunt` : neg ? `the reverse current goes below the ${name}'s input range` : short ? `the step is too small: it stops at ${si(k.upto, "A")}` :
+    const over = state.mode !== "low" && state.vb > vmax, low = state.mode === "low", all = low && k.drop >= state.vb, neg = low && both() && k.drop > -k.a.vmin + 1e-9, short = digital() && k.upto < state.i * (1 - 1e-9);
+    const sub = over ? `${n3(state.vb)} V is above the ${name}'s ${vmax} V` : all ? `the shunt alone would take the whole ${v4(state.vb)}` : !k.fits ? `${si(k.drop, "V")} is too much for the ${name}: lower the shunt` : neg ? `the reverse current goes below the ${name}'s input range` : short ? `the step is too small: it stops at ${si(k.upto, "A")}` :
       hot ? `the shunt loses ${si(k.loss, "W")}, more than the ${si(state.p, "W")} allowed` : digital() ? `${si(k.step, "A")} a count, ${si(k.m.pw * k.step, "W")} a count of power` : both() ? `0 A gives ${si(k.ref, "V")}, and the output can reach ${n3(k.top)} V` : `of the ${n3(k.top)} V the output can reach`;
-    const bad = over || !k.fits || neg || short || hot;
-    const common = row("Shunt, at most", `${ohm(k.most)}, by ${k.lossRules ? "its loss" : digital() ? "the input range" : "the output range"}`, "most") + row("Drop and loss", `${si(k.drop, "V")}, ${si(k.loss, "W")}`, "loss", hot ? RED : "") + row("Shunt part", part.text, "part") + (part.tcr ? row("Its drift", `up to ±${part.tcr} ppm/°C`, "tcr") : "");
+    const bad = over || all || !k.fits || neg || short || hot;
+    const common = row("Shunt, at most", `${ohm(k.most)}, by ${k.lossRules ? "its loss" : digital() ? "the input range" : "the output range"}`, "most") + row("Drop and loss", `${si(k.drop, "V")}, ${si(k.loss, "W")}`, "loss", hot ? RED : "") + (low ? row("Supply lost", `${n3((k.drop / state.vb) * 100)} % of the ${v4(state.vb)}`, "share", all ? RED : "") : "") + row("Shunt part", part.text, "part") + (part.tcr ? row("Its drift", `up to ±${part.tcr} ppm/°C`, "tcr") : "");
     const errors = row(digital() ? "Monitor alone" : "Amplifier alone", pct(k.own), "own") + row(`At ${si(state.i / 10, "A")}`, `${pct(k.tenth)}, shunt included`, "tenth") + row("Offset reads as", `up to ${si(k.vos / k.r, "A")}`, "zero");
     let trio, rows;
     if (digital()) {
@@ -37788,7 +37789,7 @@ function renderCurrentSense(domain, tool, favId) {
   };
   useExamples([
     { title: "TI's low-side example, 40 A", note: "0.5 mΩ and a gain of 200: 4 V at 40 A, within 1.25 % before the shunt's own 1 %.",
-      apply: example({ mode: "low", dir: "one", amp: "ina180", i: 40, iu: "A", p: 0.9, pu: "mW", vs: 5 }) },
+      apply: example({ mode: "low", dir: "one", amp: "ina180", i: 40, iu: "A", p: 0.9, pu: "mW", vb: 12, vs: 5 }) },
     { title: "TI's two-way example, ±20 A", note: "1 mΩ and a gain of 100 around 2.5 V: a battery, charging or not.",
       apply: example({ mode: "high", dir: "both", amp: "ina181", i: 20, iu: "A", p: 0.45, pu: "mW", vb: 12, vs: 5 }) },
     { title: "A 48 V motor, both ways", note: "The INA240 stands 80 V and its 25 µV offset keeps 1 A readable on a 10 A scale.",
@@ -37807,7 +37808,7 @@ function renderCurrentSense(domain, tool, favId) {
     const parts = chip ? Object.keys(SENSE_MONITORS).map((p) => [p, `${SENSE_MONITORS[p].label} · ${SENSE_MONITORS[p].vmax} V`]) : Object.keys(SENSE_AMPS).filter((p) => !(both() && SENSE_AMPS[p].one)).map((p) => [p, `${SENSE_AMPS[p].label} · ${SENSE_AMPS[p].vmax} V`]);
     const iBox = box(chip ? "Max current" : "Current", "i", fmt(state.i / IU[state.iu]), sel("data-iu", [["A", "A"], ["mA", "mA"]], state.iu), chip ? "" : sel("data-dir", [["one", "one way"], ["both", "both ways"]], state.dir, "label-select"));
     const pBox = box("Shunt loss, max", "p", fmt(state.p / PU[state.pu]), sel("data-pu", [["mW", "mW"], ["W", "W"]], state.pu));
-    const bus = box("Bus voltage", "vb", fmt(state.vb), fixed("V")), sup = box("Amp supply", "vs", fmt(state.vs), fixed("V"));
+    const bus = box(state.mode === "low" ? "Load supply" : "Bus voltage", "vb", fmt(state.vb), fixed("V")), sup = box("Amp supply", "vs", fmt(state.vs), fixed("V"));
     const rBox = box("Shunt", "rs", state.rs === null ? proposed("rs") : fmt(state.rs / RU[state.ru]), sel("data-ru", [["mΩ", "mΩ"], ["Ω", "Ω"]], state.ru)), sBox = box("Step (LSB)", "step", state.step === null ? proposed("step") : fmt(state.step * 1e6), fixed("µA"));
     const F = chip
       ? [["Shunt ≤ loss / I²", "Step ≥ I / 2¹⁵", state.mon === "ina226" ? "Calibration = 0.00512 / (step × shunt)" : "Calibration = 0.04096 / (step × shunt)", "Error² = (offset / drop)² + gain² + shunt²"],
@@ -37825,7 +37826,7 @@ function renderCurrentSense(domain, tool, favId) {
         ${sel("data-part", parts, chip ? state.mon : state.amp, "label-select")}${sel("data-tol", [[1, "±1%"], [0.5, "±0.5%"]], state.tol, "label-select")}
       </div>
       <div class="field-pair">${iBox}${pBox}</div>
-      <div class="field-pair">${chip ? bus + rBox + sBox : state.mode === "low" ? sup + rBox : bus + sup + rBox}</div>
+      <div class="field-pair">${chip ? bus + rBox + sBox : bus + sup + rBox}</div>
 
       <div class="section-label" style="color:#5DCAA5">Output</div>
       <div data-res="result">${resultHTML()}</div>
