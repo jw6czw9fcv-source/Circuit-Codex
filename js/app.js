@@ -774,6 +774,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "level-shifter") return renderLevelShifter(domain, tool, favId);
   if (calcId === "diff-bus") return renderDiffBus(domain, tool, favId);
   if (calcId === "current-sense") return renderCurrentSense(domain, tool, favId);
+  if (calcId === "inst-amp") return renderInstAmp(domain, tool, favId);
   if (calcId === "h-bridge") return renderHBridge(domain, tool, favId);
   if (calcId === "board-reference") return renderBoardReference(domain, tool, favId);
   if (calcId === "copper-weight") return renderCopperWeight(domain, tool, favId);
@@ -37853,6 +37854,252 @@ function renderCurrentSense(domain, tool, favId) {
         show();
       };
       if (own) el.onblur = () => { if (state[key] === null) el.value = proposed(key); };
+    });
+  }
+
+  paint();
+}
+
+// ---------- Instrumentation amplifier ----------
+// Read this session, all from TI. Datasheets INA826 (SBOS562G), INA333 (SBOS445C), INA821 (SBOS893D), INA128 (SBOS051G), INA849 (SBOS945B): gain equation, offset, gain
+// error, CMRR, swing, bandwidth, order codes, as text. SBOA282A, the design with three op-amps: RG = 2 x R5 / (G - 1), its example 2222 -> 2.21 kOhm, and the rule that every
+// op-amp stays inside its input range and its swing. SLYT226: A1 and A2 give VCM -/+ G1 x VD / 2, and a gain in A3 leaves the inputs more room.
+// Op-amps: TLV171 (SBOS783), OPA192 (SBOS620E), TLV9002 (SBOS833R), the swing being that of the open-loop gain test, as SBOA282A asks.
+// pin: how far each input pin stays inside [V-, V+] (the guaranteed range); out: the same for the output; inner: the shared voltage at which A1 or A2 reaches its own limit,
+// at no difference. Only the INA826 (0.8 V up, 100 mV) and the INA333 have it in print; the others were measured on the vector lines of the datasheets' range graphs, at
+// 5 V, +/-5 V and +/-15 V, and rounded to the safe side by up to 0.3 V. up: how far A1 and A2 sit above the inputs, where printed. Figures at gains of 1, 10, 100, 1000.
+const IA_CHIPS = {
+  ina826: { label: "INA826", order: "TI INA826AIDR", vs: [3, 36], k: 49400, r: ["24.7 kΩ", "50 kΩ"], pins: [1, 2, 3, 4, 6, 7, 8, 5], pin: [0, 1], inner: [-0.7, 0.9], out: [0.1, 0.15], up: 0.8, vi: 150e-6, vo: 700e-6, ge: [0.015, 0.15, 0.15, 0.15], cmrr: [84, 104, 120, 120], bw: [1e6, 5e5, 6e4, 6e3] },
+  ina333: { label: "INA333", order: "TI INA333AIDGKR", vs: [1.8, 5.5], k: 100000, r: ["50 kΩ", "150 kΩ"], pins: [2, 1, 8, 3, 5, 6, 7, 4], pin: [0.1, 0.1], inner: [0.1, 0.1], out: [0.05, 0.05], up: 0, vi: 25e-6, vo: 75e-6, ge: [0.1, 0.25, 0.25, 0.5], cmrr: [80, 100, 100, 100], bw: [15e4, 35e3, 3500, 350] },
+  ina821: { label: "INA821", order: "TI INA821IDR", vs: [4.5, 36], k: 49400, r: ["24.7 kΩ", "10 kΩ"], pins: [1, 2, 3, 4, 6, 7, 8, 5], pin: [2, 2], inner: [1.2, -1], out: [0.15, 0.15], vi: 35e-6, vo: 350e-6, ge: [0.025, 0.15, 0.15, 0.05], typ: true, cmrr: [92, 112, 132, 140], bw: [4.7e6, 97e4, 29e4, 3e4] },
+  ina128: { label: "INA128", order: "TI INA128U", vs: [4.5, 36], k: 50000, r: ["25 kΩ", "40 kΩ"], pins: [2, 1, 8, 3, 5, 6, 7, 4], pin: [2, 2], inner: [1.4, -0.1], out: [1.4, 1.4], vi: 50e-6, vo: 500e-6, ge: [0.025, 0.4, 0.5, 1], cmrr: [80, 100, 120, 120], bw: [1.3e6, 64e4, 2e5, 2e4] },
+  ina849: { label: "INA849", order: "TI INA849DR", vs: [8, 36], k: 6000, r: ["3 kΩ", "5 kΩ"], pins: [1, 2, 3, 4, 6, 7, 8, 5], pin: [2.5, 2.5], inner: [1, 2.5], out: [0.15, 0.15], vi: 35e-6, vo: 500e-6, ge: [0.025, 0.1, 0.1, 0.05], typ: true, cmrr: [92, 112, 120, 120], bw: [28e6, 13e6, 8e6, 1.25e6] },
+};
+// the op-amps, by the package of four: three for the circuit, one spare. vos: the highest at 25 C (OPA192: that of the upper input stage)
+const IA_OPAMPS = {
+  tlv9004: { label: "TLV9004", order: "TI TLV9004IDR", vs: [1.8, 5.5], pin: [-0.1, -0.1], out: [0.05, 0.05], vos: 1.6e-3, gbw: 1e6 },
+  tlv4171: { label: "TLV4171", order: "TI TLV4171IDR", vs: [2.7, 36], pin: [-0.1, 2], out: [0.35, 0.35], vos: 2.7e-3, gbw: 3e6 },
+  opa4192: { label: "OPA4192", order: "TI OPA4192IDR", vs: [4.5, 36], pin: [-0.1, -0.1], out: [0.3, 0.3], vos: 40e-6, gbw: 10e6 },
+};
+const IA_NOTE = "An instrumentation amplifier multiplies the difference between its two inputs and ignores the voltage they share (the common-mode voltage), without loading the sensor. A1 and A2 amplify the difference around the shared voltage, then A3 subtracts and adds REF, the output's level for no difference. The trap: A1 and A2 can run out of supply while the output still looks normal, so the usable shared voltage shrinks as the output swings. Offset is a small voltage the amplifier adds itself. CMRR, in dB, says how well the shared voltage is ignored. Each input also needs a DC path to ground, a high resistor for a floating sensor. ";
+const IA_NOTES = {
+  chip: "The two resistors beside RG are inside the chip, trimmed by the maker: only RG is yours.",
+  three: "Here the four resistors around A3 must match: their tolerance sets the CMRR, so take 0.1 % or a matched network. A gain in A3 asks less of A1 and A2, which leaves the inputs more room.",
+};
+
+function renderInstAmp(domain, tool, favId) {
+  const C = "inst-amp", TOLS = [0.1, 0.5, 1, 5];
+  const DU = { mV: 1e-3, V: 1 };
+  const state = {
+    mode: pref(C, "mode", "chip", ["chip", "three"]), chip: pref(C, "chip", "ina826", Object.keys(IA_CHIPS)), op: pref(C, "op", "tlv9004", Object.keys(IA_OPAMPS)),
+    tol: pref(C, "tol", 1, TOLS), dir: pref(C, "dir", "both", ["one", "both"]), rail: pref(C, "rail", "one", ["one", "dual"]), du: pref(C, "du", "mV", Object.keys(DU)), g2: pref(C, "g2", 1, [1, 2, 10]),
+    g: 200, d: 0.01, cm: 2.5, vs: 5, rf: 10,
+    ref: null, // null: the tool's own proposal, until a value is typed
+  };
+  const n3 = (v) => String(Number(v.toPrecision(3))).replace("-", "−"), n4 = (v) => String(Number(v.toPrecision(4))).replace("-", "−"), V = (v) => `${n3(Math.abs(v) < 1e-9 ? 0 : v)} V`, V4 = (v) => `${n4(Math.abs(v) < 1e-9 ? 0 : v)} V`, si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3), fmt = boxFmt;
+  const small = (v) => (Math.abs(v) < 1 && Math.abs(v) > 1e-9 ? siFormat(Number(v.toPrecision(4)), "V", 4).replace("-", "−") : V4(v)); // a pin near 0 V, in mV or µV
+  const three = () => state.mode === "three", both = () => state.dir === "both", P = () => (three() ? IA_OPAMPS[state.op] : IA_CHIPS[state.chip]);
+  const vp = () => state.vs, vn = () => (state.rail === "dual" ? -state.vs : 0), g2 = () => (three() ? state.g2 : 1);
+  const refV = () => (state.ref === null ? (both() && state.rail === "one" ? state.vs / 2 : 0) : state.ref);
+
+  // ---------------- the numbers ----------------
+  // the shared voltage allowed at one end: input difference d, total gain g. Each limit: [volts, what stops there]
+  function room(g, d) {
+    const p = P(), k = g2(), x = (g * d) / (2 * k), a = Math.abs(x), h = Math.abs(d) / 2, inner = three() ? p.out : p.inner, hiAmp = x === 0 ? "A1 or A2" : x > 0 ? "A2" : "A1", loAmp = x === 0 ? "A1 or A2" : x > 0 ? "A1" : "A2";
+    const hi = [[vp() - p.pin[1] - h, "the input pins"], [vp() - inner[1] - a, `the output of ${hiAmp}`]], lo = [[vn() + p.pin[0] + h, "the input pins"], [vn() + inner[0] + a, `the output of ${loAmp}`]];
+    // A3 of the three op-amps sees (A2 x gain + REF) / (1 + gain) on its inputs
+    if (three()) { hi.push([((vp() - p.pin[1]) * (1 + k) - refV()) / k - x, "the inputs of A3"]); lo.push([((vn() + p.pin[0]) * (1 + k) - refV()) / k - x, "the inputs of A3"]); }
+    return { hi: hi.reduce((m, q) => (q[0] < m[0] - 1e-9 ? q : m)), lo: lo.reduce((m, q) => (q[0] > m[0] + 1e-9 ? q : m)) };
+  }
+  // both ends of the signal together
+  function span(g) {
+    const p = P(), ends = both() ? [state.d, -state.d] : [state.d], r = ends.map((d) => room(g, d));
+    const hi = r.map((q) => q.hi).reduce((m, q) => (q[0] < m[0] - 1e-9 ? q : m)), lo = r.map((q) => q.lo).reduce((m, q) => (q[0] > m[0] + 1e-9 ? q : m));
+    const outs = ends.map((d) => refV() + g * d), top = vp() - p.out[1], bot = vn() + p.out[0];
+    return { hi, lo, outs, top, bot, outOk: outs.every((v) => v <= top + 1e-9 && v >= bot - 1e-9), cmOk: state.cm <= hi[0] + 1e-9 && state.cm >= lo[0] - 1e-9 };
+  }
+  // an output still under the lowest one is no reason to stop: more gain lifts it off the bottom
+  const works = (g) => { const s = span(g); return s.cmOk && s.outs[0] <= s.top + 1e-9 && (!both() || s.outs[1] >= s.bot - 1e-9); };
+  function problem() {
+    const p = P(), total = vp() - vn();
+    if (!(state.g >= 1)) return "Enter the gain you want, 1 or more.";
+    if (state.g > 1000) return "The datasheets' figures stop at a gain of 1000.";
+    if (state.g < g2()) return `With A3 at ×${g2()}, the gain starts at ${g2()}.`;
+    if (!(state.d > 0)) return "Enter the largest difference between the inputs.";
+    if (!isFinite(state.cm)) return "Enter the voltage both inputs share.";
+    if (!(state.vs > 0)) return "Enter the supply voltage.";
+    if (total < p.vs[0] - 1e-9 || total > p.vs[1] + 1e-9) return `The ${p.label} runs from ${state.rail === "dual" ? `±${p.vs[0] / 2} to ±${p.vs[1] / 2}` : `${p.vs[0]} to ${p.vs[1]}`} V.`;
+    if (state.ref !== null && !(state.ref >= vn() && state.ref <= vp())) return "REF must stay between the two supplies.";
+    return three() && !(state.rf > 0) ? "Enter the value of R5 and R6." : "";
+  }
+  function calc() {
+    const p = P(), t = state.tol / 100, k = g2(), g1 = state.g / k, base = three() ? 2000 * state.rf : p.k, none = g1 < 1.0005;
+    const rg = none ? Infinity : nearestESeries(base / (g1 - 1), eSeriesForTolerance(state.tol)).value, real1 = 1 + base / rg, g = real1 * k, s = span(g), rgErr = (state.tol * (real1 - 1)) / real1;
+    // figures given at 1, 10, 100, 1000: the CMRR of the gain below, the error and the bandwidth of the gain above, both the safe side
+    const at = [1, 10, 100, 1000], below = at.filter((x) => x <= state.g * (1 + 1e-9)).length - 1, above = at.findIndex((x) => x >= state.g * (1 - 1e-9));
+    const r = { p, k, g1: real1, g, rg, none, ...s, at: at[above] };
+    if (three()) {
+      const q = (1 + t) / (1 - t), a = k * q, b = k / q; // R2 / R1 at its highest, R4 / R3 at its lowest
+      r.cmrr = 20 * Math.log10(g / Math.abs((b / (1 + b)) * (1 + a) - a)); r.leak = Math.abs(state.cm - refV()) * Math.pow(10, -r.cmrr / 20);
+      r.vos = 2 * p.vos + (p.vos * (1 + k)) / g; r.err = 2 * rgErr + (k === 1 ? 0 : 2 * state.tol); r.bw = Math.min(p.gbw / real1, p.gbw / (1 + k));
+    } else {
+      r.cmrr = p.cmrr[below]; r.leak = Math.abs(state.cm - (vp() + vn()) / 2) * Math.pow(10, -r.cmrr / 20);
+      r.vos = p.vi + p.vo / g; r.err = p.ge[above] + rgErr; r.typ = p.typ && above === 3; r.bw = p.bw[above];
+    }
+    r.inner = [state.cm - (g * state.d) / (2 * k), state.cm + (g * state.d) / (2 * k)];
+    if (!works(k)) r.most = 0;
+    else { let lo = k, hi = 1000; if (works(hi)) lo = hi; else for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (works(m)) lo = m; else hi = m; } r.most = lo; }
+    return r;
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE, more = "") => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"${more}/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`, port = (x, y) => `<circle cx="${x}" cy="${y}" r="3" stroke="${BLUE}" stroke-width="1.5"/>`;
+  const zigH = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + 2 + i * 4} ${y + (i % 2 ? 5 : -5)}`; return `${z} L${x + 24} ${y}`; };
+  const zigV = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + (i % 2 ? -5 : 5)} ${y + 2 + i * 4}`; return `${z} L${x} ${y + 24}`; };
+  const amp = (x, y, name, up, down) => `<path d="M${x} ${y - 20} V${y + 20} L${x + 38} ${y} Z" stroke="${BLUE}" stroke-width="1.5" stroke-linejoin="round"/>` + lbl("", x + 7, y - 6, up, BLUE) + lbl("", x + 7, y + 14, down, BLUE) + lbl("", x + 20, y + 4, name, BLUE);
+  function diagram() {
+    const k = problem() ? null : calc(), t = three(), p = P(), pin = p.pins, r5 = t ? (k ? formatOhms(state.rf * 1000) : "R5") : p.r[0], r1 = t ? "10 kΩ" : p.r[1], r2 = t ? `${10 * state.g2} kΩ` : p.r[1];
+    const val = (v, ok) => [V(v), ok ? GREEN : RED];
+    // the input stage: A1 and A2, their feedback resistors, and RG between their - inputs
+    let o = amp(112, 42, "A1", "+", "−") + amp(112, 142, "A2", "−", "+") + w("M27 32 H112 M27 152 H112 M112 52 H100 V76 M112 132 H100 V108 M52 76 H122 M146 76 H164 V42 M52 108 H122 M146 108 H164 V142 M52 76 V80 M52 104 V108 M150 42 H172 M150 142 H172") + w(zigH(122, 76), BLUE) + w(zigH(122, 108), BLUE);
+    o += k && k.none ? "" : w(zigV(52, 80), GREEN);
+    o += dot(100, 76) + dot(100, 108) + dot(164, 42) + dot(164, 142) + port(24, 32) + port(24, 152) + lbl("", 24, 21, "−IN", BLUE) + lbl("", 24, 170, "+IN", BLUE) + lbl("dcm", 2, 56, k ? small(state.cm - state.d / 2) : "", GREY, "start") + lbl("dcp", 2, 136, k ? small(state.cm + state.d / 2) : "", GREY, "start");
+    o += lbl("drg", 42, 96, k ? (k.none ? "open" : formatOhms(k.rg)) : "RG", GREEN, "end") + lbl("dr5", 134, 96, r5, BLUE);
+    // the difference amplifier
+    o += w(zigH(172, 42), BLUE) + w(zigH(172, 142), BLUE) + w("M196 42 H212 M196 142 H212 M212 42 V82 H228 M212 142 V102 H228 M212 42 H226 M250 42 H280 V92 M212 142 H226 M250 142 H303 M266 92 H303") + w(zigH(226, 42), BLUE) + w(zigH(226, 142), BLUE) + dot(212, 42) + dot(212, 142) + dot(280, 92) + amp(228, 92, "A3", "−", "+") + port(306, 92) + port(306, 142);
+    o += lbl("", 184, 32, r1, BLUE) + lbl("", 238, 32, r2, BLUE) + lbl("", 184, 160, r1, BLUE) + lbl("", 238, 160, r2, BLUE);
+    o += lbl("dout", 326, 82, k ? V(k.outs[0]) : "OUT", k && !(k.outs[0] <= k.top + 1e-9 && k.outs[0] >= k.bot - 1e-9) ? RED : GREEN, "end") + lbl("", 326, 110, "OUT", BLUE, "end") + lbl("dref", 326, 132, k ? V4(refV()) : "", BLUE, "end") + lbl("", 326, 160, "REF", BLUE, "end");
+    // what A1 and A2 give, where their level is known
+    if (k && (t || p.up !== undefined)) {
+      const up = t ? 0 : p.up, lim = t ? p.out : [0.1, 0.1];
+      [k.inner[0] + up, k.inner[1] + up].forEach((v, i) => { const [s, c] = val(v, v <= vp() - lim[1] + 1e-9 && v >= vn() + lim[0] - 1e-9); o += lbl(`dv${i + 1}`, 169, i ? 128 : 64, s, c, "start"); });
+    }
+    const rails = k ? (state.rail === "dual" ? `±${n4(state.vs)} V` : `${n4(state.vs)} V`) : "supply";
+    if (t) o += lbl("dvs", 169, 14, `${p.label}, on ${rails}`, BLUE);
+    else {
+      // the chip's outline and its pin numbers; only RG is outside
+      o += w("M70 8 H288 V176 H70 Z", BLUE, ' stroke-dasharray="4 3"') + w("M262 8 V0 M262 176 V184");
+      o += [[64, 28, 0], [64, 72, 1], [64, 120, 2], [64, 148, 3], [294, 154, 4], [294, 104, 5]].map(([x, y, i]) => lbl("", x, y, pin[i], GREY)).join("") + lbl("", 256, 4, pin[6], GREY, "end") + lbl("", 256, 188, pin[7], GREY, "end");
+      o += lbl("dvs", 268, 4, k ? `${n4(state.vs)} V` : "V+", BLUE, "start") + lbl("dvn", 268, 188, state.rail === "dual" ? (k ? `−${n4(state.vs)} V` : "V−") : "0 V", BLUE, "start") + lbl("", 74, 4, p.label, BLUE, "start");
+    }
+    return t ? `<svg width="330" height="174" viewBox="0 2 330 174" fill="none">${o}</svg>` : `<svg width="330" height="200" viewBox="0 -8 330 200" fill="none">${o}</svg>`;
+  }
+  // the makers' graph: the shared voltage that works for each output, and where this design sits on it
+  function chart(k) {
+    const X0 = 44, X1 = 322, Y0 = 164, Y1 = 24, lo = vn(), hi = vp(), x = (v) => X0 + ((v - lo) / (hi - lo)) * (X1 - X0), y = (v) => Y0 - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (Y0 - Y1);
+    const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => lo + f * (hi - lo)), up = [], down = [], N = 120;
+    for (let i = 0; i <= N; i++) { const vo = k.bot + ((k.top - k.bot) * i) / N, r = room(k.g, (vo - refV()) / k.g); if (r.hi[0] >= r.lo[0] && r.hi[0] >= lo && r.lo[0] <= hi) { up.push(`${x(vo).toFixed(1)} ${y(r.hi[0]).toFixed(1)}`); down.unshift(`${x(vo).toFixed(1)} ${y(r.lo[0]).toFixed(1)}`); } }
+    let o = w(ticks.map((v) => `M${x(v).toFixed(1)} ${Y1} V${Y0} M${X0} ${y(v).toFixed(1)} H${X1}`).join(" "), "currentColor", ' opacity="0.15"');
+    if (up.length > 1) o += `<path data-res="area" d="M${up.concat(down).join(" L")} Z" fill="${GREEN}" fill-opacity="0.18" stroke="${GREEN}" stroke-width="1.5" stroke-linejoin="round"/>`;
+    ticks.forEach((v, i) => { o += lbl("", i === 4 ? X1 + 4 : x(v), Y0 + 16, n3(Math.abs(v) < 1e-9 ? 0 : v), GREY, i === 4 ? "end" : "middle") + lbl("", X0 - 6, y(v) + 4, n3(Math.abs(v) < 1e-9 ? 0 : v), GREY, "end"); });
+    const c = k.outOk && k.cmOk ? BLUE : RED, ox = (v) => x(Math.min(hi, Math.max(lo, v))).toFixed(1), from = both() ? k.outs[1] : refV(), cy = y(state.cm).toFixed(1);
+    o += `<path data-res="work" d="M${ox(from)} ${cy} H${ox(k.outs[0])}" stroke="${c}" stroke-width="3" stroke-linecap="round"/><circle cx="${ox(k.outs[0])}" cy="${cy}" r="4" fill="${c}"/>`;
+    return `<svg width="330" height="200" viewBox="0 0 330 200" fill="none" role="img" aria-label="Shared voltage that works for each output voltage">${o}${lbl("", (X0 + X1) / 2, Y0 + 32, "output, V", GREY)}${lbl("", 4, 11, "shared voltage, V", GREY, "start")}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  const cut3 = (v) => { const s = Math.pow(10, Math.floor(Math.log10(v)) - 2); return n3(Math.floor(v / s + 1e-6) * s); };
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), p = k.p, off = k.outs.find((v) => v > k.top + 1e-9 || v < k.bot - 1e-9), shut = k.hi[0] < k.lo[0], bad = off !== undefined || !k.cmOk;
+    const sub = off !== undefined ? `needs ${Math.abs(off) < 1 ? si(off, "V") : V(off)} out, it stops at ${V(off > k.top ? k.top : k.bot)}` : shut ? "no shared voltage works here: lower the gain" : state.cm > k.hi[0] + 1e-9 ? `inputs at ${V(state.cm)}: too high, ${V(k.hi[0])} at most` : state.cm < k.lo[0] - 1e-9 ? `inputs at ${V(state.cm)}: too low, ${V(k.lo[0])} at least` : `works with inputs from ${n3(k.lo[0])} to ${V(k.hi[0])}`;
+    const trio = cell("Gain resistor", k.none ? "none" : formatOhms(k.rg), "t1") + cell("Output at max", V(k.outs[0]), "t2", off !== undefined ? RED : "") + cell("Highest gain", k.most ? cut3(k.most) : "none", "t3", k.most ? "" : RED);
+    const miss = (k.g / state.g - 1) * 100, inside = three() ? "" : ", in the chip";
+    let rows = row("Gain obtained", `${n4(k.g)}, ${Math.abs(miss) < 0.005 ? "exact" : `${miss > 0 ? "+" : "−"}${n3(Math.abs(miss))} %`}`, "gain") + row("Output", both() ? `${n3(k.outs[1])} to ${V(k.outs[0])}` : `${n3(refV())} to ${V(k.outs[0])}`, "out", off !== undefined ? RED : "") + row("It can reach", `${n3(k.bot)} to ${V(k.top)}`, "swing");
+    if (!both() && refV() < k.bot - 1e-9) rows += row("Stuck below", `${si((k.bot - refV()) / k.g, "V")} of difference`, "stuck");
+    rows += row("Shared voltage", shut ? "none works" : `${n3(k.lo[0])} to ${V(k.hi[0])}`, "range", shut || !k.cmOk ? RED : "") + row("Stopped above by", k.hi[1] + (/ A[12]/.test(k.hi[1]) ? inside : ""), "above") + row("Stopped below by", k.lo[1] + (/ A[12]/.test(k.lo[1]) ? inside : ""), "below");
+    rows += row("Offset, at most", `${si(k.vos, "V")} in, ${si(k.vos * k.g, "V")} out`, "vos") + row("Gain error, at most", `±${n3(k.err)} %${k.typ ? ", the chip's typical" : ""}`, "ge") + row("CMRR, at least", `${n3(k.cmrr)} dB${k.leak > 1e-12 ? `, adds ${si(k.leak, "V")}` : ""}`, "cmrr");
+    rows += row("Bandwidth", three() ? `about ${si(k.bw, "Hz")}` : `${si(k.bw, "Hz")} typical${k.at === state.g ? "" : ` at ×${k.at}`}`, "bw") + row(three() ? "Four op-amps" : "Chip", `${p.order}, ${p.vs[0]} to ${p.vs[1]} V`, "chip");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">${three() ? "Three op-amps" : "One-chip amplifier"}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${bad ? ` style="color:${RED}"` : ""}>${sub}</div>
+        </div>
+        <div class="diagram-box" data-res="chart">${chart(k)}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${IA_NOTE}${IA_NOTES[state.mode]}</div></div>`;
+  }
+  const refBox = () => (state.vs > 0 || state.ref !== null ? fmt(refV()) : "");
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const el = app.querySelector('input[data-key="ref"]');
+    if (state.ref === null && el !== document.activeElement) el.value = refBox();
+  }
+
+  const PREFS = ["mode", "chip", "op", "tol", "dir", "rail", "du", "g2"];
+  const example = (st) => () => {
+    Object.assign(state, { mode: "chip", tol: 1, dir: "both", rail: "one", du: "mV", g2: 1, rf: 10, ref: null }, st);
+    PREFS.forEach((key) => setPref(C, key, state[key]));
+    paint();
+  };
+  useExamples([
+    { title: "A load cell on 5 V", note: "±10 mV around 2.5 V: 249 Ω for a gain of 200, REF at 2.5 V.",
+      apply: example({ chip: "ina826", g: 200, d: 0.01, cm: 2.5, vs: 5 }) },
+    { title: "The trap: REF at 0 V", note: "Same bridge, 4 V out at 10 mV: the inputs at 2.5 V are now too high.",
+      apply: example({ chip: "ina826", dir: "one", g: 400, d: 0.01, cm: 2.5, vs: 5 }) },
+    { title: "TI's three op-amps", note: "±0.5 V on 7 V, gain 10, ±15 V: 2.21 kΩ between two 10 kΩ.",
+      apply: example({ mode: "three", op: "tlv4171", rail: "dual", du: "V", g: 10, d: 0.5, cm: 7, vs: 15 }) },
+    { title: "More room with A3 at ×2", note: "Inputs at 4.2 V on a 5 V supply: with A3 at ×1 they stop at 3.95 V.",
+      apply: example({ mode: "three", op: "tlv9004", tol: 0.1, g2: 2, g: 200, d: 0.01, cm: 4.2, vs: 5 }) },
+    { title: "A sensor on 3.3 V", note: "The INA333 works from 1.8 V and adds 25 µV of offset at most.",
+      apply: example({ chip: "ina333", g: 100, d: 0.012, cm: 1.65, vs: 3.3 }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const sel = (attr, list, cur, cls = "") => `<select ${cls ? `class="${cls}" ` : ""}${attr}>${list.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const box = (name, key, v, unit, extra = "", grow = 1) => `<div class="field"${grow !== 1 ? ` style="flex:${grow}"` : ""}><label><span class="field-name"${extra ? ' style="flex:none"' : ""}>${name}</span>${extra}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${v}" />${unit}</div></div>`;
+    const MODES = [["chip", "One chip"], ["three", "3 op-amps"]], t = three(), list = t ? IA_OPAMPS : IA_CHIPS;
+    const gBox = box("Gain", "g", fmt(state.g), t ? "" : fixed("V/V"), t ? sel("data-g2", [[1, "A3 ×1"], [2, "A3 ×2"], [10, "A3 ×10"]], state.g2, "label-select") : "", t ? 1.15 : 1);
+    const dBox = box("Difference", "d", fmt(state.d / DU[state.du]), sel("data-du", [["mV", "mV"], ["V", "V"]], state.du), sel("data-dir", [["one", "0 to +"], ["both", "±"]], state.dir, "label-select"), t ? 1.55 : 1);
+    const cBox = box("Shared", "cm", fmt(state.cm), fixed("V")), sBox = box("Supply", "vs", fmt(state.vs), fixed("V"), sel("data-rail", [["one", "single"], ["dual", "±"]], state.rail, "label-select"), 1.3), rBox = box("REF", "ref", refBox(), fixed("V"));
+    const F = t
+      ? [["Gain = A3 × (1 + 2 × R5 / RG)", "Output = REF + gain × (+IN − −IN)", "A1, A2 = shared ∓ gain / A3 × difference / 2", "CMRR = gain / A3 × (1 + A3) / (4 × tolerance)"],
+        "TI's design (SBOA282A) and its article on the input range (SLYT226). Every op-amp must stay inside its input range and its output swing, the swing being the one of the open-loop gain test. The offset is the worst of the three op-amps together, the CMRR the worst of the four resistors around A3; the op-amps' own CMRR is left out."]
+      : [[`Gain = 1 + ${P().k / 1000} kΩ / RG`, "Output = REF + gain × (+IN − −IN)", "A1, A2 = shared ∓ gain × difference / 2", "Offset = input part + output part / gain"],
+        `From the ${P().label} datasheet: the largest offset and gain error and the lowest CMRR at 25 °C, for the nearest gain listed on the safe side. The input pins keep to the guaranteed range; ${state.chip === "ina826" || state.chip === "ina333" ? "the limits of A1 and A2 are the ones TI prints" : "the limits of A1 and A2 are read from TI's range graphs, so typical"}. The tolerance of RG is added to the gain error.`];
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Amplify a small difference, ignore the rest")}
+
+      <div class="mode-pills">${MODES.map(([key, name]) => `<button class="pill ${key === state.mode ? "active" : ""}" data-pill="${key}" style="${key === state.mode ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        ${sel("data-part", Object.keys(list).map((p) => [p, `${list[p].label} · ${list[p].vs[1]} V`]), t ? state.op : state.chip, "label-select")}${sel("data-tol", TOLS.map((x) => [x, `±${x}% · ${eSeriesForTolerance(x)}`]), state.tol, "label-select")}
+      </div>
+      <div class="field-pair">${gBox}${dBox}${t ? box("R5, R6", "rf", fmt(state.rf), fixed("kΩ"), "", 0.95) : ""}</div>
+      <div class="field-pair">${cBox}${sBox}${rBox}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(F[0], F[1])}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (m) => { state.mode = m; setPref(C, "mode", m); paint(); });
+    const on = (attr, fn) => { const el = app.querySelector(`[${attr}]`); if (el) el.onchange = () => { fn(el.value); paint(); }; }, keep = (key, v) => { state[key] = v; setPref(C, key, v); };
+    on("data-part", (v) => keep(three() ? "op" : "chip", v));
+    on("data-tol", (v) => keep("tol", Number(v)));
+    on("data-g2", (v) => keep("g2", Number(v)));
+    on("data-du", (v) => keep("du", v));
+    on("data-dir", (v) => keep("dir", v));
+    on("data-rail", (v) => keep("rail", v));
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
+        // an emptied REF goes back to the proposal
+        state[key] = key === "ref" && Number.isNaN(v) ? null : key === "d" ? v * DU[state.du] : v;
+        show();
+      };
+      if (key === "ref") el.onblur = () => { if (state.ref === null) el.value = refBox(); };
     });
   }
 

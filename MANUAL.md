@@ -71,6 +71,7 @@ will key on, since that is the id the app already holds for each tool.
 - Op-amps → [Differentiator](#differentiator)
 - Op-amps → [Summing](#summing)
 - Op-amps → [Differential](#differential)
+- Op-amps → [Instrumentation amp](#inst-amp)
 - Op-amps → [Current sensing](#current-sense)
 - Op-amps → [Sallen-Key filter](#sallen-key)
 - Optoelectronics → [Photocell / LDR](#photocell--ldr)
@@ -5100,8 +5101,8 @@ A higher gain helps: the same ±1 % resistors give about 49 dB at gain 10.
 
 ### What it deliberately does not do
 
-- The three-op-amp instrumentation amplifier, with high input impedance,
-  is not covered.
+- The three-op-amp circuit, with high input impedance, has its own tool:
+  [Instrumentation amp](#inst-amp).
 - Frequency-dependent CMRR is not calculated.
 
 ### How it was checked
@@ -5130,6 +5131,117 @@ The review made these changes:
 - It limited the units to real ones and remembers them.
 - It rewrote the note in plain words and added examples.
 - The tool was renamed Differential.
+
+[↑ Index](#index)
+
+---
+
+<a id="inst-amp"></a>
+## Instrumentation amp
+
+`calc: inst-amp` · Active & semiconductor devices › Op-amps
+
+### What it shows
+
+An amplifier for a small difference between two wires that both sit at
+some other voltage: a load cell, a strain gauge or any
+[Wheatstone bridge](#wheatstone-bridge). The circuit is drawn, what is
+given in blue and what is calculated in green. Two modes:
+- **One chip**: INA826, INA333, INA821, INA128 or INA849. Everything inside
+  the dashed line is in the chip; the gain resistor RG is outside. The small
+  grey figures are the pin numbers.
+- **3 op-amps**: the same circuit built from a package of four op-amps, one
+  left spare. **A3 ×1, ×2 or ×10** is the part of the gain given to A3.
+
+The boxes: the **gain**; the largest **difference**, from 0 up or both ways
+(±); the **shared** voltage, the one both inputs sit at (the common-mode
+voltage); the **supply**, single or ±; and **REF**, the output's level for
+no difference. REF is proposed, half of a single supply when the difference
+goes both ways and 0 V otherwise, until you type your own. Empty the box to
+get the proposal back.
+
+### Sources
+
+All from Texas Instruments, the tables read as text.
+- **Datasheets INA826 (SBOS562G), INA333 (SBOS445C), INA821 (SBOS893D),
+  INA128 (SBOS051G) and INA849 (SBOS945B).** Gain equation, input range,
+  offset, gain error, CMRR, output swing, bandwidth and order codes. Their
+  graphs of the shared voltage against the output were measured on the lines
+  of the drawing itself.
+- **SBOA282A, "Three Op Amp Instrumentation Amplifier Circuit".** The design
+  with three op-amps and its example.
+- **SLYT226, "Getting the most out of your instrumentation amplifier
+  design" (2005).** What A1 and A2 give, and why a gain in A3 helps.
+- **Datasheets TLV171 (SBOS783), OPA192 (SBOS620E) and TLV9002 (SBOS833R)**,
+  which also cover the packages of four: TLV4171, OPA4192, TLV9004.
+
+### What it means
+
+- **Gain resistor**: the nearest standard value for the tolerance picked in
+  the inputs' heading. Gain = 1 + 49.4 kΩ / RG for the INA826 and INA821,
+  100 kΩ for the INA333, 50 kΩ for the INA128, 6 kΩ for the INA849. With
+  three op-amps, gain = A3 × (1 + 2 × R5 / RG). A gain of 1 needs no RG.
+- **Highest gain**: the most this difference and this shared voltage allow.
+- **Shared voltage**: where both inputs may sit. A1 gives the shared voltage
+  minus half the amplified difference, A2 the same plus half. Both must stay
+  inside the supply, so the more the output swings, the less room is left.
+  "Stopped above by" and "Stopped below by" name what runs out first.
+- **The graph** is the one the makers print: the green area is every shared
+  voltage that works for each output. The thick line is your design, blue
+  when it all fits and red when a part of it does not.
+- **Offset**: a voltage the amplifier adds itself, seen at the input, then
+  multiplied by the gain at the output.
+- **CMRR** (common-mode rejection ratio): how much less the shared voltage
+  is amplified than the difference. "Adds" is what is left of it, seen at the
+  input, counted from the middle of the supply for a chip and from REF for
+  three op-amps.
+- **Stuck below**: with REF at 0 V on a single supply the output cannot come
+  down to 0 V, so the smallest differences all read the same.
+
+**The trap.** When A1 and A2 both reach their limit, the output does not go
+to a rail: TI warns that it can look normal. The example "The trap: REF at
+0 V" shows it: the output of 3.99 V is well within reach, yet A2 would need
+5.3 V on a 5 V supply.
+
+### Worked examples
+
+**Load cell, INA826.** ±10 mV around 2.5 V, gain 200, 5 V supply.
+RG = 49.4 kΩ / 199 = 248.2 Ω, so 249 Ω: the gain is 199.4. With REF at 2.5 V
+the output goes from 0.506 to 4.49 V. A2 sits 0.8 V above its input and
+reaches 100 mV from the supply, so the inputs may go up to
+5 − 0.9 − 0.997 = 3.1 V, and down to −0.7 + 0.997 = 0.297 V.
+
+**TI's design, three op-amps.** ±0.5 V on ±15 V, gain 10, R5 = R6 = 10 kΩ.
+RG = 20 kΩ / 9 = 2222 Ω, so 2.21 kΩ: 10.05. At 7 V shared, A1 gives 4.49 V
+and A2 9.51 V.
+
+**More room.** On 5 V with the TLV9004 and a gain of 200, the inputs stop at
+3.95 V. With A3 at ×2, A1 and A2 swing half as much and the inputs may go up
+to 4.45 V.
+
+### How it was checked
+
+- The ranges were recalculated by brute force in a separate Python program,
+  on ten designs with all five chips and two of the op-amps, and the CMRR
+  over the 16 worst combinations of the four resistors.
+- The limits were compared with 15 corners of TI's graphs. The INA826 and
+  INA333 follow from figures TI prints and agree within 0.1 V; the others
+  were read from the lines and rounded to the safe side.
+- RG agrees with TI's tables: 5.49 kΩ at a gain of 10 for the INA821,
+  1.02 kΩ at 100 for the INA333, 665 Ω at 10 for the INA849.
+
+### What it leaves out
+
+- The bias current of the inputs and the noise. Each input still needs a DC
+  path to ground: a thermocouple or a transformer needs a resistor there.
+- Temperature: every figure is at 25 °C.
+- Between the gains of the tables (1, 10, 100, 1000) the figure on the safe
+  side is used. The INA821 and INA849 have only a typical gain error at 1000.
+- With three op-amps, their own CMRR; the four resistors usually decide. The
+  bandwidth is the gain-bandwidth product divided by the gain of the slower
+  stage, so an estimate.
+- At high gain the copper in series with a small RG counts: place it against
+  the pins.
 
 [↑ Index](#index)
 
