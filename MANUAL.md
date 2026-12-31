@@ -156,6 +156,7 @@ will key on, since that is the id the app already holds for each tool.
 - Motors → [Torque & power conversion](#torque-power)
 - Motors → [RPM ↔ frequency conversion](#rpm-frequency)
 - Motors → [Back-EMF / Lenz's law](#back-emf)
+- Motors → [H-bridge driver](#h-bridge)
 - Motors → [Stepper motor torque/step](#stepper-torque)
 - Motors → [Starting current estimation](#starting-current)
 - Switching & control → [AC phase control](#ac-phase-control)
@@ -17105,6 +17106,115 @@ power at the shaft is τ ω, the electrical input V I, the copper loss I² R; th
 30 cases, the expected values from a Python implementation that replays each case's typing and picks, itself checked against the source's three examples. The cases: the
 opening screen and the pickers; loads, supplies, resistances and constants; the constant typed in each form and each form picked; loads in each torque unit, the unit linking;
 remembered choices; five refusals (the load past stall among them); the four examples.
+
+[↑ Index](#index)
+
+---
+
+<a id="h-bridge"></a>
+## H-bridge driver
+
+`calc: h-bridge` · Power electronics › Motors
+
+### What it shows
+
+How to drive a DC motor both ways with one chip. The four switches are drawn
+around the motor; those that conduct, and the wires that carry the current,
+are green. The four buttons at the top show the ways to use the bridge:
+- **Forward** and **Reverse**: two switches in diagonal conduct.
+- **Brake**: the two lower ones join the motor's ends, and it stops fast.
+- **Coast**: all four are off, and the motor slows by friction.
+
+"IN1 high, IN2 low" and the 1 and 0 on the drawing are the levels to put on
+the chip's pins. "For the speed" says which pin takes the PWM.
+
+The tool then gives the resistor that sets the current limit, the motor's
+stall current and the chip's temperature. Five drivers are offered:
+
+| Driver | Motor supply | Current limit |
+|---|---|---|
+| TI DRV8871 | 6.5 to 45 V | a resistor on ILIM |
+| TI DRV8876 | 4.5 to 37 V | a resistor on IPROPI, and a voltage on VREF |
+| TI DRV8833 (two bridges) | 2.7 to 10.8 V | a sense resistor under the bridge |
+| TI DRV8838 | 0 to 11 V | none |
+| Toshiba TB6612FNG (two bridges) | 4.5 to 13.5 V | none |
+
+### Sources
+
+- **TI SLVA504A**, "Calculating Power Dissipation for a H-Bridge or Half
+  Bridge Driver": where the heat comes from. Read as text.
+- **TI datasheets DRV8871 (SLVSCY9B), DRV8876 (SLVSDS7B), DRV8833 (SLVSAR1E)
+  and DRV8838 (SLVSBA4F).** The text was read as text; the curves of RDS(on)
+  against temperature were read by eye on the rendered pages.
+- **Toshiba TB6612FNG datasheet (30 June 2007).** Its tables and its power
+  curve were read on the rendered pages.
+
+The order codes are listed as active in TI's datasheets. Toshiba's datasheet
+gives the name TB6612FNG only.
+
+### What it means
+
+**The stall current.** A turning motor makes a voltage against its supply, the
+back-EMF. At rest it makes none, so only the winding's resistance holds the
+current back: 12 V on 2 Ω is nearly 5 A for a motor that runs on 1 A. This
+happens at every start. Measure the winding with an ohmmeter, at several
+positions of the shaft, and keep the lowest value.
+
+**The current limit.** When the current reaches the limit, the chip cuts the
+drive for a moment, then tries again, many times a second. Set it above the
+running current, or it will act while the motor works, and below what the chip
+stands. The tool shows its range: the chip's own spread and the tolerance of
+your resistor.
+
+**Without a limit**, the stall current must stay within the chip's maximum.
+Otherwise only its protection remains, and a design should not count on it.
+The TB6612FNG stands 3.2 A, but for 10 ms.
+
+**The heat.** The current always crosses two switches. Each is a small
+resistance, RDS(on), so the chip heats with the square of the current. RDS(on)
+rises as the chip warms, which heats it more; the tool searches for the
+temperature where the two agree. Above 150 °C the chip may shut down.
+
+### Why the values are these
+
+- **RDS(on)** is the typical value, high side plus low side. "With the highest
+  RDS(on)" repeats the calculation with the datasheet's maximum.
+- **The temperature** uses the maker's figure for its test board (41.1 °C/W
+  for the DRV8871, 44.3, 40.5 and 60.9 for the others). Toshiba gives a power
+  instead: 0.89 W at 25 °C on a 50 × 50 mm board, down to nothing at 150 °C,
+  so 140 °C/W. Your board can be better or worse, and it is the largest
+  unknown here.
+- **"Stalled for long"** is the temperature with the motor blocked, at the
+  limit, once it has settled. A start is short; a blocked motor can stay so.
+- **The PWM's heat** has two parts: the edges, and the dead time, when the
+  current crosses a body diode. TI gives no edge time for the DRV8871, and no
+  diode voltage for the DRV8833 and DRV8838; the row says which part is
+  counted.
+- **The DRV8876's limit** has an accuracy up to 2 A only. Its IPROPI pin gives
+  3 mA at most, so the limit stops at 3 A.
+- **The DRV8833 below 5 V** conducts less well: RDS(on) goes from 0.36 Ω at
+  5 V to 0.45 Ω at 2.7 V.
+
+### Checked against
+
+- TI's DRV8871 example, 0.8 A in air at 58 °C: about 0.72 Ω, 0.46 W and 80 °C.
+  The tool gives 0.723 Ω, 0.463 W and 80 °C, with the resistance of the test
+  board instead of the 48 °C/W of the example.
+- TI's DRV8876 example, 0.5 A in air at 85 °C: 97 °C with 35 °C/W. The tool
+  gives 100 °C with the 44.3 °C/W of the datasheet's table.
+- Thirteen other settings, recalculated with a separate program.
+
+### Limits of this tool
+
+- **One bridge at a time.** The DRV8833 and TB6612FNG hold two; when both
+  work, their heat adds up.
+- The running current is taken as steady. A small motor with a slow PWM has a
+  rippled current, which heats a little more.
+- **The DRV8838's and TB6612FNG's RDS(on)** are given at 5 V. On a lower
+  supply the DRV8838 can heat more.
+- **Decoupling is not drawn.** Every one of these chips needs a ceramic
+  capacitor beside its supply pin and a larger one near it; the datasheets give
+  the values.
 
 [↑ Index](#index)
 

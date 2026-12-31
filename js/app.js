@@ -774,6 +774,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "level-shifter") return renderLevelShifter(domain, tool, favId);
   if (calcId === "diff-bus") return renderDiffBus(domain, tool, favId);
   if (calcId === "current-sense") return renderCurrentSense(domain, tool, favId);
+  if (calcId === "h-bridge") return renderHBridge(domain, tool, favId);
   if (calcId === "board-reference") return renderBoardReference(domain, tool, favId);
   if (calcId === "copper-weight") return renderCopperWeight(domain, tool, favId);
   if (calcId === "annular-ring") return renderAnnularRing(domain, tool, favId);
@@ -35676,6 +35677,7 @@ const GLOSSARY = [
   ["Flyback diode", "Freewheeling diode", "A diode across a relay or motor coil that gives its current a path when the switch opens, so the coil's spike can't kill the switch.", ["relay-driver"]],
   ["Free-space path loss", "FSPL", "How a radio signal spreads out with distance in open space: 20 log(4π d ÷ λ) dB.", ["path-loss"]],
   ["Fresnel zone", "", "The ellipse-shaped space around a radio path that must be mostly clear (60 % of the first zone) for full signal.", ["fresnel"]],
+  ["H-bridge", "", "Four switches around a motor: one diagonal drives it forward, the other in reverse, and the two lower ones brake it.", ["h-bridge"]],
   ["Henry", "H", "The SI unit of inductance: a current changing by one ampere a second induces one volt.", ["si-units"]],
   ["Hexadecimal", "Hex", "Base 16, digits 0–9 and A–F; one hex digit is four bits, so a byte is two.", ["dec-hex-bin"]],
   ["hFE, β", "Current gain", "A BJT's collector current ÷ base current. It varies widely from part to part and with current, so designs avoid depending on it.", ["transistor-example", "transistor-bias"]],
@@ -37851,6 +37853,237 @@ function renderCurrentSense(domain, tool, favId) {
         show();
       };
       if (own) el.onblur = () => { if (state[key] === null) el.value = proposed(key); };
+    });
+  }
+
+  paint();
+}
+
+// ---------- H-bridge driver ----------
+// Read this session, all from the makers. TI SLVA504A (heat in a bridge: RDS(on) x I^2 in the two switches that conduct, the edges, the dead time in the body diode; text).
+// TI DRV8871 (SLVSCY9B): ITRIP = 64 kV / RILIM, 59 to 69 kV, RILIM >= 15 k, 3.6 A peak, 220 ns dead time, no edge time given; its example: 0.8 A, 58 C, about 80 C.
+// TI DRV8876 (SLVSDS7B): ITRIP = VREF / (RIPROPI x 1000 uA/A), the mirror's error by current up to 2 A, at most 3 mA out of IPROPI, so 3 A; PSW = 0.5 VM I (tr + tf) f.
+// TI DRV8833 (SLVSAR1E): ICHOP = 0.2 V / RSENSE, 160 to 240 mV. TI DRV8838 (SLVSBA4F) and Toshiba TB6612FNG (2007-06-30): no current limit to set. The TI texts were
+// read as text; the RDS(on) curves and Toshiba's tables from the rendered pages.
+// r: RDS(on), high side + low side, typical at 25 C; rx: the highest at 25 C; k: the curve against temperature, as a factor; th: junction to air, C/W, on the
+// maker's board; edge: rise + fall, s; dead: the two dead times, s; vd: the body diode; iq: the chip's own current; run / most: the highest current, running and in peaks
+const HB_PARTS = {
+  drv8871: { label: "DRV8871", order: "TI DRV8871DDAR", vm: [6.5, 45], fmax: 200, r: 0.565, rx: 0.68, k: [[25, 1], [80, 1.28], [100, 1.395], [128, 1.565]], th: 41.1, edge: 0, dead: 440e-9, vd: 0.8, iq: 3e-3, run: 3.5, most: 3.6,
+    pin: "ILIM", rmin: 15e3, set: () => ({ base: 64e3, lo: 59e3, hi: 69e3 }) },
+  drv8876: { label: "DRV8876", order: "TI DRV8876PWPR", vm: [4.5, 37], fmax: 100, r: 0.7, rx: 0.84, k: [[25, 1], [85, 1.25], [125, 1.47], [150, 1.62]], th: 44.3, edge: 300e-9, dead: 600e-9, vd: 0.9, iq: 3e-3, run: 3.5, most: 3.5,
+    pin: "IPROPI", cap: 3, set: (st) => ({ base: st.vref * 1000 }) },
+  drv8833: { label: "DRV8833", order: "TI DRV8833PWPR", vm: [2.7, 10.8], fmax: 0, r: 0.36, rx: 0.535, k: [[25, 1], [85, 1.12]], th: 40.5, edge: 340e-9, dead: 0, vd: 0, iq: 1.7e-3, run: 1.5, most: 2,
+    pin: "AISEN", foot: true, set: () => ({ base: 0.2, lo: 0.16, hi: 0.24 }) },
+  drv8838: { label: "DRV8838", order: "TI DRV8838DSGR", vm: [0, 11], fmax: 250, r: 0.28, rx: 0.33, k: [[25, 1], [85, 1.185]], th: 60.9, edge: 376e-9, dead: 0, vd: 0, iq: 0.8e-3, run: 1.8, most: 1.8 },
+  tb6612: { label: "TB6612", order: "Toshiba TB6612FNG", vm: [4.5, 13.5], fmax: 100, r: 0.5, rx: 0.7, k: [[25, 1], [150, 1]], th: 140, edge: 65e-9, dead: 280e-9, vd: 1, iq: 0, run: 1, most: 1.2 },
+};
+// what each way of driving asks of the pins: [the pins held, then the pin that takes the PWM for the speed]
+const HB_WAYS = { fwd: "Forward", rev: "Reverse", brake: "Brake", coast: "Coast" };
+const HB_IN = { fwd: ["1", "0", "IN1 high, IN2 low", "IN1 high, PWM on IN2"], rev: ["0", "1", "IN1 low, IN2 high", "IN2 high, PWM on IN1"], brake: ["1", "1", "IN1 and IN2 high"], coast: ["0", "0", "IN1 and IN2 low"] };
+const HB_PINS = { fwd: ["0", "1", "PH low, EN high", "PWM on EN"], rev: ["1", "1", "PH high, EN high", "PWM on EN"], brake: ["0", "0", "EN low"], coast: ["–", "–", "nSLEEP low"] };
+const HB_NOTES = {
+  fwd: "An H-bridge is four switches (MOSFETs) around the motor. Two in diagonal send the current from OUT1 to OUT2; the other two are off.",
+  rev: "The other diagonal conducts: the current goes from OUT2 to OUT1 and the motor turns the other way.",
+  brake: "The two lower switches join the motor's ends. While it turns, it is a generator in short circuit, and it stops fast.",
+  coast: "The four switches are off. The current left in the winding goes back to the supply through the body diodes, then the motor slows by friction.",
+};
+const HB_NOTE = " A motor at rest makes no back-EMF, so only its winding holds the current back: this is the stall current, drawn at every start. A driver with a limit chops it. The chip heats by I² × RDS(on), the resistance of the two switches that conduct. Its temperature is for the maker's test board; a small board runs hotter.";
+
+function renderHBridge(domain, tool, favId) {
+  const C = "h-bridge";
+  const IU = { A: 1, mA: 1e-3 };
+  const state = {
+    way: pref(C, "way", "fwd", Object.keys(HB_WAYS)), part: pref(C, "part", "drv8871", Object.keys(HB_PARTS)), tol: pref(C, "tol", 1, STD_TOLS), vref: pref(C, "vref", 3.3, [2.5, 3.3]),
+    iu: pref(C, "iu", "A", Object.keys(IU)), tu: pref(C, "tu", "°C", ["°C", "°F"]),
+    vm: 12, i: 1, rw: 2, lim: 2.5, f: 20, ta: 25,
+  };
+  const n3 = (v) => String(Number(v.toPrecision(3))), si = (v, u) => siFormat(Number(v.toPrecision(3)), u, 3), fmt = boxFmt;
+  const v4 = (v) => `${Number(v.toPrecision(4))} V`;
+  const P = () => HB_PARTS[state.part], limited = () => !!P().set;
+  const toU = (c) => (state.tu === "°F" ? c * 1.8 + 32 : c), fromU = (t) => (state.tu === "°F" ? (t - 32) / 1.8 : t);
+  const deg = (c) => (c >= 150 ? `over ${toU(150)} ${state.tu}` : `${Math.round(toU(c))} ${state.tu}`);
+
+  // ---------------- the numbers ----------------
+  // the DRV8833's switches lose conduction below 5 V: 450 mOhm typical at 2.7 V
+  const r25 = (p) => (state.part === "drv8833" && state.vm < 5 ? p.r + (0.09 * (5 - state.vm)) / 2.3 : p.r);
+  const run = (p) => (state.part === "tb6612" && state.vm < 5 ? 0.4 : p.run);
+  function warm(p, t) {
+    let i = p.k.findIndex(([x]) => t <= x);
+    i = i < 0 ? p.k.length - 1 : Math.max(1, i);
+    const [x0, y0] = p.k[i - 1], [x1, y1] = p.k[i];
+    return y0 + ((y1 - y0) * (t - x0)) / (x1 - x0);
+  }
+  const pwm = (p, i) => (0.5 * state.vm * i * p.edge + p.vd * i * p.dead) * state.f * 1000;
+  // the chip's temperature and heat: RDS(on) rises with the temperature that it makes, so the balance is searched for, up to 150 C
+  function heat(p, i, r, f = true) {
+    const w = (t) => i * i * r * warm(p, t) + (f ? pwm(p, i) : 0) + state.vm * p.iq, over = (t) => t - state.ta - p.th * w(t);
+    let lo = state.ta, hi = Math.max(lo, 150);
+    if (over(hi) <= 0) return { t: 150, w: w(150), r: r * warm(p, 150) };
+    for (let n = 0; n < 60; n++) { const m = (lo + hi) / 2; if (over(m) > 0) hi = m; else lo = m; }
+    return { t: hi, w: w(hi), r: r * warm(p, hi) };
+  }
+  function problem() {
+    const p = P();
+    if (!(state.vm > 0)) return "Enter the motor's supply voltage.";
+    if (state.vm < p.vm[0] || state.vm > p.vm[1]) return `The ${p.label} runs a motor from ${p.vm[0]} to ${p.vm[1]} V.`;
+    if (!(state.i > 0)) return "Enter the motor's running current.";
+    if (!(state.rw > 0)) return "Enter the resistance of the motor's winding.";
+    if (limited() && !(state.lim > 0)) return "Enter the current limit you want.";
+    if (!(state.f >= 0)) return "Enter the PWM frequency, or 0 for none.";
+    if (p.fmax && state.f > p.fmax) return `The ${p.label} takes a PWM of ${p.fmax} kHz at most.`;
+    if (!(state.ta >= -40 && state.ta < 150)) return "Enter the temperature of the air around the board.";
+    const most = state.vm / (state.rw + r25(p));
+    return state.i >= most ? `With this winding the motor draws ${si(most, "A")} at most.` : "";
+  }
+  function calc() {
+    const p = P(), r = r25(p), stall = state.vm / (state.rw + r), now = heat(p, state.i, r), worst = heat(p, state.i, (r * p.rx) / p.r);
+    const k = { p, r, stall, now, worst, most: run(p) };
+    if (limited()) {
+      const s = p.set(state), tol = state.tol / 100;
+      k.res = nearestESeries(s.base / state.lim, eSeriesForTolerance(state.tol)).value;
+      k.trip = s.base / k.res;
+      if (s.lo) { k.lo = s.lo / (k.res * (1 + tol)); k.hi = s.hi / (k.res * (1 - tol)); }
+      else {
+        // the DRV8876's mirror: 7.5 mA below 0.15 A, 5 % to 0.5 A, 4 % to 2 A, no figure above
+        const e = k.trip < 0.15 ? 0.0075 / k.trip : k.trip < 0.5 ? 0.05 : 0.04;
+        k.spec = k.trip <= 2;
+        k.lo = k.trip / ((1 + e) * (1 + tol)); k.hi = k.trip / ((1 - e) * (1 - tol));
+      }
+      k.top = p.cap && k.trip > p.cap ? p.cap : p.most;
+    }
+    const held = limited() ? Math.min(stall, k.trip) : stall;
+    k.held = held; k.hot = heat(p, held, r, false);
+    // the highest running current that keeps the chip under 150 C, the maker's own maximum included
+    let lo = 0, hi = k.most;
+    if (heat(p, hi, r).t < 150) lo = hi; else for (let n = 0; n < 40; n++) { const m = (lo + hi) / 2; if (heat(p, m, r).t < 150) lo = m; else hi = m; }
+    k.can = lo;
+    return k;
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE) => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  const gnd = (x, y) => w(`M${x - 10} ${y} H${x + 10} M${x - 6} ${y + 4} H${x + 6} M${x - 2} ${y + 8} H${x + 2}`);
+  const zigV = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + (i % 2 ? -5 : 5)} ${y + 2 + i * 4}`; return `${z} L${x} ${y + 24}`; };
+  // an N-channel MOSFET on the vertical line x, drain at y, source at y + 28; s = 1 puts its gate on the left, -1 on the right; its body diode on the other side
+  function fet(x, y, s, on) {
+    const c = on ? GREEN : BLUE, ch = x - 9 * s, g = x - 13 * s, d = x + 9 * s;
+    return w(`M${g} ${y + 6} V${y + 22} M${g} ${y + 14} H${x - 20 * s} M${ch} ${y + 4} V${y + 9} M${ch} ${y + 11.5} V${y + 16.5} M${ch} ${y + 19} V${y + 24} M${x} ${y} V${y + 6.5} H${ch} M${ch} ${y + 21.5} H${x} V${y + 28} M${ch} ${y + 14} H${x} V${y + 21.5}`, c)
+      + `<path d="M${ch + 1 * s} ${y + 14} l${5 * s} -3 v6 Z" fill="${c}"/>` + w(`M${x} ${y + 3} H${d} V${y + 25} H${x} M${d - 4} ${y + 11} H${d + 4}`, c) + `<path d="M${d} ${y + 11} l-4 6 h8 Z" fill="${c}"/>`;
+  }
+  function diagram() {
+    const p = P(), k = problem() ? null : calc(), way = state.way, pins = state.part === "drv8838" ? HB_PINS[way] : HB_IN[way], names = state.part === "drv8838" ? ["PH", "EN"] : ["IN1", "IN2"];
+    const f = way === "fwd", r = way === "rev", b = way === "brake", on = (x) => (x ? GREEN : WIRE), a = 196, z = 286, m = (a + z) / 2, top = 24, bot = 134, h = p.foot ? 178 : 154;
+    // the chip's inputs, and the resistor that sets the limit
+    let o = `<rect x="38" y="36" width="70" height="${p.pin === "IPROPI" ? 70 : 52}" rx="4" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", 73, 28, p.label, BLUE) + w("M24 54 H38 M24 74 H38");
+    [0, 1].forEach((i) => { o += lbl("", 43, 58 + i * 20, names[i], GREY, "start") + lbl(`d${i + 1}`, 18, 58 + i * 20, pins[i], GREEN); });
+    if (limited() && !p.foot) {
+      const y = p.pin === "IPROPI" ? 106 : 88;
+      o += w(`M84 ${y} V${y + 6}`) + w(zigV(84, y + 6), GREEN) + w(`M84 ${y + 30} V${y + 34}`) + gnd(84, y + 34) + lbl("", 74, y + 15, p.pin, GREY, "end") + lbl("dres", 95, y + 23, k ? formatOhms(k.res) : "R", GREEN, "start");
+      if (p.pin === "IPROPI") o += w("M24 94 H38") + lbl("", 43, 98, "VREF", GREY, "start") + lbl("dvref", 21, 98, `${state.vref}`, BLUE, "end");
+    }
+    // the bridge: the wires that carry the motor's current are green
+    o += w(`M${m} ${top} H${a} V38`, on(f)) + w(`M${m} ${top} H${z} V38`, on(r)) + fet(a, 38, 1, f) + fet(z, 38, -1, r) + w(`M${a} 66 V79`, on(f)) + w(`M${z} 66 V79`, on(r)) + w(`M${a} 79 V92`, on(r || b)) + w(`M${z} 79 V92`, on(f || b));
+    o += fet(a, 92, 1, r || b) + fet(z, 92, -1, f || b) + w(`M${a} 120 V${bot} H${m}`, on(r || b)) + w(`M${z} 120 V${bot} H${m}`, on(f || b)) + w(`M${a} 79 H${m - 15} M${m + 15} 79 H${z}`, on(way !== "coast"));
+    o += `<circle cx="${m}" cy="79" r="15" stroke="${BLUE}" stroke-width="1.5"/>` + lbl("", m, 83, "M", BLUE) + lbl("", a - 6, 83, "OUT1", GREY, "end") + lbl("", z + 6, 83, "OUT2", GREY, "start");
+    o += w(`M${m} ${top} V18`) + lbl("dvm", m, 13, k ? v4(state.vm) : "VM", BLUE) + lbl("di", m, 110, f || r ? (k ? `${r ? "← " : ""}${si(state.i, "A")}${f ? " →" : ""}` : "current") : b ? "braking" : "all off", f || r ? BLUE : GREY);
+    o += p.foot ? w(`M${m} ${bot} V138`) + w(zigV(m, 138), GREEN) + gnd(m, 162) + lbl("dres", m + 12, 155, k ? formatOhms(k.res) : "R", GREEN, "start") + lbl("", m - 12, 155, p.pin, GREY, "end") : w(`M${m} ${bot} V140`) + gnd(m, 140);
+    return `<svg width="330" height="${h}" viewBox="0 0 330 ${h}" fill="none">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), p = k.p, lim = limited(), pins = (state.part === "drv8838" ? HB_PINS : HB_IN)[state.way];
+    const hot = k.now.t >= 150, big = state.i > k.most * (1 + 1e-9), low = lim && k.lo <= state.i, high = lim && (k.hi > k.top || (p.rmin && k.res < p.rmin)), wild = !lim && k.stall > p.most, never = lim && k.stall <= k.lo;
+    const sub = big ? `${si(state.i, "A")} is more than the ${p.label}'s ${si(k.most, "A")}` : hot ? "too hot when running: the chip would shut down" : high ? `the limit can reach ${si(k.hi, "A")}, the ${p.label} takes ${si(k.top, "A")}` : low ? `the limit can act from ${si(k.lo, "A")}, while the motor runs` :
+      wild ? `a start or a stall is above the ${p.label}'s ${si(p.most, "A")}` : never ? "the motor stalls below the limit, which never acts" : lim ? `at a start or a stall, held near ${si(k.trip, "A")}` : `even stalled, it stays within the ${p.label}'s ${si(p.most, "A")}`;
+    const bad = big || hot || high || low || wild, sw = pwm(p, state.i);
+    const temp = cell("Chip, running", hot ? `&gt; ${toU(150)} ${state.tu}` : deg(k.now.t), "t3", hot ? RED : "");
+    const trio = lim ? cell("Limit resistor", formatOhms(k.res), "t1", high || low ? RED : "") + cell("Stall current", si(k.stall, "A"), "t2") + temp : cell("Stall current", si(k.stall, "A"), "t1", wild ? RED : "") + cell("Heat, running", si(k.now.w, "W"), "t2") + temp;
+    let rows = lim ? row("Limit", k.spec === false ? `${si(k.trip, "A")}, no accuracy given above 2 A` : `${n3(k.lo)} to ${n3(k.hi)} A, near ${n3(k.trip)} A`, "lim", high || low ? RED : "") : row("Limit", "none on this chip", "lim");
+    if (p.foot) rows += row("Sense resistor", `loses ${si(k.held * k.held * k.res, "W")} at a stall`, "sense");
+    if (lim) rows += row("Heat, running", si(k.now.w, "W"), "heat");
+    rows += row("In its switches", `${si(state.i * state.i * k.now.r, "W")}, RDS(on) ${n3(k.now.r)} Ω`, "cond") + row("From the PWM", state.f ? `${si(sw, "W")}${!p.edge ? ", dead time only" : !p.dead ? ", edges only" : ""}` : "none", "pwm");
+    rows += row("With the highest RDS(on)", deg(k.worst.t), "worst", k.worst.t >= 150 ? RED : "") + row("Stalled for long", !lim && wild ? "the chip's protection must act" : deg(k.hot.t), "hot", (!lim && wild) || k.hot.t >= 150 ? RED : "");
+    rows += row("Can run at", k.can < 0.001 ? "no current at all" : k.can >= k.most ? `${si(k.most, "A")}, the chip's own maximum` : `${si(k.can, "A")}, then ${toU(150)} ${state.tu}`, "can") + row("Left for the motor", `${n3(state.vm - state.i * k.now.r)} V of ${v4(state.vm)}`, "left");
+    rows += row(HB_WAYS[state.way], pins[2], "pins") + (pins[3] ? row("For the speed", state.part === "tb6612" ? "PWM on the PWM pin" : pins[3], "speed") : "") + row("Driver", `${p.order}, ${p.vm[0]} to ${p.vm[1]} V`, "chip");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">${lim ? "Driver with a current limit" : "Driver without a current limit"}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${bad ? ` style="color:${RED}"` : ""}>${sub}</div>
+        </div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${HB_NOTES[state.way]}${HB_NOTE}</div></div>`;
+  }
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+  }
+
+  const example = (st) => () => {
+    Object.assign(state, { way: "fwd", tol: 1, iu: "A", tu: "°C", f: 20, ta: 25 }, st);
+    ["way", "part", "tol", "vref", "iu", "tu"].forEach((key) => setPref(C, key, state[key]));
+    paint();
+  };
+  useExamples([
+    { title: "TI's DRV8871 example", note: "24 V, 0.8 A, limit 2.1 A, in air at 58 °C: the chip settles near 80 °C.",
+      apply: example({ part: "drv8871", vm: 24, i: 0.8, rw: 11.4, lim: 2.1, f: 5, ta: 58 }) },
+    { title: "TI's DRV8876 example", note: "24 V, 0.5 A, limit 1 A from 2.5 V: 2.49 kΩ. Air at 85 °C.",
+      apply: example({ part: "drv8876", vref: 2.5, vm: 24, i: 0.5, rw: 10, lim: 1, ta: 85 }) },
+    { title: "A small robot on two cells", note: "7.4 V and a 1 A limit: a 0.2 Ω sense resistor under the bridge.",
+      apply: example({ part: "drv8833", vm: 7.4, i: 0.3, rw: 3, lim: 1 }) },
+    { title: "A toy motor on 5 V", note: "The DRV8838 has no limit, but this motor stalls at 1.17 A.",
+      apply: example({ part: "drv8838", vm: 5, i: 0.2, iu: "mA", rw: 4 }) },
+    { title: "Too much motor for a TB6612", note: "It stalls at 4.8 A; the chip is made for 1.2 A.",
+      apply: example({ part: "tb6612", vm: 12, i: 0.6, rw: 2 }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const sel = (attr, list, cur, cls = "") => `<select ${cls ? `class="${cls}" ` : ""}${attr}>${list.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const box = (name, key, v, unit, extra = "") => `<div class="field"><label><span class="field-name"${extra ? ' style="flex:none"' : ""}>${name}</span>${extra}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${v}" />${unit}</div></div>`;
+    const amps = (n) => sel(`data-iu="${n}"`, [["A", "A"], ["mA", "mA"]], state.iu), lim = limited();
+    const vBox = box("Motor supply", "vm", fmt(state.vm), fixed("V")), iBox = box("Running current", "i", fmt(state.i / IU[state.iu]), amps(1)), rBox = box(lim ? "Winding resistance" : "Winding", "rw", fmt(state.rw), fixed("Ω"));
+    const lBox = lim ? box("Limit", "lim", fmt(state.lim / IU[state.iu]), amps(2), state.part === "drv8876" ? sel("data-vref", [[3.3, "VREF 3.3 V"], [2.5, "VREF 2.5 V"]], state.vref, "label-select") : "") : "";
+    const fBox = box("PWM", "f", fmt(state.f), fixed("kHz")), tBox = box(lim ? "Air around" : "Air", "ta", fmt(Number(toU(state.ta).toPrecision(6))), sel("data-tu", [["°C", "°C"], ["°F", "°F"]], state.tu));
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Drive a DC motor both ways")}
+
+      <div class="mode-pills">${Object.entries(HB_WAYS).map(([key, name]) => `<button class="pill ${key === state.way ? "active" : ""}" data-pill="${key}" style="${key === state.way ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        ${sel("data-part", Object.keys(HB_PARTS).map((p) => [p, `${HB_PARTS[p].label} · ${HB_PARTS[p].vm[1]} V`]), state.part, "label-select")}${lim ? sel("data-tol", STD_TOLS.map((t) => [t, `±${t}% · ${eSeriesForTolerance(t)}`]), state.tol, "label-select") : ""}
+      </div>
+      <div class="field-pair">${vBox}${iBox}</div>
+      ${lim ? `<div class="field-pair">${rBox}${lBox}</div><div class="field-pair">${fBox}${tBox}</div>` : `<div class="field-pair">${rBox}${fBox}${tBox}</div>`}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(["Stall current = VM / (winding + RDS(on))", { drv8871: "R = 64 kV / limit", drv8876: "R = VREF / (limit × 1 mA/A)", drv8833: "R = 0.2 V / limit" }[state.part] || "Heat = I² × RDS(on) + PWM + VM × IQ", "Chip = air + RθJA × heat", "PWM heat = f × I × (VM × edges / 2 + VD × dead time)"],
+        "From the makers' datasheets and TI's SLVA504A. RDS(on) is the typical value, the high side plus the low side, raised with the chip's temperature along the maker's curve; Toshiba gives none, so its value stays that of 25 °C. The limit's range adds the chip's spread and the resistor's tolerance.")}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (m) => { state.way = m; setPref(C, "way", m); paint(); });
+    const on = (attr, fn) => app.querySelectorAll(`[${attr}]`).forEach((el) => { el.onchange = () => { fn(el.value); paint(); }; });
+    on("data-iu", (v) => { state.iu = v; setPref(C, "iu", v); });
+    on("data-tu", (v) => { state.tu = v; setPref(C, "tu", v); });
+    on("data-tol", (v) => { state.tol = Number(v); setPref(C, "tol", state.tol); });
+    on("data-vref", (v) => { state.vref = Number(v); setPref(C, "vref", state.vref); });
+    on("data-part", (v) => { state.part = v; setPref(C, "part", v); });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
+        state[key] = key === "ta" ? fromU(v) : key === "i" || key === "lim" ? v * IU[state.iu] : v;
+        show();
+      };
     });
   }
 

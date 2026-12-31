@@ -120,6 +120,10 @@ def sections_from_manual():
         # The breadcrumb line and the back link are the page template's job.
         body = re.sub(r"^`calc: [^`]+`[^\n]*\n", "", body.lstrip("\n"))
         body = re.sub(r"\n\[↑ Index\]\(#index\)\s*$", "", body.rstrip())
+        # A section without its closing "---" would swallow the next one unseen.
+        inside = re.search(r'<a id="([a-z0-9-]+)"></a>\n## ', body)
+        if inside:
+            sys.exit(f"MANUAL.md: the section {cid} has no closing ---, so {inside.group(1)} is lost inside it.")
         out[cid] = (title, body)
     return out
 
