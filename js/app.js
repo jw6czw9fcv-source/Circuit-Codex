@@ -423,7 +423,7 @@ function toolChip(calc) {
 
 // Home is search, then the domains. The "Most used" chips, the "By task"
 // cards, the "Recent" row and the "By domain" heading were removed on
-// 2026-12-01 (Pierre) so the home fits one screen; the task pages (renderTask)
+// 2026-12-01 so the home fits one screen; the task pages (renderTask)
 // stay reachable by their old links, and the recent list is still kept.
 function renderHome() {
   const domains = DOMAINS.filter(d => d.id !== "tools");
@@ -497,7 +497,7 @@ function seeAlsoHTML(sec) {
   }).join("");
 }
 
-// Small cross-sections beside the impedance tools' names (Pierre,
+// Small cross-sections beside the impedance tools' names (
 // 2026-11-07), so the structures can be told apart in a list: copper and
 // planes blue, the dielectric's outline grey, as in the tools' drawings.
 const THUMB_PARTS = {
@@ -535,7 +535,7 @@ function toolNameHTML(t, crumb) {
 
 // An entry can open another section's tool on one of its pills (`opens` and
 // `pick` in data.js): Vias & layout's "BGA land pattern" opens the IPC-7351
-// land pattern tool on BGA (Pierre, 2026-12-09). The tool reads OPEN_PICK once.
+// land pattern tool on BGA (2026-12-09). The tool reads OPEN_PICK once.
 var OPEN_PICK = null;
 function entryClick(t, key) {
   if (t.calc) return `location.hash='/tool/${encodeURIComponent(key)}/${t.calc}'`;
@@ -984,7 +984,7 @@ function trim(n) {
 
 // A number for an input box (or a box-like calculated field). A typed or clean value shows as it is, up to 8 significant digits (433.92,
 // 10.000123); a long figure from a unit conversion or a linked box (1.6 mm is 62.99212598 mil) is rounded to 3 significant digits, as
-// the results are (Pierre: 3.94, 11.8, 126: two decimals, one or none as the size calls for). Display only: the tool keeps computing with
+// the results are (3.94, 11.8, 126: two decimals, one or none as the size calls for). Display only: the tool keeps computing with
 // the exact value it holds. n is the rounding for a long figure: 3, or more where a box must resolve something finer (an ADC code's
 // voltage keeps the digits that resolve one LSB). calc: the box shows a computed value right now (a width solved for a typed impedance),
 // so it is rounded even when short: a solver can land on 31.287428, which is no typed figure.
@@ -1789,7 +1789,7 @@ function eSeriesForTolerance(tol) {
 
 // The tolerance of the resistors you will use picks the E series, in a select
 // at the right of a "Your inputs" heading above the inputs, as in the Passive
-// components tools (Pierre, 2026-11-09: one rule across the app).
+// components tools (2026-11-09: one rule across the app).
 const STD_TOLS = [0.1, 0.5, 1, 2, 5, 10, 20];
 function tolHeading(id, tol) {
   return `<div class="section-label" style="color:#8FC1F5">Your inputs
@@ -6818,7 +6818,7 @@ function renderWireGauge(domain, tool, favId) {
 // width, as the appendix lists it. Their worked example checks the units: a
 // 100 mil, 2 oz trace at 10 A rises "just under 40 °C" outside and "only
 // 33 °C" inside (39.4 and 32.5 here, with 2 oz = 2.74 mil). IPC-2152 is
-// the standard used (Pierre); the older IPC-2221 curves are not.
+// the standard used; the older IPC-2221 curves are not.
 const TRACE_OZ = [0.5, 1, 2, 3];
 const TRACE_OZ_MIL = 1.37;                 // 1 oz/ft² of copper, in mils (34.8 µm)
 const TRACE_W_UNITS = { mil: 1, mm: 1 / 0.0254 };          // to mils
@@ -8254,7 +8254,7 @@ function renderFilmCapacitorCode(domain, tool, favId) {
   // IEC 60062 tolerance letters as film capacitors use them (clause 5,
   // table 6, read in GOST IEC 60062-2014, the identical text of the 2004
   // edition). H is ±3% there. WIMA, TDK and KEMET use H for ±2.5% in their
-  // part numbers; Pierre chose the standard's text, and the manual says so.
+  // part numbers; the standard's text was chosen, and the manual says so.
   const FILM_TOL = { F: 1, G: 2, H: 3, J: 5, K: 10, M: 20 };
 
   function numericCode(pF) {
@@ -11363,8 +11363,8 @@ function renderLinearRegulator(domain, tool, favId) {
 // edge allows is L = V dt / dI (eq. 16, 1 ns: 4.5 pH). A capacitor is
 // ESR + jωESL + 1/(jωC), |Z| = √(ESR² + (ωESL − 1/ωC)²) (eq. 4), lowest, at
 // ESR, at its resonance 1 / (2π √(ESL C)) (eq. 8); n alike in parallel are
-// nC, ESL/n, ESR/n, the resonance unchanged (eq. 18–22). Boards mix values
-// (Pierre): kinds in parallel add as complex admittances, and between two
+// nC, ESL/n, ESR/n, the resonance unchanged (eq. 18–22). Boards mix values.
+// Kinds in parallel add as complex admittances, and between two
 // resonances they make an anti-resonance peak (AVX; ROHM 63AN091E), which
 // the sweep finds. Measured ESL (AVX): 1206 about 1250 pH, 0612 LICC 550 pH,
 // 0612 IDC 175 pH, 0508 IDC 110 pH.
@@ -11866,12 +11866,12 @@ function renderViaCurrent(domain, tool, favId) {
 // rev B gives SAC solder 57 W/m·K. N vias in parallel divide θ by N
 // (Fineline); the FR-4 between them is left out (Fineline: "2-3 K/W per via"
 // lower if counted). The number of vias and their θ are two live boxes, as
-// Pierre asked: either one sets the other.
+// Linked: either one sets the other.
 // Under an exposed pad, TI AN-1520 (SNVA183B, April 2013) sets the most vias
 // by the pad's size and "1.2 mm distance between vias" (its figure 13: a
 // 7 × 7 mm pad holds 6 × 6 = 36, the vias whole on the pad), puts fewer
 // "near the periphery", and recommends 0.33 mm: 0.2 mm raises θJA "about
-// 15∼25%" on a pad holding 4 or fewer, under 10 % with 9 or more. Pierre's
+// 15∼25%" on a pad holding 4 or fewer, under 10 % with 9 or more. The design
 // rule: a 13 mil drill, down to 10 mil for a smaller IC.
 const TV_PITCH = 1.2e-3;
 const TV_K_CU = 384;
@@ -11996,7 +11996,7 @@ function renderThermalVias(domain, tool, favId) {
           <div class="result-sub" data-res="sub">${sub}</div>
         </div>`;
     const warn = (t) => `<span style="color:#E0A85E">${t}</span>`;
-    // The drill against Pierre's 13 mil, 10 mil for a smaller IC, and
+    // The drill against the rule's 13 mil, 10 mil for a smaller IC, and
     // AN-1520's 0.33 mm.
     const mil = drill() / 25.4e-6;
     const size = mil >= 12.99 ? "as AN-1520 advises"
@@ -12690,7 +12690,7 @@ function renderInrushLimiter(domain, tool, favId) {
     const heat = (p) => s.i * s.i * (rRun(p, s.i) ?? p[6]);
     const fits = ICL_SL10.filter(([, r25, tol, imax, ej]) => r25 * (1 - tol / 100) >= rMin && ej >= energy && imax >= s.i && vOk).sort((a, b) => heat(a) - heat(b));
     // The voltage each part loses while running, as a share of the supply;
-    // over 2 % (Pierre's threshold) it is flagged.
+    // over 2 % (a threshold of this tool) it is flagged.
     const shown = fits.slice(0, 4);
     let lossy = false;
     const rows = shown.map((p) => {
@@ -12988,7 +12988,7 @@ function renderVswr(domain, tool, favId) {
 
 // ---------- Coax impedance ----------
 // A round coaxial line, Wadell, Transmission Line Design Handbook (1991,
-// Pierre's copy), §3.2.1 (p47–49, read): Z0 = η0/(2π √εr) ln(D/d), "exact
+// a copy), §3.2.1 (p47–49, read): Z0 = η0/(2π √εr) ln(D/d), "exact
 // for the case of an infinitely long line"; the first higher mode, TE11,
 // starts near λc ≈ π (D + d)/2 in the dielectric (3.2.1.12, "generally
 // accurate to 3% for 50 Ω lines"); his example (§3.2.1.1): a 0.040 in pin
@@ -13605,7 +13605,7 @@ function renderCoaxStandards(domain, tool, favId) {
 // How much slower than light a wave travels on a line: VF = v/c = 1/√εr
 // (εr the dielectric's, or εeff for a microstrip). Belden's data sheets
 // call it "velocity of propagation" (66 % solid PE, 70 % PTFE, 82 % foam
-// PE; read). Wadell (Transmission Line Design Handbook, Pierre's copy,
+// PE; read). Wadell (Transmission Line Design Handbook, a copy,
 // §2.8.3, p32–35, read): the guided wavelength λg = c/(f √εr), and a
 // shorted lossless line has Zin = j Z0 tan(2π l/λ), infinite at l = λ/4
 // ("series LC resonator" is his name for l = nλ/4); his example (2.8.3.1),
@@ -23192,7 +23192,7 @@ function renderFlyback(domain, tool, favId) {
 // for the copper's thickness, w' = w + ((1 + 1/εr)/2)(t/π) ln(4e /
 // √((t/h)² + ((1/π)/(w/t + 1.1))²)); εeff = (εr + 1)/2 + (εr − 1)/2 ×
 // ((1 + 12h/w)^−0.5 + 0.04 (1 − w/h)²) for w < h, without the last term
-// above. IPC-2141A (March 2004, §4.2.2 [4-4]–[4-6], Pierre's copy) prints
+// above. IPC-2141A (March 2004, §4.2.2 [4-4]–[4-6], a copy) prints
 // the same εeff and Wheeler's Z0 but with εr,eff in place of εr, which reads
 // 12 to 14 % high; the tool keeps Wadell's. The slide's "IPC-2141" Z0 = 87 /
 // √(εr + 1.41) × ln(5.98h / (0.8w + t)), "only accurate for 50 Ohm traces",
@@ -23212,7 +23212,7 @@ function wadellMicrostripZ(w, h, t, er) {
 }
 // The older IPC microstrip Z0 (Peterson's slide 23, MT-094 eq. 3, AN-905).
 const ipcMicrostripZ = (w, h, t, er) => 87 / Math.sqrt(er + 1.41) * Math.log(5.98 * h / (0.8 * w + t));
-// IPC-2141A (March 2004, §4.4.1, Pierre's copy) [4-24]–[4-41]: the odd-mode
+// IPC-2141A (March 2004, §4.4.1, a copy) [4-24]–[4-41]: the odd-mode
 // impedance of an edge-coupled surface microstrip pair, Z0,o = Z0 √(εeff /
 // εeff,o) / (1 − Z0/η0 √εeff Q10), u = w/h, g = s/h, Z0 and εeff one paper-
 // thin trace alone (Wadell's, IPC's [4-6]). As printed it matches the field
@@ -23240,7 +23240,7 @@ function ipcCoupledMicrostripOdd(w, s, h, t, er) {
   const q10 = (q2 * q4 - q5 * Math.exp(Math.log(u) * q6 * u ** -q9)) / q2;
   return z0 * Math.sqrt(e0 / eo) / (1 - z0 / 376.730313668 * Math.sqrt(e0) * q10);
 }
-// Laminates from their makers' data sheets (Pierre, 2026-11-08: a
+// Laminates from their makers' data sheets (2026-11-08: a
 // reference table that also feeds every impedance tool's material picker).
 // er is the value the pickers take: Rogers' "design Dk" where given (their
 // recommendation for circuit design, 8 to 40 GHz), otherwise the sheet's
@@ -23293,7 +23293,7 @@ function matOptions(cur) {
     + opt(["custom", MS_MATERIALS.custom]);
 }
 
-// The length pickers of a PCB impedance tool, linked (Pierre: a unit
+// The length pickers of a PCB impedance tool, linked (a unit
 // changes from any box): the cross-section's (mm or mil), the copper's (oz,
 // µm or mil), a solder mask's (µm or mil) and a coupled length's (mm, cm or
 // in) switch to metric or to imperial together. oz, a copper weight rather
@@ -23571,7 +23571,7 @@ function renderMicrostrip(domain, tool, favId) {
   paint();
 }
 
-// Core and prepreg εr in the stripline tools (Pierre, 2026-11-08): with
+// Core and prepreg εr in the stripline tools (2026-11-08): with
 // "Core + prepreg", εr under the trace (the core it is etched on; between
 // the traces in Broadside) and εr from the trace's bottom face out (the
 // prepreg) go to the solver as two layers; the formulas, which know one εr,
@@ -23585,7 +23585,7 @@ const TWO_ER = { one: "One εr", two: "Core + prepreg" };
 // 0.003 % of the solver for Hafner et al.'s strips, 0.34 % low for a strip
 // wider than the spacing (its stated error is under 0.5 %). Wadell's
 // Handbook (1991) prints it as 3.6.2.1 with η0/(2π√εr), twice this η0/(4π√εr)
-// (Pierre's copy, read): the 60 that IPC-2141A [4-9] and Peterson's slide
+// (a copy, read): the 60 that IPC-2141A [4-9] and Peterson's slide
 // carry comes from there. Wheeler's 1978 formula (IEEE
 // MTT-26, 866) as D. Hafner, M. Dressel and M. Scheffler give it ("Surface-
 // resistance measurements using superconducting stripline resonators", Rev.
@@ -23597,7 +23597,7 @@ const TWO_ER = { one: "One εr", two: "Core + prepreg" };
 // 127 µm, 49.79 Ω, both reproduced. Z. Peterson's slide 24 ("High Speed
 // Design Basics", Altium 2022) prints the same equation as Wadell's, with
 // 60 for 30, εr for e and πT/4(W + 1.1T) for the second term: the table
-// rules those out. IPC-2141A (March 2004, Pierre's copy) prints that same
+// rules those out. IPC-2141A (March 2004, a copy) prints that same
 // equation as its formula set 1 [4-9]–[4-11], with the 60 and πt/4(w +
 // 1.1t): the slide copied it. Shown beside it: IPC-2141A's formula set 2,
 // for w/b ≥ 0.35 Z0 = 94.15 / (√εr (w/b / (1 − t/b) + θ/π)), θ = 2b/(b − t)
@@ -23870,12 +23870,12 @@ function renderStripline(domain, tool, favId) {
 // ---------- Asymmetric stripline ----------
 // A trace between two ground planes but nearer one of them: the asymmetric
 // (or offset, off-centre) stripline, IPC-2141A's name (first built as Dual
-// stripline; Pierre renamed it 2026-11-05, as "dual stripline" is the
+// stripline; renamed 2026-11-05, as "dual stripline" is the
 // stack-up with two signal layers between the same planes, whose other layer
 // this tool leaves out). The big result is the field solver's (FS,
 // js/fieldsolver.js stripline with h1), since 2026-11-07. For comparison,
 // the two published closed forms Wadell gives (Transmission Line Design
-// Handbook, 1991, §3.6.3, Pierre's copy):
+// Handbook, 1991, §3.6.3, a copy):
 // - Robrish's, extending Cohn's (3.6.3.1–3.6.3.13): for w/(b − t) < 0.35 a
 //   round wire of diameter d0 (3.6.3.4), Z0 = η0/(2π√εr) cosh⁻¹(sin(π c/b)
 //   coth(π d0/2b)), c the strip's centre above the lower plane; wider,
@@ -23960,7 +23960,7 @@ function renderDualStripline(domain, tool, favId) {
   // between the planes: H the dielectric on the nearer plane's side, C the
   // room the other layer leaves on the far side, far side − t − H. The
   // older one, as Montrose's "Printed Circuit Board Design Techniques for
-  // EMC Compliance", 2nd ed., prints it (§4.2.4, eq. 4.10, Pierre's PDF p117)
+  // EMC Compliance", 2nd ed., prints it (§4.2.4, eq. 4.10, PDF p117)
   // and other calculators still use it: 80/√εr ln(1.9(2H + T)/(0.8W + T))
   // (1 − H/(4(H + C + T))). IPC-2251's (4th working draft, February 2001,
   // as LearnEMC's calculator publishes it): the mean of two centred
@@ -24200,13 +24200,13 @@ function renderDualStripline(domain, tool, favId) {
 
 // ---------- Edge-coupled stripline ----------
 // Two edge-coupled traces centred between two ground planes (first named
-// Differential stripline; Pierre renamed it 2026-11-05, Broadside-coupled stripline
+// Differential stripline; renamed 2026-11-05, Broadside-coupled stripline
 // being a differential stripline too). The big result is the field
 // solver's (FS stripline, odd mode: Zdiff = 2 Zodd) since 2026-11-07, with
 // one trace alone and the even mode solved too. IPC-2141A's form below, the
 // big result before, is the comparison and the width search's estimate:
 // +0.0 to +3.6 % of the solver in the examples. IPC-2141A
-// (March 2004, §4.4.2, figure 4-6(b), Pierre's copy) [4-42]–[4-45], citing
+// (March 2004, §4.4.2, figure 4-6(b), a copy) [4-42]–[4-45], citing
 // its references 2 and 7, the odd-mode impedance of thick strips from the
 // zero-thickness ones: for s/t ≥ 5, 1/Z0,o = 1/Z0(w, t) + (C'f(t)/C'f(0))
 // (1/Z0,o(w, 0, s) − 1/Z0(w, 0)); for s/t < 5, 1/Z0,o = 1/Z0(w, t) +
@@ -24776,13 +24776,13 @@ function renderAsymDiffStripline(domain, tool, favId) {
 // the copper method below, the big result before, is the first comparison
 // and the width search's estimate: −1.0 to −0.3 % of the solver in the
 // examples. IPC-2141A (March 2004, §4.4.3, figure 4-6(c),
-// Pierre's copy) [4-46]–[4-48], citing its references 2, 8 and 9, for
+// a copy) [4-46]–[4-48], citing its references 2, 8 and 9, for
 // paper-thin strips: Z0,o = 293.9/√εr × (s/b) / tanh⁻¹(k), k solving w/b =
 // (1/π)(ln((1 + R)/(1 − R)) − (s/b) ln((k + R)/(k − R))), R = √(k(kb − s)/
 // (b − ks)), "nearly exact for w/s ≥ 0.35". Against tools/fd_lines.py the
 // ratio is 0.9934 for every geometry: the shape is exact and the constant
 // is η0π/4 = 295.9, not 293.9. Copper thickness is not in it, and 1 oz
-// lowers Zdiff by 6 to 25 %, so the big result (Pierre, 2026-11-05: the
+// lowers Zdiff by 6 to 25 %, so the big result (2026-11-05: the
 // most accurate value first) is the tool's copper method (not IPC's): the paper-
 // thin pair with the planes 2t closer (each strip's outer face where its
 // plane sees it), plus the admittance the copper adds to one strip between
@@ -24829,7 +24829,7 @@ function renderBroadsideStripline(domain, tool, favId) {
   };
   const h1 = () => (state.si.b - state.si.s) / 2 - state.si.t;
   // The big result: Zdiff with the copper (the tool's estimate, within
-  // 1.5 % of the solver; Pierre, 2026-11-05: the most accurate value first).
+  // 1.5 % of the solver; 2026-11-05: the most accurate value first).
   const zDiffAt = (w) => {
     const { s, b, t, er } = state.si, a = h1();
     if (!(t > 0)) return thinDiffAt(w);
@@ -25060,7 +25060,7 @@ function renderBroadsideStripline(domain, tool, favId) {
 // the outer face: Zdiff = 2 Z0,ms(w, t, h/2) by the field solver (FS
 // microstrip, 2026-11-07). With no plane, there is no common mode. For
 // comparison, Wheeler's paper-thin formulas as Wadell gives them (§3.3.5,
-// Pierre's copy, read), a = w/2, b = h/2: for a/b > 1, Z0 = η0/√εr / (a/b +
+// a copy, read), a = w/2, b = h/2: for a/b > 1, Z0 = η0/√εr / (a/b +
 // ln 4/π + (εr + 1)/(2π εr) ln(π e (a/b + 0.94)/2) + (εr − 1)/(2π εr²)
 // ln(e π²/16)), "less than 1%"; for a/b < 1, Z0 = η0/(π √((εr + 1)/2)) ×
 // (ln(4b/a) + (a/b)²/8 − (εr − 1)/(2(εr + 1)) (ln(π/2) + ln(4/π)/εr)).
@@ -25550,7 +25550,7 @@ function renderDiffMicrostrip(domain, tool, favId) {
 
 // ---------- Edge-coupled embedded ----------
 // (calc embedded-pair; built as Embedded pair, then Buried differential pair;
-// the industry names, Pierre, 2026-11-06)
+// the industry names, 2026-11-06)
 // A differential pair buried in the board: two edge-coupled traces on h1 of
 // dielectric over a ground plane, covered by the same dielectric up to H2
 // above the plane (Saturn PCB Toolkit's "Edge Cpld Embed"; H1/H2 as IPC-2141A
@@ -25806,7 +25806,7 @@ function renderEmbeddedPair(domain, tool, favId) {
 // the cover then air above) since 2026-11-07, solved twice: covered and bare.
 // The deep limit is the covered solve's η0 / (√εr S_air). IPC-2141A's blend
 // stays as the comparison: −1.1 to −0.1 % of the solver in the examples.
-// IPC-2141A (March 2004, §4.2.3, Pierre's copy) [4-7]:
+// IPC-2141A (March 2004, §4.2.3, a copy) [4-7]:
 // Z0,embedded = Z0,surf / √(e^(−2b/h) + (εr/εr,eff)(1 − e^(−2b/h))), with
 // b = h2 − h1 [4-8], figure 4-3(b) drawing h1 from the plane to the trace
 // and h2 from the plane to the top of the cover; its errata writes h1 for h.
@@ -26046,7 +26046,7 @@ function renderEmbeddedMicrostrip(domain, tool, favId) {
 // "Ground plane below" pill) or air under it. The big result is the field
 // solver's (FS coplanar, 2026-11-07): the coplanar grounds run to the box's
 // side wall, so they are taken as wide. For comparison, Wadell's
-// Transmission Line Design Handbook (1991, Pierre's copy, read):
+// Transmission Line Design Handbook (1991, a copy, read):
 // - §3.4.1, no plane: Z0 = 30π/√εeff,t × K(kt')/K(kt), kt = at/bt, at = a +
 //   Δ, bt = b − Δ, Δ = 1.25t/π (1 + ln(4πa/t)); εeff = 1 + (εr − 1)/2 ×
 //   K(k')K(k1)/(K(k)K(k1')), k = a/b, k1 = sinh(πa/4h)/sinh(πb/4h); εeff,t =
@@ -26327,7 +26327,7 @@ function renderCoplanar(domain, tool, favId) {
 // under it. The field solver (FS coplanar with pair, 2026-11-08) gives the
 // odd mode (Zdiff = 2 Zodd), the even mode, and the same pair without the
 // side grounds (they moved 50 times the cross-section away), the comparison.
-// Wadell's §4.4.2 and §4.4.3 (Pierre's copy, read) cover these structures,
+// Wadell's §4.4.2 and §4.4.3 (a copy, read) cover these structures,
 // but §4.4.3's β1 and k1 are not defined on its pages and §4.4.2 assumes an
 // infinitely thick substrate, so no formula is shown. The estimate the width
 // search starts from: Wadell's single CPW or CPWG (as Coplanar waveguide
@@ -26638,7 +26638,7 @@ function renderLaminates(domain, tool, favId) {
 // The time a signal takes along a trace, from its effective dielectric
 // constant: t = l √εeff / c, c = 299 792 458 m/s (1/c = 33.356 ps/cm).
 // Merges the placeholders "Effective dielectric constant" and "Signal
-// propagation delay" (Pierre, 2026-11-08). εeff: in a stripline, one
+// propagation delay" (2026-11-08). εeff: in a stripline, one
 // dielectric all round, exactly εr, whatever the trace; in a microstrip,
 // part of the field in air, the field solver's for the trace (Hammerstad's
 // formula while it works); or typed. Also the skew of a length mismatch,
@@ -26870,7 +26870,7 @@ function renderPropDelay(domain, tool, favId) {
 // travel at one speed. tools/fd_lines.py with the same steps gives the
 // cases' values.
 //
-// "Sine wave" (Pierre, 2026-11-08): a sine on the aggressor instead of a
+// "Sine wave" (2026-11-08): a sine on the aggressor instead of a
 // step. The pair splits exactly into its even and odd modes, each a single
 // line (Ze or Zo, its own speed) with a resistor R = ζ at both ends and half
 // the source; the victim is their difference. With Vg = 2 vs behind R on
@@ -27057,7 +27057,7 @@ function renderCrosstalk(domain, tool, favId) {
     const warn = (x) => `<span style="color:#E0A85E">${x}</span>`;
     const wait = "…";
     if (sine()) {
-      // In dB first, as RF crosstalk is quoted (Pierre); the volts for the
+      // In dB first, as RF crosstalk is quoted; the volts for the
       // swing entered after.
       const fs = !k ? wait : !micro() ? "0 V: the two couplings cancel" : `${db(k.far)} (${volt(k.far * s.vs)})`;
       return `<div class="result-field">
@@ -27603,7 +27603,7 @@ function renderButtonCells(domain, tool, favId) {
   }
 
   // The key to the cards: a coin cell from above (its + face), ⌀ across it, and from the side, H its thickness: the + can on top, full
-  // width, wraps the face and the edge; the − cap under it is narrower (Pierre's choice: + on top, as the cell lies + face up). The thickness is drawn larger than a CR2032's, to be seen.
+  // width, wraps the face and the edge; the − cap under it is narrower (a choice: + on top, as the cell lies + face up). The thickness is drawn larger than a CR2032's, to be seen.
   function diagram() {
     const BLUE = "#8FC1F5", GREY = "#8A9099", cx = 60, cy = 50, r = 32;
     const t = (x, y, s, a, c = BLUE, wt = 600) => `<text x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="${wt}" text-anchor="${a}">${s}</text>`;
@@ -30295,7 +30295,7 @@ function renderPlanarInductor(domain, tool, favId) {
 
 // ---------- Via impedance (R, L, C) ----------
 // A plated through via: its inductance, capacitance and resistance, and what they do to a signal. Sources, as read this session: B. C. Wadell,
-// "Transmission Line Design Handbook" (Artech House, 1991; Pierre's scanned copy, pages read as images): §5.9.1 (p370-375) a via modelled as a round wire
+// "Transmission Line Design Handbook" (Artech House, 1991; a scanned copy, pages read as images): §5.9.1 (p370-375) a via modelled as a round wire
 // or tube, Kasten's measured via; §6.2.3 (p384-385) Grover's tubular conductor L = 0.002 l [ln(2l / rho1) + ln zeta - 1] uH (l, rho1 in cm), ln zeta =
 // 0.25009128 - 0.0017049618 q - 0.51598981 q^2 + 0.37420782 q^3 - 0.10669571 q^4, q = rho2 / rho1, within 0.3 % of Grover's table. H. Johnson, "High-Speed
 // Digital Design" newsletters (sigcon.com, read as text): vol. 6 issue 04 and 08, a signal via between planes h apart with a return via s away,
@@ -30436,7 +30436,7 @@ function renderViaRlc(domain, tool, favId) {
   const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", BOARD = "rgba(143,193,245,0.08)";
   const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}" style="paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">${t}</text>`;
   // A cross-section through the via's axis: the board, the planes with their clearance holes, the plated barrel, the pads; not to scale across (the
-  // widths keep their order), the layers to scale in height. Outside the board: each layer's number and what it is on the left (Pierre), the length on
+  // widths keep their order), the layers to scale in height. Outside the board: each layer's number and what it is on the left, the length on
   // the right; the pad, clearance and drill on the axis.
   function diagram() {
     const ok = !problem(), P = state.planes, t = ti(), tO = to();
@@ -30466,7 +30466,7 @@ function renderViaRlc(domain, tool, favId) {
     o += `<rect x="${cx - wd / 2}" y="${y(T)}" width="${pw}" height="${T * S}" fill="${BLUE}"/><rect x="${cx + wd / 2 - pw}" y="${y(T)}" width="${pw}" height="${T * S}" fill="${BLUE}"/>`;
     const ph = Math.max(2, tO * S);
     o += `<rect x="${cx - wp / 2}" y="${y(T)}" width="${wp}" height="${ph}" fill="${BLUE}"/><rect x="${cx - wp / 2}" y="${y(0) - ph}" width="${wp}" height="${ph}" fill="${BLUE}"/>`;
-    // the signal's traces: in on layer 1 from the left, out on the last layer to the right, the same copper as the pads they leave (Pierre)
+    // the signal's traces: in on layer 1 from the left, out on the last layer to the right, the same copper as the pads they leave
     o += `<rect x="${X0}" y="${y(T)}" width="${cx - wp / 2 - X0}" height="${ph}" fill="${BLUE}"/><rect x="${cx + wp / 2}" y="${y(0) - ph}" width="${X1 - cx - wp / 2}" height="${ph}" fill="${BLUE}"/>`;
     // labels
     o += lbl("dd", cx, y(0) + 14, ok ? `drill ⌀ ${dim(state.d)}` : "drill", BLUE);
@@ -30592,7 +30592,7 @@ function renderViaRlc(domain, tool, favId) {
 
 // ---------- Trace inductance ----------
 // The inductance of a PCB trace: over a plane, between two planes, or with no plane near it. Sources, as read this session: B. C. Wadell, "Transmission
-// Line Design Handbook" (Artech House, 1991; Pierre's scanned copy, pages read as images), §6.2.2 (p382-383) the flat wire: Greenhouse's form of Grover's
+// Line Design Handbook" (Artech House, 1991; a scanned copy, pages read as images), §6.2.2 (p382-383) the flat wire: Greenhouse's form of Grover's
 // L = 0.002 l [ln(2l / (w + t)) + 0.25049 + (w + t) / (3l) + mu T(x) / 4] uH (l, w, t in cm), T = 1 at DC (0.50049 in all, Grover's flat bar), T -> 0 when
 // the current keeps to the surface; Terman's form 0.002 l [ln(2l / (w + t)) + 0.5 + 0.2235 (w + t) / l], which the page labels "(nH)" although with l in
 // cm it gives uH (a 1 cm trace, about 9.5 nH, only so); 0.2235 varies from 0.22313 (t = 0) to 0.22352 (t = w). Over a plane and between planes the
@@ -30877,7 +30877,7 @@ function renderPowerFactor(domain, tool, favId) {
   // ---------------- the drawing ----------------
   const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5";
   const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
-  // Three phase (Pierre: show how the capacitors are wired to the motor): the lines L1, L2, L3 from the supply to the motor (M 3~), and the bank
+  // Three phase (show how the capacitors are wired to the motor): the lines L1, L2, L3 from the supply to the motor (M 3~), and the bank
   // tapped off them below: in delta a capacitor between each pair of lines (L1-L2, L2-L3, L1-L3), in star one from each line to a common star point.
   // A tap that crosses another line without joining it hops over it; a dot is a connection.
   function diagram3(ok, k) {
@@ -31286,7 +31286,7 @@ function renderTorquePower(domain, tool, favId) {
     const k = calc();
     const head = wantP() ? "Mechanical power P" : "Torque τ";
     const big = wantP() ? inU("p", k.P) : inU("tau", k.tau);
-    // under it the shaft, and the current it takes from the supply (Pierre: the voltage must visibly do something)
+    // under it the shaft, and the current it takes from the supply (the voltage must visibly do something)
     const sub = `${wantP() ? inU("tau", k.tau) : inU("p", k.P)} at ${inU("n", k.w)} · ${si(k.I, "A")} from ${n3(state.V)} V`;
     let rows = row("Torque, metric", ["N·m", "kgf·cm"].map((u) => inU("tau", k.tau, u)).join(" · "), "taum");
     rows += row("Torque, imperial", ["oz·in", "lb·in", "lb·ft"].map((u) => inU("tau", k.tau, u)).join(" · "), "taui");
@@ -38942,7 +38942,7 @@ function renderAnnularRing(domain, tool, favId) {
 // (PTH) TOOLSIZE = ENDSIZE + 0.100mm (4mil)", "Non-Plated Through Holes (NPTH) TOOLSIZE = ENDSIZE", drill bits "in increments of 0.05 mm" with sizes
 // rounded "to the nearest 0.05mm". No diameter tolerance is given: IPC-2221A 9.2.5.3 A has plated-through holes for leads "expressed in terms of
 // MMC and LMC limits" (the drawing's minimum and maximum hole), and 9.2.5.3 B mounting holes follow "standard fit and fastener techniques". The same
-// oversize is applied to blind and buried vias, which are plated too. Through holes are checked against 8:1, the usual design rule (Pierre's own CAD
+// oversize is applied to blind and buried vias, which are plated too. Through holes are checked against 8:1, the usual design rule (common CAD
 // rule; fabricators' guides attribute 8:1 to IPC-2221/2222, but IPC-2221C's Table 9-5 "Through-Hole Diameters Minimum and Maximum and Aspect Ratio"
 // was not read), with 5:1 or less easy for any fab (IPC-2221A Table 5-1 "Ratios ≤ 5:1 are preferred"), 8 to 10:1 to check with the fab and above
 // 10:1 for fabs that state the capability. The rest is IPC-2221A (May 2003), the revision read; IPC-2221C (Dec 2023) has since removed Tables 9-3
@@ -39181,7 +39181,7 @@ function renderViaAspect(domain, tool, favId) {
 }
 
 // ---------- Flex PCB bend radius ----------
-// IPC-2223B (Sept 2007), "Sectional Design Standard for Flexible Printed Boards", Pierre's own copy, 5.2.3.1 to 5.2.5.1 read in full.
+// IPC-2223B (Sept 2007), "Sectional Design Standard for Flexible Printed Boards", a copy, 5.2.3.1 to 5.2.5.1 read in full.
 // 5.2.3.3.1 Eq. 1, single-sided with coverlay: R = (C/2)[(100 - EB)/EB] - D (the minus sign is lost in the extracted text; the worked example
 // needs it: D 75 µm, C 35 µm, T 185 µm give 16.9 µm at 16 %, 0.08 mm at 10 %, 5.74 mm at 0.3 %). 5.2.3.3.2 Eq. 2, double-sided with coverlay:
 // R = (d/2 + c) x [(100 - EB)/EB] - D (example: d 100 µm, C 35 µm, D 75 µm, T = 2D + d + 2C = 320 µm give 28.17 mm, 0.690 mm, 0.371 mm).
@@ -39424,7 +39424,7 @@ function renderFlexBend(domain, tool, favId) {
 }
 
 // ---------- IPC-7351 land pattern ----------
-// IPC-7351B (June 2010), "Generic Requirements for Surface Mount Design and Land Pattern Standard", Pierre's own copy: 3.1 to 3.1.5.4 and
+// IPC-7351B (June 2010), "Generic Requirements for Surface Mount Design and Land Pattern Standard", a copy: 3.1 to 3.1.5.4 and
 // Tables 3-2 to 3-22 read in full. 3.1.5: Zmax = Lmin + 2JT + RSS(CL, F, P), Gmin = Smax - 2JH - RSS(CS, F, P), Xmax = Wmin + 2JS + RSS(CW, F, P):
 // C the part's tolerance (max - min), F the board's, P the placement's, J the fillet goals. 3.1.1: S, the span inside the terminations, runs
 // Lmin - 2Tmax to Lmax - 2Tmin; its tolerance is taken as the root sum of squares CS = sqrt(CL² + 2CT²) and both limits drawn in by half the
@@ -40078,7 +40078,7 @@ function renderLandPattern(domain, tool, favId) {
 }
 
 // ---------- Padstack calculator ----------
-// The hole, land and plane clearance for a leaded (through-hole) part. Sources, read this session from Pierre's copies:
+// The hole, land and plane clearance for a leaded (through-hole) part. Sources, read this session from the standards:
 // IPC-7251 (June 2008 draft), Tables 3-1 to 3-9, the same three rows in every table: "Hole Diameter Factor 0.25 0.2 0.15 Max Lead dia. plus value",
 // "Int. & Ext. Annular ring Excess (added to hole dia.) 0.50 0.35 0.30 Includes min. manufacturing allowance", "Anti Pad Excess (added to hole dia.)
 // 1.00 0.70 0.50", Levels A, B, C; 3.1.3: the land equation "takes the maximum hole size, twice the annular ring requirement, and an appropriate
@@ -40311,7 +40311,7 @@ function renderPadstack(domain, tool, favId) {
 }
 
 // ---------- Clearance & creepage distance ----------
-// The minimum spacing between conductors on a board, by voltage. Source, read this session from Pierre's copy and checked against the rendered page:
+// The minimum spacing between conductors on a board, by voltage. Source, read this session from a copy and checked against the rendered page:
 // IPC-2221A (May 2003), 6.3 Electrical Clearance and Table 6-1 "Electrical Conductor Spacing", "Voltage Between Conductors (DC or AC Peaks)", rows
 // 0-15, 16-30, 31-50, 51-100, 101-150, 151-170, 171-250, 251-300, 301-500 V, and "> 500 See para. 6.3 for calc." in mm per volt; categories B1
 // internal conductors, B2 external uncoated sea level to 3050 m, B3 external uncoated over 3050 m, B4 external with permanent polymer coating (any
@@ -44996,7 +44996,7 @@ function renderRectifierBridge(domain, tool, favId) {
     const edge = (p1, p2) => `<path d="M${p1[0]} ${p1[1]} L${p2[0]} ${p2[1]}" stroke="${wire}" stroke-width="1.6" stroke-linecap="round"/>${diodeSymbol(...p1, ...p2)}`;
 
     // Transformer feeding in from the left, traced node-by-node from
-    // Pierre's reference photo rather than approximated: the photo's AC
+    // a reference photo rather than approximated: the photo's AC
     // pair is the diamond's TOP and BOTTOM vertices (not the side ones),
     // routed there since the transformer sits at the diamond's mid-height
     // and neither T nor B is at that height — the top lead runs up and
@@ -46225,7 +46225,7 @@ function renderOpampInverting(domain, tool, favId) {
     return { problem: "", gain, gainDb, vin, vout, voutIdeal, vmax, saturated, iin: vin / rin, zin: rin, bandwidth };
   }
 
-  // Layout from Pierre's op-amp reference sheet: "−" on top, "+" on the
+  // Layout from the op-amp reference sheet: "−" on top, "+" on the
   // bottom to ground, Rin in from the left, Rf over the top. Every lead is
   // 17 px; the two Rf stubs are 24 px so Rf sits centred over the op-amp.
   function diagram() {
@@ -49282,7 +49282,7 @@ function renderMultivibrator(domain, tool, favId) {
              maxRate: 1 / (t + recovery), re: snap(r) };
   }
 
-  // Drawn to the layout every reference uses, Pierre's two included: the
+  // Drawn to the layout every reference uses: the
   // coupling arms run HORIZONTALLY between the feet of the bias resistors, and
   // only the base connections are diagonal. That is what makes the
   // cross-coupling actually read as a cross. The transistors are mirrored so

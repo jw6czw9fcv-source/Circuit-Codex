@@ -365,8 +365,8 @@ div.tool-row { cursor: default; }
   white-space: nowrap;
 }
 .filter-btn.active { color: #FFFFFF; }
-/* The selected pill in the dark theme: it was regular-weight pale blue on a tint hardly lighter than the card, which Pierre could barely
-   read. Bold white on the same domain tint lifted a little (the light theme has its own tints and keeps them). */
+/* The selected pill in the dark theme: it was regular-weight pale blue on a tint hardly lighter than the card, and could barely
+   be read. Bold white on the same domain tint lifted a little (the light theme has its own tints and keeps them). */
 :root:not([data-theme="light"]) .pill.active,
 :root:not([data-theme="light"]) .filter-btn.active {
   color: #FFFFFF !important;

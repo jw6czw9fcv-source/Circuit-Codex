@@ -22,7 +22,7 @@ Film capacitor code · Capacitor SMD code · SMD package sizes (imperial
 and metric merged onto one screen — same physical bodies, two naming
 systems, and same-numbered codes collide between them, so splitting them
 across two screens would've hidden that instead of explaining it) ·
-Resistor power rating (wasn't on this list — Pierre noticed it was
+Resistor power rating (wasn't on this list — found to be
 missing while looking at SMD package sizes; SMD ratings are a real
 per-package-code standard, through-hole ratings are organized by watt
 instead since there's no code system for THT body size) ·
@@ -135,7 +135,7 @@ age and low If, so design on the worst-case minimum) ·
 LED forward voltage/current (NOT a new tool — the existing “LED series
 resistor” in Diodes already did this calculation, colour presets and
 E-series snapping included. A duplicate was built by mistake and removed;
-the Optoelectronics entry was then dropped entirely on Pierre’s call, so
+the Optoelectronics entry was then dropped entirely, so
 the tool lives only in Diodes; the one idea
 the duplicate had that the original lacked — ΔI per 0.1V of Vf, the
 headroom sensitivity, red when it exceeds 20% — was folded in. Its five
@@ -316,14 +316,14 @@ Empty — every Tier 1 item is built. Next up is Tier 2.
 
 ## Tier 2 — Intermediate (a real circuit or standard behind the numbers)
 
-Priority first — the tools most asked for in apps like this (Pierre,
+Priority first — the tools most asked for in apps like this (
 2026-09-27):
 
 - [x] PCB trace width / resistance — built as Trace width (IPC-2152 via
-      Brooks & Adam's fits, Pierre: the new standard only), 2026-10-26
-- [x] AC Ohm's law (impedance form) — built as AC Ohm's law (Pierre, after first naming it Impedance), 2026-10-26
+      Brooks & Adam's fits: the new standard only), 2026-10-26
+- [x] AC Ohm's law (impedance form) — built as AC Ohm's law (first named Impedance), 2026-10-26
 - [x] Inductor series/parallel — built as Series/parallel (L), 2026-10-28
-- [x] Internal resistance (battery) — built as Internal resistance (Pierre's name), 2026-10-28
+- [x] Internal resistance (battery) — built as Internal resistance, 2026-10-28
 
 Then:
 
@@ -364,7 +364,7 @@ Then:
 - [ ] Starting current estimation
 - [ ] Relay driver
 - [x] Trace current capacity (ampacity) — merged into Trace width
-- [x] Thermal vias — empty / solder / copper fill, Vias needed, 2026-10-29 (Pierre)
+- [x] Thermal vias — empty / solder / copper fill, Vias needed, 2026-10-29
 - [x] Via current capacity — IPC-2152 area rule + Brooks & Adam 2015 cases, 2026-10-29
 - [ ] Signal propagation delay
 - [ ] Planar (PCB) inductor
@@ -431,7 +431,7 @@ Then:
 - [ ] Saved links
 - [ ] Personal notes
 
-**Improvement programme** (approved by Pierre, 2026-09-27; do in this order,
+**Improvement programme** (approved 2026-09-27; do in this order,
 then re-walk every tool from tool 1 adding reference cases, related links and
 an Example, then continue the review at tool 18)
 
@@ -458,7 +458,7 @@ an Example, then continue the review at tool 18)
 - [x] Comfort — copy a result (tap it), remember the last units chosen
       (pref()/setPref(); applied per tool during the re-walk — done so far
       on the voltage divider).
-- [x] Light mode — at the end, after the re-walk (Pierre, 2026-09-27):
+- [x] Light mode — at the end, after the re-walk (2026-09-27):
       follows the iPhone's appearance, with an Auto / Light / Dark choice.
       Done 2026-10-25: the ⋯ on Home opens Settings (appearance, manual,
       version); check_app.py --light runs every check on the light theme.
@@ -474,15 +474,15 @@ an Example, then continue the review at tool 18)
 - [ ] Understanding pass — every tool, in the app, defines each term it
       shows in one plain line (ENOB, LSB, dBFS…), and its manual section
       says in plain words what the tool and its terms mean before the
-      formulas. Pierre, 2026-09-27: the user has to understand how every
+      formulas. 2026-09-27: the user has to understand how every
       function works, briefly in the app, fully in the manual.
 - [ ] Manual as in-app HTML + PDF — a script builds the manual page from
       MANUAL.md (index first, clickable; app screenshots taken at 430x932
       by headless Chrome) and a downloadable PDF from the same page.
-      Regenerated in one command, never edited by hand. Not Word — Pierre,
-      2026-09-27.
+      Regenerated in one command, never edited by hand. Not Word
+      (2026-09-27).
 
-**After release — native iOS app** (Pierre asked, 2026-09-28)
+**After release — native iOS app** (asked for 2026-09-28)
 
 - [ ] Wrap the web app in a native iOS shell (Capacitor or a plain
       WKWebView) rather than rewriting it in SwiftUI: the 84 tools, the
