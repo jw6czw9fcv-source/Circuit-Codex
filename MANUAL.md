@@ -14902,7 +14902,7 @@ The review made these changes:
 
 ### What it computes
 
-Nothing: it explains. 145 terms the tools use, A to Z with the numbers
+Nothing: it explains. 146 terms the tools use, A to Z with the numbers
 first. Each card has:
 - the term and its expansion, such as "ENOB · Effective number of bits";
 - a definition of one or two sentences in plain words, often with a typical
@@ -14913,7 +14913,7 @@ first. Each card has:
 The search box filters as you type, through the term, its expansion and its
 definition. Capitals, apostrophes and the superscript in I²C don't matter, so
 "i2c", "ohms" and "vswr" all find their entries. The line under the box
-gives the count, such as "3 of 145 terms". The search is not remembered.
+gives the count, such as "3 of 146 terms". The search is not remembered.
 
 The terms cover:
 - basics and passive parts (dB, ESR, Q factor, skin depth);
@@ -14961,10 +14961,10 @@ which works in W/m²K, not °C/W; it was removed.
 
 ### How it was checked
 
-The Python twin sorts the list, checks the 221 links (every tool exists and
-its manual section uses the term), and writes 159 cases:
+The Python twin sorts the list, checks the 222 links (every tool exists and
+its manual section uses the term), and writes 160 cases:
 - the opening list, every term and every letter heading;
-- a search for each of the 145 terms: the count, the first card, the first
+- a search for each of the 146 terms: the count, the first card, the first
   three hits' titles, definitions and tool chips, and terms that must be
   hidden;
 - lower case, I2C for I²C, apostrophes, spaces, a Greek Γ, numbers, and a
