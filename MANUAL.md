@@ -3353,7 +3353,7 @@ The review made these changes:
 - It replaced the NPN/PNP pills with a Type choice in the fields, so the
   result stays above the tab bar on a smaller phone.
 - It rewrote the note in plain words and added examples.
-- The tool was renamed BJT biasing, on Pierre's choice, to fit beside the
+- The tool was renamed BJT biasing, to fit beside the
   bulb.
 
 [↑ Index](#index)
@@ -3566,7 +3566,7 @@ The review made these changes:
   remembers them.
 - It labels the choice as "Find Ic / Ib / hFE".
 - It rewrote the note in plain words and added examples.
-- The tool was renamed BJT currents, on Pierre's choice, to fit beside the
+- The tool was renamed BJT currents, to fit beside the
   bulb.
 
 [↑ Index](#index)
@@ -4491,7 +4491,7 @@ noise gain is 1, so the bandwidth equals GBW.
 - 11 V on ±12 V with 1.5 V headroom: clips at 10.5 V.
 - 5 V into 100 Ω: 50 mA, with the warning.
 
-The review kept the drawing from Pierre's sheet and added the source with
+The review kept the drawing from the reference sheet and added the source with
 its Rs and the load RL around it. It added the headroom, the bandwidth and
 the output-current warning, and put the buffered voltage first and large,
 with the unbuffered value beside it. It also limited the units to real
@@ -4765,7 +4765,7 @@ The review made several changes:
 - It moved the 11 px legend below the waves.
 - It limited the units to real ones and remembers them.
 - It rewrote the note in plain words and added examples.
-- On Pierre's request, it added the optional Rf across C, drawn as a
+- It added the optional Rf across C, drawn as a
   second rung above C.
 
 [↑ Index](#index)
@@ -4899,7 +4899,7 @@ The review made these changes:
 - It put an 11 px legend below the waves.
 - It limited the units to real ones and remembers them, rewrote the note
   in plain words and added examples.
-- On Pierre's request, it added the optional Rs, drawn in series ahead of
+- It added the optional Rs, drawn in series ahead of
   C.
 
 [↑ Index](#index)
@@ -4997,8 +4997,8 @@ The review made these changes:
 - It put Vout first and large, replacing a row of six small cells.
 - It limited the units to real ones and remembers them.
 - It rewrote the subtitle and note in plain words, and added examples.
-- The tool was renamed Summing, on Pierre's request.
-- Also on Pierre's request, inputs can be added, up to four. Each is one
+- The tool was renamed Summing.
+- Inputs can now be added, up to four. Each is one
   compact line with its weight, and the drawing grows one arm per input.
 
 [↑ Index](#index)
@@ -5128,7 +5128,7 @@ The review made these changes:
   interference unrelated to the entered inputs.
 - It limited the units to real ones and remembers them.
 - It rewrote the note in plain words and added examples.
-- The tool was renamed Differential, on Pierre's request.
+- The tool was renamed Differential.
 
 [↑ Index](#index)
 
@@ -5943,7 +5943,7 @@ The review made these changes:
 - For each gate, it added the description in plain words, the code form
   and a common 74HC chip, with the CMOS unused-input advice.
 - It added examples and remembers the chosen gate.
-- The tool was renamed Logic gates, on Pierre's choice, to fit on one
+- The tool was renamed Logic gates, to fit on one
   line.
 
 [↑ Index](#index)
@@ -6098,7 +6098,7 @@ The review made these changes:
 - It moved the cells' numbers above the group outlines, at 11 px.
 - It added plain definitions, examples, and remembers the number of
   variables.
-- The tool was renamed Karnaugh map, on Pierre's choice, to fit beside the
+- The tool was renamed Karnaugh map, to fit beside the
   bulb.
 
 [↑ Index](#index)
@@ -6214,7 +6214,7 @@ The review made these changes:
 - It added setup and hold times and the chips from Nexperia and ST
   documents.
 - It added plain-word explanations and examples, and remembers the type.
-- The tool was renamed Flip-flops, on Pierre's choice, to fit beside the
+- The tool was renamed Flip-flops, to fit beside the
   bulb.
 
 [↑ Index](#index)
@@ -6345,7 +6345,7 @@ The review made these changes:
 - It enlarged the timing labels to 11 px.
 - It added plain definitions, with the VEBO figures from datasheets.
 - It added examples, and remembers the mode and the tolerance.
-- The tool was renamed Multivibrators, on Pierre's choice.
+- The tool was renamed Multivibrators.
 
 [↑ Index](#index)
 
@@ -6510,7 +6510,7 @@ The review made these changes:
 - It enlarged the 9–10 px labels to 11 px, and wrote the 10 nF out.
 - It added plain definitions of every pin, and examples.
 - It remembers the mode and the tolerance.
-- The tool was renamed 555 timer, on Pierre's choice.
+- The tool was renamed 555 timer.
 
 [↑ Index](#index)
 
@@ -6626,7 +6626,7 @@ The review made these changes:
 - It added the tappable bit row, with the hex digit under each nibble and
   the sign bit marked.
 - It added plain definitions, examples and remembered settings.
-- The tool was renamed Number bases, on Pierre's choice.
+- The tool was renamed Number bases.
 
 [↑ Index](#index)
 
@@ -6727,7 +6727,7 @@ Uses worth knowing in electronics:
 
 - Numbers in other bases have their own tool, Number bases.
 - Turning text into bytes, for example "AT\r\n" into 41 54 0D 0A, was
-  left out on Pierre's choice. It could become a tool of its own.
+  left out on purpose. It could become a tool of its own.
 
 ### How it was checked
 
@@ -6994,8 +6994,7 @@ first order in capacitance and the denominator is second. It needs multiplying
 by one picofarad to become per-pF. The hand check is what caught it.
 
 The review made these changes:
-- It redrew the schematic as the real Pierce oscillator of AN2867 figure 5,
-  on Pierre's request.
+- It redrew the schematic as the real Pierce oscillator of AN2867 figure 5.
 - It replaced the 32.768 kHz preset (C0 1.5 pF, C1 2.5 fF, from no source)
   with the Epson FC-135's typical values, and corrected the claim that a
   watch crystal has "a tenth the motional capacitance" and pulls "around
@@ -7003,12 +7002,12 @@ The review made these changes:
 - It replaced the "2–5 pF" stray range, which AN2867 does not state in what
   was read, with its worked example's 5 pF.
 - It put the pair to buy first and large, with what it pulls.
-- It added the start-up check and RExt's starting value from AN2867,
-  after Pierre asked why RExt was drawn but not calculated.
+- It added the start-up check and RExt's starting value from AN2867:
+  RExt had been drawn but not calculated.
 - It added the drive-level check from a scope reading, so the tool says
   whether RExt is needed at all.
 - It added examples, remembers the crystal type and the series, and was
-  renamed Crystal load, on Pierre's choice.
+  renamed Crystal load.
 
 [↑ Index](#index)
 
@@ -7151,7 +7150,7 @@ The review made these changes:
 - It put the worst case first and large.
 - It enlarged the 9–10 px chart labels to 11 px.
 - It added a plain definition of ppm, examples, and the remembered type.
-- It was renamed Oscillator stability, on Pierre's choice.
+- It was renamed Oscillator stability.
 
 [↑ Index](#index)
 
@@ -7323,8 +7322,8 @@ The review made these changes:
   frequency clear of the USB branch.
 - It added plain definitions of the PFD, the VCO and the dividers, examples,
   and the remembered chip.
-- It was renamed PLL settings, on Pierre's choice.
-- It added the STM32F1, G0 and G4 and the RP2350, on Pierre's choice, with
+- It was renamed PLL settings.
+- It added the STM32F1, G0 and G4 and the RP2350, with
   limits read from their datasheets, the chips split over two rows of pills.
 - It fixed a chip switch that carried the RP2040's 1.15 V note over to the
   next chip.
@@ -7620,7 +7619,7 @@ The review made these changes:
 - It limited the units to real ones (Ω–MΩ, pF–µF, µs–s, volts).
 - It put the result first and large, added examples, and remembers the
   input's thresholds.
-- The tool was renamed Switch debounce, on Pierre's choice.
+- The tool was renamed Switch debounce.
 
 [↑ Index](#index)
 
@@ -8593,7 +8592,7 @@ steps of 1.074 mV, 0.11 °C, against 0.49 °C on 5 V; −1 V on the ADS1115 at
 0x20C49C, in steps of 2.328 nV.
 
 The review made these changes:
-- It was renamed ADC resolution, on Pierre's choice; the old name still finds
+- It was renamed ADC resolution; the old name still finds
   it in search.
 - The LSB became the large result, with the code, its voltage and the error on
   the line under it.
@@ -10419,7 +10418,7 @@ exactly 30 MHz is HF, band 7, and anything above it is VHF.
 band 12; 100 Hz is outside the bands, its wavelength shown as 2997.925 km.
 
 The review made these changes:
-- It was renamed Radio wavelength, on Pierre's choice: with the examples bulb,
+- It was renamed Radio wavelength: with the examples bulb,
   "Wavelength ↔ frequency" wrapped.
 - Band edges now follow ITU, the upper limit in the band: the tool had put
   exactly 30 MHz in VHF.
@@ -11182,7 +11181,7 @@ gives no safe current; a 20 °C margin and 50 wires are flagged. Sizes: SWG
 
 The review made these changes:
 - Wire gauge, Cable resistance / voltage drop and the planned Cable current
-  capacity became one tool, on Pierre's choice, named Wire sizing.
+  capacity became one tool, named Wire sizing.
 - The current limit is new, from the FAA and MIL charts; the wire's
   temperature now sets its resistance.
 - Copper's resistivity is the IACS 1/58 Ω·mm²/m, not 1.68 × 10⁻⁸ Ω·m.
@@ -12017,8 +12016,7 @@ Table 6-1, minimum spacing in mm, by the peak voltage:
 
 ### Sources, and what was actually read
 
-**IPC-2221A (May 2003), Generic Standard on Printed Board Design,** from
-Pierre's IPC folder:
+**IPC-2221A (May 2003), Generic Standard on Printed Board Design:**
 - **6.3, Electrical Clearance,** and 6.3.1 to 6.3.7, the seven categories
   (pp. 42–43), read as text;
 - **Table 6-1, Electrical Conductor Spacing** (p. 43). It was read as text
@@ -12570,7 +12568,7 @@ This is one fab's published rule, not a standard: IPC-2221A gives no drill
 oversize, so the screen names Eurocircuits beside the figure. Other fabs may
 use another oversize, so the box takes your fab's figure.
 
-**The 8:1 rule** is the usual design practice, and Pierre's own CAD rule.
+**The 8:1 rule** is the usual design practice in CAD work.
 Fabricators' guides credit 8:1 to IPC-2221 and IPC-2222. IPC-2221C
 (December 2023) has a Table 9-5, "Through-Hole Diameters Minimum and Maximum
 and Aspect Ratio". It was **not read**, so the app doesn't quote it.
@@ -12741,7 +12739,7 @@ strain at the radius it gives.
 ### Sources, and what was actually read
 
 **IPC-2223B (September 2007), Sectional Design Standard for Flexible Printed
-Boards**, Pierre's own copy. Sections 5.2.1.1 to 5.2.5.1 were read in full,
+Boards**. Sections 5.2.1.1 to 5.2.5.1 were read in full,
 as text extracted from the PDF:
 
 - **5.2.3.3.1, Eq. 1** (single-sided with coverlay), its symbols, and which
@@ -13154,7 +13152,7 @@ if even that leaves under 75 µm, the line turns amber.
 ### Sources, and what was actually read
 
 **IPC-7351B (June 2010), Generic Requirements for Surface Mount Design and
-Land Pattern Standard,** Pierre's own copy. Sections 3.1 to 3.1.5.4 and
+Land Pattern Standard.** Sections 3.1 to 3.1.5.4 and
 Tables 3-1 to 3-22 were read in full as extracted text; 15.2.4 for the
 mask web; 8.5, 8.12, 8.13, 10, 12, 14.5, 15.1 and 15.4 for the packages;
 for BGA, 14.2.2 to 14.2.5 and 14.4 to 14.4.3, with Tables 14-4 to 14-8.
@@ -13180,14 +13178,14 @@ for BGA, 14.2.2 to 14.2.5 and 14.4 to 14.4.3, with Tables 14-4 to 14-8.
   says to set F to 0 when the fab already enlarges pads to compensate for
   etching.
 
-**IPC-7352 Mathematical Model** (PCB Libraries, 2025), the link Pierre
-gave. It says F and P were once taken as 0.05 and 0.025 mm and are now
+**IPC-7352 Mathematical Model** (PCB Libraries, 2025).
+It says F and P were once taken as 0.05 and 0.025 mm and are now
 taken as 0. Its worked 1206 (L 3.00 to 3.40, T 0.25 to 0.75, W 1.40 to
 1.80, level B) gives pad 1.15 × 1.80 and G 1.80: the tool gives the same,
 the opening screen.
 
 **KEMET, "Table 3 – Chip Capacitor Land Pattern Design Recommendations per
-IPC-7351",** Pierre's image. For the 1206 the tool's pads match it at all
+IPC-7351",** read from an image. For the 1206 the tool's pads match it at all
 three levels: 1.35 × 1.90, 1.15 × 1.80, 0.95 × 1.70. KEMET places each pad's
 centre on the 0.05 grid (1.50 mm from the part's centre at level B, where
 G 1.80 puts it at 1.475), so its pad spacing, and the courtyard length
@@ -13417,7 +13415,7 @@ read back and multiplied by 1E18, and the remembered keypad.
 The review made these changes:
 - **Renamed Calculator.** The title had wrapped.
 - **The Electronics keypad**, prefixes typed after numbers, the EE power of
-  ten, ∥, and the engineering line, on Pierre's choice.
+  ten, ∥, and the engineering line.
 - **−2²** had been 4, because the minus bound tighter than ^.
 - **sin 180°** had read 1.22E-16 and tan 90° a huge number.
 - **%** had divided the whole expression by 100: 50 + 10 % gave 0.6.
@@ -13673,7 +13671,7 @@ The review made these changes:
 - **Labels** went from 10.5 px to 11 px.
 - **The rules people trip on**, in the note: k lower case, M not m, µ, no
   combined prefixes.
-- **Scientific ↔ engineering notation** is merged in, on Pierre's choice:
+- **Scientific ↔ engineering notation** is merged in:
   it repeated what this screen shows, and its title wrapped. Its favourites
   and links open this tool. Its rounding put 999.9999999 at 10 × 10²; both
   notations now round first, then keep the mantissa in its band.
@@ -13757,7 +13755,7 @@ out the same whichever reading is A.
 - the remembered mode.
 
 The review made these changes:
-- **Renamed Tolerance & error** (Pierre's choice). With the examples' bulb,
+- **Renamed Tolerance & error**. With the examples' bulb,
   the old name wrapped.
 - **New:** asymmetric tolerances, the letter-code picker, the Difference
   mode, and ppm with high or low.
@@ -13838,7 +13836,7 @@ is 20 lg. That way ×2 in voltage and ×4 in power are both +6.02 dB.
 - the remembered kind and unit.
 
 The review made these changes:
-- **Renamed dB ratio** (Pierre's choice). With the examples' bulb, the
+- **Renamed dB ratio**. With the examples' bulb, the
   old name would have wrapped.
 - **Units:** there were only W, V and A, plus a "dB" relative to 1 that
   was never named. Real units µ to k, and that dB is now named for its
@@ -13941,7 +13939,7 @@ is 223.6 mV rms, −10.8 dBu.
 - the remembered level and impedance.
 
 The review made these changes:
-- **Renamed dB levels** (Pierre's choice). The old name wrapped.
+- **Renamed dB levels**. The old name wrapped.
 - **Units:** changing one kept the number and changed its meaning (1 mW
   became 1 µW). Values are now held as the signal itself.
 - **New levels:** dBW and dBmV, and impedance presets.
@@ -14338,8 +14336,8 @@ for the "playback" type where the browser offers it. The draft does not
 mention the iPhone's silent switch, so the note says to check it.
 
 The volts depend on the phone and the adapter. Apple publishes no output
-voltage, so the full scale is yours to measure; the 2 Vpp cap is Pierre's
-choice for this tool.
+voltage, so the full scale is yours to measure; the 2 Vpp cap is a
+choice of this tool.
 
 ### Why the formulas are these
 
@@ -14874,7 +14872,7 @@ the phone.
 
 The review made these changes:
 - **Cards:** 25 before, 72 now, one for every built tool that has a
-  formula (Pierre's choice). The new ones are taken from each tool's
+  formula. The new ones are taken from each tool's
   Formula section.
 - **Fixed:**
   - the LDO card had R1 and R2 the other way round from the LM317 it
@@ -15840,7 +15838,7 @@ curves and fitted equations to them.
   than the older IPC-2221 curves on outer layers, and inner traces "cool
   almost as well or better" than outer ones, through the board.
 
-IPC-2221 is not used, as Pierre chose: IPC-2152 is the newer standard.
+IPC-2221 is not used: IPC-2152 is the newer standard.
 
 ### Why the formulas are these
 
@@ -17368,7 +17366,7 @@ the gate delay the tool already worked out, and limited the units to real
 ones (volts, 50 or 60 Hz, ohms to megohms). It also moved the waveform's
 legend off the waves and added plain definitions and examples.
 
-On Pierre's request it then added the MOSFET pair as a third switch, with
+It then added the MOSFET pair as a third switch, with
 trailing-edge control, its own waveform and its conduction loss. The tool
 was renamed AC phase control, and the old name stays findable in search.
 
@@ -17847,7 +17845,7 @@ the finished hole, the plating and the fill:
   fewest that reach it (rounded up, so the real θ is a little lower, shown
   when you leave the box). The first version had them on two pills, and
   the vias box of one had nothing to do with the target of the other;
-  Pierre asked why 9 vias became 20, and the boxes are now linked.
+  9 vias could become 20 for no visible reason. The boxes are now linked.
 - **The big result** is the temperature difference across the board at
   the power you give, or the vias' θ when the power is 0.
 - **The terms:** l is the board thickness, d the finished hole (after
@@ -17857,7 +17855,7 @@ the finished hole, the plating and the fill:
   vias empty, solder-filled and copper-filled side by side.
 - **Also:** one via's sleeve and hole resistances, and the temperature
   difference across the board at a power you give.
-- **The drill** (d + 2b), in mil too, against Pierre's rule: a 13 mil
+- **The drill** (d + 2b), in mil too, against a design rule: a 13 mil
   drill (0.33 mm, the size AN-1520 recommends), down to 10 mil for a
   smaller IC; under 10 mil it is flagged with AN-1520's finding below.
 - **The pad** (optional): the exposed pad's width and height. A row gives
@@ -17922,10 +17920,10 @@ AN-1520's 7 × 7 mm pad with 0.33 mm vias.
   via diameter and distribution, are a copy of figure 11(b); only the
   text gives the diameter figures. Its "diameter" is not said to be the
   drill or the finished hole; the tool compares it with the drill.
-- **Pierre's rule:** a 13 mil drill for thermal vias, down to 10 mil for a
+- **The design rule:** a 13 mil drill for thermal vias, down to 10 mil for a
   smaller IC.
-- **Not read:** the Micron study of thermal via size and spacing Pierre
-  mentioned (AN-1520 covers the same question); TI SPRADB7, whose via
+- **Not read:** the Micron study of thermal via size and spacing
+  (AN-1520 covers the same question); TI SPRADB7, whose via
   formula did not survive text extraction.
 
 ### Why the formulas are these
@@ -17951,7 +17949,7 @@ by side share the heat, so N of them in parallel divide θ by N.
 - **Copper at 384 W/m·K,** Fineline's figure; plated copper can be a little
   lower.
 - **Size and spacing** follow AN-1520 (1.2 mm pitch, 0.33 mm) and
-  Pierre's 13/10 mil rule; a fab's own minimum drill and annular ring
+  the 13/10 mil design rule; a fab's own minimum drill and annular ring
   come first.
 - **The pad's vias and θJA:** the vias' θ here keeps falling as 1/N, but
   AN-1520's whole-package θJA does not: from 16 to 36 vias it fell only
@@ -18007,7 +18005,7 @@ How many vias a current needs, on one screen:
   Adam fit as Trace width (outer layer), gives the trace width the current
   needs for that rise. The vias match the larger of that and your trace.
   The first version used your trace alone, so the current changed
-  nothing: Pierre put in 100 A and still got 2 vias.
+  nothing: 100 A still gave 2 vias.
 - **The big result:** that many vias, IPC-2152's area rule: together at
   least the copper cross-section of the trace.
 - **The vias you use** follow that count until you type your own.
@@ -18157,7 +18155,7 @@ Examples: an inch of 10 mil trace over its plane (9.89 nH), the same inch with n
 
 ### Sources
 
-- **B. C. Wadell, "Transmission Line Design Handbook" (Artech House, 1991; Pierre's scanned copy, the pages read as images):** §6.2.2 (pp. 382–383), the flat wire: Greenhouse's
+- **B. C. Wadell, "Transmission Line Design Handbook" (Artech House, 1991; a scanned copy, the pages read as images):** §6.2.2 (pp. 382–383), the flat wire: Greenhouse's
   form of Grover's L = 0.002 l [ln(2l / (w + t)) + 0.25049 + (w + t) / (3l) + μ T(x) / 4] µH (l, w, t in cm), T = 1 at DC, so 0.50049 in all (Grover's flat bar), T → 0 when the
   current keeps to the surface; Terman's form 0.002 l [ln(2l / (w + t)) + 0.5 + 0.2235 (w + t) / l], whose 0.2235 varies from 0.22313 (t = 0) to 0.22352 (t = w). The page
   labels Terman's form "(nH)": with l in cm it gives µH (a 1 cm trace comes to about 9.5 nH only so), read here as a misprint. §3.5.1 (Wadell's microstrip) as in the Microstrip tool.
@@ -18445,7 +18443,7 @@ one screen:
   either side of it with the current each gives.
 - **The resistor you use** follows the nearest E24 value until you type
   your own; a new current wanted brings it back. When the nearest would
-  pass the part's rating, it takes the larger one instead (Pierre: an
+  pass the part's rating, it takes the larger one instead (before, an
   LM1086 at 1450 mA picked 820 mΩ, 1.52 A, over its 1.5 A; now 910 mΩ,
   1.37 A). For it:
   - the current, with its spread over the reference's tolerance;
@@ -18562,7 +18560,7 @@ Examples: Johnson's measured via, LaMeres's 18 mil blind via, a 1.6 mm 4-layer b
 
 ### Sources
 
-- **B. C. Wadell, "Transmission Line Design Handbook" (Artech House, 1991; Pierre's scanned copy, the pages read as images):** §5.9.1 (pp. 370–375), the via as a round
+- **B. C. Wadell, "Transmission Line Design Handbook" (Artech House, 1991; a scanned copy, the pages read as images):** §5.9.1 (pp. 370–375), the via as a round
   wire or tube (Chapter 6) and Kasten's measured via; §6.2.1 (p. 380), Grover's round wire; §6.2.3 (p. 384–385), Grover's tube L = 0.002 l [ln(2l / ρ1) + ln ζ − 1] µH
   (l, ρ1 in cm) with the fit ln ζ = 0.25009128 − 0.0017049618 q − 0.51598981 q² + 0.37420782 q³ − 0.10669571 q⁴, q = ρ2 / ρ1, within 0.3 % of Grover's table.
 - **Howard Johnson's newsletters (sigcon.com, read as text):** vol. 6 issue 04 and 08, the loop inductance of a signal via between planes with a return via s away and his
@@ -18762,7 +18760,7 @@ Examples, from the makers' drawings:
 
 ### Sources, and what was actually read
 
-From Pierre's IPC folder, read as text:
+From IPC, read as text:
 
 - **IPC-7251, Generic Requirements for Through-Hole Design and Land Pattern
   Standard (June 2008 draft).**
@@ -18957,7 +18955,7 @@ on one screen:
   step, the regulator's response time and the fastest current edge; then
   up to three kinds of capacitor, each a row of C (µF), ESR (mΩ), ESL (nH)
   and how many, added with "+ add" (a decade larger than the largest)
-  and removed with ×. Boards mix values (Pierre), so the tool does.
+  and removed with ×. Boards mix values, so the tool does.
 - **The big result:** the target impedance, the ripple allowed over the
   current step.
 - **Below it:**
@@ -18980,9 +18978,9 @@ needed with enough in parallel that their ESRs reach the target, and low
 ESL for the fast edges (the inductance row); then the curve must stay
 under the line with no peak above it.
 
-**The rows start as a suggestion and follow the supply's figures** (Pierre
-changed the ripple from 5 % to 1 % and expected the capacitors to
-change): the heading says "suggested". Editing a row, adding or removing a
+**The rows start as a suggestion and follow the supply's figures** (a
+ripple changed from 5 % to 1 % changes the capacitors
+too): the heading says "suggested". Editing a row, adding or removing a
 kind makes them "yours", and they stay; **Suggest** gives them back. The
 suggestion follows those rules: the smallest of 1, 2.2, 4.7, 10, 22, 47, 100 µF that covers the
 bulk (several 100 µF past that); 100 nF parts, as many as ESR / Ztarget;
@@ -19096,11 +19094,11 @@ charging its capacitor draws at turn-on, on one screen:
     265 Vac at most), the coolest first, each with its resistance, energy
     and current ratings, its running resistance, the voltage it loses
     (and that share of the supply) and the heat;
-  - over 2 % of the supply lost (Pierre's threshold), a flag: a bypass
+  - over 2 % of the supply lost (a threshold of this tool), a flag: a bypass
     relay after start-up, or an active (MOSFET) soft-start, loses less;
   - when none fits, why, and that a larger series is needed.
 
-Why an NTC rather than a resistor (Pierre asked): cold, it holds the
+Why an NTC rather than a resistor: cold, it holds the
 surge down; warmed by its own current, it falls 10 to 50 times (TDK), so
 it loses little while running. At 230 V and 1 A an SL1025002 is about
 1 Ω hot, 1 V lost (0.4 %) and 1 W; a fixed 18 Ω limiting the same surge
@@ -19923,7 +19921,7 @@ measured truth for its cables; the formula is the one to design with.
 ### Sources
 
 - **Brian C. Wadell, Transmission Line Design Handbook, Artech House,
-  1991** (Pierre's scanned copy, read):
+  1991** (a scanned copy, read):
   - §3.2.1 (p47–49): Z0 = η0/(2.0 π √εr) ln(D/d) (3.2.1.1), "exact for
     the case of an infinitely long line"; the TE11 cutoff λc ≈ π (D +
     d)/2.0 (3.2.1.12), "generally accurate to 3% for 50 Ω lines"; the
@@ -20026,7 +20024,7 @@ resonator, a 10 m cable measured by its resonance.
 ### Sources
 
 - **Brian C. Wadell, Transmission Line Design Handbook, 1991**
-  (Pierre's scan, read): §2.8.3 (p32–35): Zsc = j Z0 tan(2πl/λ) (2.8.3.2),
+  (a scan, read): §2.8.3 (p32–35): Zsc = j Z0 tan(2πl/λ) (2.8.3.2),
   infinite at l = λ/4 (2.8.3.7), λg = c/(f √εr) (its example); the
   example 2.8.3.1: PTFE (εr 2.10) at 402 MHz, λg/4 = 0.1287 m = 5.07 in
   with c = 3 × 10⁸ m/s.
@@ -20461,7 +20459,7 @@ copper on a PCB.
 ### Sources
 
 - **Brian C. Wadell, Transmission Line Design Handbook, 1991**
-  (Pierre's scan, read): §2.7.1 (p25): Rs = 1/(σδ) = √(π f μ/σ),
+  (a scan, read): §2.7.1 (p25): Rs = 1/(σδ) = √(π f μ/σ),
   δ = "the depth at which the current density is reduced to 1/e"; its
   printed δ = 1/√(ωμσ) (2.7.1.5) is √2 short of the δ its own Rs implies,
   1/√(π f μ σ); the tool uses the latter (copper 66.1 µm at 1 MHz).
@@ -23983,7 +23981,7 @@ input, so with 4 : 1 it shows 3.11 A of peak current where he gives
 ### What it computes
 
 A load's power factor and the capacitor that raises it to a target: single phase, or three phase with the capacitors in delta or in star. The drawing, single
-phase, is the supply, the capacitor (green, the answer) and the load (R and L) across it. Three phase, it shows how the bank is wired (Pierre): the lines L1, L2,
+phase, is the supply, the capacitor (green, the answer) and the load (R and L) across it. Three phase, it shows how the bank is wired: the lines L1, L2,
 L3 from the supply to the motor (M 3~), and the three capacitors tapped off them, in delta one between each pair of lines (L1–L2, L2–L3, L1–L3), in star one
 from each line to a common star point. A tap that crosses another line without joining it hops over it; a dot is a connection.
 
@@ -24146,7 +24144,7 @@ plane, or the width that gives an impedance, on one screen:
   any of their pickers switches them all.
 - **Drawing:** the board in cross-section, the trace with its w and t,
   the dielectric with its h and εr, the ground plane; w, h and t in both
-  mm and mil (Pierre), the unit in use first. The trace is green when its
+  mm and mil, the unit in use first. The trace is green when its
   width is the answer.
 - **Solder mask (pill):** "No mask" (the default) or "Solder mask", with
   the mask on the board, on the copper and its εr; see Solder mask below.
@@ -24179,7 +24177,7 @@ mask (the examples without one set "No mask").
 ### Source
 
 - **Zachariah Peterson, "High Speed Design Basics", Altium, 3 May 2022**
-  (read; Pierre's copy, slide 23 rendered, its equations being images):
+  (read; a copy, slide 23 rendered, its equations being images):
   - IPC-2141: Z0 = 87 / (εr + 1.41)^0.5 × ln(5.98h / (0.8w + t)), marked
     "Only accurate for 50 Ohm traces";
   - Wadell's equations, marked "Highly accurate": Z0 = 60 / (2εr + 2)^0.5
@@ -24191,7 +24189,7 @@ mask (the examples without one set "No mask").
   - slide 25 ranks IPC-2141 lowest in accuracy, Wadell's equations
     moderate, field solvers high.
 - **Brian C. Wadell, "Transmission Line Design Handbook", Artech House,
-  1991, §3.5.1, pages 93–95** (read, Pierre's scanned copy): the slide's
+  1991, §3.5.1, pages 93–95** (read, a scanned copy): the slide's
   equations, Wheeler's Z0 with Schneider's εeff as improved by Hammerstad
   and Bekkadal, as Bogatin recommends after comparing them with
   measurements. Wadell writes the factor η0 / (2√2 π √(εr + 1)), where
@@ -24210,7 +24208,7 @@ mask (the examples without one set "No mask").
   93 Ω on 30 mil of εr 3.8 with ½ oz, 18 mil (0.051 cm). Appendix D: FR-4
   and G-10 4.3, polyimide 4.2, PTFE 2.4.
 - **Walt Kester, ADI tutorial MT-094, "Microstrip and Stripline Design",
-  Rev. 0, January 2009** (read, Pierre's copy): its eq. 3, quoted from
+  Rev. 0, January 2009** (read, a copy): its eq. 3, quoted from
   IPC-2141A, is the same IPC formula, in mils; its example: a 20 mil, 1 oz
   (T 1.4 mil) trace on 10 mil of FR-4 at εr 4.0 is "about 50 Ω" by the
   W/H = 2 rule of thumb, while eq. 3 "predicts Zo to be about 46 Ω"; "The
@@ -24220,7 +24218,7 @@ mask (the examples without one set "No mask").
   Wadell for that trace, and 8.35 mil for 75 Ω by IPC-2141A (8.56 by
   Wadell).
 - **IPC-2141A, "Design Guide for High-Speed Controlled Impedance Circuit
-  Boards", March 2004, §4.2.2** (read, Pierre's scanned copy): its surface
+  Boards", March 2004, §4.2.2** (read, a scanned copy): its surface
   microstrip formulas [4-4]–[4-6] are Wadell's above, the same εeff, but
   with εr,eff written where Wadell has εr in the Z0 formula; read that way
   they come out 12 to 14 % high, so the tool keeps Wadell's. The
@@ -24344,9 +24342,9 @@ the mask"; the formula rows, which know no mask, say "no mask".
 - the default trace under the mask: 50.4 Ω (50.421), 50.7 Ω without it;
 - a mask εr under 1 is refused.
 
-The first version used AN-905's (IPC-2141's) formula; Pierre chose
-Wadell's equations once his copy of Peterson's slides showed both; since
-2026-11-07 the big result is the field solver's (Pierre: the most accurate
+The first version used AN-905's (IPC-2141's) formula. Wadell's
+equations replaced it once Peterson's slides showed both; since
+2026-11-07 the big result is the field solver's (the most accurate
 value first).
 
 [↑ Index](#index)
@@ -24423,7 +24421,7 @@ Examples: the two stripline resonators of Hafner et al. (their table I),
   The text extraction of the PDF garbled the first term of w'; the form
   t/(4h + t), as on Peterson's slide, is the one that reproduces the table.
 - **Zachariah Peterson, "High Speed Design Basics", Altium, May 2022, slide
-  24** (read, Pierre's copy, rendered):
+  24** (read, a copy, rendered):
   - IPC-2141: Z0 = 94.15 / (√εr (W/(B − T) + Cf/π)) "when W/B > 0.35",
     Cf = 2B/(B − T) ln(B/(B − T) + 1) − (T/(B − T)) ln(1/(1 − T/B)² − 1),
     marked "Only accurate for 50 Ohm traces";
@@ -24437,11 +24435,11 @@ Examples: the two stripline resonators of Hafner et al. (their table I),
   and b > 4t"; its stripline scales: delay 56 ps/cm at εr 2.8; a 35 Ω
   stripline at εr 2.4, 1.47 pF/cm and 1.8 nH/cm.
 - **Walt Kester, ADI MT-094, "Microstrip and Stripline Design", January
-  2009** (read, Pierre's copy): IPC-2141A's symmetric stripline Z0 =
+  2009** (read, a copy): IPC-2141A's symmetric stripline Z0 =
   60/√εr × ln(1.9B / (0.8W + T)) (eq. 7), B = 2H + T, "accuracy …
   typically on the order of 6%" (Bogatin); this is AN-905's formula
   (4 / (0.67π) = 1.900).
-- **IPC-2141A, March 2004, §4.2.4** (read, Pierre's scanned copy):
+- **IPC-2141A, March 2004, §4.2.4** (read, a scanned copy):
   - formula set 1 [4-9]–[4-11] is slide 24's "Wadell" equation exactly,
     with its 60 and πt/4(w + 1.1t): the slide copied IPC's misprints, and
     Hafner et al.'s table rules them out as above;
@@ -24456,7 +24454,7 @@ Examples: the two stripline resonators of Hafner et al. (their table I),
     not in the 2004 text; the tool labels it AN-905's.
 - **Brian C. Wadell, "Transmission Line Design Handbook", Artech House,
   1991, §3.6.2 "Centered Stripline, Triplate or Sandwich Line", pages
-  126–127** (read, Pierre's scanned copy): Wheeler's formula with the same
+  126–127** (read, a scanned copy): Wheeler's formula with the same
   w′ as Hafner et al.'s, "stated error … less than 1.5%", and the side
   walls negligible beyond 1.5 b (the solver's are 5 b away). Two things
   in its printing:
@@ -24620,8 +24618,8 @@ trace, and a 0.43 mm trace well outside the dual formulas' range.
   centred: h1 ≠ h2. A board with two signal layers between the same planes
   (a dual stripline) has each layer's traces offset like this; the tool
   leaves out the other layer's traces.
-- **Name:** IPC-2141A's. The tool was first called Dual stripline; Pierre
-  renamed it on 2026-11-05, since that name is used for the two-layer
+- **Name:** IPC-2141A's. The tool was first called Dual stripline;
+  it was renamed on 2026-11-05, since that name is used for the two-layer
   stack-up, not for one offset trace. Saturn PCB Toolkit calls it "Stripline
   Asym", Polar "offset stripline", Wadell "off-center stripline".
 - **h1, h2, B:** the dielectric between the trace and the lower and the
@@ -24635,7 +24633,7 @@ trace, and a 0.43 mm trace well outside the dual formulas' range.
   reproduces tools/fd_lines.py, a separate implementation, in every case
   below.
 - **Brian C. Wadell, "Transmission Line Design Handbook", Artech House,
-  1991, §3.6.3 "Off-Center Stripline"** (read, Pierre's scanned copy). It
+  1991, §3.6.3 "Off-Center Stripline"** (read, a scanned copy). It
   gives three methods:
   - Robrish's, extending Cohn's (3.6.3.1–3.6.3.13): for a narrow strip,
     w/(b − t) < 0.35, a round wire of diameter d0 = w (0.5008 + 1.0235x −
@@ -24654,7 +24652,7 @@ trace, and a 0.43 mm trace well outside the dual formulas' range.
     Z0,ctr(1, w, h2, t) / (their sum), ΔZ0,air = (0.26π/8) Z0,air² (0.5 −
     (h1 + t/2)/(h1 + h2 + t))^2.2 ((t + w)/(h1 + h2 + t))^2.9, Z0,ctr the
     centred stripline (3.6.2.1). No range or accuracy is given.
-- **IPC-2141A, March 2004, §4.2.5, [4-17]–[4-19]** (read, Pierre's scanned
+- **IPC-2141A, March 2004, §4.2.5, [4-17]–[4-19]** (read, a scanned
   copy): Hogan's formula, citing its reference 2, with 1/εr where Wadell
   has 1/√εr. That 1/εr is a misprint: a uniform dielectric divides the
   impedance in air by √εr, and with 1/εr a centred FR-4 stripline would
@@ -24677,7 +24675,7 @@ trace, and a 0.43 mm trace well outside the dual formulas' range.
   - **The older IPC dual stripline formula**, as Mark I. Montrose,
     "Printed Circuit Board Design Techniques for EMC Compliance — A
     Handbook for Designers", 2nd edition, prints it (§4.2.4 "Dual or Asymmetric Stripline Topology",
-    eq. 4.10, page 117 of Pierre's PDF; that page read, the rest of the
+    eq. 4.10, page 117 of the PDF; that page read, the rest of the
     book not): Z0 = (80/√εr) ln[1.9 (2H + T) /
     (0.8W + T)] [1 − H / (4 (H + D + T))], the same range, "approximate";
     the page adds that both layers should be routed at right angles to each
@@ -24832,7 +24830,7 @@ longer couples.
 ### Source
 
 - **IPC-2141A, "Design Guide for High-Speed Controlled Impedance Circuit
-  Boards", March 2004, §4.4.2, figure 4-6(b)** (read, Pierre's scanned
+  Boards", March 2004, §4.4.2, figure 4-6(b)** (read, a scanned
   copy), citing its references 2 and 7:
   - [4-42] for s/t ≥ 5: Z0,o(w/b, t/b, s/b) = {1/Z0(w/b, t/b) −
     (C'f(t/b)/C'f(0)) [1/Z0,o(w/b, 0, s/b) − 1/Z0(w/b, 0)]}^−1;
@@ -24852,7 +24850,7 @@ longer couples.
   boundary-element solver: 30.09, 50.63 and 89.63 Ω for 3.3, 1.5 and
   0.45 mm on 0.794 mm, εr 4.2, 35 µm copper.
 - **Brian C. Wadell, "Transmission Line Design Handbook", Artech House,
-  1991, §4.6.5, pages 234–235** (read, Pierre's scanned copy): its C′f(t/b)
+  1991, §4.6.5, pages 234–235** (read, a scanned copy): its C′f(t/b)
   has 1/(1 − t/b) − 1 = t/(b − t) as the second coefficient, and its odd
   mode's fringing term C′f,o = C′f(0, s/b) + εt/s (4.6.5.9): two of the
   three corrections below.
@@ -25006,7 +25004,7 @@ pair close to one plane, and the centred pair, Edge-coupled stripline's.
 
 - **No published formula read covers this pair.** Wadell's §4.6.7
   "Asymmetric Edge-Coupled Striplines" (Transmission Line Design Handbook,
-  1991, pages 239–240, read, Pierre's scanned copy) is a different
+  1991, pages 239–240, read, a scanned copy) is a different
   structure: a centred pair of unequal widths, worked from each line's
   capacitances (Cristal's method). IPC-2141A (March 2004, read) has the
   centred pair only (§4.4.2).
@@ -25138,7 +25136,7 @@ apart, wide traces close together, and narrow traces flagged, all with
 ### Source
 
 - **IPC-2141A, "Design Guide for High-Speed Controlled Impedance Circuit
-  Boards", March 2004, §4.4.3, figure 4-6(c)** (read, Pierre's scanned
+  Boards", March 2004, §4.4.3, figure 4-6(c)** (read, a scanned
   copy), citing its references 2, 8 and 9: Z0,o = (293.9/√εr) (s/b) /
   tanh⁻¹(k) [4-46], k the solution of w/b = (1/π)[ln((1 + R)/(1 − R)) −
   (s/b) ln((k + R)/(k − R))] [4-47], R = √(k(kb − s)/(b − ks)) [4-48];
@@ -25291,7 +25289,7 @@ with 1 oz and paper-thin, and narrow paper-thin strips.
 ### Source
 
 - **Brian C. Wadell, "Transmission Line Design Handbook", Artech House,
-  1991, §3.3.5 "Paired Strips", pages 71–72** (read, Pierre's scanned
+  1991, §3.3.5 "Paired Strips", pages 71–72** (read, a scanned
   copy), a = w/2, b = h/2 (3.3.5.3, 3.3.5.4), paper-thin:
   - wide strips, a/b > 1: Z0 = η0/√εr × {a/b + (1/π) ln 4 + (εr + 1)/(2π
     εr) ln[π e (a/b + 0.94)/2] + (εr − 1)/(2π εr²) ln(e π²/16)}^−1
@@ -25423,7 +25421,7 @@ the trace.
 ### Source
 
 - **IPC-2141A, "Design Guide for High-Speed Controlled Impedance Circuit
-  Boards", March 2004, §4.2.3** (read, Pierre's scanned copy): embedded
+  Boards", March 2004, §4.2.3** (read, a scanned copy): embedded
   microstrip Z0,embed = Z0,surf / √(e^(−2b/h) + (εr/εr,eff)(1 − e^(−2b/h)))
   [4-7], with b = h2 − h1 [4-8]; its figure 4-3(b) draws h1 from the plane
   to the trace and h2 from the plane to the top of the cover; Z0,surf and
@@ -25507,7 +25505,7 @@ Wadell's εeff, on which it rests, leaves out the copper's thickness.
 - the default: 47.2 Ω (47.162).
 
 Until 2026-11-07 [4-7] was the big result, being within 1.6 % of
-fd_lines' first embedded() check; Pierre chose the field solver for every
+fd_lines' first embedded() check; the field solver then took over in every
 impedance tool (the most accurate value first).
 
 [↑ Index](#index)
@@ -25591,13 +25589,13 @@ LVDS's 100 Ω on a 0.2 mm layer.
   solved with the traces at +1 V and −1 V (odd mode) and both at +1 V
   (even mode); tools/fd_lines.py's app_microstrip, a separate
   implementation, gives the values below.
-- **IPC-2141A, March 2004, §4.4.1** (read, Pierre's scanned copy): its
+- **IPC-2141A, March 2004, §4.4.1** (read, a scanned copy): its
   edge-coupled surface microstrip is not AN-905's exponential: [4-24]–[4-41]
   give the odd-mode impedance Z0,o = Z0 √(εeff/εeff,o) / (1 − Z0/η0 √εeff
   Q10), with εeff,o and ten fitted terms Q1 to Q10 in u = w/h and g = s/h,
   citing its references 2 and 6. §4.4 warns that the balanced-line formulas
   "exist in various forms, some of which are not in agreement". It was the
-  big result from 2026-11-05 (Pierre: the most accurate value first) until
+  big result from 2026-11-05 (the most accurate value first) until
   the field solver took over on 2026-11-07; AN-905's factor, the first
   version's, is shown for comparison too.
 
@@ -25805,7 +25803,7 @@ a width for a typed Zdiff in two or three solves.
   sparse solver, scipy), with the same grids: it gives the app's values in
   every case below.
 - **tools/fs_bench.html** runs nine reference cases in the browser and
-  times them: 1.16 s in all on Pierre's iPhone 15 Pro Max, before the
+  times them: 1.16 s in all on an iPhone 15 Pro Max, before the
   solver was made three times faster.
 
 ### Source
@@ -25938,7 +25936,7 @@ Examples: Wadell's 50 Ω probe on alumina, 50 Ω with a plane below on a
 ### Source
 
 - **Brian C. Wadell, "Transmission Line Design Handbook", Artech House,
-  1991** (read, Pierre's scanned copy):
+  1991** (read, a scanned copy):
   - §3.4.1, "Coplanar Waveguide", pages 73–76: Z0 = 30π/√εeff,t ×
     K(kt′)/K(kt) (3.4.1.1); εeff,t = εeff − (εeff − 1)/((b − a)/2 / 0.7t ×
     K(k)/K′(k) + 1) (3.4.1.2); εeff = 1 + (εr − 1)/2 × K(k′)K(k1)/(K(k)
@@ -26118,7 +26116,7 @@ pair with no plane below.
   0.3 %. The single Coplanar waveguide is unchanged (49.219 Ω).
 - **Brian C. Wadell, "Transmission Line Design Handbook", Artech House,
   1991, §4.4.2 "Edge-Coupled CPW" and §4.4.3 "Edge-Coupled CPWG", pages
-  194–198** (read, Pierre's scanned copy). Neither is usable as a
+  194–198** (read, a scanned copy). Neither is usable as a
   comparison: §4.4.3's odd and even impedances (4.4.3.1–4.4.3.12, after
   Hanna) use K(β1)/K′(β1) and K(β1k1)/K′(β1k1) for the plane below, with
   β1 and k1 defined nowhere on those pages; §4.4.2's (4.4.2.1–4.4.2.7)
@@ -26189,7 +26187,7 @@ grounds take 4 %; with none, they take 14 %.
 
 The time a signal takes along a trace, and what follows from it. It
 takes the place of the planned "Effective dielectric constant" and
-"Signal propagation delay" tools (Pierre, 2026-11-08), as every impedance
+"Signal propagation delay" tools (2026-11-08), as every impedance
 tool already shows both for its own structure:
 
 - **Three pills:** Microstrip (the trace on an outer layer: εeff from the
@@ -26336,7 +26334,7 @@ tool gives the victim's noise for a sine on the aggressor:
 
 - **The big result:** the near-end noise in dB, 20 log of its share of
   the aggressor's amplitude (−30 dB is 3.2 %), as RF crosstalk is quoted
-  and whatever the swing (Pierre); below it the same in volts (the share
+  and whatever the swing; below it the same in volts (the share
   times the aggressor's swing; a peak-to-peak swing gives peak-to-peak
   noise) and in %.
 - **Below it:** the far-end noise in dB and volts ("0 V: the two
@@ -26515,7 +26513,7 @@ formulas above, the swing 3.3 V unless said:
 ### What it computes
 
 A reference of real PCB laminates from their makers' data sheets, and the
-list behind every impedance tool's Material picker (Pierre, 2026-11-08).
+list behind every impedance tool's Material picker (2026-11-08).
 It takes the place of the planned "Laminate material reference (Dk/Df) —
 IPC-4101":
 

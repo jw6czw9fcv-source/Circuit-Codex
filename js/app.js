@@ -37476,7 +37476,7 @@ function renderDiffBus(domain, tool, favId) {
     let o = w(`M${xb} 10 V16 M${xb} 40 V${a} H${xe} V54 M${xe} 78 V${b} H${xb} V90 M${xb} 114 V120 M${xb - 8} 10 H${xb + 8} M${xt} ${a} V54 M${xt} 78 V${b} M${xb - 10} 120 H${xb + 10} M${xb - 6} 124 H${xb + 6} M${xb - 2} 128 H${xb + 2}`);
     o += dot(xb, a) + dot(xb, b) + dot(xt, a) + dot(xt, b) + node(184, 102, 50, "node 1", a, b) + node(248, 102, 50, "node n", a, b);
     o += w(zigV(xb, 16), GREEN) + w(zigV(xb, 90), GREEN) + w(zigV(xt, 54), GREEN) + w(zigV(xe, 54), BLUE);
-    o += lbl("", xb + 13, 14, ok ? `${n3(state.vs)} V` : "supply", BLUE, "start") + lbl("dra", xb + 13, 33, k ? si(k.r, "Ω") : "RB", GREEN, "start") + lbl("drb", xb + 13, 107, k ? si(k.r, "Ω") : "RB", GREEN, "start");
+    o += lbl("dvs", xb + 13, 14, ok ? `${Number(state.vs.toPrecision(4))} V` : "supply", BLUE, "start") + lbl("dra", xb + 13, 33, k ? si(k.r, "Ω") : "RB", GREEN, "start") + lbl("drb", xb + 13, 107, k ? si(k.r, "Ω") : "RB", GREEN, "start");
     o += lbl("drt", xt + 11, 70, k ? si(k.rt2, "Ω") : "RT", GREEN, "start") + lbl("", xe - 11, 70, ok ? si(state.z0, "Ω") : "Z0", BLUE, "end") + lbl("", xe + 9, a + 4, "A", GREY, "start") + lbl("", xe + 9, b + 4, "B", GREY, "start");
     return `<svg width="330" height="132" viewBox="0 0 330 132" fill="none">${o}</svg>`;
   }

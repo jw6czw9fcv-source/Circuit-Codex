@@ -11559,6 +11559,8 @@ const CHECK_CASES = {
       expect: [["[data-res=err]", "Enter the highest current to measure."]] },
   ],
   "diff-bus": [
+    { name: "the drawing keeps a supply of 3.135 V", do: [["click", ".example-btn"], ["click", '.example-item[data-ex="1"]']],
+      expect: [["[data-res=dvs]", "3.135 V"], ["[data-res=t1]", "374 Ω"]] },
     { name: "the opening screen: TI's bias network", do: [],
       expect: [[".pill.active", "RS-485 bias"], ["[data-res=t1]", "549 Ω"], ["[data-res=t2]", "133 Ω"], ["[data-res=t3]", "80"], ["[data-res=sub]", "4 of the 10 unit loads the bias leaves"], ["[data-res=far]", "120 Ω, the cable's Z0"], ["[data-res=idle]", "255 mV, 250 mV at worst"], ["[data-res=drv]", "59.7 Ω, rated from 54 Ω"], ["[data-res=ib]", "4.09 mA while idle"], ["[data-res=dra]", "549 Ω"], ["[data-res=drb]", "549 Ω"], ["[data-res=drt]", "133 Ω"]] },
     { name: "ten standard unit loads, as in TI SLYT324", do: [["set", "select[data-ul]", "1"], ["set", "input[data-key=nodes]", "10"]],
