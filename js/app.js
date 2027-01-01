@@ -777,6 +777,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "inst-amp") return renderInstAmp(domain, tool, favId);
   if (calcId === "li-charger") return renderLiCharger(domain, tool, favId);
   if (calcId === "power-switch") return renderPowerSwitch(domain, tool, favId);
+  if (calcId === "photodiode-amp") return renderPhotodiodeAmp(domain, tool, favId);
   if (calcId === "h-bridge") return renderHBridge(domain, tool, favId);
   if (calcId === "board-reference") return renderBoardReference(domain, tool, favId);
   if (calcId === "copper-weight") return renderCopperWeight(domain, tool, favId);
@@ -37858,6 +37859,271 @@ function renderCurrentSense(domain, tool, favId) {
       if (own) el.onblur = () => { if (state[key] === null) el.value = proposed(key); };
     });
   }
+
+  paint();
+}
+
+// ---------- Photodiode amp ----------
+// Read this session: TIDU535 (TI, 1 MHz photodiode amplifier, measured), SBOA220B, SBOA122 and SBOA521 (TI), AN951 (Microchip, measured),
+// and the datasheets BPW34 rev 2.1, BPV10 rev 2.1, TEMD5510FX01 rev 1.7, TEMD6200FITX01 (Vishay), SFH 213 v1.4 (ams OSRAM), OPA320 SBOS513F, OPA365 SBOS365G, OPA354 SBOS233H, TLV9061 SBOS839N (TI), MCP6001 DS20001733L (Microchip).
+// Photodiodes. lx: amperes per lux of lamp light (2856 K) [no bias, biased]; mw: amperes per mW/cm2 at nm; few, many: the least and the most sensitive sample against the typical one, where the sheet gives them;
+// c: [reverse volts, pF], typical: the table, and the sheet's curve read on its vector lines (TEMD5510FX01 has no curve: its two table points, a straight line between them); leak: the worst dark current at 25 C, A, at the sheet's own voltage
+const PD_DIODES = {
+  bpw34: { label: "BPW34", order: "Vishay BPW34", vr: 60, lx: [70e-9, 75e-9], mw: [47e-6, 50e-6], nm: 950, few: 0.8, leak: 30e-9, c: [[0, 70], [0.1, 69.3], [0.2, 61.5], [0.5, 50], [1, 40.8], [2, 30.9], [3, 25.7], [5, 20.6], [10, 15.4], [20, 11.6], [30, 9.92], [49, 8.35]] },
+  bpv10: { label: "BPV10", order: "Vishay BPV10", vr: 60, lx: [80e-9, 85e-9], mw: [65e-6, 70e-6], nm: 950, few: 38 / 70, leak: 5e-9, c: [[0, 11], [0.1, 10], [0.2, 9.29], [0.5, 7.87], [1, 6.6], [2, 5.28], [3, 4.62], [5, 3.9], [10, 3.1], [20, 2.49], [30, 2.23], [48, 2.02]] },
+  sfh213: { label: "SFH 213", order: "ams OSRAM SFH 213, Q62702P0930", vr: 20, lx: [125e-9, 135e-9], few: 110 / 135, leak: 5e-9, c: [[0, 11], [0.1, 9.45], [0.2, 8.64], [0.5, 7.13], [1, 5.9], [2, 4.75], [3, 4.17], [5, 3.49], [10, 2.72], [20, 2.21]] },
+  temd6200: { label: "TEMD6200", order: "Vishay TEMD6200FITX01, 0805", vr: 16, lx: [0.4e-9, 0.4e-9], mw: [1e-6, 1e-6], nm: 550, few: 0.75, many: 2.25, leak: 5e-9, c: [[0, 60], [0.35, 50], [0.7, 43], [1.6, 36], [2.45, 30.5], [4, 25.7], [5.4, 22.9], [7, 20.9], [10, 19.4], [16, 18.2]] },
+  temd5510: { label: "TEMD5510", order: "Vishay TEMD5510FX01", vr: 16, lx: [10e-9, 10e-9], mw: [26e-6, 26e-6], nm: 550, few: 0.8, many: 1.4, leak: 30e-9, c: [[0, 1600], [3, 730]] },
+  own: { label: "Your own" },
+};
+// Op-amps: gbw Hz; cin pF, differential + common mode; en V/rtHz and in A/rtHz, typical; vos V and ib A at 25 C, the most the sheet allows (ib typical where it gives no limit); sr V/s; rail: how near the output comes to its supplies, V; vin: the supply
+const PD_AMPS = {
+  mcp6001: { label: "MCP6001", order: "Microchip MCP6001T-I/OT, SOT-23-5", gbw: 1e6, cin: 9, en: 28e-9, in: 0.6e-15, vos: 4.5e-3, ib: 1e-12, sr: 0.6e6, rail: 0.025, vin: [1.8, 6] },
+  tlv9061: { label: "TLV9061", order: "TI TLV9061IDBVR, SOT-23-5", gbw: 10e6, cin: 6, en: 10e-9, in: 23e-15, vos: 1.6e-3, ib: 0.5e-12, sr: 6.5e6, rail: 0.02, vin: [1.8, 5.5] },
+  opa320: { label: "OPA320", order: "TI OPA320AIDBVR, SOT-23-5", gbw: 20e6, cin: 9, en: 7e-9, in: 0.6e-15, vos: 0.15e-3, ib: 0.9e-12, sr: 10e6, rail: 0.02, vin: [1.8, 5.5] },
+  opa365: { label: "OPA365", order: "TI OPA365AIDBVR, SOT-23-5", gbw: 50e6, cin: 8, en: 4.5e-9, in: 4e-15, vos: 0.2e-3, ib: 10e-12, sr: 25e6, rail: 0.02, vin: [2.2, 5.5] },
+  opa354: { label: "OPA354", order: "TI OPA354AIDBVR, SOT-23-5", gbw: 100e6, cin: 4, en: 6.5e-9, in: 300e-15, vos: 8e-3, ib: 50e-12, sr: 150e6, rail: 0.3, vin: [2.5, 5.5] },
+};
+const PD_NOTE = "A photodiode gives a tiny current, in step with the light. The op-amp keeps the voltage across the diode still and sends that current through R1: output = REF + current × R1. REF, a small voltage made by R2 and R3, keeps the output off its lower limit in the dark. The diode is also a capacitor, and with R1 it delays the feedback: without C1 the circuit peaks, rings, or oscillates. C1 cures that, and sets the bandwidth, the frequency where the output has fallen to 71 % (−3 dB). Phase margin says how far the loop is from oscillating: 45° is enough, 65° gives no peak. Take a C0G ceramic for C1: its value does not move.";
+const PD_LUX = "Lux figures are for the light of a filament lamp, as in the datasheets. ";
+
+function renderPhotodiodeAmp(domain, tool, favId) {
+  const C = "photodiode-amp", TOLS = [1, 5], R3 = 1000, OWNRF = 0.2e-12; // OWNRF: what a small chip resistor has by itself (AN951)
+  const state = {
+    mode: pref(C, "mode", "find", ["find", "check"]), pd: pref(C, "pd", "bpw34", Object.keys(PD_DIODES)), amp: pref(C, "amp", "tlv9061", Object.keys(PD_AMPS)), tol: pref(C, "tol", 1, TOLS),
+    lu: pref(C, "lu", "lx", ["lx", "m", "u", "n"]), fu: pref(C, "fu", "k", ["", "k", "M"]), ru: pref(C, "ru", "k", ["", "k", "M"]), cu: pref(C, "cu", "p", ["p", "n"]),
+    light: 1000, bw: 10e3, v: 5, vr: 0, cj: 24, r: 68.1e3, cf: 220e-12,
+    typed: false, lo: null, hi: null, // null: the tool's own proposal, until a value is typed
+  };
+  const sig = (v, n = 3) => Number(v.toPrecision(n)), n3 = (v) => String(sig(v)).replace("-", "−"), fmt = boxFmt;
+  const V = (v) => siFormat(sig(v), "V", 3).replace("-", "−"), A = (v) => siFormat(sig(v), "A", 3), F = (v) => (v < 1e-12 ? `${sig(v * 1e12)} pF` : siFormat(sig(v), "F", 3)), H = (v) => siFormat(sig(v), "Hz", 3), D = () => PD_DIODES[state.pd], U = () => PD_AMPS[state.amp];
+  const own = () => state.pd === "own", find = () => state.mode === "find";
+  if (own() && state.lu === "lx") state.lu = "u";
+  const FU = { "": 1, k: 1e3, M: 1e6 }, CU = { p: 1e12, n: 1e9 }, AU = { m: 1e-3, u: 1e-6, n: 1e-9 }, UN = { lx: "lx", m: "mA", u: "µA", n: "nA" };
+  // amperes for one unit of the light box
+  const per = (u = state.lu) => AU[u] || D().lx[state.vr > 0 ? 1 : 0];
+  const inLight = (amps) => { const x = amps / per(); return state.lu in AU ? A(amps) : x < 0.01 ? siFormat(sig(x), "lx", 3) : `${n3(x)} lx`; };
+  const lo = () => (state.lo === null ? sig(Math.max(0.1, U().rail)) : state.lo), hi = () => (state.hi === null ? sig(state.v - Math.max(0.1, U().rail), 4) : state.hi);
+  const along = (tab, x) => { if (x <= tab[0][0]) return tab[0][1]; for (let n = 1; n < tab.length; n++) if (x <= tab[n][0]) { const [a, b] = tab[n - 1], [c, d] = tab[n]; return b + ((d - b) * (x - a)) / (c - a); } return tab[tab.length - 1][1]; };
+  const cd = () => (own() ? state.cj : along(D().c, state.vr)) * 1e-12;
+
+  function problem() {
+    const u = U(), d = D();
+    if (!(state.light > 0)) return state.lu in AU ? "Enter the largest current of the photodiode." : "Enter the strongest light it must measure.";
+    if (!(state.v > 0)) return "Enter the supply of the op-amp.";
+    if (state.v < u.vin[0] * 0.9999 || state.v > u.vin[1] * 1.0001) return `The ${u.label} runs from ${V(u.vin[0])} to ${V(u.vin[1])}.`;
+    if (own()) { if (!(state.cj > 0)) return "Enter the capacitance of the photodiode, in pF."; }
+    else {
+      if (!(state.vr >= 0)) return "Enter the reverse bias, or 0 for none.";
+      if (state.vr + Math.max(0, lo()) > d.vr) return `The ${d.label} takes ${V(d.vr)} backwards at most.`;
+    }
+    if (!(lo() >= 0)) return "Enter the output you want in the dark, or 0.";
+    if (find()) {
+      if (!(state.bw > 0)) return "Enter the bandwidth you need.";
+      if (!(hi() > lo())) return "Full output must be above dark output.";
+      if (hi() > state.v - u.rail * 0.999) return `On ${V(state.v)} its output stops at ${V(state.v - u.rail)}.`;
+      const r = (hi() - lo()) / amps();
+      if (r > 100e6) return "So little light needs more than 100 MΩ: add a second stage.";
+      if (r < 10) return "So much current needs less than 10 Ω: no op-amp for that.";
+    } else {
+      if (!(lo() < state.v / 2)) return "Keep the dark output under half of the supply.";
+      if (!(state.r > 0)) return "Enter R1.";
+      if (!(state.cf >= 0)) return "Enter C1, or 0 for none.";
+    }
+    return "";
+  }
+  const amps = () => state.light * per();
+
+  // ---------------- the numbers ----------------
+  // output / current = R1 / (1 + a s + b s²), for an op-amp whose gain is gbw / f
+  function loop(r, c, u = U(), cj = cd()) {
+    const g = 2 * Math.PI * u.gbw, all = cj + u.cin * 1e-12 + c, a = r * c + 1 / g, b = (r * all) / g, q = Math.sqrt(b) / a;
+    const root = (x, y, z) => (-y + Math.sqrt(y * y - 4 * x * z)) / (2 * x);
+    const f3 = Math.sqrt(root(b * b, a * a - 2 * b, -1)) / (2 * Math.PI);
+    const wc = Math.sqrt(root((r * all) ** 2, 1 - (g * r * c) ** 2, -g * g)), pm = 90 + ((Math.atan(wc * r * c) - Math.atan(wc * r * all)) * 180) / Math.PI;
+    const peak = q > Math.SQRT1_2 ? 20 * Math.log10(q / Math.sqrt(1 - 1 / (4 * q * q))) : 0, fp = q > Math.SQRT1_2 ? Math.sqrt((1 - 1 / (2 * q * q)) / b) / (2 * Math.PI) : 0;
+    return { a, b, q, f3, pm, peak, fp, all, db: (f) => { const s = 2 * Math.PI * f; return -10 * Math.log10((1 - b * s * s) ** 2 + (a * s) ** 2); } };
+  }
+  // the least C1 that gives no peak at all: q = 0.707
+  const flat = (r, u = U(), cj = cd()) => { const g = 2 * Math.PI * u.gbw, x = (2 * r * (cj + u.cin * 1e-12)) / g - 1 / (g * g); return x > 0 ? Math.sqrt(x) / r : 0; };
+  // capacitors on sale: 0.5, 0.75, then E24 to 1 nF and E12 above
+  const CAPS = (() => { const e24 = [1, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2, 2.2, 2.4, 2.7, 3, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1], e12 = [1, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2], out = [0.5, 0.75]; for (let d = 1; d < 1e9; d *= 10) (d < 1000 ? e24 : e12).forEach((m) => out.push(sig(m * d))); return out.map((x) => x * 1e-12); })();
+  const pick = (r, bw, u) => { const most = 1 / (2 * Math.PI * r * bw), least = flat(r, u), c = CAPS.filter((x) => x <= most * 1.0001).pop(); return c !== undefined && c >= least * 0.9999 ? c : CAPS.find((x) => x >= least * 0.9999); };
+  let last = "", kept = null;
+  const calc = () => { const key = JSON.stringify(state); if (key !== last) { last = key; kept = work(); } return kept; };
+  function work() {
+    const u = U(), d = D(), i = amps(), k = { i }, ser = eSeriesForTolerance(state.tol);
+    // REF: R2 to the supply, R3 to ground
+    if (lo() > 0) { k.r2 = nearestESeries(R3 * (state.v / lo() - 1), ser).value; k.ref = (state.v * R3) / (R3 + k.r2); } else k.ref = 0;
+    if (find()) {
+      const want = (hi() - k.ref) / i;
+      let r = nearestESeries(want, ser).value, x = want;
+      while (r > want * 1.0005) { x *= 0.995; r = nearestESeries(x, ser).value; } // never over the full output
+      k.r = r; k.c = pick(r, state.bw);
+    } else { k.r = state.r; k.c = state.cf; }
+    const fit = Math.max(k.c, OWNRF);
+    Object.assign(k, loop(k.r, find() ? k.c : fit)); k.bare = loop(k.r, OWNRF); k.least = flat(k.r);
+    k.top = k.ref + i * k.r; k.stop = state.v - u.rail; k.clip = k.top > k.stop * 1.0001;
+    k.slow = find() && k.f3 < state.bw * 0.995;
+    if (k.slow) k.better = Object.keys(PD_AMPS).find((key) => { const q = PD_AMPS[key]; return q.gbw > u.gbw && state.v >= q.vin[0] && hi() <= state.v - q.rail * 0.999 && loop(k.r, pick(k.r, state.bw, q), q).f3 >= state.bw; });
+    // noise: the resistor, the op-amp's current, the light itself (shot), and the op-amp's voltage, which the input capacitance lifts at high frequency
+    const leak = state.vr > 0 && !own() ? d.leak : 0, T4 = 4 * 1.380649e-23 * 298.15, qe = 1.602176634e-19, band = 1 / (4 * k.a), rise = (k.r * k.all) ** 2 / (4 * k.a * k.b);
+    const noise = (amp) => Math.sqrt((T4 * k.r + (u.in * k.r) ** 2 + 2 * qe * amp * k.r * k.r) * band + u.en * u.en * (band + rise));
+    k.dark = noise(leak); k.lit = noise(i + leak);
+    k.err = u.vos + (u.ib + leak) * k.r;
+    k.full = u.sr / (Math.PI * Math.max(1e-9, Math.min(k.top, k.stop) - k.ref)); // the largest sine the slew rate lets through (TIDU535, equation 18)
+    return k;
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A", AMBER = "#EF9F27";
+  const lbl = (key, x, y, t, c, a = "middle") => `<text${key ? ` data-res="${key}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE, more = "") => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"${more}/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`, port = (x, y) => `<circle cx="${x}" cy="${y}" r="3" stroke="${BLUE}" stroke-width="1.5"/>`;
+  const zigH = (x, y) => { let z = `M${x} ${y}`; for (let n = 0; n < 6; n++) z += ` L${x + 2 + n * 4} ${y + (n % 2 ? 5 : -5)}`; return `${z} L${x + 24} ${y}`; };
+  const zigV = (x, y) => { let z = `M${x} ${y}`; for (let n = 0; n < 6; n++) z += ` L${x + (n % 2 ? -5 : 5)} ${y + 2 + n * 4}`; return `${z} L${x} ${y + 24}`; };
+  const gnd = (x, y) => w(`M${x - 8} ${y} H${x + 8} M${x - 5} ${y + 4} H${x + 5} M${x - 2} ${y + 8} H${x + 2}`);
+  function diagram() {
+    const k = problem() ? null : calc(), made = find() ? GREEN : BLUE, sup = state.v > 0 ? V(state.v) : "", bias = !own() && state.vr > 0, ref = lo() > 0, cf = find() ? (k ? F(k.c) : "") : state.cf > 0 ? F(state.cf) : "";
+    const noC = !find() && state.cf === 0;
+    // the feedback: R1 above, C1 under it
+    let o = w(`M62 100 H158 M124 100 V26 H166 M190 26 H232 V112 ${noC ? "" : "M124 54 H174 M180 54 H232 "}M204 112 H310`) + w(zigH(166, 26), made) + dot(124, 100) + dot(232, 112) + port(313, 112);
+    if (!noC) o += w("M174 45 V63 M180 45 V63", made) + dot(124, 54) + dot(232, 54) + lbl("", 166, 48, "C1", made, "end") + lbl("dc1", 188, 48, cf, made, "start");
+    o += lbl("dr1", 178, 15, k ? `R1  ${formatOhms(k.r)}` : "R1", made);
+    // the op-amp and its pins
+    o += w("M158 84 V140 L204 112 Z", BLUE) + lbl("", 166, 104, "−", BLUE) + lbl("", 166, 128, "+", BLUE) + w("M178 96 V75 M178 128 V148") + port(178, 72) + lbl("dv", 187, 76, sup, BLUE, "start") + gnd(178, 148);
+    o += lbl("", 153, 95, "4", GREY, "end") + lbl("", 153, 119, "3", GREY, "end") + lbl("", 209, 107, "1", GREY, "start") + lbl("", 173, 87, "5", GREY, "end") + lbl("", 184, 144, "2", GREY, "start") + lbl("", 214, 133, U().label, BLUE, "start");
+    o += lbl("dout", 326, 102, k ? `${n3(k.ref)} to ${V(Math.min(k.top, k.stop))}` : "", GREEN, "end");
+    // the photodiode, its cathode to the op-amp, the light coming in from the left
+    o += w("M62 100 V117 M62 131 V148") + w("M53 117 H71 M62 117 L54 131 H70 Z M28 106 L44 114 M28 117 L44 125", BLUE) + `<path d="M48 116 L41.5 115.6 L43.9 110.9 Z M48 127 L41.5 126.6 L43.9 121.9 Z" fill="${BLUE}"/>` + lbl("di", 92, 92, k ? A(k.i) : "", GREEN);
+    o += (bias ? port(62, 151) + lbl("dbias", 71, 155, `−${V(state.vr)}`, BLUE, "start") : gnd(62, 148)) + lbl("", 62, 172, own() ? "photodiode" : D().label, BLUE);
+    if (!ref) return `<svg width="330" height="174" viewBox="0 2 330 174" fill="none">${o}${w("M158 124 H140 V148")}${gnd(140, 148)}</svg>`;
+    // REF
+    o += w("M158 124 H140 V196 M140 184 H164 M188 184 H210 M140 184 H112 V200 M112 206 V220 M140 220 V220") + dot(140, 184) + w(zigH(164, 184), GREEN) + w(zigV(140, 196), BLUE) + port(213, 184) + lbl("", 222, 188, sup, BLUE, "start") + lbl("dr2", 176, 174, k ? `R2  ${formatOhms(k.r2)}` : "R2", GREEN);
+    o += lbl("", 151, 212, "R3  1 kΩ", BLUE, "start") + w("M103 200 H121 M103 206 H121", BLUE) + lbl("", 97, 207, "C2  1 µF", BLUE, "end") + gnd(140, 220) + gnd(112, 220);
+    return `<svg width="330" height="230" viewBox="0 2 330 230" fill="none">${o}</svg>`;
+  }
+  // how the output follows the frequency: with C1, and without
+  function chart(k) {
+    const X0 = 40, X1 = 306, Y0 = 132, Y1 = 26, d0 = Math.floor(Math.log10(k.f3 / 20)), n = 4, top = k.bare.peak > 22 || k.peak > 22 ? 40 : 20, low = -40;
+    const x = (f) => X0 + ((Math.log10(f) - d0) / n) * (X1 - X0), y = (g) => Y0 - ((g - low) / (top - low)) * (Y0 - Y1), hz = (f) => siFormat(f, "", 3).trim();
+    let grid = "", o = "";
+    for (let g = low; g <= top; g += 20) { grid += `M${X0} ${y(g).toFixed(1)} H${X1} `; o += lbl("", X0 - 6, y(g) + 4, String(g).replace("-", "−"), GREY, "end"); }
+    for (let d = 0; d <= n; d++) { const gx = X0 + (d / n) * (X1 - X0); grid += `M${gx.toFixed(1)} ${Y1} V${Y0} `; o += lbl("", gx, Y0 + 18, hz(10 ** (d0 + d)), GREY); }
+    const line = (q) => { let s = "", on = false; for (let m = 0; m <= 240; m++) { const f = 10 ** (d0 + (n * m) / 240), g = q.db(f); if (g < low) { if (on) break; continue; } s += `${on ? "L" : "M"}${x(f).toFixed(1)} ${y(Math.min(top, g)).toFixed(1)} `; on = true; } return s.trim(); };
+    const has = find() || state.cf > OWNRF;
+    o = w(grid.trim(), "currentColor", ' opacity="0.15"') + o + (has ? `<path d="${line(k.bare)}" stroke="${GREY}" stroke-width="1.5" stroke-dasharray="4 3" stroke-linejoin="round"/>` : "") + `<path data-res="cg" d="${line(k)}" stroke="${GREEN}" stroke-width="2" stroke-linejoin="round"/><circle cx="${x(k.f3).toFixed(1)}" cy="${y(-3).toFixed(1)}" r="3.5" fill="${GREEN}"/>`;
+    return `<svg width="330" height="170" viewBox="0 0 330 170" fill="none" role="img" aria-label="Output against frequency">${o}${lbl("", 4, 14, "output, dB", GREY, "start")}${has ? lbl("", 250, 14, "with C1", GREEN, "end") + lbl("", 326, 14, "without C1", GREY, "end") : ""}${lbl("", (X0 + X1) / 2, Y0 + 33, "Hz", GREY)}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), d = D(), u = U(), deg = `${Math.round(k.pm)}°`, pk = (x) => `${n3(Math.max(0.1, Number(x.toFixed(1))))} dB`, calm = k.peak < 0.05;
+    const light = state.lu in AU ? "" : ` at ${n3(state.light)} ${UN[state.lu]}`;
+    const [sub, colour] = k.clip ? [`too much light: the output stops at ${V(k.stop)}, ${inLight((k.stop - k.ref) / k.r)}`, RED] : k.slow ? [`too slow: ${H(k.f3)} at most; ${k.better ? `the ${PD_AMPS[k.better].label} does it` : own() || state.vr > 0 ? "take less gain" : "try a reverse bias"}`, RED]
+      : k.pm < 45 ? [`it rings: ${deg} of margin. C1 needs ${F(CAPS.find((c) => c >= k.least * 0.9999))}`, RED] : k.peak > 0.5 ? [`stable, ${deg} of margin, with a peak of ${pk(k.peak)}`, AMBER] : lo() < u.rail * 0.999 ? [`in the dark the output sticks at up to ${V(u.rail)}`, AMBER] : [`${n3(k.ref)} V in the dark, ${V(k.top)}${light || ` at ${A(k.i)}`}`, ""];
+    const trio = find() ? cell("Resistor R1", formatOhms(k.r), "t1") + cell("Capacitor C1", F(k.c), "t2") + cell("Bandwidth", H(k.f3), "t3", k.slow ? RED : "") : cell("Full output", V(Math.min(k.top, k.stop)), "t1", k.clip ? RED : "") + cell("Bandwidth", H(k.f3), "t2") + cell("Phase margin", deg, "t3", k.pm < 45 ? RED : "");
+    const lx = !own() && !(state.lu in AU), like = (v) => (lx ? `, like ${inLight(v / k.r)}` : `, like ${A(v / k.r)}`);
+    let rows = row("Light current", `${A(k.i)}${light}`, "i");
+    if (d.few) rows += row("From sample to sample", d.many ? `${A(k.i * d.few)} to ${A(k.i * d.many)}` : `${A(k.i * d.few)} at least`, "spread");
+    if (d.mw) rows += row(`In light of ${d.nm} nm`, `${A(d.mw[state.vr > 0 ? 1 : 0])} per mW/cm²`, "mw");
+    rows += row("Output moves by", lx ? `${V(per() * k.r)} per ${UN[state.lu]}` : `${V(k.r * 1e-9)} per nA`, "gain");
+    rows += find() ? row("Phase margin", `${deg}, ${calm ? "no peak" : `peak ${pk(k.peak)}`}`, "pm", "") : row("Peak", calm ? "none" : pk(k.peak), "peak", k.peak > 0.5 ? AMBER : "");
+    rows += row("C1 for no peak", k.least > 0 ? `${F(k.least)} or more` : "none needed", "least");
+    if (find() || state.cf > OWNRF) rows += row("Without C1", k.bare.peak > 0.5 ? `peak of ${pk(k.bare.peak)} at ${H(k.bare.fp)}` : "no peak either", "bare");
+    rows += row("Capacitance at pin 4", `${n3(cd() * 1e12)} + ${n3(u.cin)} pF`, "cin") + row("Noise in the dark", `${V(k.dark)} rms${like(k.dark)}`, "dark") + row("Noise at full light", `${V(k.lit)} rms`, "lit") + row("Error in the dark", `${V(k.err)} at most${like(k.err)}`, "err0") + row("Full output up to", k.full >= k.f3 ? "the whole bandwidth" : `${H(k.full)}, then distorted`, "full", k.full < (find() ? state.bw : 0) ? AMBER : "");
+    if (k.ref) rows += row("REF, from R2 and R3", `${V(k.ref)}, ${formatOhms(k.r2)} and 1 kΩ`, "ref");
+    rows += (own() ? "" : row("Diode", d.order, "pd")) + row("Op-amp", u.order, "amp");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">${find() ? "For this light and bandwidth" : "With this R1 and C1"}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${colour ? ` style="color:${colour}"` : ""}>${sub}</div>
+        </div>
+        <div class="diagram-box" data-res="chart">${chart(k)}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${PD_NOTE} ${own() ? "" : PD_LUX}${NOTES[state.pd]}</div></div>`;
+  }
+  const IR = "Lamp light is rich in infrared, which this diode sees: under LED light it gives much less for the same lux.", EYE = "Its filter follows the eye, but lets some infrared through near 880 nm: light without infrared, as from an LED, gives less for the same lux. Some samples give much more than the typical one: leave room at the top.";
+  const NOTES = { bpw34: IR, bpv10: IR, sfh213: IR, temd6200: EYE, temd5510: `${EYE} Its large capacitance makes it slow. The datasheet gives it at 0 V and 3 V only: a straight line is taken between them, and nothing gained above 3 V.`, own: "Take the capacitance at your own reverse voltage from the datasheet: the circuit puts about 0 V across the diode." };
+  const BOX = { lo: () => fmt(lo()), hi: () => fmt(hi()) };
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    Object.keys(BOX).forEach((key) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && state[key] === null && el !== document.activeElement) el.value = BOX[key](); });
+  }
+
+  const PREFS = ["mode", "pd", "amp", "tol", "lu", "fu", "ru", "cu"];
+  const example = (st) => () => {
+    Object.assign(state, { mode: "find", pd: "bpw34", amp: "tlv9061", tol: 1, lu: "lx", fu: "k", ru: "k", cu: "p", light: 1000, bw: 10e3, v: 5, vr: 0, cj: 24, typed: st.mode === "check", lo: null, hi: null }, st);
+    PREFS.forEach((key) => setPref(C, key, state[key]));
+    paint();
+  };
+  useExamples([
+    { title: "A light meter", note: "1000 lx of lamp light on a BPW34, 10 kHz.",
+      apply: example({}) },
+    { title: "TI's 1 MHz amplifier", note: "53.6 kΩ and 2.7 pF: TI measured 1.59 MHz, with almost no peak.",
+      apply: example({ mode: "check", pd: "sfh213", amp: "opa320", lu: "u", light: 90, r: 53.6e3, cf: 2.7e-12 }) },
+    { title: "The trap: no C1", note: "Microchip's circuit without its 18 pF: it measured a 7.4 dB peak.",
+      apply: example({ mode: "check", pd: "own", amp: "mcp6001", lu: "u", light: 70, r: 64.9e3, cf: 0, cj: 24 }) },
+    { title: "A fast light link", note: "5 V of reverse bias cuts the diode's capacitance to a third.",
+      apply: example({ pd: "bpv10", amp: "opa354", lu: "u", light: 100, fu: "M", bw: 4e6, vr: 5 }) },
+    { title: "Lux as the eye sees them", note: "A large filtered diode: 1600 pF, so a slow circuit.",
+      apply: example({ pd: "temd5510", amp: "opa320", light: 2000, bw: 1e3 }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const sel = (attr, list, cur, cls = "") => `<select ${cls ? `class="${cls}" ` : ""}${attr}>${list.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const box = (name, key, v, unit, grow = 1) => `<div class="field"${grow !== 1 ? ` style="flex:${grow}"` : ""}><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${v}" />${unit}</div></div>`;
+    const MODES = [["find", "Find R1 and C1"], ["check", "Check R1 and C1"]], lights = Object.entries(UN).filter(([u]) => u in AU || !own());
+    const lBox = box(state.lu in AU ? "Most current" : "Most light", "light", fmt(state.light), sel("data-lu", lights, state.lu), find() ? 1.35 : 1.5), vBox = box("Supply", "v", fmt(state.v), fixed("V"), find() ? 0.85 : 1), dBox = box("Dark output", "lo", BOX.lo(), fixed("V")), rBox = own() ? box("Diode cap", "cj", fmt(state.cj), fixed("pF")) : box("Reverse bias", "vr", fmt(state.vr), fixed("V"));
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "From the light to a voltage, stable")}
+
+      <div class="mode-pills">${MODES.map(([key, name]) => `<button class="pill ${key === state.mode ? "active" : ""}" data-pill="${key}" style="${key === state.mode ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        ${sel("data-pd", Object.entries(PD_DIODES).map(([c, p]) => [c, p.label]), state.pd, "label-select")}${sel("data-amp", Object.entries(PD_AMPS).map(([c, p]) => [c, p.label]), state.amp, "label-select")}${sel("data-tol", TOLS.map((t) => [t, `±${t}% · ${eSeriesForTolerance(t)}`]), state.tol, "label-select")}
+      </div>
+      ${find() ? `<div class="field-pair">${lBox}${box("Bandwidth", "bw", fmt(state.bw / FU[state.fu]), sel("data-fu", [["", "Hz"], ["k", "kHz"], ["M", "MHz"]], state.fu), 1.5)}${vBox}</div>
+      <div class="field-pair">${dBox}${box("Full output", "hi", BOX.hi(), fixed("V"))}${rBox}</div>`
+      : `<div class="field-pair">${lBox}${box("R1", "r", fmt(state.r / FU[state.ru]), sel("data-ru", [["", "Ω"], ["k", "kΩ"], ["M", "MΩ"]], state.ru), 1.25)}${box("C1", "cf", fmt(state.cf * CU[state.cu]), sel("data-cu", [["p", "pF"], ["n", "nF"]], state.cu), 1.15)}</div>
+      <div class="field-pair">${vBox}${dBox}${rBox}</div>`}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(["R1 = (full output − REF) / light current", "C1 ≤ 1 / (2π × R1 × bandwidth)", "C1 for no peak ≈ √(2 × C / (R1 × 2π × GBW))"], "C is everything at pin 4: the diode plus the op-amp's own input. GBW, the gain-bandwidth product, says how fast the op-amp is: its gain is GBW / frequency. C1 is the largest standard value that keeps your bandwidth (TI, TIDU535), and never less than the one for no peak: when both cannot be had, the op-amp is too slow for this diode and this gain. The bandwidth shown is solved from the complete circuit, so it is a little more than the C1 formula says.")}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (m) => { if (m === "check" && find() && !state.typed && !problem()) { const k = calc(); state.r = k.r; state.cf = k.c; } state.mode = m; setPref(C, "mode", m); paint(); });
+    const on = (attr, fn) => app.querySelectorAll(`[${attr}]`).forEach((el) => { el.onchange = () => { fn(el.value); paint(); }; }), keep = (key, v) => { state[key] = v; setPref(C, key, v); };
+    on("data-amp", (v) => { keep("amp", v); state.lo = null; state.hi = null; });
+    // another unit: the same current stays; another diode: the lux stay, or the current where no lux figure exists
+    on("data-lu", (v) => { const i = amps(); keep("lu", v); state.light = boxRound(i / per()); });
+    on("data-pd", (v) => { const i = amps(); keep("pd", v); if (own() && state.lu === "lx") { keep("lu", i < 1e-6 ? "n" : "u"); state.light = boxRound(i / per()); } });
+    on("data-tol", (v) => keep("tol", Number(v)));
+    on("data-fu", (v) => keep("fu", v));
+    on("data-ru", (v) => keep("ru", v));
+    on("data-cu", (v) => keep("cu", v));
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
+        // an emptied proposal comes back
+        state[key] = BOX[key] && Number.isNaN(v) ? null : key === "bw" ? v * FU[state.fu] : key === "r" ? v * FU[state.ru] : key === "cf" ? v / CU[state.cu] : v;
+        if (key === "r" || key === "cf") state.typed = true;
+        show();
+      };
+      if (BOX[key]) el.onblur = () => { if (state[key] === null) el.value = BOX[key](); };
+    });
+  }
+  function boxRound(v) { return sig(v, 6); }
 
   paint();
 }

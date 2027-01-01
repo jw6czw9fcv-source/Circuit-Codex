@@ -201,9 +201,35 @@ def take_shot(cid, route):
 MD = markdown.Markdown(extensions=["tables", "sane_lists"])
 
 
+LIST_ITEM = re.compile(r"\s*(?:[-*]|1\.) ")
+
+
+def space_lists(body):
+    """A list written right under a sentence needs an empty line before it, or
+    the converter leaves the dashes in the paragraph. Code blocks and the
+    lines of a list that is already running are left alone."""
+    out, kind, fence = [], "", False  # kind: what the block being read is
+    for line in body.split("\n"):
+        if line.startswith("```"):
+            fence = not fence
+        if not fence:
+            if not line.strip():
+                kind = ""
+            elif kind != "list" and LIST_ITEM.match(line):
+                if kind == "text" and not line[0].isspace():
+                    out.append("")
+                    kind = "list"
+                elif not kind:
+                    kind = "list"
+            elif not kind:
+                kind = "text"
+        out.append(line)
+    return "\n".join(out)
+
+
 def section_html(cid, title, body, tool, colour):
     MD.reset()
-    content = MD.convert(body)
+    content = MD.convert(space_lists(body))
     # Section headings are ### in the source; they sit one level under the
     # tool's own h2 here.
     img = f"manual/img/{cid}.jpg"

@@ -73,6 +73,7 @@ will key on, since that is the id the app already holds for each tool.
 - Op-amps → [Differential](#differential)
 - Op-amps → [Instrumentation amp](#inst-amp)
 - Op-amps → [Current sensing](#current-sense)
+- Op-amps → [Photodiode amp](#photodiode-amp)
 - Op-amps → [Sallen-Key filter](#sallen-key)
 - Optoelectronics → [Photocell / LDR](#photocell--ldr)
 - Optoelectronics → [Optocoupler](#optocoupler)
@@ -5366,6 +5367,155 @@ setups in the three modes. It also gives back the makers' own examples:
 
 ---
 
+<a id="photodiode-amp"></a>
+## Photodiode amp
+
+`calc: photodiode-amp` · Active components › Op-amps
+
+### What it shows
+
+The circuit that turns the tiny current of a light sensor into a voltage,
+also called a transimpedance amplifier. It is drawn with real parts, what is
+given in blue and what is calculated in green. Two modes:
+- **Find R1 and C1**: from the strongest light and the bandwidth you need,
+  the resistor that sets the gain and the capacitor that keeps it stable.
+- **Check R1 and C1**: type the values of your own circuit. Until you type
+  them, the ones just found come along.
+
+Above the boxes: the resistor series, the op-amp and the photodiode. With
+**Your own** photodiode, type its current and its capacitance.
+
+The boxes: **most light** in lux, or directly the current; the
+**bandwidth**; the **supply** of the op-amp; **dark output** and **full
+output**, the voltages without light and at the strongest light; and the
+**reverse bias**, a negative voltage on the diode, 0 for none. Empty the dark
+or the full output to get the proposal back. The chart shows how the output
+follows the frequency, with C1 and without.
+
+### Sources
+
+Read as text, the circuits and graphs as pages; the capacitance curves were
+measured on the lines of the drawings.
+- **TIDU535 (TI, 2014)**, a 1 MHz photodiode amplifier, designed, simulated
+  and measured: the design method used here, and REF.
+- **SBOA220B, SBOA122 and SBOA521 (TI)**: the same circuit at 20 kHz, the
+  noise, and the least C1.
+- **AN951 (Microchip, 2004)**: a second measured circuit, with and without
+  C1, and the 0.2 pF a resistor has by itself.
+- **Photodiodes:** BPW34, BPV10, TEMD6200FITX01, TEMD5510FX01 (Vishay),
+  SFH 213 (ams OSRAM).
+- **Op-amps:** TLV9061, OPA320, OPA365, OPA354 (TI), MCP6001 (Microchip).
+
+### What it means
+
+- **R1** turns current into voltage: 70 µA × 68.1 kΩ = 4.77 V. It is rounded
+  down to a standard value, so the output never passes your full output.
+- **REF** is a small voltage made by R2 and R3. An op-amp on a single supply
+  cannot reach 0 V exactly; REF puts the dark output a little higher, where
+  it still works. Dark output 0 removes it.
+- **C1** is the largest standard value that keeps your bandwidth: a larger
+  one means less noise and more stability. It is never less than the value
+  for no peak. When both cannot be had, the tool says "too slow" and names an
+  op-amp of its list that does it.
+- **Bandwidth**: the frequency where the output has fallen to 71 % (−3 dB).
+- **Phase margin**: how far the loop is from oscillating, in degrees. TI asks
+  for 45° at least; about 65° and more gives no peak.
+- **Capacitance at pin 4**: the photodiode plus the op-amp's own input. This
+  is what makes the circuit peak without C1.
+- **Noise**: the random movement of the output. It adds the heat noise of R1,
+  the noise of the op-amp, and at full light the **shot noise** of the light
+  current itself, which comes in separate electrons. It is also shown as
+  light: 9.69 mlx is the smallest step you could hope to see.
+- **Error in the dark**: the worst input offset of the op-amp at 25 °C, plus
+  its input current and, with a reverse bias, the worst dark current of the
+  diode, both × R1.
+- **Full output up to**: above this frequency the op-amp cannot swing the
+  whole output fast enough (its slew rate), even if the bandwidth is higher.
+- **Reverse bias** shrinks the capacitance of the diode, so the circuit gets
+  faster. It costs a dark current: an error, and some noise.
+
+**Lux and the kind of light.** Datasheets measure lux with a filament lamp
+(2856 K), rich in infrared. A silicon photodiode sees that infrared, your eye
+does not: under LED light the same lux give much less current. The two TEMD
+diodes carry a filter that follows the eye, but their own curves show a
+second bump near 880 nm, so they are better, not perfect.
+
+### The formulas
+
+    R1 = (full output − REF) / light current
+    REF = supply × R3 / (R2 + R3)             R3 = 1 kΩ, C2 = 1 µF
+    C1 ≤ 1 / (2π × R1 × bandwidth)
+    C1 for no peak = √(2 × R1 × C / ω − 1 / ω²) / R1     ω = 2π × GBW
+    Output / current = R1 / (1 + a × s + b × s²)
+        a = R1 × C1 + 1 / ω                   b = R1 × (C + C1) / ω
+    Noise² = (4kT × R1 + 2q × current × R1² + in² × R1²) / 4a
+             + en² × (1 / 4a + (R1 × (C + C1))² / 4ab)
+    Full output up to = slew rate / (π × swing)
+
+- **C** is everything at pin 4. **GBW**, the gain-bandwidth product, says how
+  fast the op-amp is: its gain is GBW / frequency. **s** is 2πf with the
+  phase, **en** and **in** the noise voltage and current of the op-amp.
+- The makers' notes use shortcuts for the bandwidth and the noise. Here both
+  come from the complete response, so no shortcut is needed.
+- Light current: the datasheet's figure at 0 V without a bias, its figure at
+  5 V with one. Between the points of a capacitance curve a straight line is
+  taken. The TEMD5510 has no curve, only 0 V and 3 V.
+- **"Without C1"** still counts the 0.2 pF of the resistor itself.
+
+### Worked examples
+
+**A light meter, BPW34.** 1000 lx give 70 µA. R1 = 68.1 kΩ, C1 = 220 pF for
+10 kHz: 0.1 V in the dark, 4.87 V in full light. Without C1 the output would
+peak by 19.8 dB near 552 kHz: it would ring at every change of light.
+
+**TI's 1 MHz amplifier, SFH 213.** 53.6 kΩ and 2.7 pF with an OPA320.
+
+| | TI simulated | TI measured | this tool |
+| --- | --- | --- | --- |
+| Bandwidth | 1.464 MHz | 1.59 MHz | 1.46 MHz |
+| Phase margin | 68.6° | 62° | 70° |
+| Peak | – | 0.12 dB | none |
+
+**The trap: no C1.** Microchip's 64.9 kΩ circuit with an MCP6001 has 17° of
+phase margin without its capacitor. The tool gives a peak of 10.7 dB; they
+measured 7.4 dB. It asks for 12.5 pF at least; they fitted 18 pF and
+measured 0.1 dB.
+
+**A fast light link, BPV10.** 5 V of reverse bias takes the diode from 11 to
+3.9 pF. With an OPA354, 43.2 kΩ and 1 pF reach 4.76 MHz.
+
+**Lux as the eye sees them, TEMD5510.** 1600 pF, fine at 1 kHz. Without C1 it
+would peak by 30 dB.
+
+### How it was checked
+
+- **The makers' circuits** above, and two more of TI: 2 MΩ with 20 kHz allows
+  3.97 pF as printed, and 200 kΩ, 105 pF, 1.6 pF with 40 MHz gives 56° where
+  TI simulated 57°.
+- **40 random designs**, all diodes and op-amps, were calculated again in a
+  separate Python program: the circuit solved at each frequency, the noise
+  added up numerically, C1 searched by trial. Same R1 and C1 every time, all
+  figures within 0.5 %, the rounding of the display.
+
+### What it leaves out
+
+- **Spread of the op-amp.** GBW and the input capacitance are typical values;
+  AN951 counts on about ±30 %. Keep a margin on C1.
+- **The sample.** R1 is for the typical photodiode. A TEMD6200 may give 2.25
+  times more, and then the output reaches its end at less than half the
+  light: choose a lower full output.
+- **Temperature.** Offset, input current and dark current are those at 25 °C.
+  The dark current rises steeply with heat.
+- **Your board.** One more picofarad of wiring at pin 4 or across R1 matters
+  in a fast circuit. Keep that node short.
+- **The noise below a few kilohertz** (1/f), the output resistance of the
+  op-amp, and what you connect after it.
+- **Phototransistors**, and avalanche photodiodes.
+
+[↑ Index](#index)
+
+---
+
 <a id="sallen-key"></a>
 ## Sallen-Key filter
 
@@ -5598,8 +5748,8 @@ R = R_LDR.
 
 ### What it deliberately does not do
 
-- Photodiodes and phototransistors, which are faster and linear, are not
-  covered.
+- Photodiodes, which are faster and linear, have their own tool, the
+  [Photodiode amp](#photodiode-amp). Phototransistors are not covered.
 - Switching thresholds with hysteresis belong to the Comparators tool.
 
 ### How it was checked
