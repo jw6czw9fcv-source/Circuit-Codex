@@ -776,6 +776,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "current-sense") return renderCurrentSense(domain, tool, favId);
   if (calcId === "inst-amp") return renderInstAmp(domain, tool, favId);
   if (calcId === "li-charger") return renderLiCharger(domain, tool, favId);
+  if (calcId === "power-switch") return renderPowerSwitch(domain, tool, favId);
   if (calcId === "h-bridge") return renderHBridge(domain, tool, favId);
   if (calcId === "board-reference") return renderBoardReference(domain, tool, favId);
   if (calcId === "copper-weight") return renderCopperWeight(domain, tool, favId);
@@ -37855,6 +37856,334 @@ function renderCurrentSense(domain, tool, favId) {
         show();
       };
       if (own) el.onblur = () => { if (state[key] === null) el.value = proposed(key); };
+    });
+  }
+
+  paint();
+}
+
+// ---------- Power switch ----------
+// Read this session: AND9093 (onsemi, MOSFETs in load switches: text and circuit pages), SLVA139 (TI, reverse battery protection), SLVA670A and parts of SLVA652 (TI, inrush current, load switches),
+// and the datasheets AO3401A rev 3.1, AO4407A rev 11.1 (AOS), DMG2305UX rev 8-2, DMP3099L rev 5-2, 2N7002 rev 40-2, B320A-B360A rev 20-2 (Diodes Inc), TPS22918 SLVSD76C, TPS22919 SLVSEN5B, TPS22810 SLVSDH0C, TPS22965 SLVSBJ0F, LM66100 SLVSEZ8A (TI).
+// most: the highest pulsed current, A (none is given for the TPS22810).
+// MOSFETs. rows: [gate voltage tested, worst ohms, typical ohms] at 25 C; hot: the rise of the resistance per degree (AOS: the 125 C line of the table; Diodes Inc: Figure 5, read on its vector lines);
+// aim: the gate voltage a divider is set for; max: the gate's limit; gate: [amperes, gate volts] at 25 C, the transfer curve read on its vector lines; off: how far the threshold table lets that curve move; pulse: log10 of the seconds, then the watts one pulse may reach from 25 C
+// (AOS Figure 10; Diodes Inc: the constant-power lines of the safe-area graph, whose DC line gives 208 and 211 C/W: the minimum pads, not the board of the front page).
+const PW_FETS = {
+  ao3401a: { label: "AO3401A", most: 27, order: "AOS AO3401A, SOT-23", vds: 30, max: 12, aim: 10, i: 4, rows: [[10, 0.05, 0.041], [4.5, 0.06, 0.047], [2.5, 0.085, 0.06]], hot: 0.005, off: [-0.4, 0.4], gate: [[0.05, 1.238], [0.1, 1.286], [0.5, 1.42], [1, 1.497], [2, 1.59], [3, 1.659], [5, 1.775], [10, 2.035], [20, 2.613]], ciss: 645e-12, crss: 55e-12, theta: 125, tj: 150,
+    pulse: [[-4, 101], [-3.5, 53.8], [-3, 28.2], [-2.5, 17.7], [-2, 12.9], [-1.5, 6.83], [-1, 3.75], [-0.5, 2.33], [0, 1.74], [1, 1.43], [2, 1.08], [3, 1]] },
+  dmg2305ux: { label: "DMG2305UX", most: 15, order: "Diodes Inc DMG2305UX-7, SOT-23", vds: 20, max: 8, aim: 4.5, i: 4.2, rows: [[4.5, 0.052, 0.04], [2.5, 0.1, 0.052], [1.8, 0.2, 0.068]], hot: 0.00376, off: [-0.2, 0.2], gate: [[0.15, 0.96], [0.5, 1.09], [1, 1.163], [2, 1.261], [3, 1.335], [5, 1.459], [10, 1.82], [14, 2.06]], ciss: 808e-12, crss: 77e-12, theta: 90, tj: 150,
+    pulse: [[-4, 125], [-3, 25.6], [-2, 7.21], [-1, 2.88], [0, 1.04], [1, 0.72], [3, 0.6]] },
+  dmp3099l: { label: "DMP3099L", most: 11, order: "Diodes Inc DMP3099L-7, SOT-23", vds: 30, max: 20, aim: 10, i: 3.8, rows: [[10, 0.065], [4.5, 0.099]], hot: 0.0044, off: [-0.55, 0.55], gate: [[0.15, 2.08], [0.5, 2.3], [1, 2.426], [2, 2.61], [4, 2.855], [10, 3.54]], ciss: 563e-12, crss: 41e-12, theta: 115, tj: 150,
+    pulse: [[-4, 70.8], [-3, 22.5], [-2, 8.27], [-1, 2.9], [0, 1.05], [1, 0.731], [3, 0.593]] },
+  ao4407a: { label: "AO4407A", most: 60, order: "AOS AO4407A, SO-8", vds: 30, max: 25, aim: 20, i: 12, rows: [[20, 0.011, 0.0085], [10, 0.013, 0.01], [6, 0.017, 0.0127]], hot: 0.00364, off: [-0.6, 0.7], gate: [[0.13, 2.837], [0.5, 3.065], [1, 3.182], [2, 3.312], [4, 3.461], [10, 3.717], [20, 3.993], [40, 4.391]], ciss: 2060e-12, crss: 295e-12, theta: 75, tj: 150,
+    pulse: [[-4, 288], [-3.5, 104], [-3, 52.8], [-2.5, 36.4], [-2, 24.5], [-1.5, 16.2], [-1, 12.3], [-0.5, 8.35], [0, 4.86], [1, 2.75], [2, 1.75], [3, 1.53]] },
+};
+// Load switch chips. ron: [supply, [worst ohms at each of ts], typical at 25 C]; rise: [CT in pF, 10 % to 90 % times in us at the supplies of rv], the tables measured by TI; vin: the supplies its resistance table covers
+const PW_CHIPS = {
+  tps22918: { label: "TPS22918", most: 2.5, iq: 16e-6, order: "TI TPS22918DBVR, SOT-23-6", i: 2, vin: [1, 5.5], tj: 125, theta: 183.2, ts: [25, 85, 105], ron: [[1, [0.085, 0.1, 0.116], 0.071], [1.2, [0.077, 0.088, 0.104], 0.064], [1.8, [0.065, 0.079, 0.088], 0.055], [2.5, [0.061, 0.075, 0.08], 0.053], [3.3, [0.059, 0.071, 0.08], 0.053], [5, [0.059, 0.071, 0.079], 0.052]],
+    rv: [1, 1.2, 1.5, 1.8, 2.5, 3.3, 5], rise: [[0, [40, 45, 50, 60, 75, 95, 135]], [220, [160, 185, 220, 260, 350, 455, 650]], [470, [300, 340, 415, 480, 655, 850, 1260]], [1000, [560, 660, 810, 960, 1300, 1680, 2540]], [2200, [1220, 1390, 1715, 2020, 2760, 3580, 5435]], [4700, [2735, 3120, 3790, 4485, 6135, 7980, 12050]], [10000, [5950, 6815, 8320, 9790, 13460, 17505, 26550]]],
+    pins: { vin: ["VIN", 6], on: ["ON", 3], out: ["VOUT", 1], ct: ["CT", 4], gnd: ["GND", 5] }, other: "QOD to VOUT empties the output" },
+  tps22919: { label: "TPS22919", most: 2.5, iq: 20e-6, order: "TI TPS22919DCKR, SC-70-6", i: 1.5, vin: [1.8, 5.5], tj: 125, theta: 210.7, ts: [25, 85, 105, 125], ron: [[1.8, [0.3, 0.4, 0.45, 0.5], 0.105], [3.6, [0.15, 0.2, 0.225, 0.25], 0.09], [5, [0.125, 0.15, 0.175, 0.2], 0.089]],
+    slew: [[1.8, 1800], [3.6, 2700], [5, 3200]], pins: { vin: ["IN", 1], on: ["ON", 3], out: ["OUT", 6], gnd: ["GND", 2] }, other: "QOD to OUT empties the output" },
+  tps22810: { label: "TPS22810", iq: 85e-6, order: "TI TPS22810DBVR, SOT-23-6", i: 2, vin: [2.7, 18], tj: 125, theta: 182, ts: [25, 85, 105], ron: [[2.7, [0.095, 0.12, 0.13], 0.086], [3.3, [0.092, 0.115, 0.125], 0.083], [5, [0.086, 0.105, 0.115], 0.079]], least: 1000,
+    rv: [3.3, 5, 9, 12, 18], rise: [[0, [98, 60, 78, 91, 115]], [1000, [102, 91, 158, 209, 310]], [2200, [135, 198, 345, 464, 688]], [4700, [265, 397, 704, 957, 1430]], [10000, [550, 864, 1540, 2085, 3115]], [27000, [1430, 2245, 4010, 5460, 8230]]],
+    pins: { vin: ["VIN", 1], on: ["EN", 3], out: ["VOUT", 6], ct: ["CT", 4], gnd: ["GND", 2] }, other: "QOD to VOUT empties the output" },
+  tps22965: { label: "TPS22965", most: 8, iq: 75e-6, order: "TI TPS22965DSGR, WSON-8", i: 6, vin: [0.8, 5], tj: 125, theta: 72.3, ts: [25, 85, 105], ron: [[0.8, [0.021, 0.023, 0.025], 0.016], [5, [0.021, 0.023, 0.025], 0.016]],
+    rv: [0.8, 1.05, 1.2, 1.5, 1.8, 3.3, 5], rise: [[0, [60, 70, 74, 84, 94, 136, 180]], [220, [129, 157, 173, 202, 232, 378, 547]], [470, [206, 252, 282, 333, 386, 654, 962]], [1000, [382, 476, 533, 647, 765, 1330, 1983]], [2200, [766, 959, 1077, 1310, 1537, 2693, 4013]], [4700, [1590, 1970, 2200, 2693, 3137, 5490, 8207]], [10000, [3350, 4151, 4657, 5683, 6697, 11767, 17700]]],
+    pins: { vin: ["VIN", "1, 2"], on: ["ON", 3], bias: ["VBIAS", 4], out: ["VOUT", "7, 8"], ct: ["CT", 6], gnd: ["GND", 5] }, other: "pad under the chip to ground" },
+};
+// Protection parts other than the MOSFETs. B340A: volts against amperes, typical at 25 C, read on the vector lines of Figure 1 (the table's worst is 0.50 V at 3 A); its 100 C/W is for 2 x 3 mm pads
+const PW_BACK = {
+  lm66100: { label: "LM66100", iq: 0.3e-6, order: "TI LM66100DCKR, SC-70-6", i: 1.5, vin: [1.8, 5.5], tj: 125, theta: 192, ts: [25, 85, 125], ron: [[1.8, [0.18, 0.21, 0.23], 0.141], [3.6, [0.11, 0.125, 0.14], 0.091], [5, [0.095, 0.11, 0.12], 0.079]], off: "stays off, down to −6 V", other: "ST and CE to ground" },
+  b340a: { label: "B340A", order: "Diodes Inc B340A-13-F, SMA", i: 3, vin: [0.5, 40], tj: 150, theta: 100, vf: [[0.01, 0.22], [0.1, 0.287], [0.2, 0.31], [0.5, 0.342], [1, 0.375], [2, 0.421], [3, 0.46]], off: "leaks 0.5 mA at most, cool" },
+};
+const PW_NOTE = {
+  mosfet: "A P-channel MOSFET in the supply line: on when its gate is pulled well under its source. Your logic cannot do that alone above its own voltage, so a small N-channel Q2 does it. R2 switches it off again, R1 with R2 keeps the gate inside its limit. Inrush is the current that fills the capacitors of your circuit at turn-on. C1 slows the turn-on: the output climbs in a straight line, and the inrush is the capacitance × volts per second. C1 is chosen so that the limit holds even for a MOSFET that turns on early. The resistance used is the worst of the datasheet, at the tested gate voltage just below yours. When the switch is off, current can still flow back from output to supply through the body diode, the diode built into every MOSFET.",
+  chip: "A load switch is the MOSFET, its driver and its slow start in one chip. Inrush is the current that fills the capacitors of your circuit at turn-on; CT sets how slowly the output rises. The rise times are the ones TI measured, 10 % to 90 %: 80 % of the supply, so the slope is 0.8 × supply / rise time. They are typical: a chip in one of TI's own examples rose 1.6 times faster than its table, so keep a margin. CT is fitted even where the limit would allow none, because without it the rise differs most from chip to chip. Put 1 µF at the input.",
+  back: "Protects your circuit from a battery put in backwards. A MOSFET is mounted the other way round here, drain to the battery: its body diode passes the first current, then the gate, pulled to ground, turns the channel on and the loss almost disappears. Backwards, gate and source both sit at ground: the channel stays off, and the MOSFET holds the whole battery voltage. It only blocks a reversed battery: with the battery the right way round, current can still flow back into it, as when a charger feeds the circuit. For that, take the diode, or the LM66100 with CE to VOUT. Nothing here limits the inrush.",
+};
+const PW_PADS = "The °C/W figure says how much the part warms per watt on its board. ";
+const PW_BOARD = {
+  ao3401a: "125 °C/W is for 1 square inch of copper.", dmg2305ux: "90 °C/W is for 1 square inch of copper; the datasheet's safe-area graph gives 208 for the smallest pads.", dmp3099l: "115 °C/W is for half a square inch of copper; the datasheet's safe-area graph gives 211 for the smallest pads.", ao4407a: "75 °C/W is for 1 square inch of copper.",
+  tps22918: "", tps22919: "It has no CT pin: its rise is fixed. It limits a short circuit by itself.", tps22810: "It takes 18 V, and stops by itself when it overheats.", tps22965: "VBIAS feeds the chip itself: the figures are for 5 V there, whatever the supply it switches.",
+  lm66100: "", b340a: "The voltage is the typical one at 25 °C; the worst is 0.50 V at 3 A. Hot and backwards it leaks far more, up to 20 mA at 100 °C.",
+};
+
+function renderPowerSwitch(domain, tool, favId) {
+  const C = "power-switch", TOLS = [1, 5], R2 = 100e3, KEYS = { mosfet: "fet", chip: "chip", back: "back" }, SETS = { mosfet: PW_FETS, chip: PW_CHIPS, back: { ...PW_FETS, ...PW_BACK } };
+  const state = {
+    mode: pref(C, "mode", "mosfet", Object.keys(KEYS)), fet: pref(C, "fet", "ao3401a", Object.keys(PW_FETS)), chip: pref(C, "chip", "tps22918", Object.keys(PW_CHIPS)), back: pref(C, "back", "ao3401a", Object.keys(SETS.back)),
+    tol: pref(C, "tol", 1, TOLS), u: pref(C, "u", "", ["m", ""]), tu: pref(C, "tu", "C", ["C", "F"]),
+    v: 5, i: 1, cl: 100, ta: 25,
+    lim: null, th: null, // null: the tool's own proposal, until a value is typed
+  };
+  const n3 = (v) => String(Number(v.toPrecision(3))).replace("-", "−"), V = (v) => siFormat(Number(v.toPrecision(3)), "V", 3), V4 = (v) => siFormat(Number(v.toPrecision(4)), "V", 4), A = (v) => siFormat(Number(v.toPrecision(3)), "A", 3), W = (v) => siFormat(Number(v.toPrecision(3)), "W", 3), S = (v) => siFormat(Number(v.toPrecision(3)), "s", 3), ohm = (v) => siFormat(Number(v.toPrecision(3)), "Ω", 3), F = (v) => siFormat(Number(v.toPrecision(3)), "F", 3), fmt = boxFmt;
+  const id = () => state[KEYS[state.mode]], P = () => SETS[state.mode][id()], isFet = () => !!PW_FETS[id()] && state.mode !== "chip", back = () => state.mode === "back";
+  const mul = () => (state.u === "m" ? 1000 : 1), tF = () => state.tu === "F", toT = (c) => (tF() ? c * 1.8 + 32 : c), T = (c) => `${Math.round(toT(c))} ${tF() ? "°F" : "°C"}`.replace("-", "−");
+  const lim = () => (state.lim === null ? state.i : state.lim), theta = () => (state.th === null ? P().theta : state.th);
+
+  // ---------------- the numbers ----------------
+  const along = (tab, x) => { if (x <= tab[0][0]) return tab[0][1]; for (let n = 1; n < tab.length; n++) if (x <= tab[n][0]) { const [a, b] = tab[n - 1], [c, d] = tab[n]; return b + ((d - b) * (x - a)) / (c - a); } return tab[tab.length - 1][1]; };
+  const along2 = (tab, x) => Math.exp(along(tab.map(([a, b]) => [a, Math.log(b)]), x));
+  // the gate of a MOSFET: straight to ground, or through a divider. The switch always has R1; the protection only where a battery 20 % above its name would pass the gate's limit
+  function gate(p, v) {
+    if (back() && v * 1.2 <= p.max) return { vg: v, r1: 0 };
+    const want = R2 * (v / p.aim - 1), ser = eSeriesForTolerance(state.tol);
+    if (want <= R2 / 10) return { vg: v / 1.1, r1: R2 / 10 };
+    let r = nearestESeries(want, ser).value, x = want;
+    while (r > want * 1.0005) { x *= 0.995; r = nearestESeries(x, ser).value; } // never less gate voltage than the datasheet tests
+    return { vg: (v * R2) / (R2 + r), r1: r };
+  }
+  const rowOf = (p, vg) => p.rows.find((r) => vg >= r[0] * 0.999);
+  const least = (p) => { const low = p.rows[p.rows.length - 1][0]; return back() ? low : low * 1.1; };
+  function problem() {
+    const p = P();
+    if (!(state.v > 0)) return `Enter the voltage of the ${back() ? "battery" : "supply"}.`;
+    const [lo, hi] = isFet() ? [least(p), p.vds] : p.vin;
+    if (state.v > hi * 1.0001) return `The ${p.label} takes ${V(hi)} at most${id() === "tps22965" ? ", its VBIAS" : ""}.`;
+    if (state.v < lo * 0.999) return isFet() ? `The ${p.label} needs ${V(lo)} to turn on fully.` : `The ${p.label} works from ${V(lo)}.`;
+    if (!(state.i > 0)) return "Enter the current of your circuit.";
+    if (state.i > p.i * 1.0001) return `The ${p.label} carries ${A(p.i)} at most.`;
+    if (!back()) {
+      if (!(state.cl > 0)) return "Enter the capacitance your circuit puts on the output.";
+      if (!(lim() > 0)) return "Enter the highest inrush current you accept.";
+    }
+    if (!isFinite(state.ta)) return "Enter the temperature of the air.";
+    if (state.ta < -40 || state.ta > 105) return `Enter an air temperature from ${T(-40)} to ${T(105)}.`;
+    if (!(theta() > 0)) return "Enter the °C/W of the part on its board.";
+    const k = calc();
+    return k.over || "";
+  }
+  // the worst resistance (or the volts of a diode) at a temperature
+  function volts(p, t) {
+    if (p.vf) return { u: along(p.vf, state.i) };
+    let r, typ;
+    if (p.rows) { const q = rowOf(p, gate(p, state.v).vg); r = q[1] * (1 + p.hot * Math.max(0, t - 25)); typ = q[2]; }
+    else {
+      const n = p.ts.length, at = (c) => along(p.ron.map((x) => [x[0], x[1][c]]), state.v), slope = (at(n - 1) - at(n - 2)) / (p.ts[n - 1] - p.ts[n - 2]);
+      r = t > p.ts[n - 1] ? at(n - 1) + slope * (t - p.ts[n - 1]) : along(p.ts.map((x, c) => [x, at(c)]), t); typ = along(p.ron.map((x) => [x[0], x[2]]), state.v);
+    }
+    return { u: r * state.i, r, typ };
+  }
+  const E6 = [1, 1.5, 2.2, 3.3, 4.7, 6.8], capUp = (c) => { const d = Math.pow(10, Math.floor(Math.log10(c * 0.9999))); const m = E6.find((x) => x * d >= c * 0.9999); return Number((m ? m * d : 10 * d).toPrecision(2)); };
+  // a chip's 10 % to 90 % rise, in seconds, for a CT in pF; outside the measured supplies the time follows the voltage
+  const rise = (p, ct) => {
+    const at = (x) => { const v = state.v, a = p.rv[0], b = p.rv[p.rv.length - 1], tab = p.rv.map((s, n) => [s, x[n]]); return v < a ? (x[0] * v) / a : v > b ? (x[x.length - 1] * v) / b : along(tab, v); };
+    return along(p.rise.map(([c, x]) => [c, at(x)]), ct) * 1e-6;
+  };
+  let last = "", kept = null;
+  const calc = () => { const key = JSON.stringify(state); if (key !== last) { last = key; kept = work(); } return kept; };
+  function work() {
+    const p = P(), v = state.v, i = state.i, cl = state.cl * 1e-6, want = lim();
+    let t = state.ta, d = volts(p, t);
+    for (let n = 0; n < 200 && t < 2000; n++) { d = volts(p, t); t = state.ta + theta() * d.u * i; }
+    const hot = t > p.tj;
+    if (hot) { t = p.tj; d = volts(p, t); } // it never gets there: shown at its limit
+    const k = { p, ...d, heat: d.u * i, tj: t, out: v - d.u, hot };
+    if (d.u >= v * 0.5) k.over = "More than half of the voltage is lost: take another part.";
+    if (isFet()) { k.g = gate(p, v); k.test = rowOf(p, k.g.vg)[0]; }
+    if (back()) return k;
+    if (isFet()) {
+      const { vg, r1 } = k.g, vpl = (amps, move = 0) => along(p.gate, amps) + move, flow = (g, r) => (v - g) / r - g / R2, [lo, hi] = p.off, x = state.tol / 100;
+      // half way up the MOSFET carries the inrush and half of the load; the inrush itself depends on that gate voltage: a few rounds settle it
+      const surge = (move, r, c) => { let y = want; for (let n = 0; n < 30; n++) y = Math.max(0, (cl * flow(vpl(y + i / 2, move), r)) / c); return y; };
+      // C1 is chosen for the worst of the spreads, so that the limit holds
+      const need = ((cl / want) * flow(vpl(want + i / 2, lo), r1 * (1 - x)) - p.crss) / 0.9;
+      k.c1 = capUp(Math.max(need, 10 * p.crss));
+      k.inrush = surge(0, r1, k.c1 + p.crss); k.vpl = vpl(k.inrush + i / 2);
+      k.range = [surge(hi, r1 * (1 + x), k.c1 * 1.1 + p.crss), surge(lo, r1 * (1 - x), k.c1 * 0.9 + p.crss)];
+      if (!(k.range[0] > 0)) { k.over = `The gate voltage is too low for ${A(i)}.`; return k; }
+      const rp = (R2 * r1) / (R2 + r1), c = k.c1 + p.ciss;
+      k.ramp = (cl * v) / k.inrush;
+      k.wait = vg > k.vpl ? rp * c * Math.log(vg / (vg - k.vpl)) : 0;
+      k.off = (v * (k.c1 + p.crss) * R2) / vpl(i / 2);
+      // the heat of one turn-on and one turn-off of a resistive load, against the one pulse the part may take
+      const fill = 0.5 * cl * v * v, share = (v * i) / 6, may = (time, t0) => (along2(p.pulse, Math.log10(time)) * Math.max(0, p.tj - t0)) / 125;
+      k.eon = share * k.ramp + fill; k.eoff = Math.max(0, share * k.off - fill);
+      k.pon = k.eon / k.ramp; k.poff = k.eoff / k.off; k.mayon = may(k.ramp, state.ta); k.mayoff = may(k.off, Math.min(p.tj, t));
+    } else {
+      if (p.slew) { k.ramp = v / along(p.slew, v); k.t90 = 0.8 * k.ramp; } else {
+        const goal = (0.8 * v * cl) / want, top = p.rise[p.rise.length - 1][0], list = [];
+        for (let c = p.least || 220; c <= top * 1.001; c = Math.round(capUp((c * 1.05) / 1e12) * 1e12)) list.push(c);
+        k.ct = list.find((c) => rise(p, c) >= goal); if (k.ct === undefined) k.ct = list[list.length - 1];
+        k.t90 = rise(p, k.ct); k.ramp = k.t90 / 0.8;
+      }
+      k.inrush = (cl * v) / k.ramp; k.eon = ((v * i) / 6) * k.ramp + 0.5 * cl * v * v;
+      k.short = k.inrush > want * 1.005;
+    }
+    k.peak = k.inrush + i;
+    return k;
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A", AMBER = "#EF9F27";
+  const lbl = (key, x, y, t, c, a = "middle") => `<text${key ? ` data-res="${key}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE, more = "") => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"${more}/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`, port = (x, y) => `<circle cx="${x}" cy="${y}" r="3" stroke="${BLUE}" stroke-width="1.5"/>`;
+  const zigV = (x, y) => { let z = `M${x} ${y}`; for (let n = 0; n < 6; n++) z += ` L${x + (n % 2 ? -5 : 5)} ${y + 2 + n * 4}`; return `${z} L${x} ${y + 24}`; };
+  const gnd = (x, y) => w(`M${x - 8} ${y} H${x + 8} M${x - 5} ${y + 4} H${x + 5} M${x - 2} ${y + 8} H${x + 2}`);
+  const capV = (x, y) => w(`M${x - 9} ${y} H${x + 9} M${x - 9} ${y + 6} H${x + 9}`, BLUE);
+  // the P-channel MOSFET lying in the line y = 44: its source at x + 18 s, its drain at x - 18 s, the gate below, the body diode above, pointing to the source
+  const pmos = (x, s) => w(`M${x - 18} 44 V54 M${x + 18} 44 V54 M${x - 22} 54 H${x - 13} M${x - 5} 54 H${x + 5} M${x + 13} 54 H${x + 22} M${x - 18} 60 H${x + 18} M${x} 60 V66 M${x} 54 V47 H${x + 18 * s} M${x - 18} 44 V30 H${x + 18} V44`, BLUE) + `<path d="M${x - 3} 52 L${x} 47.5 L${x + 3} 52 Z" fill="${BLUE}"/>` + w(`M${x - 4 * s} 25.5 V34.5 L${x + 4 * s} 30 Z M${x + 4 * s} 25.5 V34.5`, BLUE);
+  const load = (x, k) => w(`M${x} 44 V58 M${x} 84 V92`) + w(`M${x - 20} 58 H${x + 20} V84 H${x - 20} Z`, BLUE) + gnd(x, 92) + lbl("di", x, 75, state.i > 0 ? A(state.i) : "load", BLUE);
+  const outV = (k) => lbl("dout", 326, 32, k ? V4(k.out) : "", GREEN, "end"), inV = (x) => lbl("dv", x, 32, state.v > 0 ? V(state.v) : "", BLUE, "start");
+  const clTxt = () => (state.cl > 0 ? F(state.cl * 1e-6) : "");
+  function diagram() {
+    const k = problem() ? null : calc(), p = P();
+    let o = "";
+    const wrap = (s, h = 160) => `<svg width="330" height="${h}" viewBox="0 8 330 ${h}" fill="none">${s}</svg>`;
+    if (state.mode === "mosfet") {
+      o = w("M23 44 H142 M178 44 H306 M104 44 V52 M104 76 V86 H216 V68 M216 62 V44 M160 66 V90 M160 114 V120") + port(20, 44) + inV(14) + dot(104, 44) + dot(216, 44) + dot(160, 86) + dot(246, 44) + pmos(160, -1) + lbl("", 160, 20, `Q1 ${p.label}`, BLUE);
+      o += w(zigV(104, 52), BLUE) + lbl("", 94, 68, `R2  ${formatOhms(R2)}`, BLUE, "end") + w(zigV(160, 90), GREEN) + lbl("dr1", 171, 106, k ? `R1  ${formatOhms(k.g.r1)}` : "R1", GREEN, "start") + capV(216, 62).replaceAll(BLUE, GREEN) + lbl("", 205, 64, "C1", GREEN, "end") + lbl("dc1", 205, 80, k ? F(k.c1) : "", GREEN, "end");
+      // Q2, an N-channel to ground, driven by the logic
+      o += w("M160 120 V126 H150 M150 146 H160 V150 M150 136 H160 V146 M150 123 V130 M150 132.5 V139.5 M150 142 V149 M145 124 V148 M145 146 H132", BLUE) + `<path d="M151 136 L156 133 V139 Z" fill="${BLUE}"/>` + w("M129 146 H113") + port(110, 146) + w("M129 146 H133") + gnd(160, 150) + lbl("", 102, 150, "on: high", BLUE, "end") + lbl("", 171, 140, "Q2 2N7002", BLUE, "start");
+      o += w("M246 44 V108 M246 114 V128") + capV(246, 108) + gnd(246, 128) + lbl("dcl", 260, 115, clTxt(), BLUE, "start") + load(306, k) + outV(k);
+      return wrap(o);
+    }
+    const chipBox = (q, name) => {
+      let s = w("M112 26 H212 V112 H112 Z", BLUE) + lbl("", 162, 72, name, BLUE);
+      const pin = (side, y, q2) => (side < 0 ? lbl("", 117, y + 4, q2[0], BLUE, "start") + lbl("", 108, y - 5, q2[1], GREY, "end") : lbl("", 207, y + 4, q2[0], BLUE, "end") + lbl("", 216, y - 5, q2[1], GREY, "start"));
+      s += pin(-1, 44, q.vin) + pin(1, 44, q.out) + (q.on ? pin(-1, 98, q.on) : "") + (q.bias ? pin(-1, 71, q.bias) : "") + (q.ct ? pin(1, 98, q.ct) : "") + lbl("", 162, 107, q.gnd[0], BLUE) + lbl("", 168, 123, q.gnd[1], GREY, "start") + w("M162 112 V126") + gnd(162, 126);
+      return s;
+    };
+    if (state.mode === "chip") {
+      const q = p.pins;
+      o = chipBox(q, q.bias ? "" : p.label) + (q.bias ? lbl("", 162, 20, p.label, BLUE) : "") + w("M23 44 H112 M212 44 H306 M46 44 V60 M46 66 V76 M87 98 H112") + port(20, 44) + inV(14) + dot(46, 44) + capV(46, 60) + gnd(46, 76) + (q.bias ? lbl("", 37, 67, "1 µF", BLUE, "end") : lbl("", 59, 67, "1 µF", BLUE, "start")) + port(84, 98) + lbl("", 76, 102, "on: high", BLUE, "end");
+      if (q.bias) o += w("M97 71 H112") + port(94, 71) + lbl("", 86, 75, "5 V", BLUE, "end");
+      if (q.ct) o += w("M212 98 H230 V112 M230 118 V134") + capV(230, 112).replaceAll(BLUE, GREEN) + gnd(230, 134) + lbl("dct", 219, 140, k ? F(k.ct * 1e-12) : "CT", GREEN, "end");
+      o += w("M258 44 V108 M258 114 V128") + dot(258, 44) + capV(258, 108) + gnd(258, 128) + lbl("dcl", 272, 115, clTxt(), BLUE, "start") + load(306, k) + outV(k);
+      return wrap(o, 144);
+    }
+    // the battery, then the part that blocks it
+    o = w("M34 78 V44 H142 M178 44 H302 M34 102 V112") + w("M22 78 H46 M28 84 H40 M22 90 H46 M28 96 H40 M34 96 V102", BLUE) + gnd(34, 112) + lbl("", 18, 74, "+", BLUE) + inV(14) + load(302, k) + outV(k);
+    if (isFet()) {
+      const r1 = k ? k.g.r1 : 0;
+      o += pmos(160, 1) + lbl("", 160, 20, p.label, BLUE);
+      if (r1) o += w("M160 66 V94 M160 86 H222 V76 M222 52 V44 M160 118 V130") + dot(160, 86) + dot(222, 44) + w(zigV(222, 52), BLUE) + lbl("", 212, 68, "R2", BLUE, "end") + lbl("", 232, 68, formatOhms(R2), BLUE, "start") + w(zigV(160, 94), GREEN) + lbl("dr1", 149, 110, `R1  ${formatOhms(r1)}`, GREEN, "end") + gnd(160, 130);
+      else o += w("M160 66 V100") + gnd(160, 100);
+    } else if (p.vf) o += w("M142 44 H152 M170 44 H178") + w("M152 35 V53 L170 44 Z M170 35 V53 M170 35 H174 V39 M170 53 H166 V49", BLUE) + lbl("", 160, 24, p.label, BLUE);
+    else o = o.replace("H142 M178 44", "H112 M212 44") + chipBox({ vin: ["VIN", 1], out: ["VOUT", 6], on: ["CE", 3], gnd: ["GND", 2] }, p.label) + lbl("", 207, 102, "ST", BLUE, "end") + lbl("", 216, 93, "5", GREY, "start") + w("M112 98 H94 V126 M212 98 H230 V126") + gnd(94, 126) + gnd(230, 126);
+    return wrap(o, isFet() ? (k && k.g.r1 ? 136 : 118) : p.vf ? 118 : 136);
+  }
+  // the turn-on: the output climbs in a straight line, the supply gives the inrush and the growing load
+  function chart(k) {
+    const X0 = 40, X1 = 296, Y0 = 142, Y1 = 30, v = state.v, i = state.i, nice = (x) => { const s = Math.pow(10, Math.floor(Math.log10(x * 0.99999))); return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map((m) => m * s).find((m) => m >= x * 0.9999); };
+    const end = k.ramp * 1.3, e = Math.floor(Math.log10(end * 1.0001) / 3) * 3, unit = { "0": "s", "-3": "ms", "-6": "µs", "-9": "ns" }[String(e)] || "s", span = end / Math.pow(10, unit === "s" ? 0 : e), dx = [1, 2, 5, 10].map((m) => m * Math.pow(10, Math.floor(Math.log10(span / 5)))).find((m) => m >= (span / 5) * 0.9999);
+    const top = nice(Math.max(k.peak, i) / 2) * 2, vt = nice(v / 2) * 2, x = (t) => X0 + (t / end) * (X1 - X0), y = (a) => Y0 - (a / top) * (Y0 - Y1), yv = (a) => Y0 - (a / vt) * (Y0 - Y1), ua = top < 1 ? 1000 : 1, uv = vt < 1 ? 1000 : 1;
+    let grid = "", o = "";
+    for (let n = 0; n <= 2; n++) { const gy = y((top * n) / 2); grid += `M${X0} ${gy.toFixed(1)} H${X1} `; o += lbl("", X0 - 5, gy + 4, n3(((top * n) / 2) * ua), GREEN, "end") + lbl("", X1 + 5, gy + 4, n3(((vt * n) / 2) * uv), BLUE, "start"); }
+    for (let t = 0; t <= span * 1.0001; t += dx) { const gx = X0 + (t / span) * (X1 - X0); grid += `M${gx.toFixed(1)} ${Y1} V${Y0} `; if (gx < X1 - 12) o += lbl("", gx, Y0 + 15, n3(t), GREY); }
+    o = w(grid.trim(), "currentColor", ' opacity="0.15"') + o + `<path data-res="cv" d="M${X0} ${Y0} L${x(k.ramp).toFixed(1)} ${yv(k.out).toFixed(1)} H${X1}" stroke="${BLUE}" stroke-width="2" stroke-linejoin="round"/><path data-res="ci" d="M${X0} ${Y0} V${y(k.inrush).toFixed(1)} L${x(k.ramp).toFixed(1)} ${y(k.peak).toFixed(1)} V${y(i).toFixed(1)} H${X1}" stroke="${GREEN}" stroke-width="2" stroke-linejoin="round"/>`;
+    return `<svg width="330" height="176" viewBox="0 0 330 176" fill="none" role="img" aria-label="Output voltage and supply current at turn-on">${o}${lbl("", 4, 14, `from the supply, ${ua === 1 ? "A" : "mA"}`, GREEN, "start")}${lbl("", 326, 14, `output, ${uv === 1 ? "V" : "mV"}`, BLUE, "end")}${lbl("", (X0 + X1) / 2, Y0 + 30, unit, GREY)}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), p = k.p, share = (k.u / state.v) * 100, pct = `${share < 0.01 ? "&lt; 0.01" : String(Number(share.toPrecision(2)))} % of the ${back() ? "battery" : "supply"}`, hotC = k.hot ? RED : "";
+    const slowOn = k.pon > k.mayon, slowOff = k.poff > k.mayoff;
+    const [sub, colour] = k.hot ? [`too hot: ${T(p.tj)} is the limit of the ${p.label}`, RED] : p.most && !back() && k.peak > p.most ? [`its peak of ${A(k.peak)} passes the ${A(p.most)} limit`, RED] : slowOn ? ["turning on heats the MOSFET too much", RED] : k.short ? [`its slowest start still gives ${A(k.inrush)}`, AMBER] : slowOff ? [`turning off takes ${S(k.off)}: stop the load first`, AMBER]
+      : back() ? [p.vf || state.i > 3 ? pct : `${pct}; a Schottky diode loses ${V(along(PW_BACK.b340a.vf, state.i))}`, ""] : [`${pct}, ${W(k.heat)} of heat, full in ${S(k.ramp)}`, ""];
+    const trio = cell(p.vf ? "Lost, typical" : "Voltage lost", V(k.u), "t1") + cell(isFet() ? "MOSFET" : p.vf ? "Diode" : "Chip", `${k.hot ? "&gt; " : ""}${T(k.tj)}`, "t2", hotC) + (back() ? cell("Heat", W(k.heat), "t3") : cell("Inrush", A(k.inrush), "t3", k.short ? AMBER : ""));
+    let rows = row("Voltage lost", `${V(k.u)}, ${pct}`, "lost") + row("Your circuit gets", V4(k.out), "out");
+    if (k.r) rows += row("Resistance, worst", `${ohm(k.r)} at ${T(k.tj)}`, "r") + (k.typ ? row(`Typical, at ${T(25)}`, ohm(k.typ), "typ") : "");
+    if (isFet()) rows += row("Gate voltage", `${V(k.g.vg)}, limit ${V(p.max)}`, "vg") + row("Resistance tested at", V(k.test), "test");
+    const own = isFet() ? (k.g.r1 ? state.v / (k.g.r1 + R2) : 0) : p.iq || 0;
+    if (own) rows += row("Takes for itself, when on", `${A(own)}${p.iq ? " at most" : ""}`, "own");
+    if (state.mode === "mosfet") {
+      rows += row("Inrush, with the spreads", `${A(k.range[0])} to ${A(k.range[1])}`, "range") + row("Peak from the supply", `${A(k.peak)}${p.most ? `, limit ${A(p.most)}` : ""}`, "peak", p.most && k.peak > p.most ? RED : "") + row("Starts after, then rises in", `${S(k.wait)}, ${S(k.ramp)}`, "times") + row("Turning on", `${W(k.pon)}, ${W(k.mayon)} allowed`, "pon", slowOn ? RED : "") + row("Turning off", `${S(k.off)}, ${W(k.poff)}, ${W(k.mayoff)} allowed`, "poff", slowOff ? AMBER : "");
+      rows += row("Q1", p.order, "chip") + row("Q2", "Diodes Inc 2N7002-7-F, SOT-23", "q2");
+    } else if (state.mode === "chip") {
+      rows += row("Peak from the supply", `${A(k.peak)}${p.most ? `, limit ${A(p.most)}` : ""}`, "peak", p.most && k.peak > p.most ? RED : "") + row("Rise time, 10 to 90 %", S(k.t90), "t90") + row("Heat of one turn-on", siFormat(Number(k.eon.toPrecision(3)), "J", 3), "eon") + row("CT", p.pins.ct ? `${F(k.ct * 1e-12)}, 25 V ceramic` : "no such pin, fixed rise", "ct") + row("Other pins", p.other, "other") + row("Chip", p.order, "chip");
+    } else {
+      const d = along(PW_BACK.b340a.vf, state.i), much = state.i > 3;
+      if (!p.vf) rows += row("A Schottky diode loses", much ? "a bigger one than B340A" : `${V(d)}, ${W(d * state.i)}`, "diode");
+      rows += row("Battery backwards", isFet() ? `off, it holds the ${V(state.v)}` : p.off, "rev") + (p.other ? row("Other pins", p.other, "other") : "") + row("Part", p.order, "chip");
+    }
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">${back() ? "Battery the right way round" : "Switched on"}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${colour ? ` style="color:${colour}"` : ""}>${sub}</div>
+        </div>
+        ${back() ? "" : `<div class="diagram-box" data-res="chart">${chart(k)}</div>`}
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${PW_NOTE[state.mode]} ${PW_PADS}${PW_BOARD[id()]}</div></div>`;
+  }
+  const BOX = { lim: () => fmt(lim() * mul()), th: () => fmt(theta()) };
+  // the tolerance only matters where a resistor is drawn
+  const syncTol = () => { const t = app.querySelector("[data-tol]"); if (t) t.style.display = back() && !problem() && !calc().g.r1 ? "none" : ""; };
+  function show() {
+    syncTol();
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    Object.keys(BOX).forEach((key) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && state[key] === null && el !== document.activeElement) el.value = BOX[key](); });
+  }
+
+  const PREFS = ["mode", "fet", "chip", "back", "tol", "u", "tu"];
+  const example = (st) => () => {
+    Object.assign(state, { tol: 1, u: "", tu: "C", v: 5, i: 1, cl: 100, ta: 25, lim: null, th: null }, st);
+    PREFS.forEach((key) => setPref(C, key, state[key]));
+    paint();
+  };
+  useExamples([
+    { title: "A 5 V module, switched", note: "1 A through an AO3401A, 100 µF filled without a surge.",
+      apply: example({ mode: "mosfet", fet: "ao3401a" }) },
+    { title: "24 V, and the gate's limit", note: "R1 and R2 divide, so the 25 V gate never sees the whole supply.",
+      apply: example({ mode: "mosfet", fet: "ao4407a", v: 24, i: 3, cl: 220 }) },
+    { title: "TI's 12 V load switch", note: "4.7 nF on CT: 22 µF fills with 220 mA, as in the datasheet.",
+      apply: example({ mode: "chip", chip: "tps22810", v: 12, cl: 22, lim: 0.25 }) },
+    { title: "A Li-ion cell put in backwards", note: "104 mV lost in a MOSFET at worst, 0.38 V in a Schottky diode.",
+      apply: example({ mode: "back", back: "dmg2305ux", v: 3.7 }) },
+    { title: "The trap: hot air, small chip", note: "1.4 A through a TPS22919 in 70 °C air: too hot at worst.",
+      apply: example({ mode: "chip", chip: "tps22919", v: 3.3, i: 1.4, ta: 70, cl: 47 }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const sel = (attr, list, cur, cls = "") => `<select ${cls ? `class="${cls}" ` : ""}${attr}>${list.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const box = (name, key, v, unit, grow = 1) => `<div class="field"${grow !== 1 ? ` style="flex:${grow}"` : ""}><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${v}" />${unit}</div></div>`;
+    const amp = (key) => sel(`data-u="${key}"`, [["", "A"], ["m", "mA"]], state.u), MODES = [["mosfet", "MOSFET"], ["chip", "Load switch"], ["back", "Reverse battery"]];
+    const vBox = box(back() ? "Battery" : "Supply", "v", fmt(state.v), fixed("V"), back() ? 1 : 0.8), iBox = box("Load", "i", fmt(state.i * mul()), amp("i"), back() ? 1 : 1.25), tBox = box("Air", "ta", fmt(toT(state.ta)), sel("data-tu", [["C", "°C"], ["F", "°F"]], state.tu)), hBox = box("Part on board", "th", BOX.th(), fixed("°C/W"), back() ? 1 : 1.15);
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Voltage lost, heat and inrush current")}
+
+      <div class="mode-pills">${MODES.map(([key, name]) => `<button class="pill ${key === state.mode ? "active" : ""}" data-pill="${key}" style="${key === state.mode ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        ${sel("data-part", Object.entries(SETS[state.mode]).map(([c, p]) => [c, `${p.label} · ${n3(p.vds || p.vin[1])} V ${n3(p.i)} A`]), id(), "label-select")}${!isFet() ? "" : sel("data-tol", TOLS.map((x) => [x, `±${x}% · ${eSeriesForTolerance(x)}`]), state.tol, "label-select")}
+      </div>
+      <div class="field-pair">${vBox}${iBox}${back() ? "" : tBox}</div>
+      <div class="field-pair">${back() ? tBox + hBox : box("Output cap", "cl", fmt(state.cl), fixed("µF"), 0.85) + box("Inrush limit", "lim", BOX.lim(), amp("lim"), 1.25) + hBox}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(state.mode === "mosfet" ? ["Voltage lost = RDS(on) × load", "Inrush = capacitance × gate current / C1", "Gate current = (supply − VPL) / R1 − VPL / R2"] : state.mode === "chip" ? ["Voltage lost = RON × load", "Inrush = capacitance × 0.8 × supply / rise time", "Chip = air + °C/W × heat"] : ["Voltage lost = RDS(on) × load", "Heat = voltage lost × load", "Part = air + °C/W × heat"],
+        state.mode === "mosfet" ? "VPL is the gate voltage at which the MOSFET just carries the current, read on its datasheet's own curve. While the output climbs, all of the gate current goes into C1, which sets the slope (onsemi AND9093). The resistance grows as the part warms: both are worked out together. The heat of turning on is half of C × V², plus the load's share, compared with the single pulse the datasheet allows."
+          : state.mode === "chip" ? "The rise times and resistances are read from TI's tables, between the lines when your supply falls between two columns. The resistance grows as the chip warms: both are worked out together." : "The resistance grows as the part warms: both are worked out together. For the diode, its own typical curve at 25 °C gives the voltage.")}
+      ${calcFooter("")}
+    `;
+    syncTol();
+    wireCalc(favId, () => paint(), (m) => { state.mode = m; state.th = null; setPref(C, "mode", m); paint(); });
+    const on = (attr, fn) => app.querySelectorAll(`[${attr}]`).forEach((el) => { el.onchange = () => { fn(el.value); paint(); }; }), keep = (key, v) => { state[key] = v; setPref(C, key, v); };
+    on("data-part", (v) => { keep(KEYS[state.mode], v); state.th = null; });
+    on("data-tol", (v) => keep("tol", Number(v)));
+    on("data-u", (v) => keep("u", v));
+    on("data-tu", (v) => keep("tu", v));
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
+        // an emptied proposal comes back
+        state[key] = BOX[key] && Number.isNaN(v) ? null : key === "i" || key === "lim" ? v / mul() : key === "ta" && tF() ? (v - 32) / 1.8 : v;
+        show();
+      };
+      if (BOX[key]) el.onblur = () => { if (state[key] === null) el.value = BOX[key](); };
     });
   }
 

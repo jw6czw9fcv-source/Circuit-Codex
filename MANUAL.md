@@ -162,6 +162,7 @@ will key on, since that is the id the app already holds for each tool.
 - Motors → [Stepper motor torque/step](#stepper-torque)
 - Motors → [Starting current estimation](#starting-current)
 - Switching & control → [AC phase control](#ac-phase-control)
+- Switching & control → [Power switch](#power-switch)
 - Switching & control → [RC snubber](#rc-snubber)
 - Switching & control → [Relay driver](#relay-driver)
 
@@ -3773,8 +3774,8 @@ it to Custom.
 ### What it deliberately does not do
 
 - Gate-driver design, gate charge and switching speed are not covered.
-- High-side switching (P-channel, or N-channel with a driver) is not
-  covered.
+- High-side switching with a P-channel MOSFET has its own tool, the
+  [Power switch](#power-switch); N-channel with a driver is not covered.
 
 ### How it was checked
 
@@ -17734,6 +17735,151 @@ opens the RC snubber's MOSFET case, with the cut-off angle and the load.
 
 ---
 
+<a id="power-switch"></a>
+## Power switch
+
+`calc: power-switch` · Power electronics › Switching & control
+
+### What it shows
+
+A switch in the positive supply line, or a part that blocks a battery
+connected backwards: the voltage it loses, how hot it gets, and the current
+that rushes into your circuit's capacitors at turn-on. The circuit is drawn
+with real parts, what is given in blue and what is calculated in green.
+Three modes:
+- **MOSFET**: a P-channel MOSFET (Q1), turned on by a small N-channel one
+  (Q2) that your logic drives. R1 and C1 are calculated.
+- **Load switch**: a chip that holds the MOSFET, its driver and its slow
+  start. The CT capacitor is calculated.
+- **Reverse battery**: a P-channel MOSFET, the LM66100 or a Schottky diode
+  between the battery and your circuit.
+
+The boxes: the **supply**, the **load** (the current of your circuit), the
+**air**, the **output cap** (all the capacitance your circuit puts after the
+switch), the **inrush limit**, and **part on board**, how many degrees the
+part warms for each watt (θJA). The limit follows the load until you type
+your own; empty either of the last two to get the proposal back.
+
+### Sources
+
+Read as text; the circuits and the graphs as pages, the curves measured on
+the lines of the drawings.
+- **AND9093 (onsemi, 2014)**, "Using MOSFETs in Load Switch Applications":
+  the circuit with R1, R2 and C1, and its equations 4 to 9.
+- **SLVA139 (TI, 2003)**, "Reverse Current/Battery Protection Circuits": the
+  MOSFET whose body diode points to the load.
+- **SLVA670A (TI, 2015)**, "Managing Inrush Current".
+- **MOSFETs:** AO3401A and AO4407A (AOS), DMG2305UX, DMP3099L and 2N7002
+  (Diodes Inc).
+- **Load switches (TI):** TPS22918, TPS22919, TPS22810, TPS22965.
+- **Protection:** LM66100 (TI), B340A (Diodes Inc).
+
+### What it means
+
+- **Voltage lost**: resistance × load. The resistance is the worst one of
+  the datasheet, at the tested gate voltage just below yours, raised for the
+  temperature the part reaches. The typical one is shown beside it when the
+  maker gives it.
+- **Gate voltage**: how far the gate is pulled under the source. Too little
+  and the MOSFET is only half on; above the limit it is destroyed. R1 and R2
+  divide the supply so that it lands on a voltage the datasheet tests.
+- **Inrush**: the current that fills the capacitors. Without a slow start it
+  can pull the whole supply down and reset everything else on it.
+- **Inrush, with the spreads**: for the threshold voltages the datasheet
+  allows, C1 at ±10 % and the tolerance of R1. C1 is chosen so that the
+  upper end stays under your limit.
+- **Turning on, turning off**: while the output climbs or falls, the MOSFET
+  holds part of the voltage and carries current. The heat is compared with
+  the single pulse its datasheet allows for that time. Turning off is slower
+  than turning on, because only R2 empties C1: if it is too long, stop the
+  load first. The load is counted as a resistor.
+- **Takes for itself, when on**: what the switch costs a battery.
+- **Battery backwards**: the gate and the source of the MOSFET are then both
+  at ground, so it stays off and holds the whole battery voltage.
+
+A MOSFET has a **body diode** built in. In the switch it points from output
+to supply: switched off, the output can still feed the supply. For
+protection the MOSFET is turned round, drain to the battery, so the same
+diode passes the first current and blocks a reversed battery. It does not
+stop current going back into a battery connected the right way, as when a
+charger feeds the circuit. For that, take the diode, or the LM66100 with its
+CE pin on VOUT.
+
+### The formulas
+
+    Voltage lost = resistance × load          Heat = voltage lost × load
+    R1 = R2 × (supply / gate voltage − 1)     R2 = 100 kΩ
+    Gate current = (supply − VPL) / R1 − VPL / R2
+    Inrush = output capacitance × gate current / (C1 + Crss)
+    Heat of one turn-on = ½ × C × V² + V × load × time / 6
+    Load switch: inrush = 0.8 × C × supply / rise time
+
+- **VPL** is the gate voltage at which the MOSFET just carries the current.
+  onsemi takes the threshold plus load / transconductance; at small currents
+  that is too low, and the real inrush came out up to 21 % under the formula
+  in a simulation. This tool reads VPL on the datasheet's own curve instead.
+- **0.8**: TI measures the rise time from 10 % to 90 %, which is 80 % of the
+  supply. Its TPS22918 and TPS22810 sheets count it the same way; the
+  SLVA670A note uses the whole supply.
+- **R2 = 100 kΩ** is this tool's choice. onsemi advises 1 to 10 kΩ; the
+  larger value keeps the current of Q2 under the 250 µA at which the 2N7002
+  is sure to be on with 2.5 V, so 3.3 V logic is enough, and costs a battery
+  less.
+- **The divider in the reverse mode** appears when a battery 20 % above the
+  voltage typed would pass the gate's limit: a 12 V lead-acid battery is
+  charged at about 14.4 V. That margin is this tool's choice too.
+
+### Worked examples
+
+**5 V, 1 A, AO3401A.** The gate gets 5 / 1.1 = 4.55 V, so the 60 mΩ line of
+the datasheet counts. Warmed to 33 °C that is 62.3 mΩ: 62.3 mV lost, 62 mW.
+C1 = 47 nF fills 100 µF in 0.7 ms with 0.7 A, 0.9 A at worst.
+
+**24 V, AO4407A.** Its gate takes 25 V. R1 = 20 kΩ with R2 = 100 kΩ leaves
+20 V on the gate, where the datasheet gives 11 mΩ.
+
+**TI's 12 V design, TPS22810.** 4.7 nF on CT: 957 µs, so 0.8 × 22 µF × 12 V
+/ 957 µs = 221 mA. TI prints 220 mA.
+
+**A Li-ion cell, DMG2305UX.** At 3.7 V only the 2.5 V line of the datasheet
+is sure: 100 mΩ, so 104 mV at 1 A. A B340A Schottky diode loses 0.38 V, a
+tenth of the battery.
+
+**The trap.** A TPS22919 may have 292 mΩ when hot. With 1.4 A in 70 °C air
+it would pass its 125 °C limit. The 92.5 mΩ typical figure hides this: design
+with the worst case.
+
+### How it was checked
+
+- **The turn-on** was simulated step by step in a separate Python program,
+  with the datasheet curves. Five cases, the four MOSFETs from 3.3 to 24 V:
+  inrush within 3.1 %, heat within 1 %.
+- **onsemi's example** gives 10.8 nF with its own formula, as printed.
+- **TI's scope pictures**, 22 µF: TPS22918 with 220 pF, 130 mA measured,
+  135 mA here; TPS22810 with 4.7 nF, about 225 mA read, 221 mA here;
+  TPS22965 with 220 pF, about 110 mA at its highest, 154 mA here.
+- **Voltage, heat and temperature** of 13 cases were calculated again
+  separately, and agree.
+
+### What it leaves out
+
+- **The rise of a real chip.** TI's times are typical. In SLVA670A a
+  TPS22965 rose in 83 µs without CT, where its table says 136 µs. That is
+  why a CT is always fitted, and why a margin is wise.
+- **The board.** The °C/W of the datasheets are for 0.5 to 1 square inch of
+  copper (MOSFETs) or TI's standard board. On the smallest pads the DMG2305UX
+  and DMP3099L reach about 210 °C/W, from their own safe-area graphs.
+- **Car batteries.** Their voltage spikes need a clamp; the 30 V parts here
+  are not meant for that.
+- **N-channel switches with a charge pump**, current limiting, and the
+  MOSFET's leakage when off.
+- **The Schottky diode's** voltage is the typical one at 25 °C; the worst is
+  0.50 V at 3 A.
+
+[↑ Index](#index)
+
+---
+
 <a id="rc-snubber"></a>
 ## RC snubber
 
@@ -19458,7 +19604,7 @@ energy (½ C V²) and the running current set its size, and it should run
 at 30 to 100 % of its rating (TDK) to heat up. It suits mains supplies
 (about 100 to 265 Vac) and higher DC rails, where its drop is under 1 %;
 on a 12 V rail at 3 A the same parts lose 4.5 to 7 %, and an active
-soft-start is the better choice.
+soft-start is the better choice: see the [Power switch](#power-switch).
 - **Drawing:** the supply, the NTC (the calculated part, green), the
   bridge on AC, the capacitor, and the peak voltage.
 - **Units:** both currents in mA or A, the capacitance in µF or mF, each
