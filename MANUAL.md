@@ -150,6 +150,7 @@ will key on, since that is the id the app already holds for each tool.
 - Battery → [Battery runtime](#battery-runtime)
 - Battery → [Quiescent current](#quiescent-current)
 - Battery → [Battery C-rate](#battery-c-rate)
+- Battery → [Li-ion charger](#li-charger)
 - Battery → [Internal resistance](#internal-resistance)
 - Battery → [Battery types & sizes](#battery-types--sizes)
 - Battery → [Button cell sizes](#button-cell-sizes)
@@ -16181,6 +16182,129 @@ capacitors.
 - 10 µH + 10 mH is 10.01 mH;
 - a negative value is refused;
 - the remembered connection and tolerance.
+
+[↑ Index](#index)
+
+---
+
+<a id="li-charger"></a>
+## Li-ion charger
+
+`calc: li-charger` · Power electronics › Battery
+
+### What it shows
+
+A charger for one 4.2 V lithium cell (Li-ion or LiPo), built around a chip
+whose charge current is set by one resistor. The circuit is drawn with the
+chip's own pin names and numbers, what is given in blue and what is
+calculated in green. Two modes:
+- **Find the resistor** for the charge current you want.
+- **Check a resistor** already on a board, a ready-made module for example.
+
+Five chips, picked in the inputs' heading with the largest current of each:
+MCP73831, TP4056, BQ21040, BQ24074 and BQ25185. The last two also feed your
+circuit while they charge (a "power path").
+
+The boxes: the **cell**'s capacity; the **charge current**, proposed as 0.2C,
+0.5C or 1C until you type your own; the **supply**; the temperature of the
+**air**; and **chip on board**, how many degrees the chip warms for each watt
+(θJA). That last one is proposed from the datasheet; empty the box to get it
+back.
+
+### Sources
+
+Read as text, the circuits as pages.
+- **MCP73831/2 (Microchip, DS20001984H).** Current = 1000 V / resistor, the
+  accuracy, the current at which it stops, and Figure 4-2, how it lowers the
+  current as it warms up, measured on the lines of the drawing.
+- **TP4056 (NanJing Top Power, 3 pages).** Current = 1200 V / resistor. Its
+  own table gives 130 mA at 10 kΩ where the formula gives 120 mA.
+- **BQ21040 (TI, SLUSCE2D), BQ24074 (TI, SLUS810N), BQ25185 (TI,
+  SLUSF65B).** 540, 890 and 300 V / resistor, accuracy, temperature limits,
+  safety timers, and TI's advice to count the heat with a cell at 3.4 V.
+- **AN947 (Microchip, 2004)**, "Power Management in Portable Applications":
+  how a lithium cell is charged, at under 1C and between 0 and 45 °C, and
+  the measured charges of a 1000 mAh cell at 1C and 0.5C.
+
+### What it means
+
+- **C**: the current that would empty the cell in one hour. 500 mA is 0.5C
+  for a 1000 mAh cell. Most cells take 1C at most; the cell's own datasheet
+  decides.
+- **Two parts.** The chip first gives its full current while the cell climbs
+  to 4.2 V, then holds 4.2 V while the current falls. It stops at 7.5 or 10 %
+  of the current. The falling part often takes the longer time, which is why
+  doubling the current does not halve the charge.
+- **Charge time**: from an empty cell to the stop.
+- **Chip, at start**: these chips are linear, so the voltage the cell does
+  not use becomes heat: (supply − cell) × current. It is worst at the start,
+  when the cell is low.
+- **Held back at first to**: a chip that gets too hot lowers the current
+  itself. Nothing breaks, but the charge takes longer. More copper, a lower
+  supply or a package with a metal pad helps.
+- **Cell under 2.5 to 3 V**: a deeply empty cell first gets a small current
+  until it recovers.
+- **Safety timer**: the TI chips give up after a set time, so a very small
+  current for a large cell never finishes. Held back by heat, the BQ21040
+  counts at half speed and the BQ24074 in step with the current; the BQ25185
+  datasheet names no slowing.
+- **Resistor on ILIM**: on the two power-path chips, the most they take from
+  the supply, here just enough for the charge. On the BQ25185 it selects the
+  cell voltage too.
+
+### The charge time
+
+Microchip's curves, read on the lines of the drawings, show that once the
+cell is at 4.2 V the current falls exponentially, and that the charge still
+missing at that moment is the current × the same time constant τ. So:
+
+    Time = capacity / current + τ × (ln(1 / end) − 1),   τ = 45 minutes
+
+| Measured by Microchip | Measured | Calculated |
+| --- | --- | --- |
+| 1000 mAh at 1C, to 10 % | 120 min | 122 min |
+| 1000 mAh at 0.5C, to 10 % | 177 min | 181 min |
+| 180 mAh at 103 mA, to 7.5 % | 177 min | 176 min |
+| 1000 mAh at 500 mA, chip held by heat | 235 min | 198 min |
+
+The fourth cell needed 19 % more time: τ depends on the cell, its age and
+its temperature. Take the result as an estimate. The fit is this manual's,
+not Microchip's.
+
+### Worked examples
+
+**500 mAh from USB, MCP73831.** 0.5C is 250 mA: 1000 / 0.25 = 4 kΩ, so
+4.02 kΩ and 249 mA. At the start the chip turns about (5 − 3.4) × 0.243 =
+0.39 W into heat, which brings it to 75 °C. Time: 3.2 h.
+
+**The trap: a module and a small cell.** TP4056 modules carry 1.2 kΩ, so
+1 A. For a 250 mAh cell that is 4C. Change the resistor: 125 mA takes 9.6 kΩ.
+
+**TI's design, BQ21040.** 540 / 540 mA = 1 kΩ. At 131 °C/W the chip may turn
+only 100 / 131 = 0.76 W into heat in 25 °C air, so it starts at 478 mA.
+
+**From 12 V, BQ25185.** 8.6 V is lost in the chip. At 68 °C/W and a limit of
+100 °C it can lose 1.1 W, so 128 mA instead of 300 mA, and its 6 h timer ends
+before the cell is full. A switching charger is the right tool there.
+
+### How it was checked
+
+- Ten charges were simulated again in a separate Python program: times,
+  starting current and temperature agree.
+- The resistors agree with the datasheets' own examples: 2 kΩ for 500 mA
+  (MCP73831), 1.2 kΩ for 1 A (TP4056), 1 kΩ for 540 mA (BQ21040) and 1 kΩ for
+  300 mA (BQ25185). TI takes 1.13 kΩ for 800 mA with the BQ24074; 1.1 kΩ is
+  slightly closer.
+
+### What it leaves out
+
+- Other cells: 4.35 V types, LiFePO4, and packs of several cells in series,
+  which need a charger for that voltage and a balancer.
+- The few minutes at small current for a deeply empty cell.
+- The current your own circuit takes, which lowers what is left for the cell.
+- The TP4056 datasheet gives no figure for the voltage the chip needs above
+  the cell, and its °C/W is the one printed beside its charge graph.
+- It does not replace the cell's protection circuit: use a protected cell.
 
 [↑ Index](#index)
 

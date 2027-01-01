@@ -775,6 +775,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "diff-bus") return renderDiffBus(domain, tool, favId);
   if (calcId === "current-sense") return renderCurrentSense(domain, tool, favId);
   if (calcId === "inst-amp") return renderInstAmp(domain, tool, favId);
+  if (calcId === "li-charger") return renderLiCharger(domain, tool, favId);
   if (calcId === "h-bridge") return renderHBridge(domain, tool, favId);
   if (calcId === "board-reference") return renderBoardReference(domain, tool, favId);
   if (calcId === "copper-weight") return renderCopperWeight(domain, tool, favId);
@@ -37854,6 +37855,248 @@ function renderCurrentSense(domain, tool, favId) {
         show();
       };
       if (own) el.onblur = () => { if (state[key] === null) el.value = proposed(key); };
+    });
+  }
+
+  paint();
+}
+
+// ---------- Li-ion charger ----------
+// Read this session, as text: MCP73831/2 (Microchip DS20001984H), TP4056 (Top Power, 3 pages), BQ21040 (TI SLUSCE2D), BQ24074 (TI SLUS810N), BQ25185 (TI SLUSF65B), AN947 and AN2267
+// (charging Li-ion). Circuits read as pages. k: charge current x resistor, in volts (TI writes it in amperes x ohms); low, high: the worst current over the formula's.
+// fold: the MCP73831 has no single limit: its Figure 4-2, current kept against chip temperature, read on the drawing's vector lines. reg: the temperature the others hold.
+// drop: volts needed above the 4.2 V cell, typical (rd x current, or fixed). TP4056: its datasheet gives no dropout, only the 30 mV under which it stops.
+// theta: MCP73831 130 C/W with a large copper area, 230 with the minimum; TP4056 the figure printed on its charge graph; TI the JEDEC board.
+// The charge time: Microchip's measured cycles (AN947 Figure 15 at 1C and 0.5C, DS20001984H Figures 6-2 and 6-3), read on the vector lines. After the full-current part the current
+// falls exponentially, and the charge still missing then is current x tau: 45, 38 and 35 min, and 72 min for the cell of Figure 6-3. tau = 45 min gives 3 of the 4 within 3 %; the last took 19 % longer than the tool's 198 min.
+// slow: how fast the safety timer still counts while heat holds the current back: half speed in the BQ21040, in step with the current in the BQ24074; the BQ25185 names no slowing.
+// curve: the cell's voltage during the full-current part, against the share of that part done, from AN947 (0.5C) and Figure 6-2, from TI's 3.4 V.
+const LI_CHIPS = {
+  mcp73831: { label: "MCP73831", order: "Microchip MCP73831T-2ACI/OT", i: [0.015, 0.5], r: [2, 67], k: () => 1000, tolK: (i) => (i < 0.0999 ? [0.837, 1.105] : [0.9, 1.1]), vin: [3.75, 6], rd: 0.35, theta: 130, fold: [[70, 1], [75, 0.985], [85, 0.79], [95, 0.523], [105, 0.236], [115, 0.07], [125, 0.018], [135, 0]], end: 0.075, pre: [0.1, 2.8], timer: 0,
+    pins: { vin: ["VDD", 4], stat: ["STAT", 1], bat: ["VBAT", 3], set: ["PROG", 5], gnd: ["VSS", 2] }, caps: ["4.7 µF", "4.7 µF"], led: "470 Ω", other: "none to connect" },
+  tp4056: { label: "TP4056", order: "Top Power TP4056-42-SOP8-PP", i: [0.12, 1], r: [1.2, 10], k: () => 1200, tolK: () => [0.9, 1.1], vin: [4, 8], drop: 0.03, theta: 130, reg: 145, end: 0.1, pre: [0.13, 2.9], timer: 0,
+    pins: { vin: ["VCC", 4], stat: ["CHRG", 7], bat: ["BAT", 5], set: ["PROG", 2], gnd: ["GND", 3] }, caps: ["10 µF", "10 µF"], led: "1 kΩ", other: "CE to VCC, TEMP to GND" },
+  bq21040: { label: "BQ21040", order: "TI BQ21040DBVR", i: [0.05, 0.8], r: [0.675, 10.8], k: (i) => (i < 0.06 ? 527 : 540), tolK: (i) => (i < 0.06 ? [470 / 527, 605 / 527] : [490 / 540, 590 / 540]), vin: [4.45, 6.45], rd: 0.65, theta: 130.8, reg: 125, end: 0.1, pre: [0.2, 2.5], timer: 10, slow: () => 0.5,
+    pins: { vin: ["VIN", 6], bat: ["OUT", 2], set: ["ISET", 4], gnd: ["GND", 5] }, caps: ["1 µF", "1 µF"], other: "10 kΩ from TS to GND" },
+  bq24074: { label: "BQ24074", order: "TI BQ24074RGTR", i: [0.1, 1.5], r: [0.59, 8.9], k: () => 890, tolK: () => [797 / 890, 975 / 890], vin: [4.35, 10.2], rd: 0.35, theta: 44.5, reg: 125, end: 0.1, pre: [88 / 890, 3], timer: 5, slow: (part) => part,
+    pins: { vin: ["IN", 13], sys: ["OUT", 10], bat: ["BAT", 2], lim: ["ILIM", 12], set: ["ISET", 16], gnd: ["VSS", 8] }, caps: ["1 µF", "4.7 µF"], other: "EN2 high, 10 kΩ on TS" },
+  bq25185: { label: "BQ25185", order: "TI BQ25185DLHR", i: [0.01, 1], r: [0.3, 30], k: () => 300, tolK: () => [0.9, 1.1], vin: [3.6, 18], drop: 0.33, theta: 68.3, reg: 100, end: 0.1, pre: [0.2, 3], timer: 6,
+    pins: { vin: ["IN", 10], sys: ["SYS", 1], bat: ["BAT", 2], lim: ["ILIM", 7], set: ["ISET", 8], gnd: ["GND", 5] }, caps: ["1 µF", "1 µF"], other: "CE low, 10 kΩ on TS/MR" },
+};
+const LI_TAU = 0.75, LI_CURVE = [[0, 3.4], [0.011, 3.545], [0.087, 3.84], [0.127, 3.915], [0.249, 3.974], [0.41, 4.025], [0.588, 4.054], [0.716, 4.088], [0.816, 4.122], [0.949, 4.168], [1, 4.2]];
+const LI_NOTE = "For one 4.2 V lithium cell (Li-ion or LiPo) with its protection. C is the current that would empty the cell in one hour: 500 mA is 0.5C for 1000 mAh. The charger first gives the full current until the cell reaches 4.2 V, then holds 4.2 V while the current falls, and stops when little current is left. These chips are linear: the supply voltage the cell does not use becomes heat in the chip. A chip that gets too hot lowers the current by itself, so the charge takes longer. The °C/W figure says how much the chip warms per watt on its board. The time is an estimate, from an empty cell: three of Microchip's four measured charges fall within 3 %, the fourth took 19 % longer. ";
+const LI_NOTES = {
+  mcp73831: "130 °C/W needs a large copper area around the chip; with the minimum copper it is 230.",
+  tp4056: "Ready-made modules carry 1.2 kΩ, so 1 A: change it for a small cell. The metal pad under the chip must be soldered to ground copper.",
+  bq21040: "With TS left open the chip no longer stops at the end of the charge: fit the 10 kΩ, or the pack's own sensor.",
+  bq24074: "It runs your circuit from OUT while it charges, and the two share the input limit: with a load on OUT, lower the ILIM resistor, 1.1 kΩ at least. EN1 and CE go low, TMR and ITERM stay open. A resistor on TMR stretches the 5 h safety timer, up to 9.6 h.",
+  bq25185: "It runs your circuit from SYS while it charges, and the two share the input limit. The resistor on ILIM also selects the cell: 18 kΩ and 13 kΩ are the two for 4.2 V.",
+};
+
+function renderLiCharger(domain, tool, favId) {
+  const C = "li-charger", TOLS = [0.5, 1, 5], RATES = [0.2, 0.5, 1];
+  const state = {
+    mode: pref(C, "mode", "find", ["find", "check"]), chip: pref(C, "chip", "mcp73831", Object.keys(LI_CHIPS)), tol: pref(C, "tol", 1, TOLS), rate: pref(C, "rate", 0.5, RATES), u: pref(C, "u", "m", ["m", ""]), tu: pref(C, "tu", "C", ["C", "F"]),
+    q: 0.5, v: 5, ta: 25,
+    i: null, r: null, th: null, // null: the tool's own proposal, until a value is typed
+  };
+  const n2 = (v) => String(Number(v.toPrecision(2))), n3 = (v) => String(Number(v.toPrecision(3))).replace("-", "−"), V = (v) => `${n3(v)} V`, A = (v) => siFormat(Number(v.toPrecision(3)), "A", 3), fmt = boxFmt;
+  const P = () => LI_CHIPS[state.chip], finding = () => state.mode === "find", mul = () => (state.u === "m" ? 1000 : 1), tF = () => state.tu === "F", toT = (c) => (tF() ? c * 1.8 + 32 : c), TU = () => (tF() ? "°F" : "°C"), T = (c) => `${Math.round(toT(c))} ${TU()}`.replace("-", "−");
+  const cap = () => (state.q > 0 ? `${n3(state.q * mul())} ${state.u}Ah` : "");
+  const time = (h) => { const m = Math.round(h * 60); return m < 60 ? `${m} min` : m >= 600 ? `${Math.round(h)} h` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`; };
+  const iSet = () => { const [lo, hi] = P().i; return state.i === null ? Math.min(hi, Math.max(lo, state.rate * state.q)) : state.i; };
+  const rSet = () => (state.r === null ? P().r[0] : state.r), theta = () => (state.th === null ? P().theta : state.th);
+
+  // ---------------- the numbers ----------------
+  const needs = (i) => 4.2 + (P().drop === undefined ? P().rd * i : P().drop);
+  const iOf = (r) => { const p = P(), i = p.k(1) / r; return p.k(i) / r; }; // r in ohms
+  function problem() {
+    const p = P();
+    if (!(state.q > 0)) return "Enter the capacity of the cell.";
+    if (finding()) {
+      if (!(iSet() > 0)) return "Enter the charge current.";
+      if (iSet() < p.i[0] * 0.999 || iSet() > p.i[1] * 1.001) return `The ${p.label} charges at ${A(p.i[0])} to ${A(p.i[1])}.`;
+    } else {
+      if (!(rSet() > 0)) return "Enter the value of the resistor.";
+      if (rSet() < p.r[0] * 0.995 || rSet() > p.r[1] * 1.005) return `The ${p.label} takes ${formatOhms(p.r[0] * 1000)} to ${formatOhms(p.r[1] * 1000)}.`;
+    }
+    if (!(state.v > 0)) return "Enter the supply voltage.";
+    if (state.v > p.vin[1] + 1e-9) return `The ${p.label} takes ${V(p.vin[1])} at most.`;
+    const least = Math.max(p.vin[0], needs(finding() ? iSet() : iOf(rSet() * 1000)));
+    if (state.v < least - 1e-9) return `It needs ${V(Math.ceil(least * 100 - 1e-6) / 100)} at least to fill a 4.2 V cell.`;
+    if (!isFinite(state.ta)) return "Enter the temperature of the air.";
+    if (state.ta < -40 || state.ta > 85) return `These chips work in air from ${T(-40)} to ${T(85)}.`;
+    return theta() > 0 ? "" : "Enter the °C/W of the chip on its board.";
+  }
+  const along = (tab, x) => { if (x <= tab[0][0]) return tab[0][1]; for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) { const [a, b] = tab[i - 1], [c, d] = tab[i]; return b + ((d - b) * (x - a)) / (c - a); } return tab[tab.length - 1][1]; };
+  // the current the chip's own heat allows, for a cell at v volts
+  function held(i, v) {
+    const p = P(), w = theta() * Math.max(0, state.v - v);
+    if (!p.fold) return Math.min(i, w > 0 ? (p.reg - state.ta) / w : i);
+    if (state.ta + w * i <= p.fold[0][0]) return i;
+    let lo = 0, hi = i;
+    for (let n = 0; n < 24; n++) { const m = (lo + hi) / 2; if (m <= i * along(p.fold, state.ta + w * m)) lo = m; else hi = m; }
+    return hi;
+  }
+  // the whole charge, step by step: the full current (or what the heat allows), then the current a cell held at 4.2 V still takes
+  function charge(i) {
+    const p = P(), q = state.q, zc = Math.max(0.001, 1 - (i * LI_TAU) / q), dt = Math.min(q / i, LI_TAU) / 500, pts = [];
+    let z = 0, t = 0, clock = 0, full = null, stop = false;
+    for (let n = 0; n < 60000 && !stop; n++) {
+      const v = z < zc ? along(LI_CURVE, z / zc) : 4.2, can = held(i, v), takes = ((1 - z) * q) / LI_TAU, now = Math.min(can, takes);
+      if (full === null && takes <= can) full = t;
+      pts.push([t, now, v]);
+      stop = takes <= i * p.end && v >= 4.2;
+      if (!stop) { z += (now * dt) / q; t += dt; clock += dt * (p.slow && can <= takes && can < i * 0.999 ? p.slow(can / i) : 1); }
+    }
+    return { time: t, clock, full: full === null ? t : full, pts };
+  }
+  const down = (r) => { let v = nearestESeries(r, eSeriesForTolerance(state.tol)).value, x = r; while (v > r * 1.0005) { x *= 0.99; v = nearestESeries(x, eSeriesForTolerance(state.tol)).value; } return v; };
+  // worked out once for the drawing and the answers
+  let last = "", kept = null;
+  const calc = () => { const key = JSON.stringify(state); if (key !== last) { last = key; kept = work(); } return kept; };
+  function work() {
+    const p = P(), t = state.tol / 100;
+    let r = rSet() * 1000;
+    if (finding()) {
+      const want = p.k(iSet()) / iSet(); let x = want;
+      r = nearestESeries(want, eSeriesForTolerance(state.tol)).value;
+      while (r < p.r[0] * 995) { x *= 1.01; r = nearestESeries(x, eSeriesForTolerance(state.tol)).value; } // never under the chip's smallest resistor
+    }
+    const i = iOf(r), kk = p.tolK(i), c = charge(i), start = held(i, 3.4), heat = (state.v - 3.4) * start;
+    const k = { p, r, i, lo: (i * kk[0]) / (1 + t), hi: (i * kk[1]) / (1 - t), rate: i / state.q, ...c, start, heat, tj: state.ta + theta() * heat, hot: start < 0.95 * i, late: p.timer > 0 && c.clock > p.timer };
+    if (p.pins.lim) k.lim = state.chip === "bq25185" ? (i <= 0.45 ? 18000 : 13000) : Math.max(1100, down(Math.min(8000, (i < 0.5 ? 1330 : 1500) / i)));
+    return k;
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A", AMBER = "#EF9F27";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE, more = "") => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"${more}/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`, port = (x, y) => `<circle cx="${x}" cy="${y}" r="3" stroke="${BLUE}" stroke-width="1.5"/>`;
+  const zigV = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + (i % 2 ? -5 : 5)} ${y + 2 + i * 4}`; return `${z} L${x} ${y + 24}`; };
+  const gnd = (x, y) => w(`M${x - 8} ${y} H${x + 8} M${x - 5} ${y + 4} H${x + 5} M${x - 2} ${y + 8} H${x + 2}`);
+  const capV = (x, y) => w(`M${x - 9} ${y} H${x + 9} M${x - 9} ${y + 6} H${x + 9}`, BLUE);
+  function diagram() {
+    const k = problem() ? null : calc(), p = P(), q = p.pins, yb = q.sys ? 76 : 44, xs = q.lim ? 210 : 202, xg = q.lim ? 179 : 158;
+    let o = w("M134 24 H224 V124 H134 Z", BLUE) + lbl("", q.sys ? 166 : 179, 82, p.label, BLUE);
+    // the supply and its capacitor
+    o += w("M23 44 H134 M44 44 V66 M44 72 V90") + port(20, 44) + dot(44, 44) + capV(44, 66) + gnd(44, 90) + lbl("dv", 20, 32, state.v > 0 ? V(state.v) : "supply", BLUE) + lbl("", 57, 73, p.caps[0], BLUE, "start") + lbl("", 139, 48, q.vin[0], BLUE, "start") + lbl("", 130, 39, q.vin[1], GREY, "end");
+    // the charging light, where the datasheet draws it from the supply
+    if (q.stat) o += w("M106 44 V50 M106 74 V80 M106 90 V100 H134") + dot(106, 44) + w(zigV(106, 50), BLUE) + w("M100 80 H112 L106 90 Z M100 90 H112 M116 84 L121 79 M118 89 L123 84", BLUE) + lbl("", 98, 57, p.led, BLUE, "end") + lbl("", 139, 104, q.stat[0], BLUE, "start") + lbl("", 130, 114, q.stat[1], GREY, "end");
+    // the cell
+    o += w(`M224 ${yb} H306 V${yb + 20} M242 ${yb} V${yb + 22} M242 ${yb + 28} V${yb + 46} M306 ${yb + 38} V${yb + 46}`) + dot(242, yb) + capV(242, yb + 22) + gnd(242, yb + 46) + gnd(306, yb + 46) + w(`M294 ${yb + 20} H318 M300 ${yb + 26} H312 M294 ${yb + 32} H318 M300 ${yb + 38} H312`, BLUE);
+    o += lbl("", 254, yb + 29, p.caps[1], BLUE, "start") + lbl("dq", 328, yb - 8, cap() || "cell", BLUE, "end") + lbl("", 219, yb + 4, q.bat[0], BLUE, "end") + lbl("", 228, yb - 5, q.bat[1], GREY, "start") + lbl("di", 328, yb + 67, k ? `charges at ${A(k.i)}` : "", GREEN, "end");
+    if (q.sys) o += w("M224 44 H243") + port(246, 44) + lbl("", 254, 48, "your circuit", BLUE, "start") + lbl("", 219, 48, q.sys[0], BLUE, "end") + lbl("", 228, 39, q.sys[1], GREY, "start");
+    // the resistors that set the chip
+    const set = k ? formatOhms(k.r) : "R";
+    o += w(`M${xs} 124 V134 M${xs} 158 V166 M${xg} 124 V166`) + gnd(xs, 166) + gnd(xg, 166) + w(zigV(xs, 134), finding() ? GREEN : BLUE) + lbl("dr", xs + 11, 158, set, finding() ? GREEN : BLUE, "start") + lbl("", xs, 119, q.set[0], BLUE) + lbl("", xs + 5, 135, q.set[1], GREY, "start") + lbl("", xg, 119, q.gnd[0], BLUE) + lbl("", xg + 5, 135, q.gnd[1], GREY, "start");
+    if (q.lim) o += w("M148 124 V134 M148 158 V166") + gnd(148, 166) + w(zigV(148, 134), GREEN) + lbl("dlim", 138, 158, k ? formatOhms(k.lim) : "R", GREEN, "end") + lbl("", 148, 119, q.lim[0], BLUE) + lbl("", 143, 135, q.lim[1], GREY, "end");
+    return `<svg width="330" height="160" viewBox="0 20 330 160" fill="none">${o}</svg>`;
+  }
+  // the current and the voltage of the cell over the whole charge
+  function chart(k) {
+    const X0 = 40, X1 = 296, Y0 = 156, Y1 = 30, nice = (v) => { const s = Math.pow(10, Math.floor(Math.log10(v))); return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((m) => m * s).find((m) => m >= v * 0.9999); };
+    const top = nice((k.i * 1.02) / 3) * 3, min = k.time < 1.5, span = k.time * (min ? 60 : 1), dx = [1, 2, 5, 10].map((m) => m * Math.pow(10, Math.floor(Math.log10(span / 5)))).find((m) => m >= (span / 5) * 0.9999), x = (t) => X0 + (t / k.time) * (X1 - X0), y = (i) => Y0 - (i / top) * (Y0 - Y1), yv = (v) => Y0 - ((v - 3) / 1.5) * (Y0 - Y1);
+    const unit = top < 1 ? 1000 : 1, step = Math.max(1, Math.floor(k.pts.length / 200)), pts = k.pts.filter((_, n) => n % step === 0 || n === k.pts.length - 1), line = (f) => `M${pts.map((q) => `${x(q[0]).toFixed(1)} ${f(q).toFixed(1)}`).join(" L")}`;
+    let grid = "", o = "";
+    for (let n = 0; n <= 3; n++) { const gy = y((top * n) / 3); grid += `M${X0} ${gy.toFixed(1)} H${X1} `; o += lbl("", X0 - 5, gy + 4, n3(((top * n) / 3) * unit), GREEN, "end") + lbl("", X1 + 5, gy + 4, n3(3 + n * 0.5), BLUE, "start"); }
+    for (let t = 0; t <= span * 1.0001; t += dx) { const gx = x(t / (min ? 60 : 1)); grid += `M${gx.toFixed(1)} ${Y1} V${Y0} `; o += lbl("", gx, Y0 + 15, n3(t), GREY); }
+    o = w(grid.trim(), "currentColor", ' opacity="0.15"') + o + `<path data-res="cv" d="${line((q) => yv(Math.max(3, q[2])))}" stroke="${BLUE}" stroke-width="1.5" stroke-linejoin="round"/><path data-res="ci" d="${line((q) => y(q[1]))} V${Y0}" stroke="${GREEN}" stroke-width="2" stroke-linejoin="round"/>`;
+    return `<svg width="330" height="190" viewBox="0 0 330 190" fill="none" role="img" aria-label="Charge current and cell voltage during the charge">${o}${lbl("", 4, 14, `current, ${unit === 1 ? "A" : "mA"}`, GREEN, "start")}${lbl("", 326, 14, "cell, V", BLUE, "end")}${lbl("", (X0 + X1) / 2, Y0 + 30, min ? "minutes" : "hours", GREY)}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), p = k.p, fast = k.rate > 1.02, cold = state.ta < 0 || state.ta > 45;
+    const [sub, colour] = fast ? [`${n2(k.rate)}C is too fast: most cells take 1C at most`, RED] : k.late ? [`too slow: its ${p.timer} h safety timer ends first`, RED] : cold ? [`cells must not charge outside ${T(0)} to ${T(45)}`, RED]
+      : k.hot ? [`too hot for ${A(k.i)}: it starts at ${A(k.start)}`, AMBER] : [`${n2(k.rate)}C, ${A(k.lo)} to ${A(k.hi)} with the tolerances`, ""];
+    const trio = (finding() ? cell("Resistor", formatOhms(k.r), "t1") : cell("Current", A(k.i), "t1", fast ? RED : "")) + cell("Charge time", k.time < 1 ? time(k.time) : `${Number(k.time.toPrecision(2))} h`, "t2", k.late ? RED : "") + cell("Chip, at start", T(k.tj), "t3", k.hot ? AMBER : "");
+    let rows = row("Charge current", `${A(k.i)}, ${A(k.lo)} to ${A(k.hi)}`, "i") + row("For this cell", `${n2(k.rate)}C${fast ? ", too fast" : ""}`, "rate", fast ? RED : "") + row("The supply must give", `${A(k.hi)}${p.pins.sys ? ", plus your circuit" : ""}`, "supply");
+    rows += row("Full current, then falling", `${time(k.full)} + ${time(k.time - k.full)}`, "parts") + row("Stops at", `${A(k.i * p.end)}, ${n3(p.end * 100)} % of the current`, "end") + row(`Cell under ${V(p.pre[1])}`, `${A(k.i * p.pre[0])} until it recovers`, "pre");
+    rows += row("Heat, cell at 3.4 V", `${siFormat(Number(k.heat.toPrecision(3)), "W", 3)}, chip at ${T(k.tj)}`, "heat") + (k.hot ? row("Held back at first to", A(k.start), "held", AMBER) : "");
+    rows += row("Safety timer", p.timer ? `${p.timer} h` : "none", "timer", k.late ? RED : "") + (k.lim ? row("Resistor on ILIM", `${formatOhms(k.lim)}, ${state.chip === "bq25185" ? (k.lim === 18000 ? "500 mA" : "1.1 A") : `about ${A((k.i < 0.5 ? 1525 : 1610) / k.lim)}`}`, "lim") : "") + row("Other pins", p.other, "other") + row("Chip", p.order, "chip");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">One 4.2 V cell</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${colour ? ` style="color:${colour}"` : ""}>${sub}</div>
+        </div>
+        <div class="diagram-box" data-res="chart">${chart(k)}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${LI_NOTE}${LI_NOTES[state.chip]}</div></div>`;
+  }
+  const BOX = { i: () => fmt(iSet() * mul()), r: () => fmt(rSet()), th: () => fmt(theta()) };
+  const rateOpts = () => { const own = iSet() / state.q, near = RATES.find((x) => Math.abs(own / x - 1) < 0.005); return (near ? [] : [["own", own > 0 && isFinite(own) ? `${n2(own)}C` : "C"]]).concat(RATES.map((x) => [x, `${x}C`])).map(([v, t]) => `<option value="${v}"${v === "own" || v === near ? " selected" : ""}>${t}</option>`).join(""); };
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    Object.keys(BOX).forEach((key) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && state[key] === null && el !== document.activeElement) el.value = BOX[key](); });
+    const rs = app.querySelector("[data-rate]"); if (rs) rs.innerHTML = rateOpts();
+  }
+
+  const PREFS = ["mode", "chip", "tol", "rate", "u", "tu"];
+  const example = (st) => () => {
+    Object.assign(state, { mode: "find", tol: 1, rate: 0.5, u: "m", v: 5, ta: 25, i: null, r: null, th: null }, st);
+    PREFS.forEach((key) => setPref(C, key, state[key]));
+    paint();
+  };
+  useExamples([
+    { title: "A 500 mAh cell from USB", note: "0.5C is 250 mA: 4.02 kΩ on the MCP73831, a good 3 hours.",
+      apply: example({ chip: "mcp73831", q: 0.5 }) },
+    { title: "The trap: a module, a small cell", note: "The TP4056 module gives 1 A: 4C for 250 mAh. Change its resistor.",
+      apply: example({ mode: "check", chip: "tp4056", q: 0.25, r: 1.2 }) },
+    { title: "TI's 540 mA design", note: "1 kΩ on the BQ21040. In a SOT-23 the heat holds it back at first.",
+      apply: example({ mode: "check", chip: "bq21040", q: 1, r: 1 }) },
+    { title: "800 mA without the heat", note: "The BQ24074 on 45 °C/W stays cool, and feeds your circuit too.",
+      apply: example({ chip: "bq24074", q: 2, i: 0.8 }) },
+    { title: "From a 12 V supply", note: "Linear: 8.6 V is lost as heat, so 300 mA drops to 128 mA.",
+      apply: example({ chip: "bq25185", q: 1, i: 0.3, v: 12 }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const sel = (attr, list, cur, cls = "") => `<select ${cls ? `class="${cls}" ` : ""}${attr}>${list.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const box = (name, key, v, unit, extra = "", grow = 1) => `<div class="field"${grow !== 1 ? ` style="flex:${grow}"` : ""}><label><span class="field-name"${extra ? ' style="flex:none"' : ""}>${name}</span>${extra}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${v}" />${unit}</div></div>`;
+    const MODES = [["find", "Find the resistor"], ["check", "Check a resistor"]];
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Resistor, charge time and heat for one cell")}
+
+      <div class="mode-pills">${MODES.map(([key, name]) => `<button class="pill ${key === state.mode ? "active" : ""}" data-pill="${key}" style="${key === state.mode ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        ${sel("data-part", Object.keys(LI_CHIPS).map((c) => [c, `${LI_CHIPS[c].label} · ${A(LI_CHIPS[c].i[1])}`]), state.chip, "label-select")}${sel("data-tol", TOLS.map((x) => [x, `±${x}% · ${eSeriesForTolerance(x)}`]), state.tol, "label-select")}
+      </div>
+      <div class="field-pair">${box("Cell", "q", fmt(state.q * mul()), sel('data-u="q"', [["m", "mAh"], ["", "Ah"]], state.u))}${finding() ? box("Charge at", "i", BOX.i(), sel('data-u="i"', [["m", "mA"], ["", "A"]], state.u), `<select class="label-select" data-rate>${rateOpts()}</select>`) : box("Resistor", "r", BOX.r(), fixed("kΩ"))}</div>
+      <div class="field-pair">${box("Supply", "v", fmt(state.v), fixed("V"), "", 0.85)}${box("Air", "ta", fmt(toT(state.ta)), sel("data-tu", [["C", "°C"], ["F", "°F"]], state.tu))}${box("Chip on board", "th", BOX.th(), fixed("°C/W"), "", 1.25)}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(["Resistor = K / charge current", "Chip = air + °C/W × (supply − cell) × current", "Time = capacity / current + τ × (ln(1 / end) − 1)"],
+        `K is ${P().k(1)} V for the ${P().label}, from its datasheet. The heat is worst at the start: TI advises counting a cell at 3.4 V. τ is 45 minutes, fitted to the charges Microchip measured (AN947 and the MCP73831 datasheet), and end is the share of the current at which the chip stops. The time here is added up step by step, so that it follows a chip held back by its heat; a deeply empty cell adds a few minutes.`)}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (m) => { state.mode = m; setPref(C, "mode", m); paint(); });
+    const on = (attr, fn) => app.querySelectorAll(`[${attr}]`).forEach((el) => { el.onchange = () => { fn(el.value); paint(); }; }), keep = (key, v) => { state[key] = v; setPref(C, key, v); };
+    on("data-part", (v) => { keep("chip", v); state.r = null; state.th = null; });
+    on("data-tol", (v) => keep("tol", Number(v)));
+    on("data-u", (v) => keep("u", v));
+    on("data-tu", (v) => keep("tu", v));
+    on("data-rate", (v) => { if (v !== "own") { keep("rate", Number(v)); state.i = null; } });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
+        // an emptied proposal comes back
+        state[key] = BOX[key] && Number.isNaN(v) ? null : key === "q" || key === "i" ? v / mul() : key === "ta" && tF() ? (v - 32) / 1.8 : v;
+        show();
+      };
+      if (BOX[key]) el.onblur = () => { if (state[key] === null) el.value = BOX[key](); };
     });
   }
 
