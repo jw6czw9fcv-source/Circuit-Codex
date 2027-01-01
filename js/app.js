@@ -37938,7 +37938,8 @@ function renderPhotodiodeAmp(domain, tool, favId) {
   // output / current = R1 / (1 + a s + b s²), for an op-amp whose gain is gbw / f
   function loop(r, c, u = U(), cj = cd()) {
     const g = 2 * Math.PI * u.gbw, all = cj + u.cin * 1e-12 + c, a = r * c + 1 / g, b = (r * all) / g, q = Math.sqrt(b) / a;
-    const root = (x, y, z) => (-y + Math.sqrt(y * y - 4 * x * z)) / (2 * x);
+    // the positive root of x w² + y w + z, z negative; written so that a large y costs no digits
+    const root = (x, y, z) => { const d = Math.sqrt(y * y - 4 * x * z); return y > 0 ? (-2 * z) / (y + d) : (d - y) / (2 * x); };
     const f3 = Math.sqrt(root(b * b, a * a - 2 * b, -1)) / (2 * Math.PI);
     const wc = Math.sqrt(root((r * all) ** 2, 1 - (g * r * c) ** 2, -g * g)), pm = 90 + ((Math.atan(wc * r * c) - Math.atan(wc * r * all)) * 180) / Math.PI;
     const peak = q > Math.SQRT1_2 ? 20 * Math.log10(q / Math.sqrt(1 - 1 / (4 * q * q))) : 0, fp = q > Math.SQRT1_2 ? Math.sqrt((1 - 1 / (2 * q * q)) / b) / (2 * Math.PI) : 0;

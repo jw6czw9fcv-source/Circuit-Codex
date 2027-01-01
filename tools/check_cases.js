@@ -11579,6 +11579,8 @@ const CHECK_CASES = {
       expect: [["[data-res=t1]", "4.98 V"], ["[data-res=sub]", "too much light: the output stops at 4.98 V, 1020 lx"]] },
     { name: "too little C1: a small peak", do: [["pill", 1], ["set", "input[data-key=cf]", "4"]],
       expect: [["[data-res=t2]", "694 kHz"], ["[data-res=t3]", "51°"], ["[data-res=sub]", "stable, 51° of margin, with a peak of 1.4 dB"], ["[data-res=full]", "434 kHz, then distorted"]] },
+    { name: "a very large R1 and C1 keep their bandwidth", do: [["pill", 1], ["set", "[data-amp]", "opa354"], ["set", "input[data-key=r]", "44200"], ["set", "[data-cu]", "n"], ["set", "input[data-key=cf]", "220"], ["set", "input[data-key=light]", "0.5"]],
+      expect: [["[data-res=t2]", "16.4 mHz"]] },
     { name: "an op-amp too slow, and which one does it", do: [["set", "[data-amp]", "mcp6001"], ["set", "input[data-key=bw]", "500"]],
       expect: [["[data-res=t2]", "20 pF"], ["[data-res=t3]", "148 kHz"], ["[data-res=sub]", "too slow: 148 kHz at most; the TLV9061 does it"]] },
     { name: "no REF: the output sticks in the dark", do: [["set", "input[data-key=lo]", "0"]],
