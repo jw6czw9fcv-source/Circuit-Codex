@@ -184,6 +184,7 @@ const DOMAINS = [
       { title: "Data conversion", tools: [
         { name: "ADC resolution", was: "ADC resolution / quantization", calc: "adc" },
         { name: "DAC resolution", calc: "dac" },
+        { name: "PWM to analog", calc: "pwm-dac" },
         { name: "SNR estimation", calc: "snr" },
       ] },
       { title: "Boards & MCUs", tools: [
@@ -441,6 +442,7 @@ const DOMAINS = [
         { name: "Logic level shifter", opens: "level-shifter" },
         { name: "RS-485 & CAN bus", opens: "diff-bus" },
         { name: "Optocoupler", opens: "optocoupler" },
+        { name: "PWM to analog", opens: "pwm-dac" },
       ] },
       { title: "Timing", tools: [
         { name: "555 timer", opens: "555-timer" },
@@ -537,6 +539,7 @@ const TOOL_KEYWORDS = {
   "osc-stability": "ppm crystal drift ageing clock accuracy",
   "pll": "pll multiplier divider clock stm32 rp2040",
   "adc": "adc resolution lsb quantization bits analog to digital converter code step vref fsr",
+  "pwm-dac": "pwm to analog pwm dac pwm to voltage analogwrite arduino analog output rc filter low pass smoothing ripple settling time steps duty cycle real bits resolution esp32 ledc pico rp2040 uno atmega328p timer sound audio output speaker follower buffer mcp6001 average voltage pulse width modulation",
   "dac": "dac resolution lsb output voltage digital to analog converter code vref mcp4725 mcp4822",
   "snr": "snr enob sinad noise jitter oversampling effective bits dbfs quantization process gain aperture 6.02n",
   "wavelength": "frequency wavelength lambda radio rf period itu band vhf uhf metric waves",
@@ -705,7 +708,7 @@ const RELATED = {
   "rectifier-halfwave-cap": ["cap-stored-energy"],
   "thyristor-firing": ["rms-calculator"],
   "photodiode-amp": ["photocell-ldr", "opamp-inverting", "adc", "spectrum-chart"],
-  "audio-amp": ["db-absolute", "opamp-noninverting", "rc-filter", "battery-runtime"],
+  "audio-amp": ["pwm-dac", "db-absolute", "opamp-noninverting", "rc-filter", "battery-runtime"],
   "inst-amp": ["wheatstone-bridge", "opamp-differential", "current-sense", "adc"],
   "current-sense": ["resistor-power-rating", "opamp-differential", "adc"],
   "opamp-inverting": ["opamp-noninverting", "opamp-summing", "opamp-differential"],
@@ -726,7 +729,8 @@ const RELATED = {
   "crystal-load": ["osc-stability", "pll"],
   "osc-stability": ["ppm-converter"],
   "adc": ["dac", "snr"],
-  "dac": ["pwm-duty"],
+  "pwm-dac": ["pwm-duty", "rc-filter", "dac", "audio-amp"],
+  "dac": ["pwm-dac", "pwm-duty"],
   "snr": ["db-ratio"],
   "wavelength": ["unit-converter", "path-loss", "fresnel", "microwave-bands", "amateur-bands"],
   "microwave-bands": ["wavelength", "if-calculator", "path-loss", "coax-standards", "amateur-bands"],

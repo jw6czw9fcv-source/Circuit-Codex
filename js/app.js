@@ -812,6 +812,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "osc-stability") return renderOscStability(domain, tool, favId);
   if (calcId === "pll") return renderPll(domain, tool, favId);
   if (calcId === "adc") return renderAdc(domain, tool, favId);
+  if (calcId === "pwm-dac") return renderPwmDac(domain, tool, favId);
   if (calcId === "dac") return renderDac(domain, tool, favId);
   if (calcId === "snr") return renderSnr(domain, tool, favId);
   if (calcId === "e-series") return renderESeries(domain, tool, favId);
@@ -54425,6 +54426,249 @@ function renderAdc(domain, tool, favId) {
         syncField(fieldId, boxV(name, key));
         refresh();
       };
+    });
+  }
+
+  paint();
+}
+
+// ---------- PWM to analog ----------
+// Read this session. TI SPRAA88A (a PWM output as a converter) and SLAA497 (the same on MSP430): steps = clock / PWM, error = one step + ripple from peak to peak, worst ripple at 50 %,
+// two RC filters and their damping, a follower after them. Figure 10 and 11 of SPRAA88A (real bits against the PWM frequency), rendered: this tool gives the same curves.
+// Microchip AN538: PWM at least 5 times the highest tone. Pins: Arduino's analogWrite page and wiring.c (timer 0 fast, timers 1 and 2 up and down, clock / 64), ATmega328P datasheet,
+// Raspberry Pi's SDK (125 MHz) and the RP2040 datasheet, Espressif's LEDC page (80 MHz). MCP6001 (Microchip DS20001733L): offset, swing, pins.
+const PWA_BOARDS = {
+  uno5: { label: "Uno, pins 5, 6", v: 5, f: 16e6 / 64 / 256, n: 256 },
+  uno3: { label: "Uno, pins 3, 9–11", v: 5, f: 16e6 / 64 / 510, n: 255 },
+  unof: { label: "Uno, 62.5 kHz", v: 5, f: 62500, n: 256 },
+  pico: { label: "Pico, 12 bits", v: 3.3, f: 125e6 / 4096, n: 4096 },
+  esp: { label: "ESP32, 10 bits", v: 3.3, f: 80e6 / 1024, n: 1024 },
+  own: { label: "Your timer", v: 5, f: 1000, n: 256 },
+};
+const PWA_FILTERS = { one: "One RC", two: "Two RC", amp: "Two RC + op-amp" };
+const PWA_NOTE = "PWM (pulse-width modulation) is a pin that switches on and off at a fixed rate; the share of time it is on sets the average voltage. The resistor and the capacitor keep the average and smooth out the switching. What is left of the switching is the ripple, given from its top to its bottom. ";
+const PWA_NOTES = {
+  dc: "One step is the smallest change the timer can make: the pin's voltage divided by the number of steps. The real error is one step plus the ripple, and real bits says how many bits a converter with that error would have. A larger capacitor lowers the ripple, but the output then takes longer to follow. Settles in: from zero to full, until less than half a step is missing. For the same ripple, two RC in a row follow several times faster than one. The voltage follows the supply: 5 % more supply gives 5 % more output.",
+  ac: "The pulse width now follows the sound. Ears do not hear the switching when the PWM is above 20 kHz; it should also be at least 5 times the highest tone. The level is the largest clean sound, in volts rms: type it as the signal of the Audio amplifier tool. The last capacitor blocks the steady half of the supply and lets through tones from 20 Hz.",
+};
+
+function renderPwmDac(domain, tool, favId) {
+  const C = "pwm-dac";
+  const state = {
+    mode: pref(C, "mode", "dc", ["dc", "ac"]), board: "", filter: pref(C, "filter", "two", Object.keys(PWA_FILTERS)), fu: pref(C, "fu", "", ["", "k"]), ru: pref(C, "ru", "k", ["", "k"]),
+    v: 5, f: 1000, n: 256, out: 2, tone: 5000, r: 10e3, load: NaN,
+    rip: null, // null: one step, until a value is typed
+  };
+  const ac = () => state.mode === "ac", amp = () => state.filter === "amp", two = () => state.filter !== "one";
+  const plug = () => { const { v, f, n } = PWA_BOARDS[state.board]; Object.assign(state, { v, f, n }); };
+  const start = () => Object.assign(state, ac() ? { r: 1000, load: 10e3, tone: 5000 } : { r: 10e3, load: NaN, out: 2, rip: null });
+  state.board = pref(C, "board", ac() ? "esp" : "uno5", Object.keys(PWA_BOARDS)); plug(); start();
+  const fmt = boxFmt, n3 = (v) => String(Number(v.toPrecision(3))), V = (v) => (v < 0.9995e-3 ? `${n3(v * 1e6)} µV` : v < 0.9995 ? `${n3(v * 1000)} mV` : `${n3(v)} V`), Hz = (f) => siFormat(Number(f.toPrecision(3)), "Hz", 3), S = (t) => siFormat(Number(t.toPrecision(3)), "s", 3), R = (r) => formatOhms(Number(r.toPrecision(3)));
+  const F = (c) => { const e = c * (1 + 1e-9); return e >= 1e-3 ? `${n3(c * 1e3)} mF` : e >= 1e-6 ? `${n3(c * 1e6)} µF` : e >= 1e-9 ? `${n3(c * 1e9)} nF` : `${n3(c * 1e12)} pF`; };
+  const mul = { f: () => (state.fu === "k" ? 1e-3 : 1), r: () => (state.ru === "k" ? 1e-3 : 1) }, loaded = () => state.load > 0;
+  const E6 = [1, 1.5, 2.2, 3.3, 4.7, 6.8], decade = (c) => Math.pow(10, Math.floor(Math.log10(c) + 1e-9));
+  const capUp = (c) => { const d = decade(c), m = E6.find((x) => x >= (c / d) * 0.999); return m ? m * d : 10 * d; }, capDown = (c) => { const d = decade(c); return [...E6].reverse().find((x) => x <= (c / d) * 1.001) * d; };
+
+  // ---------------- the numbers ----------------
+  // The filter with time in units of R x C: its two (or one) time constants, their shares, and what the load leaves of the voltage.
+  function filter() {
+    const g = loaded() && !amp() ? state.r / state.load : 0, after = loaded() ? state.load : Infinity;
+    if (!two()) return { k: 1 / (1 + g), parts: [[1, 1 + g]], rout: state.r, after };
+    const b = 3 + g, c = 1 + 2 * g, d = Math.sqrt(b * b - 4 * c), p1 = (b - d) / 2, p2 = (b + d) / 2;
+    return { k: 1 / c, parts: [[p2 / (p2 - p1), p1], [-p1 / (p2 - p1), p2]], rout: amp() ? 0 : 2 * state.r, after };
+  }
+  // The exact ripple, from top to bottom, for 1 V at the pin: each part charges and discharges on its own; the top and the bottom are where the sum turns.
+  function ripple(fl, rc, period, duty) {
+    if (!(duty > 0 && duty < 1)) return 0;
+    const t1 = (duty * period) / rc, t2 = ((1 - duty) * period) / rc, lo = fl.parts.map(([, p]) => (Math.exp(-p * t2) * -Math.expm1(-p * t1)) / -Math.expm1(-p * (t1 + t2))), hi = fl.parts.map(([, p]) => -Math.expm1(-p * t1) / -Math.expm1(-p * (t1 + t2)));
+    const seen = [], look = (from, goal, len) => {
+      const a = fl.parts.map(([s, p], i) => [s * (from[i] - goal), p]), at = (t) => a.reduce((sum, [q, p]) => sum + q * Math.exp(-p * t), goal), turn = a.length > 1 ? Math.log((-a[1][0] * a[1][1]) / (a[0][0] * a[0][1])) / (a[1][1] - a[0][1]) : NaN;
+      seen.push(at(0), at(len)); if (turn > 0 && turn < len) seen.push(at(turn));
+    };
+    look(lo, 1, t1); look(hi, 0, t2);
+    return fl.k * (Math.max(...seen) - Math.min(...seen));
+  }
+  const half = (test, a, b) => { for (let i = 0; i < 70; i++) { const m = Math.sqrt(a * b); if (test(m)) b = m; else a = m; } return b; }; // the smallest value that passes
+  // what the filter lets through of a tone, w in units of 1 / (R x C)
+  const pass = (fl, w) => 1 / fl.parts.reduce((g, [, p]) => g * Math.hypot(1, w / p), 1), edge = (fl) => half((w) => pass(fl, w) <= Math.SQRT1_2, 1e-3, 1e3);
+  const step = () => (state.v * filter().k) / state.n;
+  function problem() {
+    if (!(state.v > 0 && state.v <= 24)) return "Enter the pin's high voltage, up to 24 V.";
+    if (!(state.f >= 1 && state.f <= 1e8)) return "Enter a PWM of 1 Hz to 100 MHz.";
+    if (!(Number.isInteger(state.n) && state.n >= 2 && state.n <= 65536)) return "Enter a whole number of steps, 2 to 65536.";
+    if (!(state.r >= 50 && state.r <= 1e7)) return "Enter a resistor of 50 Ω to 10 MΩ.";
+    if (amp() && (state.v < 1.8 || state.v > 6)) return "The MCP6001 works from 1.8 to 6 V.";
+    if (ac()) { if (!(state.tone >= 20 && state.tone <= 1e6)) return "Enter a highest tone of 20 Hz to 1 MHz."; if (!loaded()) return "Enter the input resistance of what follows."; return state.f < 2 * state.tone ? `The PWM must be far above ${Hz(state.tone)}.` : ""; }
+    if (!(state.out >= 0)) return "Enter the voltage you want.";
+    if (state.rip !== null && !(state.rip > 0)) return "Enter the ripple you accept.";
+    const top = state.v * filter().k; return state.out > top * (1 + 1e-9) ? `The highest output here is ${V(top)}.` : "";
+  }
+  let last = "", kept = null;
+  const calc = () => { const key = JSON.stringify(state) + Number.isNaN(state.load); if (key !== last) { last = key; kept = work(); } return kept; };
+  function work() {
+    const fl = filter(), T = 1 / state.f, k = { fl, T, top: state.v * fl.k, step: step(), bits: Math.log2(state.n) }, w = edge(fl);
+    if (ac()) {
+      k.exact = w / (2 * Math.PI * state.tone * state.r); k.c = capDown(k.exact);
+      k.level = k.top / (2 * Math.SQRT2); k.cc = capUp(1 / (2 * Math.PI * 20 * (fl.after + fl.rout)));
+      k.snr = 6.02 * k.bits + 1.76;
+    } else {
+      k.goal = state.rip === null ? k.step : state.rip;
+      k.exact = half((rc) => state.v * ripple(fl, rc, T, 0.5) <= k.goal, T * 1e-3, T * 1e7) / state.r; k.c = capUp(k.exact);
+      k.count = Math.min(state.n, Math.round((state.out / k.top) * state.n)); k.out = (k.count / state.n) * k.top; k.here = state.v * ripple(fl, state.r * k.c, T, k.count / state.n);
+      k.wait = half((t) => fl.parts.reduce((s, [a, p]) => s + a * Math.exp(-p * t), 0) <= 0.5 / state.n, 1e-4, 1e4) * state.r * k.c;
+    }
+    k.rc = state.r * k.c; k.edge = w / (2 * Math.PI * k.rc); k.rip = state.v * ripple(fl, k.rc, T, 0.5); k.real = Math.log2(k.top / (k.step + k.rip)); k.pin = state.v / state.r;
+    return k;
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A", AMBER = "#EF9F27";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE, more = "") => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"${more}/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`, port = (x, y, c = BLUE) => `<circle cx="${x}" cy="${y}" r="3" stroke="${c}" stroke-width="1.5"/>`;
+  const zigV = (x, y, c = BLUE) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + (i % 2 ? -5 : 5)} ${y + 2 + i * 4}`; return w(`${z} L${x} ${y + 24}`, c); };
+  const zigH = (x, y, c = BLUE) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + 2 + i * 4} ${y + (i % 2 ? 5 : -5)}`; return w(`${z} L${x + 24} ${y}`, c); };
+  const gnd = (x, y) => w(`M${x - 8} ${y} H${x + 8} M${x - 5} ${y + 4} H${x + 5} M${x - 2} ${y + 8} H${x + 2}`);
+  const capV = (x, y, c = BLUE) => w(`M${x - 9} ${y} H${x + 9} M${x - 9} ${y + 6} H${x + 9}`, c), capH = (x, y, c = BLUE) => w(`M${x} ${y - 9} V${y + 9} M${x + 6} ${y - 9} V${y + 9}`, c);
+  function diagram() {
+    const k = problem() ? null : calc(), Y = 58, rt = state.r > 0 ? R(state.r) : "R", ct = k ? F(k.c) : "C", duty = k && !ac() ? Math.max(0.06, Math.min(0.94, k.count / state.n)) : 0.5, p = 18;
+    // the pulses, with their real width
+    let pulse = "M12 29"; for (let i = 0; i < 3; i++) pulse += ` V14 H${(12 + (i + duty) * p).toFixed(1)} V29 H${12 + (i + 1) * p}`;
+    let o = w(pulse, BLUE) + lbl("dv", 72, 25, state.v > 0 ? `0 to ${V(state.v)}` : "the pin", BLUE, "start") + port(12, Y) + lbl("df", 6, Y + 19, state.f > 0 ? Hz(state.f) : "PWM", BLUE, "start");
+    const leg = (x, id) => dot(x, Y) + w(`M${x} ${Y} V72 M${x} 78 V88`) + capV(x, 72, GREEN) + gnd(x, 88) + lbl(id, x, 112, ct, GREEN), out = k ? V(ac() ? k.level : k.out) : "out", tail = ac() ? " rms" : "";
+    o += w(`M15 ${Y} H50 M74 ${Y} H92`) + zigH(50, Y) + lbl("dr", 62, 46, rt, BLUE) + leg(92, "dc");
+    let x = 92;
+    if (two()) { o += w(`M92 ${Y} H124 M148 ${Y} H166`) + zigH(124, Y) + lbl("", 136, 46, rt, BLUE) + leg(166, "dc2"); x = 166; }
+    let y = Y;
+    if (amp()) {
+      o += w(`M166 ${Y} H220 M220 82 H206 V118 H276 V70 M262 70 H276 M236 53.3 V40 M236 86.7 V94`) + w("M220 44 V96 L262 70 Z", BLUE) + dot(276, 70) + port(236, 37) + gnd(236, 94) + lbl("", 224, Y + 4, "+", BLUE, "start") + lbl("", 224, 86, "−", BLUE, "start");
+      o += lbl("", 247, 38, "MCP6001", BLUE, "start") + lbl("", 229, 37, state.v > 0 ? V(state.v) : "", BLUE, "end") + lbl("", 215, 53, "3", GREY, "end") + lbl("", 200, 86, "4", GREY, "end") + lbl("", 240, 52, "5", GREY, "start") + lbl("", 243, 106, "2", GREY, "start") + lbl("", 266, 84, "1", GREY);
+      x = 276; y = 70;
+    }
+    const L = amp() ? 306 : 264, E = amp() ? 328 : 310;
+    if (ac()) { const c = amp() ? 286 : 212; o += w(`M${x} ${y} H${c} M${c + 6} ${y} H${E}`) + capH(c, y, GREEN) + lbl("dcc", c + 3, amp() ? 58 : 46, k ? F(k.cc) : "C", GREEN); } else o += w(`M${x} ${y} H${E}`);
+    if (loaded() && (ac() || !amp())) o += dot(L, y) + w(`M${L} ${y} V${y + 6} M${L} ${y + 30} V${y + 34}`) + zigV(L, y + 6) + gnd(L, y + 34) + lbl("dl", L, y + 58, R(state.load), BLUE);
+    o += port(E + 3, y, GREEN) + lbl("do", 336, !amp() ? 40 : ac() ? 24 : 56, out + tail, GREEN, "end");
+    return `<svg width="340" height="${amp() ? 128 : 116}" viewBox="0 8 340 ${amp() ? 128 : 116}" fill="none">${o}</svg>`;
+  }
+  // a chart on a logarithmic frequency scale
+  function chart(k) {
+    const X0 = 40, X1 = 322, Y0 = 130, Y1 = 22, name = (f) => (f >= 1e6 ? `${f / 1e6}M` : f >= 1e3 ? `${f / 1e3}k` : n3(f)), clock = state.f * state.n;
+    let a, b, lo, hi, gap, f, top, words;
+    if (ac()) {
+      a = 10; b = Math.pow(10, Math.ceil(Math.log10(state.f) + 0.3)); hi = 0; gap = 20; const hp = 1 / (2 * Math.PI * k.cc * (k.fl.after + k.fl.rout));
+      f = (x) => 20 * Math.log10(pass(k.fl, 2 * Math.PI * x * k.rc) / Math.hypot(1, hp / x)); lo = Math.max(-100, Math.floor(f(b) / 20) * 20); top = "dB"; words = "what gets through";
+    } else {
+      // the same filter and the same timer clock, at another PWM frequency
+      const m = Math.round(Math.log10(state.f)); a = Math.pow(10, Math.max(0, m - 2)); b = Math.pow(10, m + 2); lo = 0; hi = Math.max(4, Math.ceil(k.bits / 2) * 2 + 2); gap = hi > 9 ? 4 : 2; hi = Math.ceil(hi / gap) * gap;
+      f = (x) => { const n = clock / x; return n < 2 ? NaN : Math.log2(k.fl.k / (k.fl.k / n + ripple(k.fl, k.rc, 1 / x, 0.5))); }; top = "real bits"; words = "filter and clock unchanged";
+    }
+    const xs = (v) => X0 + (Math.log(v / a) / Math.log(b / a)) * (X1 - X0), ys = (v) => Y0 - ((v - lo) / (hi - lo)) * (Y0 - Y1), line = (fn) => { let d = ""; for (let i = 0; i <= 90; i++) { const v = a * Math.pow(b / a, i / 90), y = fn(v); if (Number.isFinite(y) && y >= lo && y <= hi) d += `${d ? "L" : "M"}${xs(v).toFixed(1)} ${ys(y).toFixed(1)} `; } return d.trim(); };
+    let grid = "", o = "";
+    for (let v = lo; v <= hi + 1e-9; v += gap) { grid += `M${X0} ${ys(v).toFixed(1)} H${X1} `; o += lbl("", X0 - 6, ys(v) + 4, String(v).replace("-", "−"), GREY, "end"); }
+    for (let v = a; v <= b * 1.01; v *= 10) { grid += `M${xs(v).toFixed(1)} ${Y1} V${Y0} `; const end = xs(v) > X1 - 8; o += lbl("", end ? X1 + 5 : xs(v), Y0 + 15, name(Math.round(v)), GREY, end ? "end" : "middle"); }
+    o = w(grid.trim(), "currentColor", ' opacity="0.15"') + o;
+    if (ac()) o += w(`M${xs(state.f).toFixed(1)} ${Y1} V${Y0}`, AMBER, ' stroke-dasharray="5 4"') + lbl("", xs(state.f) - 5, Y1 + 12, "PWM", GREY, "end"); else o += w(line((x) => { const n = clock / x; return n < 2 ? NaN : Math.log2(n); }), GREY, ' stroke-dasharray="5 4"');
+    const at = ac() ? state.tone : state.f;
+    o += w(line(f), GREEN) + `<circle data-res="cd" cx="${xs(at).toFixed(1)}" cy="${ys(f(at)).toFixed(1)}" r="4" fill="${GREEN}"/>`;
+    return `<svg width="330" height="174" viewBox="0 0 330 174" fill="none" role="img" aria-label="${ac() ? "What the filter lets through against the frequency" : "Real bits against the PWM frequency"}">${o}${lbl("", 4, 12, top, GREY, "start")}${lbl("", 322, Y0 + 30, ac() ? "Hz" : "PWM, Hz", GREY, "end")}${lbl("", 40, Y0 + 30, words, GREEN, "start")}${ac() ? "" : lbl("", 214, Y0 + 30, "no ripple", GREY, "start")}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), caps = two() ? `2 × ${F(k.c)}` : F(k.c), heavy = k.pin > 0.00401, rail = amp() && !ac() && (k.out < 0.025 || k.out > state.v - 0.025);
+    let sub, colour = "", trio, rows;
+    if (ac()) {
+      const under = 20 * Math.log10(k.top / k.rip);
+      [sub, colour] = state.f < 20000 ? [`you will hear the PWM whistle at ${Hz(state.f)}`, RED] : state.f < 5 * state.tone ? [`the PWM is too near the sound: take ${Hz(5 * state.tone)} or more`, AMBER] : heavy ? [`the pin gives ${n3(k.pin * 1000)} mA: take a larger resistor`, AMBER] : [`sound up to ${Hz(k.edge)}, the PWM ${Math.round(under)} dB below it`, ""];
+      trio = cell(two() ? "Capacitors" : "Capacitor", F(k.c), "t1") + cell("Level, rms", V(k.level), "t2") + cell("PWM left", V(k.rip), "t3");
+      rows = row("Resistor", two() ? `2 × ${R(state.r)}` : R(state.r), "res") + row(two() ? "Filter capacitors" : "Filter capacitor", caps, "cap") + row("Exact value", `${F(k.exact)} or less`, "exact") + row("Output capacitor", `${F(k.cc)}, for 20 Hz`, "cc") + row("Highest tone", `${Hz(k.edge)}, −3 dB`, "edge") + row("Largest sound", `${V(k.top)} top to bottom`, "pp") + row("PWM left at the output", `${V(k.rip)} top to bottom`, "rip") + row("Steps", `${state.n}, or ${n3(k.bits)} bits`, "bits") + row("Best signal to noise", `${Math.round(k.snr)} dB`, "snr");
+    } else {
+      [sub, colour] = rail ? ["the op-amp stops 25 mV before 0 V and its supply", AMBER] : heavy ? [`the pin gives ${n3(k.pin * 1000)} mA: take a larger resistor`, AMBER] : [`${V(k.out)}, and ${n3(k.real)} real bits of ${n3(k.bits)}`, ""];
+      trio = cell(two() ? "Capacitors" : "Capacitor", F(k.c), "t1") + cell("Ripple", V(k.rip), "t2") + cell("Settles in", S(k.wait), "t3");
+      rows = row("On for", `${k.count} of ${state.n} steps`, "count") + row("Output", `${n3(k.out)} V, ${n3((100 * k.count) / state.n)} % of the time on`, "out") + row("Resistor", two() ? `2 × ${R(state.r)}` : R(state.r), "res") + row(two() ? "Capacitors" : "Capacitor", caps, "cap") + row("Exact value", `${F(k.exact)} or more`, "exact") + row("Ripple at this output", V(k.here), "here") + row("Worst ripple, half on", V(k.rip), "rip") + row("One step", V(k.step), "step") + row("Real bits", `${n3(k.real)} of ${n3(k.bits)}`, "bits") + row("Highest output", V(k.top), "top") + row("Slow changes up to", `${Hz(k.edge)}, −3 dB`, "edge");
+      if (loaded() && !amp()) rows += row("Lost in the load", `${n3(100 * (1 - k.fl.k))} %`, "lost", k.fl.k < 0.9 ? AMBER : "");
+    }
+    rows += row("Timer clock", Hz(state.f * state.n), "clock") + row("The pin gives at most", `${n3(k.pin * 1000)} mA`, "pin", heavy ? AMBER : "") + (amp() ? row("Op-amp", "Microchip MCP6001T-I/OT", "chip") + row("Its own error", "±4.5 mV at most, at 25 °C", "offset") : "");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label" data-res="head">${PWA_FILTERS[state.filter]}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${colour ? ` style="color:${colour}"` : ""}>${sub}</div>
+        </div>
+        <div class="diagram-box" data-res="chart">${chart(k)}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${PWA_NOTE}${PWA_NOTES[state.mode]}${amp() ? " The op-amp copies the voltage and drives the load, so the load no longer pulls it down." : ""}</div></div>`;
+  }
+  const BOX = { rip: () => { const s = step() * 1000; return Number.isFinite(s) ? fmt(Number(s.toPrecision(3))) : ""; } };
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    const el = app.querySelector('input[data-key="rip"]'); if (el && state.rip === null && el !== document.activeElement) el.value = BOX.rip();
+  }
+
+  const PREFS = ["mode", "board", "filter", "fu", "ru"];
+  const example = (st) => () => {
+    Object.assign(state, { mode: "dc", board: "uno5", filter: "two", fu: "", ru: "k" }, st); plug(); start(); Object.assign(state, st);
+    PREFS.forEach((key) => setPref(C, key, state[key]));
+    paint();
+  };
+  useExamples([
+    { title: "2 V from an Arduino Uno", note: "Two RC on pin 5: as fine as the timer, steady in 55 ms.",
+      apply: example({}) },
+    { title: "The trap: one RC only", note: "The same ripple takes 20 times the capacitor and 0.4 s.",
+      apply: example({ filter: "one" }) },
+    { title: "The trap: a 10 kΩ load", note: "The load pulls on two 10 kΩ in a row: 1.67 V at most.",
+      apply: example({ load: 10e3, out: 1.5 }) },
+    { title: "The same load with an op-amp", note: "The op-amp drives it, and the full 5 V is back.",
+      apply: example({ filter: "amp", out: 1.5 }) },
+    { title: "Sound from an ESP32", note: "78 kHz PWM, tones up to 5 kHz, ready for an amplifier.",
+      apply: example({ mode: "ac", board: "esp", fu: "k" }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const sel = (attr, list, cur, cls = "") => `<select ${cls ? `class="${cls}" ` : ""}${attr}>${list.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const box = (name, key, v, unit, hint = "", grow = 1) => `<div class="field"${grow !== 1 ? ` style="flex:${grow}"` : ""}><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${v}"${hint ? ` placeholder="${hint}"` : ""} />${unit}</div></div>`;
+    const fu = sel("data-fu", [["", "Hz"], ["k", "kHz"]], state.fu), ru = sel("data-ru", [["", "Ω"], ["k", "kΩ"]], state.ru), fb = (v) => fmt(Number((v * mul.f()).toPrecision(state.board === "own" ? 8 : 4)));
+    const MODES = [["dc", "Steady voltage"], ["ac", "Sound"]], load = (name) => box(name, "load", loaded() ? fmt(state.load * mul.r()) : "", ru, "none");
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "A voltage or a sound from one pin")}
+
+      <div class="mode-pills">${MODES.map(([key, name]) => `<button class="pill ${key === state.mode ? "active" : ""}" data-pill="${key}" style="${key === state.mode ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        ${sel("data-board", Object.entries(PWA_BOARDS).map(([key, b]) => [key, b.label]), state.board, "label-select")}${sel("data-filter", Object.entries(PWA_FILTERS), state.filter, "label-select")}
+      </div>
+      <div class="field-pair">${box("Pin high", "v", fmt(state.v), fixed("V"))}${box("PWM", "f", fb(state.f), fu, "", 1.4)}${box("Steps", "n", fmt(state.n), "")}</div>
+      ${ac() ? `<div class="field-pair">${box("Highest tone", "tone", fb(state.tone), fu)}${box("Resistor", "r", fmt(state.r * mul.r()), ru)}</div><div class="field-pair">${load("Input resistance of what follows")}</div>`
+    : `<div class="field-pair">${box("Output wanted", "out", fmt(state.out), fixed("V"))}${box("Ripple, at most", "rip", state.rip === null ? BOX.rip() : fmt(state.rip * 1000), fixed("mV"))}</div><div class="field-pair">${box("Resistor", "r", fmt(state.r * mul.r()), ru)}${amp() ? "" : load("Load")}</div>`}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(ac() ? ["Level = pin voltage ÷ (2 × √2)", two() ? "Capacitor = 0.374 ÷ (2π × tone × R)" : "Capacitor = 1 ÷ (2π × tone × R)", "Signal to noise = 6.02 × bits + 1.76 dB"] : ["Output = pin voltage × time on ÷ period", "One step = pin voltage ÷ steps", two() ? "Ripple ≈ pin voltage × (period ÷ RC)² ÷ 32" : "Ripple ≈ pin voltage × period ÷ (4 × RC)"],
+        ac() ? "These hold without a load; the tool counts the load as well. The capacitor is the next standard value down, so that your highest tone gets through. The PWM left is calculated in silence, when the pin is on half the time." : "Real bits = log2(highest output ÷ (one step + ripple)), TI's rule. The ripple is largest when the pin is on half the time; the short formulas are for that case, and the tool uses the exact charge and discharge. The capacitor is the next standard value up.")}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (m) => { state.mode = m; setPref(C, "mode", m); state.board = ac() ? "esp" : "uno5"; setPref(C, "board", state.board); state.fu = ac() ? "k" : ""; setPref(C, "fu", state.fu); plug(); start(); paint(); });
+    const on = (attr, fn) => app.querySelectorAll(`[${attr}]`).forEach((el) => { el.onchange = () => { fn(el.value); paint(); }; }), keep = (key, v) => { state[key] = v; setPref(C, key, v); };
+    on("data-board", (v) => { const old = { v: state.v, f: state.f, n: state.n }; keep("board", v); if (v === "own") Object.assign(state, old); else { plug(); state.out = Math.min(state.out, state.v); } });
+    on("data-filter", (v) => keep("filter", v)); on("data-fu", (v) => keep("fu", v)); on("data-ru", (v) => keep("ru", v));
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const v = el.value.trim() === "" ? NaN : parseFloat(el.value), scale = key === "f" || key === "tone" ? mul.f() : key === "r" || key === "load" ? mul.r() : key === "rip" ? 1000 : 1;
+        // an emptied proposal comes back
+        state[key] = BOX[key] && Number.isNaN(v) ? null : v / scale;
+        if (["v", "f", "n"].includes(key)) { keep("board", "own"); app.querySelector("[data-board]").value = "own"; }
+        show();
+      };
+      if (BOX[key]) el.onblur = () => { if (state[key] === null) el.value = BOX[key](); };
     });
   }
 

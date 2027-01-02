@@ -123,6 +123,7 @@ will key on, since that is the id the app already holds for each tool.
 - Serial interfaces → [Serial buses](#serial-buses)
 - Data conversion → [ADC resolution](#adc-resolution)
 - Data conversion → [DAC resolution](#dac-resolution)
+- Data conversion → [PWM to analog](#pwm-dac)
 - Data conversion → [SNR estimation](#snr-estimation)
 - Boards & MCUs → [Microcontroller reference](#mcu-reference)
 - Boards & MCUs → [Board reference](#board-reference)
@@ -10727,6 +10728,123 @@ The review made these changes:
 - The drawing's labels went from 9–10 px to 11 px.
 - It added the five examples, the first cases (13), and in every tool's
   examples a value now stays on one line with its unit.
+
+[↑ Index](#index)
+
+---
+
+<a id="pwm-dac"></a>
+## PWM to analog
+
+`calc: pwm-dac` · Digital & logic › Data conversion
+
+### What it shows
+
+Many microcontrollers have no analog output, only pins that are on or off. A pin
+that switches fast, through a resistor and a capacitor, gives a real voltage or
+a sound. The tool finds the capacitor, and says how clean and how fast the
+result is. Two modes:
+- **Steady voltage**: a reference, a dimmer input, a meter.
+- **Sound**: speech or tones for an amplifier.
+
+The first menu picks the filter: one resistor and capacitor, two in a row, or two
+and an op-amp. The second fills the boxes for a board: an Arduino Uno as it
+comes (977 Hz on pins 5 and 6, 490 Hz on pins 3 and 9 to 11), an Uno with its
+timer set to 62.5 kHz, a Raspberry Pi Pico, an ESP32, or your own timer.
+
+The chart of the first mode gives the real bits at other PWM frequencies, with
+the same filter and the same timer clock. Left of the top, the ripple spoils the
+result; right of it, the steps become too coarse. In the second mode the chart
+shows what the filter lets through, and where the PWM lies.
+
+### The words
+
+- **PWM**: pulse-width modulation. The pin switches at a fixed rate, and the
+  share of time it is on sets the average.
+- **Steps**: how many different widths the timer can make: 256 for 8 bits.
+- **Ripple**: what is left of the switching, from its top to its bottom.
+- **Real bits**: the bits of a converter with the same total error.
+- **Settles in**: the time from zero to full, until less than half a step is
+  missing.
+
+### Sources
+
+- **TI SPRAA88A** (a PWM output as a converter) and **SLAA497** (July 2011), read
+  as text: steps, ripple, the sum of the two, the two-RC filter, the follower.
+  Figures 10 and 11 of the first were read from the page image.
+- **Microchip AN538**: the PWM at 5 times the highest tone, a figure it calls
+  arbitrary.
+- **Boards**: Arduino's page on analogWrite and the source of its timer setup;
+  the ATmega328P and RP2040 datasheets; Raspberry Pi's SDK, which sets 125 MHz;
+  Espressif's page on the LED PWM controller, with its 80 MHz clock.
+- **MCP6001** (Microchip, DS20001733L): pins, supply, offset, output swing.
+
+### The formulas
+
+    PWM frequency = timer clock ÷ steps
+    Output = pin voltage × time on ÷ period
+    One step = pin voltage ÷ steps
+    Real bits = log2( highest output ÷ (one step + ripple) )
+
+Without a load, and with the pin on half the time, when the ripple is largest:
+
+    One RC:   ripple ≈ pin voltage × period ÷ (4 × RC)
+    Two RC:   ripple ≈ pin voltage × (period ÷ RC)² ÷ 32
+
+The tool does not use these short forms: it calculates the exact charge and
+discharge, with the load. The capacitor is the next standard value up, 1, 1.5,
+2.2, 3.3, 4.7 or 6.8.
+
+For sound, the capacitor is the next value down, so that your highest tone gets
+through with less than 3 dB lost:
+
+    One RC:   C = 1 ÷ (2π × tone × R)
+    Two RC:   C = 0.374 ÷ (2π × tone × R)
+    Level, rms = pin voltage ÷ (2 × √2)
+    Signal to noise = 6.02 × bits + 1.76 dB
+
+**A timer that counts up and down**, as on the Uno's pins 3 and 9 to 11, takes
+twice the time for the same steps: 16 MHz ÷ 64 ÷ 510 = 490 Hz, for 255 steps. The
+row "Timer clock" gives the clock of a timer that only counts up.
+
+### The load
+
+The output comes through the resistors, so a load pulls it down. Two times 10 kΩ
+with a load of 10 kΩ leave one third. Three ways out:
+- a smaller resistor and a larger capacitor. The pin then gives more current:
+  the tool warns above 4 mA, the RP2040's setting at start;
+- a load of 100 times the resistors or more, such as most converter inputs;
+- the **op-amp**, which copies the voltage and drives the load. The MCP6001
+  reaches within 25 mV of 0 V and of its supply. It may be 4.5 mV off.
+
+### Worked examples
+
+**2 V from an Arduino Uno.** 5 V in 256 steps: one step is 19.5 mV. 2 V is step
+102, or 1.99 V. For a ripple of one step at 977 Hz with 10 kΩ, two capacitors of
+288 nF, so 330 nF. Ripple 14.9 mV, steady in 55 ms. 5 V ÷ (19.5 + 14.9 mV) = 145,
+or 7.2 real bits.
+
+**The trap: one RC only.** The same ripple takes 6.8 µF and 0.42 s, eight times
+slower.
+
+**Sound from an ESP32.** 80 MHz ÷ 1024 = 78 kHz, 10 bits. With 1 kΩ, 10 kΩ behind
+it and tones to 5 kHz: 14 nF, so 10 nF. The level is 0.97 V rms: type it as the
+signal in the Audio amplifier tool. 153 mV of the PWM is left, too high to hear.
+
+### How it was checked
+
+A separate Python program solved ten circuits step by step, without the tool's
+formulas: capacitors, ripple, time and real bits agree. The same program gives
+ten points read on TI's Figures 10 and 11 to within 0.05 bit.
+
+### What it leaves out
+
+- The supply. The output follows it: 5 % more supply gives 5 % more output, and
+  its noise goes through as well.
+- The pin's own resistance, some tens of ohms. Keep the resistor at 1 kΩ or more.
+- The capacitors' tolerance, often 10 or 20 %. It changes the ripple, not the
+  voltage. Ceramic ones lose value under voltage: take X7R or C0G.
+- Ends of the range: some timers never reach exactly 0 or 100 %.
 
 [↑ Index](#index)
 
