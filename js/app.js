@@ -783,6 +783,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "schematic-symbols") return renderSchematicSymbols(domain, tool, favId);
   if (calcId === "mcu-reference") return renderMcuReference(domain, tool, favId);
   if (calcId === "temp-sensor") return renderTempSensor(domain, tool, favId);
+  if (calcId === "reset-watchdog") return renderResetWatchdog(domain, tool, favId);
   if (calcId === "level-shifter") return renderLevelShifter(domain, tool, favId);
   if (calcId === "diff-bus") return renderDiffBus(domain, tool, favId);
   if (calcId === "current-sense") return renderCurrentSense(domain, tool, favId);
@@ -39442,6 +39443,225 @@ function renderHBridge(domain, tool, favId) {
         state[key] = key === "ta" ? fromU(v) : key === "i" || key === "lim" ? v * IU[state.iu] : v;
         show();
       };
+    });
+  }
+
+  paint();
+}
+
+// ---------- Reset & watchdog ----------
+// Read this session, as text. TPS382x (TI SLVS165O, March 2025): falling thresholds from -40 to 85 C, hysteresis 30 or 50 mV typical, watchdog 0.9 / 1.6 / 2.5 s (TPS3820: 112 / 200 /
+// 300 ms), reset 120 / 200 / 300 ms (TPS3820: 15 / 25 / 37 ms), pins, WDI left floating stops the watchdog, and the A version, whose reset cannot stay stuck when WDI moves during a reset.
+// Watchdog and reset times are given by TI at 25 C. TPS3851 (TI SBVS300B, June 2025): threshold 4 % (G) or 7 % (H) under 1.8, 2.5, 3, 3.3 and 5 V, +/-0.8 %, hysteresis 0.8 % at most;
+// tWD = 3.23 x C + 0.381 (S) or 77.4 x C + 55 (E), in ms and nF, +/-9.5 % and the capacitor's own, 0.1 to 1000 nF; reset 170 / 200 / 230 ms. Its design: 2.7 nF, 9.1 ms (the 7.34 and 11 ms it prints do not follow from its own 5 %: 7.83 and 10.5 ms do).
+// Order codes: the active ones of each sheet's package table; the S timing exists only as G18, G33 and G50. Two open-drain outputs may share a line: TI SLVA485.
+const RW_FIXED = [
+  { label: "TPS3823-25", vit: [2.2, 2.25, 2.3], hys: 0.03 }, { label: "TPS3823-30", vit: [2.57, 2.63, 2.69], hys: 0.03 }, { label: "TPS3823A-33", vit: [2.86, 2.93, 3], hys: 0.03 }, { label: "TPS3823-50", vit: [4.46, 4.55, 4.64], hys: 0.05 },
+  { label: "TPS3820-33", vit: [2.86, 2.93, 3], hys: 0.03, fast: true }, { label: "TPS3820-50", vit: [4.46, 4.55, 4.64], hys: 0.05, fast: true },
+  { label: "TPS3828-33", vit: [2.86, 2.93, 3], hys: 0.03, od: true }, { label: "TPS3828-50", vit: [4.46, 4.55, 4.64], hys: 0.05, od: true },
+];
+const RW_TIMES = { slow: { wd: [0.9, 1.6, 2.5], rst: [0.12, 0.2, 0.3] }, fast: { wd: [0.112, 0.2, 0.3], rst: [0.015, 0.025, 0.037] }, cap: { rst: [0.17, 0.2, 0.23] } };
+// The lowest supply each microcontroller runs from, from the datasheets read for the Microcontroller reference, and the name of its reset pin (RESET where none is given).
+const RW_MCUS = {
+  atmega16: { label: "ATmega328P 16 MHz", min: 3.78, max: 5.5, v: 5 }, atmega8: { label: "ATmega328P 8 MHz", min: 2.4, max: 5.5, v: 3.3 }, pic16: { label: "PIC16F877A", pin: "MCLR", bar: true, min: 4, max: 5.5, v: 5 }, stm32: { label: "STM32F103", pin: "NRST", min: 2, max: 3.6, v: 3.3 },
+  esp32: { label: "ESP32 with flash", pin: "CHIP_PU", min: 3, max: 3.6, v: 3.3 }, esp8266: { label: "ESP8266", pin: "EXT_RSTB", min: 2.5, max: 3.6, v: 3.3 }, rp2040: { label: "RP2040", pin: "RUN", min: 1.62, max: 3.63, v: 3.3 }, own: { label: "Your own", min: 2.7, max: Infinity, v: 3.3 },
+};
+const RW_NOTE = "The chip holds the RESET line low while the supply is too low, and for a while after it is good, so that the microcontroller always starts cleanly. A bar over a pin's name means that the pin acts when it is low. Its watchdog is a timer that the program must restart with a pulse on one pin: if the program hangs, the pulses stop and the chip resets it. Give the pulse in the main loop, never in a timer interrupt, which can keep running while the program hangs. Halting the program in a debugger stops the pulses too. Resets between: every chip's threshold is a little different, so the supply must stay above the highest one and your microcontroller must still run at the lowest one. Memories and sensors on the same supply may need more volts than the microcontroller. ";
+const RW_NOTES = {
+  fixed: "The watchdog starts when your program first drives the pin: while the pin floats, as it does during start-up, the chip gives itself the pulses. Push-pull drives the line both ways, but high only weakly (under 1 mA), so a microcontroller or a programmer that pulls it low does no harm. Open drain only pulls it low, so several chips can share the line, and it needs the pull-up resistor.",
+  cap: "The watchdog runs as soon as the reset ends, so the first pulse must come in time too: SET1 on a pin of the microcontroller, low until the program is ready, holds it off. Use a C0G capacitor, which keeps its value with heat and voltage. RESET and WDO are open drain, so the two share one line and one pull-up resistor.",
+};
+
+function renderResetWatchdog(domain, tool, favId) {
+  const C = "reset-watchdog", TOLS = [1, 5, 10];
+  const state = {
+    mode: pref(C, "mode", "fixed", ["fixed", "cap"]), mcu: pref(C, "mcu", "stm32", Object.keys(RW_MCUS)), out: pref(C, "out", "pp", ["pp", "od"]), ctol: pref(C, "ctol", 5, TOLS), tu: pref(C, "tu", "m", ["m", ""]),
+    v: 3.3, tol: 5, kick: 0.1, within: 3, first: 0.5,
+    min: null, // null: the microcontroller's own lowest supply, until a value is typed
+  };
+  state.v = RW_MCUS[state.mcu].v;
+  const n3 = (v) => String(Number(v.toPrecision(3))), V = (v) => `${n3(v)} V`, V2 = (v) => `${Number((v + 1e-9).toFixed(2))} V`, fmt = boxFmt, mul = () => (state.tu === "m" ? 1000 : 1);
+  const time = (s) => (s < 0.9995 ? `${n3(s * 1000)} ms` : `${n3(s)} s`), times = (a, b) => (b < 0.9995 ? `${n3(a * 1000)} to ${n3(b * 1000)} ms` : a >= 0.8 ? `${n3(a)} to ${n3(b)} s` : `${time(a)} to ${time(b)}`), nF = (c) => (c < 1 ? `${n3(c * 1000)} pF` : c >= 1000 ? `${n3(c / 1000)} µF` : `${n3(c)} nF`);
+  const M = () => RW_MCUS[state.mcu], cap = () => state.mode === "cap", least = () => (state.min === null ? M().min : state.min), lo = () => state.v * (1 - state.tol / 100), hi = () => state.v * (1 + state.tol / 100);
+
+  // ---------------- the numbers ----------------
+  const release = (p) => (p.hys ? p.vit[2] + p.hys : p.vit[2] * 1.008);
+  const PRECISE = [18, 25, 30, 33, 50].flatMap((n) => [["H", 0.93], ["G", 0.96]].map(([x, f]) => ({ label: `TPS3851${x}${n}`, std: x === "G" && [18, 33, 50].includes(n), vit: [0.992, 1, 1.008].map((t) => (n / 10) * f * t) })));
+  const best = (list) => list.filter((p) => release(p) <= lo() + 1e-9).sort((a, b) => b.vit[1] - a.vit[1])[0];
+  // the two fixed watchdogs: the slow one when it fits, as it leaves the program more room
+  const fits = (t) => state.kick < t.wd[0] && t.wd[2] + t.rst[2] <= state.within + 1e-9;
+  const quick = () => state.out === "pp" && !fits(RW_TIMES.slow) && state.kick < RW_TIMES.fast.wd[0];
+  const fixedPart = () => best(RW_FIXED.filter((p) => !!p.od === (state.out === "od") && !!p.fast === quick()));
+  const part = () => (cap() ? best(PRECISE) : fixedPart());
+  const CAPS = [1, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2], capUp = (c) => { for (let d = 0.1; d < 1000; d *= 10) for (const m of CAPS) if (m * d >= c * 0.99999) return m * d; return 1000; };
+  const LOW = () => 0.905 * (1 - state.ctol / 100), HIGH = () => 1.095 * (1 + state.ctol / 100);
+  const tStd = (c) => (3.23 * c + 0.381) / 1000, tExt = (c) => (77.4 * c + 55) / 1000;
+  const span = (f, c) => [f(c * (1 - state.ctol / 100)) * 0.905, f(c), f(c * (1 + state.ctol / 100)) * 1.095];
+  function capFor(p) {
+    const want = Math.max(state.kick, state.first), solve = (f, a, b) => Math.max(0.1, ((want * 1000) / 0.905 - b) / a / (1 - state.ctol / 100));
+    const cs = capUp(solve(tStd, 3.23, 0.381)), ce = capUp(solve(tExt, 77.4, 55)), std = p.std && cs <= 100;
+    return { want, std, exact: std ? solve(tStd, 3.23, 0.381) : solve(tExt, 77.4, 55), c: std ? cs : ce, wd: std ? span(tStd, cs) : span(tExt, ce) };
+  }
+  function problem() {
+    const top = cap() ? 6.5 : 5.5;
+    if (!(state.v > 0)) return "Enter the supply voltage.";
+    if (!(state.tol >= 0 && state.tol <= 20)) return "Enter a supply tolerance of 0 to 20 %.";
+    if (!(least() > 0)) return "Enter the lowest supply your microcontroller runs from.";
+    if (!(state.kick > 0)) return "Enter the longest time between two pulses.";
+    if (cap() ? !(state.first > 0) : !(state.within > 0)) return cap() ? "Enter the time to the first pulse." : "Enter how soon a hung program must restart.";
+    if (hi() > top + 1e-9) return `The supply may reach ${V2(hi())}: this chip takes ${V(top)}.`;
+    if (lo() < least() - 1e-9) return `The supply may fall to ${V2(lo())}, under the ${V(least())} needed.`;
+    if (!part()) return cap() ? "No version of this chip for so low a supply." : state.out === "od" ? `Open drain exists for 3.3 V and 5 V: ${V2(lo())} is too low.` : quick() ? `The fast watchdog needs 3.3 V or 5 V, not ${V2(lo())}.` : `No version stays quiet at ${V2(lo())}: try the other chip.`;
+    if (cap() && capFor(part()).wd[0] < capFor(part()).want * 0.9999) return "This chip waits about a minute at most.";
+    return "";
+  }
+  // worked out once for the drawing and the answers
+  let last = "", kept = null;
+  const calc = () => { const key = JSON.stringify(state); if (key !== last) { last = key; kept = work(); } return kept; };
+  function work() {
+    const p = part(), t = cap() ? RW_TIMES.cap : p.fast ? RW_TIMES.fast : RW_TIMES.slow, k = { p, rst: t.rst, wd: t.wd, ...(cap() ? capFor(p) : {}) };
+    k.release = release(p); k.gap = p.vit[0] < least() - 1e-9; k.worst = k.wd[2] + k.rst[2]; k.late = state.kick >= k.wd[0]; k.slow = !cap() && k.worst > state.within + 1e-9;
+    k.order = cap() ? `TI ${p.label}${k.std ? "S" : "E"}DRBR` : `TI ${p.label}DBVR`; k.over = hi() > M().max + 1e-9;
+    k.closes = k.gap && !cap() && (() => { const q = best(PRECISE); return q && q.vit[0] >= least() - 1e-9 ? q.label : ""; })();
+    return k;
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A", AMBER = "#EF9F27";
+  const lbl = (id, x, y, t, c, a = "middle", bar = false) => `<text${bar ? ' text-decoration="overline"' : ""}${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE, more = "") => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"${more}/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`, port = (x, y) => `<circle cx="${x}" cy="${y}" r="3" stroke="${BLUE}" stroke-width="1.5"/>`;
+  const zigV = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + (i % 2 ? -5 : 5)} ${y + 2 + i * 4}`; return `${z} L${x} ${y + 24}`; };
+  const gnd = (x, y) => w(`M${x - 8} ${y} H${x + 8} M${x - 5} ${y + 4} H${x + 5} M${x - 2} ${y + 8} H${x + 2}`);
+  const capV = (x, y, c = BLUE) => w(`M${x - 9} ${y} H${x + 9} M${x - 9} ${y + 6} H${x + 9}`, c);
+  function diagram() {
+    const k = problem() ? null : calc(), name = cap() ? "TPS3851" : k ? k.p.label.replace(/-\d+$/, "") : "TPS3823", pull = cap() || state.out === "od", P = cap() ? { vdd: 1, mr: 3, gnd: 4, rst: 8, wdi: 6 } : { vdd: 5, mr: 3, gnd: 2, rst: 1, wdi: 4 };
+    // the capacitor version has more pins: its box is taller
+    const B = cap() ? 164 : 140, W = cap() ? 132 : 116, ym = cap() ? 120 : 104, xv = cap() ? 121 : 132, xg = 140;
+    // the supply, its capacitor and the two boxes
+    let o = w(`M15 32 H290 M${xv} 32 V56 M290 32 V56 M${xg} ${B} V${B + 14} M290 ${B} V${B + 14} M34 32 V46 M34 52 V62`) + port(12, 32) + dot(34, 32) + dot(xv, 32) + capV(34, 46) + gnd(34, 62) + gnd(xg, B + 14) + gnd(290, B + 14) + w(`M104 56 H176 V${B} H104 Z M252 56 H328 V${B} H252 Z`, BLUE);
+    o += lbl("dv", 8, 22, state.v > 0 ? V(state.v) : "supply", BLUE, "start") + lbl("", 46, 58, "0.1 µF", BLUE, "start") + lbl("dn", 140, 20, name, BLUE) + lbl("dm", 290, 20, state.mcu === "own" ? "your chip" : M().label.split(" ")[0], BLUE);
+    o += lbl("", xv, 69, "VDD", BLUE) + lbl("", xv + 6, 51, P.vdd, GREY, "start") + lbl("", 290, 69, "supply", BLUE) + lbl("", xg, B - 4, "GND", BLUE) + lbl("", xg + 6, B + 11, P.gnd, GREY, "start") + lbl("", 290, B - 4, "GND", BLUE);
+    // the reset line and the pulses
+    o += w(`M176 88 H252 M176 ${W} H252`) + lbl("", 172, 92, "RESET", BLUE, "end", true) + lbl("", 181, 83, P.rst, GREY, "start") + lbl("dp", 257, 92, M().pin || "RESET", BLUE, "start", !M().pin || !!M().bar) + lbl("", 172, W + 4, "WDI", BLUE, "end") + lbl("", 181, W - 5, P.wdi, GREY, "start") + lbl("", 257, W + 4, "I/O pin", BLUE, "start");
+    o += w(`M196 ${W + 16} H204 v-8 H212 v8 H220 v-8 H228 v8 H236`, AMBER) + lbl("dk", 216, W + 31, state.kick > 0 ? time(state.kick) : "", BLUE);
+    if (pull) o += w("M222 32 V46 M222 70 V88") + w(zigV(222, 46), BLUE) + dot(222, 32) + dot(222, 88) + lbl("", 212, 62, "10 kΩ", BLUE, "end");
+    // the button
+    o += w(`M104 ${ym} H74 V${ym + 8} M74 ${ym + 24} V${ym + 30}`) + w(`M82 ${ym + 7} V${ym + 25} M82 ${ym + 16} H88`, BLUE) + `<circle cx="74" cy="${ym + 11}" r="2" stroke="${BLUE}" stroke-width="1.5"/><circle cx="74" cy="${ym + 21}" r="2" stroke="${BLUE}" stroke-width="1.5"/>` + gnd(74, ym + 30);
+    o += lbl("", 108, ym + 4, "MR", BLUE, "start", true) + lbl("", 99, ym - 5, P.mr, GREY, "end") + lbl("", 64, ym + 20, "reset button", BLUE, "end");
+    if (cap()) o += w("M104 84 H62 V92 M62 98 V104 M158 56 V32") + dot(158, 32) + capV(62, 92, GREEN) + gnd(62, 104) + lbl("", 108, 88, "CWD", BLUE, "start") + lbl("", 99, 79, "2", GREY, "end") + lbl("dc", 48, 99, k ? nF(k.c) : "C", GREEN, "end") + lbl("", 172, 69, "SET1", BLUE, "end") + lbl("", 164, 51, "5", GREY, "start") + w("M176 108 H200 V88") + dot(200, 88) + lbl("", 172, 112, "WDO", BLUE, "end", true) + lbl("", 181, 103, "7", GREY, "start");
+    const H = cap() ? 180 : 156;
+    return `<svg width="340" height="${H}" viewBox="0 8 340 ${H}" fill="none">${o}</svg>`;
+  }
+  // the volts: what the supply gives, where the chip resets, what the microcontroller needs
+  function levels(k) {
+    const a = Math.min(k.p.vit[0], least()), b = hi(), pad = (b - a) * 0.08 || 0.1, X0 = 92, X1 = 322, x = (v) => X0 + ((v - a + pad) / (b - a + 2 * pad)) * (X1 - X0), bar = (y, p, q, c, id) => `<rect data-res="${id}" x="${x(p).toFixed(1)}" y="${y}" width="${Math.max(2, x(q) - x(p)).toFixed(1)}" height="12" fill="${c}"/>`;
+    const raw = (b - a) / 3, s = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 5, 10].map((m) => m * s).find((m) => m >= raw * 0.999), c = k.gap ? AMBER : GREEN;
+    let grid = "", o = "";
+    for (let v = Math.ceil((a - pad) / step) * step; v <= b + pad; v += step) { grid += `M${x(v).toFixed(1)} 14 V92 `; o += lbl("", x(v), 107, n3(v), GREY); }
+    o = w(grid.trim(), "currentColor", ' opacity="0.15"') + o + bar(18, lo(), hi(), BLUE, "bs") + bar(46, k.p.vit[0], k.release, c, "br") + bar(74, least(), b + pad, GREY, "bm");
+    return `<svg width="330" height="126" viewBox="0 0 330 126" fill="none" role="img" aria-label="Supply range, reset range and the supply the microcontroller needs, in volts">${o}${lbl("", 4, 28, "supply", BLUE, "start")}${lbl("", 4, 56, "resets here", k.gap ? GREY : c, "start")}${lbl("", 4, 84, "runs from", GREY, "start")}${lbl("", 207, 122, "volts", GREY)}</svg>`;
+  }
+  // what happens in time, not to scale
+  function timing(k) {
+    const row = (y, d, c) => w(d.replace(/Y(-?\d+)/g, (_, n) => y + Number(n)), c);
+    let o = w("M52 12 V112 M108 12 V112 M196 12 V112 M252 12 V112 M300 12 V112", "currentColor", ' opacity="0.15"');
+    o += row(30, "M44 Y0 L52 Y-14 H326", BLUE) + row(66, "M44 Y0 H108 V Y-14 H252 V Y0 H300 V Y-14 H326".replace(/V Y/g, "VY"), GREEN);
+    o += row(102, "M44 Y0 H124 VY-12 H130 VY0 H148 VY-12 H154 VY0 H172 VY-12 H178 VY0 H190 VY-12 H196 VY0 H316 VY-12 H322 VY0 H326", AMBER);
+    o += lbl("", 4, 27, "supply", BLUE, "start") + lbl("", 4, 62, "RESET", GREEN, "start") + lbl("", 4, 98, "pulses", GREY, "start") + lbl("tr", 80, 82, time(k.rst[1]), GREEN) + lbl("tw", 224, 82, time(k.wd[1]), GREEN) + lbl("", 276, 82, k.rst[1] < 0.0995 ? time(k.rst[1]) : "reset", GREEN) + lbl("", 152, 120, "running", GREY) + lbl("", 224, 120, "hung", RED);
+    return `<svg width="330" height="128" viewBox="0 0 330 128" fill="none" role="img" aria-label="Supply, reset line and pulses in time, not to scale">${o}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), p = k.p;
+    const [sub, colour] = k.over ? [`the supply may reach ${V2(hi())}: it takes ${V(M().max)}`, RED] : k.late ? [`restarts a good program: it may wait only ${time(k.wd[0])}`, RED] : k.slow ? [`too slow: a hung program may wait ${time(k.worst)}`, RED]
+      : k.gap ? [`from ${V2(p.vit[0])} to ${V(least())} it may run with no reset`, AMBER] : [`quiet down to ${V2(k.release)}, and resets before ${V(least())}`, ""];
+    const trio = cell("Resets at", V2(p.vit[1]), "t1", k.gap ? AMBER : "") + (cap() ? cell("Capacitor", nF(k.c), "t2") : cell("Reset lasts", time(k.rst[1]), "t2")) + cell("Watchdog", time(k.wd[1]), "t3", k.late || k.slow ? RED : "");
+    let rows = row("Chip", k.order, "chip") + row("Supply", `${V2(lo())} to ${V2(hi())}`, "sup") + row("Resets between", `${V2(p.vit[0])} and ${V2(p.vit[2])}`, "vit", k.gap ? AMBER : "") + row("Reset ends above", V2(k.release), "rel") + row("Room under the supply", `${n3((lo() - k.release) * 1000)} mV`, "room") + row("Microcontroller runs from", V(least()), "need");
+    if (k.closes) rows += row("A precise chip closes the gap", k.closes, "closes");
+    if (cap()) rows += row("Capacitor needed", `${nF(k.exact)} or more, so ${nF(k.c)}`, "exact");
+    rows += row("Watchdog waits", times(k.wd[0], k.wd[2]), "wd", k.late ? RED : "") + row("Your pulses", `every ${time(state.kick)}, falling edge`, "kick") + row("Reset lasts", times(k.rst[0], k.rst[2]), "rst") + row("Hung program restarts in", `${time(k.worst)} at most`, "worst", k.slow ? RED : "");
+    rows += row("Output", cap() || state.out === "od" ? "open drain, 10 kΩ to the supply" : "push-pull, no resistor", "out") + row("The chip uses", cap() ? "10 µA" : "15 µA", "idd");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label" data-res="head">${p.label}${cap() ? (k.std ? "S" : "E") : ""}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${colour ? ` style="color:${colour}"` : ""}>${sub}</div>
+        </div>
+        <div class="diagram-box" data-res="chart">${levels(k)}</div>
+        <div class="diagram-box" data-res="time">${timing(k)}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${RW_NOTE}${RW_NOTES[state.mode]}${!cap() && !problem() && !calc().p.label.includes("A") ? " On this version, a watchdog pin that moves while RESET is low can leave the reset stuck low: a microcontroller held in reset lets its pins float, so take the pulses from it and from nothing else (TI makes the 3.3 V version without this fault, TPS3823A)." : ""}${state.mcu === "pic16" ? ` A programmer may lift the PIC's reset pin (MCLR) far above the supply: the PIC takes 14 V, this chip ${cap() ? 7 : 6} V, so keep the two apart while you program it.` : ""}</div></div>`;
+  }
+  const BOX = { min: () => fmt(least()) };
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    Object.keys(BOX).forEach((key) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && state[key] === null && el !== document.activeElement) el.value = BOX[key](); });
+  }
+
+  const PREFS = ["mode", "mcu", "out", "ctol", "tu"];
+  const example = (st) => () => {
+    Object.assign(state, { mode: "fixed", mcu: "stm32", out: "pp", ctol: 5, tu: "m", v: 3.3, tol: 5, kick: 0.1, within: 3, first: 0.5, min: null }, st);
+    PREFS.forEach((key) => setPref(C, key, state[key]));
+    paint();
+  };
+  useExamples([
+    { title: "An ATmega328P on 5 V", note: "At 16 MHz it needs 3.78 V: the chip resets it at 4.55 V.",
+      apply: example({ mcu: "atmega16", v: 5 }) },
+    { title: "The gap: an ESP32", note: "It needs 3 V, but the usual chip may only reset it at 2.86 V.",
+      apply: example({ mcu: "esp32" }) },
+    { title: "The same ESP32, no gap", note: "A 0.8 % threshold fits between 3 V and the lowest supply.",
+      apply: example({ mode: "cap", mcu: "esp32", kick: 1, first: 2 }) },
+    { title: "TI's 1.8 V design", note: "2.7 nF gives 9.1 ms, and its 5 ms pulses come well in time.",
+      apply: example({ mode: "cap", mcu: "own", v: 1.8, tol: 2, min: 1.71, kick: 0.005, first: 0.0073 }) },
+    { title: "The trap: a loop of 1.2 s", note: "The watchdog is 1.6 s, but some chips only wait 0.9 s.",
+      apply: example({ kick: 1.2 }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const sel = (attr, list, cur, cls = "") => `<select ${cls ? `class="${cls}" ` : ""}${attr}>${list.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const box = (name, key, v, unit, grow = 1) => `<div class="field"${grow !== 1 ? ` style="flex:${grow}"` : ""}><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${v}" />${unit}</div></div>`;
+    const MODES = [["fixed", "Fixed times"], ["cap", "Set by a capacitor"]], tu = (key) => sel(`data-tu="${key}"`, [["m", "ms"], ["", "s"]], state.tu);
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "The chip that restarts a microcontroller")}
+
+      <div class="mode-pills">${MODES.map(([key, name]) => `<button class="pill ${key === state.mode ? "active" : ""}" data-pill="${key}" style="${key === state.mode ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        ${sel("data-mcu", Object.entries(RW_MCUS).map(([c, m]) => [c, m.label]), state.mcu, "label-select")}${cap() ? sel("data-ctol", TOLS.map((x) => [x, `C ±${x}%`]), state.ctol, "label-select") : sel("data-out", [["pp", "Push-pull"], ["od", "Open drain"]], state.out, "label-select")}
+      </div>
+      <div class="field-pair">${box("Supply", "v", fmt(state.v), fixed("V"))}${box("Within ±", "tol", fmt(state.tol), fixed("%"))}${box("Runs from", "min", BOX.min(), fixed("V"))}</div>
+      <div class="field-pair">${box("Pulse at least every", "kick", fmt(state.kick * mul()), tu("kick"))}${cap() ? box("First pulse after", "first", fmt(state.first * mul()), tu("first")) : box("Restart within", "within", fmt(state.within * mul()), tu("within"))}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(cap() ? ["Watchdog, S version = 3.23 × C + 0.381", "Watchdog, E version = 77.4 × C + 55", "Highest threshold × 1.008 ≤ supply − tolerance"] : ["Highest threshold + hysteresis ≤ supply − tolerance", "Lowest threshold ≥ what the microcontroller needs", "Pulse time < shortest watchdog time"],
+        cap() ? "Milliseconds and nanofarads. The chip's timing is within ±9.5 %, to which the capacitor's own tolerance is added; the capacitor shown is the next standard value whose shortest time still covers your pulses and the first one. The G versions reset 4 % under the nominal supply and the H versions 7 %, each within 0.8 %: the tool takes the highest that your supply never touches." : "The tool takes the highest threshold that your supply never touches: a higher one would reset a good circuit, a lower one would leave more room for a bad supply. Hysteresis is the small step up that the supply must make before the reset ends. Of the two watchdogs, 1.6 s and 200 ms, it takes the longer one unless a hung program must restart sooner.")}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (m) => { state.mode = m; setPref(C, "mode", m); paint(); });
+    const on = (attr, fn) => app.querySelectorAll(`[${attr}]`).forEach((el) => { el.onchange = () => { fn(el.value); paint(); }; }), keep = (key, v) => { state[key] = v; setPref(C, key, v); };
+    on("data-mcu", (v) => { keep("mcu", v); state.v = M().v; state.min = null; });
+    on("data-out", (v) => keep("out", v));
+    on("data-ctol", (v) => keep("ctol", Number(v)));
+    on("data-tu", (v) => keep("tu", v));
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
+        // an emptied proposal comes back
+        state[key] = BOX[key] && Number.isNaN(v) ? null : key === "kick" || key === "within" || key === "first" ? v / mul() : v;
+        show();
+      };
+      if (BOX[key]) el.onblur = () => { if (state[key] === null) el.value = BOX[key](); };
     });
   }
 

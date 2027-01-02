@@ -126,6 +126,7 @@ will key on, since that is the id the app already holds for each tool.
 - Boards & MCUs → [Microcontroller reference](#mcu-reference)
 - Boards & MCUs → [Board reference](#board-reference)
 - Boards & MCUs → [Logic level shifter](#level-shifter)
+- Boards & MCUs → [Reset & watchdog](#reset-watchdog)
 
 ### RF & microwave
 
@@ -11216,6 +11217,135 @@ in the Microcontroller reference.
 - The pinouts are diagrams: pin order and sides follow the makers' tables,
   but the positions of the parts are only roughly placed. The Pi 5's ports
   are shown as one box, not port by port.
+
+[↑ Index](#index)
+
+---
+
+<a id="reset-watchdog"></a>
+## Reset & watchdog
+
+`calc: reset-watchdog` · Digital & logic › Boards & MCUs
+
+### What it shows
+
+The small chip that sits beside a microcontroller and does two jobs: it holds
+the reset line low until the supply is good, and it restarts the program when
+it hangs. The tool finds the version whose voltage fits your supply and your
+microcontroller, and draws the circuit with its pin numbers. Two modes:
+- **Fixed times**: the TPS382x family, 5 pins and one capacitor. The watchdog
+  waits 1.6 s, or 200 ms in the fast version.
+- **Set by a capacitor**: the TPS3851, 8 pins, a threshold within 0.8 % and a
+  watchdog from a millisecond to a minute, set by one capacitor.
+
+The boxes: the **supply** and how far it may move (**within ±**); the lowest
+voltage your microcontroller **runs from**, proposed for six of them; the
+longest time between two **pulses** of your program. Then how soon a hung
+program must **restart**, or how long after the reset the **first pulse**
+comes.
+
+### Sources
+
+- **TPS382x (TI, SLVS165O, March 2025)**, read as text: thresholds from −40 to
+  85 °C, watchdog and reset times (given at 25 °C), pins, order codes.
+- **TPS3851 (TI, SBVS300B, June 2025)**, read as text: the same, with the two
+  equations of the capacitor.
+- **Open-drain outputs: TI SLVA485**, for the outputs that share one line.
+- **Lowest supplies**: the datasheets of the
+  [Microcontroller reference](#mcu-reference). The ATmega328P's depends on its
+  clock: 3.78 V at 16 MHz and 2.4 V at 8 MHz, on the straight lines of its
+  datasheet. 3 V for the ESP32 is for the versions with flash inside.
+
+### What it means
+
+- **Threshold**: the supply voltage at which the chip pulls the reset line low.
+  Each chip is a little different: **resets between** gives the lowest and the
+  highest.
+- **Hysteresis**: the small step up that the supply must make before the reset
+  ends. Without it, a supply that hesitates would start and stop the program.
+- **Two rules.** The highest threshold must stay under the lowest supply, or a
+  good circuit resets itself. The lowest threshold must stay above what the
+  microcontroller needs, or it runs, badly, with no reset: this is **the gap**.
+- **Watchdog**: a timer that the program restarts with a pulse on the WDI pin.
+  No pulse in time means that the program hangs, and the chip resets it. Only
+  the falling edge counts.
+- **Shortest time**: the watchdog of 1.6 s may wait only 0.9 s in some chips.
+  Your pulses must come sooner than the shortest, not than the typical.
+- **Hung program restarts in**: the longest watchdog time plus the longest
+  reset.
+- **Push-pull or open drain**: push-pull drives the line both ways, and high
+  only weakly (0.4 mA, or 0.8 mA for the 5 V version), so a microcontroller
+  that pulls its own reset pin low does no harm. Open drain only pulls low:
+  several chips can share the line, which needs a pull-up resistor.
+
+### The circuit
+
+- **Where to give the pulse**: in the main loop, once each turn. In a timer
+  interrupt it would go on while the main program hangs.
+- **The pin that floats**: on the TPS382x, a WDI pin left open stops the
+  watchdog, which is useful while the program starts. It also means that a
+  program that hangs before it first drives the pin is not caught; TI's remedy
+  is 1 kΩ from WDI to ground, and then the first pulse must come in time.
+- **A reset that never ends**: on the versions without the letter A, TI warns
+  that the reset can stay low if WDI moves during it. A microcontroller held in
+  reset lets its pins float, so this does not happen here; it does if another
+  circuit gives the pulses. The tool takes the TPS3823**A** on 3.3 V.
+- **RESET and WDO together**: the TPS3851 has one output for the supply and one
+  for the watchdog. Both are open drain, so they are tied to one line here. TI's
+  own example sends WDO to an interrupt instead, which lets the program save its
+  state first.
+- **SET1** to the supply keeps the watchdog on. Driven by the microcontroller,
+  it holds the watchdog off while the program starts.
+- **MR** is for a button. It has its own pull-up inside both chips.
+- **The reset pin's name** on the microcontroller is its maker's: NRST on the
+  STM32F103, RUN on the RP2040, MCLR on the PIC16F877A, CHIP_PU on the ESP32
+  (EN on its modules), EXT_RSTB on the ESP8266. A bar over a name means that
+  the pin acts when it is low.
+- **PIC16F877A**: a programmer may lift the reset pin far above the supply. The
+  PIC takes 14 V there, these chips 6 or 7 V: keep the two apart meanwhile.
+
+### The formulas
+
+    Highest threshold + hysteresis ≤ supply × (1 − tolerance)
+    Watchdog, S version (ms) = 3.23 × C (nF) + 0.381
+    Watchdog, E version (ms) = 77.4 × C (nF) + 55
+    Shortest = 0.905 × watchdog, longest = 1.095 × watchdog
+
+The capacitor's own tolerance comes on top of the ±9.5 %. The tool takes the
+next standard capacitor whose shortest time still covers your pulses and the
+first one. The S version exists for 1.8, 3.3 and 5 V, 4 % threshold.
+
+### Worked examples
+
+**An ATmega328P at 16 MHz on 5 V ±5 %.** The supply stays above 4.75 V. The
+5 V version resets at 4.46 to 4.64 V and lets go by 4.69 V: 60 mV of room, and
+well above 3.78 V.
+
+**The gap: an ESP32 on 3.3 V ±5 %.** The chip may reset as low as 2.86 V, and
+the ESP32 with flash needs 3 V. The TPS3851H33 resets at 3.04 to 3.09 V: it
+fits between 3 V and the 3.135 V of the lowest supply.
+
+**TI's own design.** 2.7 nF: 3.23 × 2.7 + 0.381 = 9.1 ms. With ±9.5 % and a 5 %
+capacitor, 7.84 to 10.4 ms. TI prints 7.34 and 11 ms for the same rule; those
+two figures do not follow from its own steps.
+
+**The trap: a loop of 1.2 s.** Shorter than 1.6 s, and yet some chips reset it
+after 0.9 s: a fault that shows on some boards only.
+
+### How it was checked
+
+Seventeen designs were calculated again in a separate Python program, with the
+datasheet figures typed a second time: versions, capacitors and times agree.
+
+### What it leaves out
+
+- The watchdog and brown-out detector inside your microcontroller. They cost
+  nothing and are worth using as well; an outside chip does not depend on the
+  program's own settings or clock.
+- Window watchdogs, which also catch a program that pulses too fast.
+- Dips of a few microseconds, which the chips ignore on purpose.
+- Other parts on the same supply: a memory may need more volts than the
+  microcontroller. Type the highest need in the box "Runs from".
 
 [↑ Index](#index)
 
