@@ -11830,7 +11830,7 @@ const CHECK_CASES = {
     { name: "the op-amp gives the 5 V back", do: [["click", ".example-btn"], ["click", '.example-item[data-ex="3"]']],
       expect: [["[data-res=head]", "Two RC + op-amp"], ["[data-res=top]", "5 V"], ["[data-res=count]", "77 of 256 steps"], ["[data-res=chip]", "Microchip MCP6001T-I/OT"]] },
     { name: "sound from an ESP32", do: [["click", ".example-btn"], ["click", '.example-item[data-ex="4"]']],
-      expect: [[".pill.active", "Sound"], ["[data-res=t1]", "10 nF"], ["[data-res=t2]", "972 mV"], ["[data-res=t3]", "153 mV"], ["[data-res=cc]", "680 nF, for 20 Hz"], ["[data-res=edge]", "7.02 kHz, −3 dB"], ["[data-res=bits]", "1024, or 10 bits"], ["[data-res=snr]", "62 dB"], ["[data-res=clock]", "80 MHz"], ["input[data-key=f]", "78.13"]] },
+      expect: [[".pill.active", "Sound"], ["[data-res=t1]", "10 nF"], ["[data-res=t2]", "972 mV"], ["[data-res=t3]", "153 mV"], ["[data-res=cc]", "680 nF, for 20 Hz"], ["[data-res=dl]", "10 kΩ input"], ["[data-res=do]", "972 mV rms"], ["[data-res=edge]", "7.02 kHz, −3 dB"], ["[data-res=bits]", "1024, or 10 bits"], ["[data-res=snr]", "62 dB"], ["[data-res=clock]", "80 MHz"], ["input[data-key=f]", "78.13"]] },
     { name: "pins 3 and 9 to 11 run at half the speed", do: [["set", "[data-board]", "uno3"]],
       expect: [["input[data-key=f]", "490.2"], ["input[data-key=n]", "255"], ["[data-res=t1]", "680 nF"]] },
     { name: "a Pico with 12 bits", do: [["set", "[data-board]", "pico"]],

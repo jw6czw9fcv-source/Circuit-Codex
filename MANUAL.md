@@ -10745,7 +10745,9 @@ that switches fast, through a resistor and a capacitor, gives a real voltage or
 a sound. The tool finds the capacitor, and says how clean and how fast the
 result is. Two modes:
 - **Steady voltage**: a reference, a dimmer input, a meter.
-- **Sound**: speech or tones for an amplifier.
+- **Sound**: speech or tones for an amplifier, which drives the speaker. A
+  speaker or headphones cannot take the place of the amplifier here: the signal
+  comes through the resistors and has no power.
 
 The first menu picks the filter: one resistor and capacitor, two in a row, or two
 and an op-amp. The second fills the boxes for a board: an Arduino Uno as it
@@ -10802,6 +10804,9 @@ through with less than 3 dB lost:
     Two RC:   C = 0.374 ÷ (2π × tone × R)
     Level, rms = pin voltage ÷ (2 × √2)
     Signal to noise = 6.02 × bits + 1.76 dB
+
+The last capacitor lets tones from 20 Hz into the amplifier. The circuits of the
+Audio amplifier tool already start with a capacitor: one of the two is enough.
 
 **A timer that counts up and down**, as on the Uno's pins 3 and 9 to 11, takes
 twice the time for the same steps: 16 MHz ÷ 64 ÷ 510 = 490 Hz, for 255 steps. The

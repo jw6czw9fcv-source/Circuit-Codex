@@ -54449,7 +54449,7 @@ const PWA_FILTERS = { one: "One RC", two: "Two RC", amp: "Two RC + op-amp" };
 const PWA_NOTE = "PWM (pulse-width modulation) is a pin that switches on and off at a fixed rate; the share of time it is on sets the average voltage. The resistor and the capacitor keep the average and smooth out the switching. What is left of the switching is the ripple, given from its top to its bottom. ";
 const PWA_NOTES = {
   dc: "One step is the smallest change the timer can make: the pin's voltage divided by the number of steps. The real error is one step plus the ripple, and real bits says how many bits a converter with that error would have. A larger capacitor lowers the ripple, but the output then takes longer to follow. Settles in: from zero to full, until less than half a step is missing. For the same ripple, two RC in a row follow several times faster than one. The voltage follows the supply: 5 % more supply gives 5 % more output.",
-  ac: "The pulse width now follows the sound. Ears do not hear the switching when the PWM is above 20 kHz; it should also be at least 5 times the highest tone. The level is the largest clean sound, in volts rms: type it as the signal of the Audio amplifier tool. The last capacitor blocks the steady half of the supply and lets through tones from 20 Hz.",
+  ac: "The pulse width now follows the sound. Ears do not hear the switching when the PWM is above 20 kHz; it should also be at least 5 times the highest tone. The level is the largest clean sound, in volts rms: type it as the signal of the Audio amplifier tool. The last capacitor blocks the steady half of the supply and lets through tones from 20 Hz; leave it out if your amplifier's own circuit starts with one. The input resistance is inside the amplifier: it is not a part to add.",
 };
 
 function renderPwmDac(domain, tool, favId) {
@@ -54498,7 +54498,7 @@ function renderPwmDac(domain, tool, favId) {
     if (!(Number.isInteger(state.n) && state.n >= 2 && state.n <= 65536)) return "Enter a whole number of steps, 2 to 65536.";
     if (!(state.r >= 50 && state.r <= 1e7)) return "Enter a resistor of 50 Ω to 10 MΩ.";
     if (amp() && (state.v < 1.8 || state.v > 6)) return "The MCP6001 works from 1.8 to 6 V.";
-    if (ac()) { if (!(state.tone >= 20 && state.tone <= 1e6)) return "Enter a highest tone of 20 Hz to 1 MHz."; if (!loaded()) return "Enter the input resistance of what follows."; return state.f < 2 * state.tone ? `The PWM must be far above ${Hz(state.tone)}.` : ""; }
+    if (ac()) { if (!(state.tone >= 20 && state.tone <= 1e6)) return "Enter a highest tone of 20 Hz to 1 MHz."; if (!loaded()) return "Enter the amplifier's input resistance."; return state.f < 2 * state.tone ? `The PWM must be far above ${Hz(state.tone)}.` : ""; }
     if (!(state.out >= 0)) return "Enter the voltage you want.";
     if (state.rip !== null && !(state.rip > 0)) return "Enter the ripple you accept.";
     const top = state.v * filter().k; return state.out > top * (1 + 1e-9) ? `The highest output here is ${V(top)}.` : "";
@@ -54538,17 +54538,25 @@ function renderPwmDac(domain, tool, favId) {
     const leg = (x, id) => dot(x, Y) + w(`M${x} ${Y} V72 M${x} 78 V88`) + capV(x, 72, GREEN) + gnd(x, 88) + lbl(id, x, 112, ct, GREEN), out = k ? V(ac() ? k.level : k.out) : "out", tail = ac() ? " rms" : "";
     o += w(`M15 ${Y} H50 M74 ${Y} H92`) + zigH(50, Y) + lbl("dr", 62, 46, rt, BLUE) + leg(92, "dc");
     let x = 92;
-    if (two()) { o += w(`M92 ${Y} H124 M148 ${Y} H166`) + zigH(124, Y) + lbl("", 136, 46, rt, BLUE) + leg(166, "dc2"); x = 166; }
+    const m = amp() && ac() ? 24 : 0; // the op-amp moves left to make room for the amplifier
+    if (two()) { const a = 124 - (m ? 20 : 0); o += w(`M92 ${Y} H${a} M${a + 24} ${Y} H${166 - m}`) + zigH(a, Y) + lbl("", a + 12, 46, rt, BLUE) + leg(166 - m, "dc2"); x = 166; }
     let y = Y;
     if (amp()) {
-      o += w(`M166 ${Y} H220 M220 82 H206 V118 H276 V70 M262 70 H276 M236 53.3 V40 M236 86.7 V94`) + w("M220 44 V96 L262 70 Z", BLUE) + dot(276, 70) + port(236, 37) + gnd(236, 94) + lbl("", 224, Y + 4, "+", BLUE, "start") + lbl("", 224, 86, "−", BLUE, "start");
-      o += lbl("", 247, 38, "MCP6001", BLUE, "start") + lbl("", 229, 37, state.v > 0 ? V(state.v) : "", BLUE, "end") + lbl("", 215, 53, "3", GREY, "end") + lbl("", 200, 86, "4", GREY, "end") + lbl("", 240, 52, "5", GREY, "start") + lbl("", 243, 106, "2", GREY, "start") + lbl("", 266, 84, "1", GREY);
-      x = 276; y = 70;
+      o += `<g transform="translate(${-m} 0)">` + w(`M166 ${Y} H220 M220 82 H206 V118 H276 V70 M262 70 H276 M236 53.3 V40 M236 86.7 V94`) + w("M220 44 V96 L262 70 Z", BLUE) + dot(276, 70) + port(236, 37) + gnd(236, 94) + lbl("", 224, Y + 4, "+", BLUE, "start") + lbl("", 224, 86, "−", BLUE, "start");
+      o += lbl("", 247, 38, "MCP6001", BLUE, "start") + lbl("", 229, 37, state.v > 0 ? V(state.v) : "", BLUE, "end") + lbl("", 215, 53, "3", GREY, "end") + lbl("", 200, 86, "4", GREY, "end") + lbl("", 240, 52, "5", GREY, "start") + lbl("", 243, 106, "2", GREY, "start") + lbl("", 266, 84, "1", GREY) + "</g>";
+      x = 276 - m; y = 70;
     }
     const L = amp() ? 306 : 264, E = amp() ? 328 : 310;
-    if (ac()) { const c = amp() ? 286 : 212; o += w(`M${x} ${y} H${c} M${c + 6} ${y} H${E}`) + capH(c, y, GREEN) + lbl("dcc", c + 3, amp() ? 58 : 46, k ? F(k.cc) : "C", GREEN); } else o += w(`M${x} ${y} H${E}`);
-    if (loaded() && (ac() || !amp())) o += dot(L, y) + w(`M${L} ${y} V${y + 6} M${L} ${y + 30} V${y + 34}`) + zigV(L, y + 6) + gnd(L, y + 34) + lbl("dl", L, y + 58, R(state.load), BLUE);
-    o += port(E + 3, y, GREEN) + lbl("do", 336, !amp() ? 40 : ac() ? 24 : 56, out + tail, GREEN, "end");
+    if (ac()) {
+      // the output capacitor, the amplifier (its input resistance is inside it) and the speaker
+      const [c, a, wide, tall, s] = amp() ? [262, 280, 30, 18, 322] : [212, 244, 38, 22, 306], b = (a + wide * (1 - 6 / tall)).toFixed(1), mid = amp() ? 294 : 262;
+      o += w(`M${x} ${y} H${c} M${c + 6} ${y} H${a} M${b} ${y - 6} H${s - 4} M${b} ${y + 6} H${s - 4}`) + capH(c, y, GREEN) + lbl("dcc", c + 3, amp() ? 57 : 46, k ? F(k.cc) : "C", GREEN) + w(`M${a} ${y - tall} V${y + tall} L${a + wide} ${y} Z M${s - 4} ${y - 10} H${s + 4} V${y + 10} H${s - 4} Z M${s + 4} ${y - 10} L${s + 13} ${y - 19} V${y + 19} L${s + 4} ${y + 10}`, BLUE);
+      o += lbl("", mid, y + 38, "amplifier", BLUE) + lbl("dl", mid, y + 53, loaded() ? `${R(state.load)} input` : "input", BLUE) + lbl("do", mid, amp() ? 22 : 26, out + tail, GREEN);
+      return `<svg width="340" height="${amp() ? 128 : 116}" viewBox="0 8 340 ${amp() ? 128 : 116}" fill="none">${o}</svg>`;
+    }
+    o += w(`M${x} ${y} H${E}`);
+    if (loaded() && !amp()) o += dot(L, y) + w(`M${L} ${y} V${y + 6} M${L} ${y + 30} V${y + 34}`) + zigV(L, y + 6) + gnd(L, y + 34) + lbl("dl", L, y + 58, R(state.load), BLUE);
+    o += port(E + 3, y, GREEN) + lbl("do", 336, amp() ? 56 : 40, out, GREEN, "end");
     return `<svg width="340" height="${amp() ? 128 : 116}" viewBox="0 8 340 ${amp() ? 128 : 116}" fill="none">${o}</svg>`;
   }
   // a chart on a logarithmic frequency scale
@@ -54645,7 +54653,7 @@ function renderPwmDac(domain, tool, favId) {
         ${sel("data-board", Object.entries(PWA_BOARDS).map(([key, b]) => [key, b.label]), state.board, "label-select")}${sel("data-filter", Object.entries(PWA_FILTERS), state.filter, "label-select")}
       </div>
       <div class="field-pair">${box("Pin high", "v", fmt(state.v), fixed("V"))}${box("PWM", "f", fb(state.f), fu, "", 1.4)}${box("Steps", "n", fmt(state.n), "")}</div>
-      ${ac() ? `<div class="field-pair">${box("Highest tone", "tone", fb(state.tone), fu)}${box("Resistor", "r", fmt(state.r * mul.r()), ru)}</div><div class="field-pair">${load("Input resistance of what follows")}</div>`
+      ${ac() ? `<div class="field-pair">${box("Highest tone", "tone", fb(state.tone), fu)}${box("Resistor", "r", fmt(state.r * mul.r()), ru)}</div><div class="field-pair">${load("Amplifier's input resistance")}</div>`
     : `<div class="field-pair">${box("Output wanted", "out", fmt(state.out), fixed("V"))}${box("Ripple, at most", "rip", state.rip === null ? BOX.rip() : fmt(state.rip * 1000), fixed("mV"))}</div><div class="field-pair">${box("Resistor", "r", fmt(state.r * mul.r()), ru)}${amp() ? "" : load("Load")}</div>`}
 
       <div class="section-label" style="color:#5DCAA5">Output</div>

@@ -94,7 +94,7 @@ th { background: var(--card); }
 <header class="bar">
   <a class="btn" href="./#/home" aria-label="Back to the app">‹ App</a>
   <h1>Manual</h1>
-  <a class="btn" href="manual.pdf?h=049a1494ad" download="Circuit Codex manual.pdf">PDF</a>
+  <a class="btn" href="manual.pdf?h=e2321856b9" download="Circuit Codex manual.pdf">PDF</a>
 </header>
 <main>
 <div class="cover">
@@ -10379,7 +10379,9 @@ a sound. The tool finds the capacitor, and says how clean and how fast the
 result is. Two modes:</p>
 <ul>
 <li><strong>Steady voltage</strong>: a reference, a dimmer input, a meter.</li>
-<li><strong>Sound</strong>: speech or tones for an amplifier.</li>
+<li><strong>Sound</strong>: speech or tones for an amplifier, which drives the speaker. A
+  speaker or headphones cannot take the place of the amplifier here: the signal
+  comes through the resistors and has no power.</li>
 </ul>
 <p>The first menu picks the filter: one resistor and capacitor, two in a row, or two
 and an op-amp. The second fills the boxes for a board: an Arduino Uno as it
@@ -10431,6 +10433,8 @@ Two RC:   C = 0.374 ÷ (2π × tone × R)
 Level, rms = pin voltage ÷ (2 × √2)
 Signal to noise = 6.02 × bits + 1.76 dB
 </code></pre>
+<p>The last capacitor lets tones from 20 Hz into the amplifier. The circuits of the
+Audio amplifier tool already start with a capacitor: one of the two is enough.</p>
 <p><strong>A timer that counts up and down</strong>, as on the Uno's pins 3 and 9 to 11, takes
 twice the time for the same steps: 16 MHz ÷ 64 ÷ 510 = 490 Hz, for 255 steps. The
 row "Timer clock" gives the clock of a timer that only counts up.</p>
