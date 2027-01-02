@@ -19,18 +19,22 @@ app.addEventListener("click", (e) => {
 
 // ---------- Theme ----------
 // Dark is the app's own look; light marks <html data-theme="light">, and the
-// stylesheet's light block does the rest. The eight domain colours are read
+// stylesheet's light block does the rest. The twelve domain colours are read
 // by the templates as they paint (pills, tiles, chart lines), so the light
 // set is swapped into DOMAINS here rather than mapped in CSS.
 const DOMAIN_LIGHT = {
+  basics: { color: "#7A4620", bg: "#F0E0D3" },
   passive: { color: "#1F5A9E", bg: "#D6E4F5" },
   active: { color: "#643C9A", bg: "#E6DAF4" },
+  analog: { color: "#8E2465", bg: "#F5DAEA" },
   digital: { color: "#0A6646", bg: "#D3ECE1" },
   rf: { color: "#9E2E2D", bg: "#F3D8D8" },
   power: { color: "#8A4F04", bg: "#F5E2C8" },
   pcb: { color: "#0C5F72", bg: "#CFE9F0" },
+  wiring: { color: "#675800", bg: "#F0E8C0" },
+  test: { color: "#3B469F", bg: "#DDE0F8" },
+  reference: { color: "#464C55", bg: "#DDE0E4" },
   apps: { color: "#525F0C", bg: "#E6ECC8" },
-  tools: { color: "#464C55", bg: "#DDE0E4" },
 };
 const DOMAIN_DARK = Object.fromEntries(DOMAINS.map((d) => [d.id, { color: d.color, bg: d.bg }]));
 // The choice is Auto, Light or Dark; Auto follows the phone's appearance
@@ -320,11 +324,15 @@ const ICONS = {
   antenna: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M6.5 3.5 H17.5 L12 11 Z M12 11 V21.5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
   bolt: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M13 2 L4 14 H11 L9 22 L20 9 H13 L15 2 Z" fill="currentColor"/></svg>`,
   pcb: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="16" cy="8" r="1.4" fill="currentColor"/><circle cx="8" cy="16" r="1.4" fill="currentColor"/><path d="M8 9.4 V14.6 M9.4 8 H14.6" stroke="currentColor" stroke-width="1.4"/></svg>`,
+  ohm: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M4 19.5 H9 V16.8 A7 7 0 1 1 15 16.8 V19.5 H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  opamp: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M7 4 V20 L20 12 Z M2.5 8.5 H7 M2.5 15.5 H7 M20 12 H22.5 M9.3 8.7 H11.7 M9.3 15.3 H11.7 M10.5 14.1 V16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  plug: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M9 3 V8 M15 3 V8 M6 8 H18 V11 A6 6 0 0 1 6 11 Z M12 17 V21.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  scope: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M4.5 4 H19.5 A1.5 1.5 0 0 1 21 5.5 V18.5 A1.5 1.5 0 0 1 19.5 20 H4.5 A1.5 1.5 0 0 1 3 18.5 V5.5 A1.5 1.5 0 0 1 4.5 4 Z M6 12 C7.5 6 10.5 6 12 12 S16.5 18 18 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   chip: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><rect x="7" y="4" width="10" height="16" rx="1.5" stroke="currentColor" stroke-width="1.8"/><path d="M3 8 H7 M3 12 H7 M3 16 H7 M17 8 H21 M17 12 H21 M17 16 H21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="7.2" r="1" fill="currentColor"/></svg>`,
   wrench: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2-2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
   home: `<svg viewBox="0 0 24 24" fill="none"><path d="M4 11 L12 4 L20 11 V20 H4 Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
   search: `<svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M21 21 L16.5 16.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
-  tools: `<svg viewBox="0 0 24 24" fill="none"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2-2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
+  calculator: `<svg viewBox="0 0 24 24" fill="none"><rect x="5" y="3" width="14" height="18" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 7 H15.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9 12 H9.01 M12 12 H12.01 M15 12 H15.01 M9 16.5 H9.01 M12 16.5 H12.01 M15 16.5 H15.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
   star: `<svg viewBox="0 0 24 24" fill="none"><path d="M12 3 L14.6 9.3 L21.4 9.8 L16.2 14.1 L17.9 20.7 L12 17.1 L6.1 20.7 L7.8 14.1 L2.6 9.8 L9.4 9.3 Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
   chevronLeft: `<svg viewBox="0 0 24 24" fill="none"><path d="M15 5 L8 12 L15 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   chevronRight: `<svg viewBox="0 0 24 24" fill="none"><path d="M9 5 L16 12 L9 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
@@ -378,11 +386,13 @@ function tabbarHTMLOnly(activeTab) {
   const tabs = [
     { id: "home", label: "Home", icon: "home" },
     { id: "search", label: "Search", icon: "search" },
-    { id: "tools", label: "Tools", icon: "tools" },
+    { id: "calculator", label: "Calculator", icon: "calculator" },
     { id: "favorites", label: "Favorites", icon: "star" },
   ];
+  const calc = toolRoute(findByCalc("basic-calculator"));
+  if (location.hash === `#${calc}`) activeTab = "calculator";
   return `<div class="tabbar">${tabs.map(t => `
-    <button class="tab ${activeTab === t.id ? "active" : ""}" onclick="${t.id === "tools" ? `location.hash='/domain/tools'` : `location.hash='/${t.id}'`}">
+    <button class="tab ${activeTab === t.id ? "active" : ""}" onclick="location.hash='${t.id === "calculator" ? calc : `/${t.id}`}'">
       ${ICONS[t.icon]}<span>${t.label}</span>
     </button>`).join("")}</div>`;
 }
@@ -428,8 +438,6 @@ function toolChip(calc) {
 // 2026-12-01 so the home fits one screen; the task pages (renderTask)
 // stay reachable by their old links, and the recent list is still kept.
 function renderHome() {
-  // Two wide cards close the page: the finished circuits, then the tools.
-  const wide = ["apps", "tools"], domains = DOMAINS.filter((d) => !wide.includes(d.id));
   app.innerHTML = `
     <div class="topbar back-row">
       <span class="icon-btn" style="visibility:hidden">${ICONS.more}</span>
@@ -440,21 +448,15 @@ function renderHome() {
     <button class="search-box search-launch" onclick="location.hash='/search'">${ICONS.search}<span>Search tools</span></button>
 
     <div class="domain-grid">
-      ${domains.map(d => `
+      ${DOMAINS.map((d) => `
         <button class="domain-card" onclick="location.hash='/domain/${d.id}'">
-          <div class="chip" style="background:${d.bg};color:${d.color}">${ICONS[d.icon]}</div>
-          <div class="card-title">${d.title}</div>
+          <div class="card-head">
+            <div class="chip" style="background:${d.bg};color:${d.color}">${ICONS[d.icon]}</div>
+            <div class="card-title">${d.title}</div>
+          </div>
           <div class="card-sub">${d.subtitle}</div>
         </button>`).join("")}
     </div>
-    ${wide.map((id) => DOMAINS.find((d) => d.id === id)).map((d) => `
-    <button class="full-card" onclick="location.hash='/domain/${d.id}'">
-      <div class="chip" style="background:${d.bg};color:${d.color}">${ICONS[d.icon]}</div>
-      <div>
-        <div class="card-title">${d.title}</div>
-        <div class="card-sub">${d.subtitle}</div>
-      </div>
-    </button>`).join("")}
     <div style="height:8px"></div>
     ${tabbarHTML("home")}
   `;
@@ -539,16 +541,19 @@ function toolNameHTML(t, crumb) {
 // An entry can open another section's tool on one of its pills (`opens` and
 // `pick` in data.js): Vias & layout's "BGA land pattern" opens the IPC-7351
 // land pattern tool on BGA (2026-12-09). The tool reads OPEN_PICK once.
+// The Applications list is made of such entries, without a pill.
 var OPEN_PICK = null;
 function entryClick(t, key) {
   if (t.calc) return `location.hash='/tool/${encodeURIComponent(key)}/${t.calc}'`;
   const f = t.opens && findByCalc(t.opens);
-  return f ? `OPEN_PICK='${t.pick}';location.hash='${toolRoute(f)}'` : "";
+  return f ? `${t.pick ? `OPEN_PICK='${t.pick}';` : ""}location.hash='${toolRoute(f)}'` : "";
 }
 
 function renderDomain(domainId, sectionIdx) {
   const d = DOMAINS.find(x => x.id === domainId);
   if (!d) return renderHome();
+  // Every section starts with a button per group, which brings that group up.
+  const jump = `<div class="jump-row">${d.sections.map((sec, si) => `<button class="jump-btn" data-sec="${si}" style="background:${d.bg};color:${d.color}">${sec.title}</button>`).join("")}</div>`;
   app.innerHTML = `
     <div class="topbar back-row">
       <button class="icon-btn" onclick="location.hash='/home'">${ICONS.chevronLeft}</button>
@@ -556,6 +561,7 @@ function renderDomain(domainId, sectionIdx) {
       <span class="icon-btn" aria-hidden="true" style="visibility:hidden">${ICONS.chevronLeft}</span>
     </div>
     <div class="sub">${d.subtitle}</div>
+    ${jump}
     ${d.sections.map((sec, si) => {
       // Only tools that work are listed; the rest are counted, so the list
       // never leads to an empty screen.
@@ -576,15 +582,18 @@ function renderDomain(domainId, sectionIdx) {
       </div>`;
     }).join("")}
     <div style="height:8px"></div>
-    ${tabbarHTML(domainId === "tools" ? "tools" : "home")}
+    ${tabbarHTML("home")}
   `;
   // Opened at a section: bring its heading near the top, leaving the title
   // bar's own top inset (the iPhone's status bar area) clear above it.
-  const target = sectionIdx !== undefined && app.querySelector(`#sec-${parseInt(sectionIdx, 10)}`);
-  if (target) {
+  const show = (si) => {
+    const target = app.querySelector(`#sec-${parseInt(si, 10)}`);
+    if (!target) return;
     const inset = parseFloat(getComputedStyle(app.querySelector(".topbar")).paddingTop) || 0;
     window.scrollTo(0, Math.max(0, target.getBoundingClientRect().top + window.scrollY - inset - 8));
-  }
+  };
+  app.querySelectorAll(".jump-btn").forEach((b) => { b.onclick = () => show(b.dataset.sec); });
+  if (sectionIdx !== undefined) show(sectionIdx);
 }
 
 function findTool(key) {
@@ -862,12 +871,20 @@ function renderSearch() {
   `;
   const input = document.getElementById("search-input");
   const results = document.getElementById("search-results");
+  const row = (click, t, crumb) => `
+      <button class="tool-row" style="flex-direction:column;align-items:flex-start;" onclick="${click}">
+        ${toolNameHTML(t, crumb)}
+      </button>`;
+  const common = `<div class="section-label" style="padding-left:0">Common tools</div>` + MOST_USED.map(findByCalc).filter(Boolean)
+    .map((f) => row(`location.hash='${toolRoute(f)}'`, f.tool, `${f.domain.title} · ${f.section.title}`)).join("");
+  results.innerHTML = common;
   input.addEventListener("input", () => {
     const q = searchFold(input.value.trim());
+    if (!q) { results.innerHTML = common; return; }
     results.innerHTML = "";
-    if (!q) return;
-    // Built tools only. A match on the name ranks first, then one on the
-    // former name, the keywords, the section or the domain; every word of
+    // Built tools only. A name that starts with the query ranks first, then a
+    // match inside the name, one on the section's title, and one on the former
+    // name, the keywords or the domain; every word of
     // the query has to be found somewhere.
     const words = q.split(/\s+/);
     const matches = [];
@@ -878,24 +895,23 @@ function renderSearch() {
           const name = searchFold(t.name);
           const hay = [name, searchFold(t.was || ""), searchFold((t.calc && TOOL_KEYWORDS[t.calc]) || ""), searchFold(sec.title), searchFold(d.title)].join(" ");
           if (!words.every((w) => hay.includes(w))) return;
-          matches.push({ d, sec, t, key: `${d.id}:${si}:${ti}`, rank: name.includes(q) ? 0 : 1 });
+          // An Applications shortcut only when its tool is not listed already.
+          if (t.opens && !t.pick && matches.some((m) => m.t.calc === t.opens)) return;
+          matches.push({ d, sec, t, key: `${d.id}:${si}:${ti}`, rank: name.startsWith(q) ? -1 : name.includes(q) ? 0 : searchFold(sec.title).includes(q) ? 0.5 : 1 });
         });
       });
     });
     // A tool found by its keywords stays with the tools of its section that
     // matched by name ("strip" keeps Edge-coupled embedded among the
     // impedance tools, in the list's order).
-    const named = new Set(matches.filter((m) => m.rank === 0).map((m) => m.sec));
-    matches.forEach((m) => { if (named.has(m.sec)) m.rank = 0; });
+    const named = new Set(matches.filter((m) => m.rank <= 0).map((m) => m.sec));
+    matches.forEach((m) => { if (named.has(m.sec)) m.rank = Math.min(m.rank, 0); });
     matches.sort((a, b) => a.rank - b.rank);
     if (!matches.length) {
       results.innerHTML = `<div class="placeholder">${ICONS.search}<div>No matches for "${q}"</div></div>`;
       return;
     }
-    results.innerHTML = matches.slice(0, 40).map(m => `
-      <button class="tool-row" style="flex-direction:column;align-items:flex-start;" onclick="${entryClick(m.t, m.key)}">
-        ${toolNameHTML(m.t, `${m.d.title} · ${m.sec.title}`)}
-      </button>`).join("");
+    results.innerHTML = matches.slice(0, 40).map((m) => row(entryClick(m.t, m.key), m.t, `${m.d.title} · ${m.sec.title}`)).join("");
   });
 }
 
@@ -939,7 +955,7 @@ function appVersion() {
 
 function renderSettings() {
   const choice = themeChoice();
-  const tools = DOMAINS.find((d) => d.id === "tools");
+  const grey = DOMAINS.find((d) => d.id === "reference");
   app.innerHTML = `
     <div class="topbar back-row">
       <button class="icon-btn" onclick="history.back()" aria-label="Back">${ICONS.chevronLeft}</button>
@@ -948,7 +964,7 @@ function renderSettings() {
     </div>
 
     <div class="section-label">Appearance</div>
-    ${pillRow(Object.entries(THEME_CHOICES), choice, tools.bg)}
+    ${pillRow(Object.entries(THEME_CHOICES), choice, grey.bg)}
     <div class="settings-note" data-res="theme-note">${choice === "auto"
       ? `Follows the iPhone's light or dark setting: ${document.documentElement.dataset.theme} now.`
       : `Always ${choice}, whatever the iPhone is set to.`}</div>
@@ -2607,7 +2623,7 @@ function renderSmdCode(domain, tool, favId) {
       (t.merged || []).forEach((c) => legacy.set(`calc:${c}`, favoriteId(d, sec, t)));
       (t.mergedNames || []).forEach((n) => {
         legacy.set(`${d.id}:${sec.title}:${n}`, favoriteId(d, sec, t));
-        if (t.wasDomain) legacy.set(`${t.wasDomain}:${t.wasSection || sec.title}:${n}`, favoriteId(d, sec, t));
+        legacy.set(`${t.wasDomain || d.id}:${t.wasSection || sec.title}:${n}`, favoriteId(d, sec, t));
       });
     }
   })));

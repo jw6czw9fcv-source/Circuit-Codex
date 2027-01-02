@@ -6,7 +6,7 @@ Electronics reference and tools — iPhone-first PWA for hobbyists and professio
 
 Working proof of concept:
 - Full navigation (Home grid → domain → sub-section → tool)
-- 201 tools across 8 domains; the structure is in `js/data.js`
+- 201 tools in 11 sections, plus Applications, a list of shortcuts to the complete circuits; the structure is in `js/data.js`
 - Global search across all tool names
 - Favorites (localStorage)
 - **Seven fully working calculators:**
@@ -30,7 +30,7 @@ Plain HTML/CSS/JS. No build step, no framework, no dependencies. Chosen delibera
 ```
 index.html         App shell, loads css/js
 css/styles.css      Full design system (see below)
-js/data.js          Content: 8 domains → sections → tools (single source of truth for structure)
+js/data.js          Content: 12 domains → sections → tools (single source of truth for structure)
 js/formulas.js       Formula reference data for the Formula screen — separate from js/data.js, joined to it by tool name
 js/app.js           Routing (hash-based), screen rendering, calculator logic
 manifest.json        PWA manifest
@@ -48,14 +48,18 @@ MANUAL.md             User manual content: the theory behind each tool, one sect
 
 - Dark theme. Background `#0B0D10`, cards `#15181D`.
 - One accent color per domain (applied to icon + icon chip background only, never full-screen):
-  - Passive components — blue `#5B9BE0`
-  - Active & semiconductor — violet `#B98FE0`
-  - Digital & logic — teal `#5DCAA5`
-  - RF & microwave — coral `#E08585`
-  - Power electronics — amber `#EF9F27`
-  - PCB & interconnect — cyan `#5BC4E0`
-  - Applications — lime `#B4CB5C`: complete circuits with real parts; a tool that gives one calculation stays in its own domain
-  - Tools — neutral gray `#9AA0A8`
+  - Basics & units — `#D3A27C`
+  - Passive components — `#5B9BE0`
+  - Semiconductors — `#B98FE0`
+  - Analog & sensors — `#E386B9`
+  - Digital & logic — `#5DCAA5`
+  - RF & microwave — `#E08585`
+  - Power electronics — `#EF9F27`
+  - PCB design — `#5BC4E0`
+  - Wiring, heat & protection — `#DCC95A`
+  - Test & signals — `#929EF2`
+  - Reference & notes — `#9AA0A8`
+  - Applications — `#B4CB5C`
 - Two-layer naming: technical title + plain-language subtitle (e.g. "Resistors" / "Color code" with subtitle "4 to 6 bands").
 - Icon principle: **navigation icons are literal** (a real resistor body with color bands, not a schematic symbol). **In-calculator circuit diagrams are schematic** (zigzag/box symbols) — they show topology, not identify a part.
 - Every calculator follows one shared template (header → optional circuit diagram → optional mode selector → input fields → result fields with a "Calculated" badge, high-contrast text → Calculate button → formula footnote). See `renderOhmsLaw()` in `js/app.js` for the reference implementation.
@@ -67,7 +71,7 @@ MANUAL.md             User manual content: the theory behind each tool, one sect
 2. Next good candidates: the **Capacitors** sub-section — its series/parallel is the inverse of the resistor case and can reuse `renderSeriesParallel` almost wholesale — then **Wheatstone bridge** and **Delta-Y** to finish Resistors.
 3. Circuit diagrams: add the schematic SVG per calculator that needs one (see REFERENCE.md section 4, "Calculator screen template").
 4. **Done.** The shared screen shape lives in `calcHeader` / `pillRow` / `calcFooter` / `wireCalc`, and `trim` / `formatOhms` are module-level. A new calculator supplies a subtitle, an optional illustration, its pill options, its own body and a footnote.
-5. Longer term: Links and Notes sections (Tools domain) need actual storage logic (localStorage is fine to start, same pattern as favorites).
+5. Longer term: Links and Notes sections (Reference & notes) need actual storage logic (localStorage is fine to start, same pattern as favorites).
 
 ## Deploying
 
