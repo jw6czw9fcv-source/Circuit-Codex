@@ -765,13 +765,13 @@ const FORMULAS = [
   },
   {
     tool: "4-20 mA loop",
-    domain: "tools",
+    domain: "apps",
     formulas: ["I = 4 mA + 16 mA \u00d7 (x \u2212 x4) / (x20 \u2212 x4)", "Vr = I \u00d7 Rs", "Vsupply \u2265 Vmin + Vdrop + 20 mA \u00d7 (Rs + Rwire)"],
     note: "A measurement carried as a 4 to 20 mA loop current: the current for a value and back, the receiver's voltage across its sense resistor, the loop supply the transmitter needs (TI XTR115: 7.5 V) and the NAMUR NE 43 failure bands (3.6 mA or less, 21 mA or more).",
   },
   {
     tool: "Relay driver",
-    domain: "power",
+    domain: "apps",
     formulas: ["Ic = (Vs \u2212 VCE(sat)) / Rcoil", "Rb \u2264 (Vpin \u2212 VBE(sat)) / (Ic / 10)", "Peak VCE = Vs + VF (+ Vz)"],
     note: "A relay coil switched by an onsemi 2N3904 from a microcontroller pin: the base resistor that saturates it, the coil voltage against the relay's must-operate and maximum, the flyback diode (or diode and zener) by Panasonic's guidance, and the collector's peak at turn-off.",
   },

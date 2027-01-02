@@ -6,7 +6,7 @@ Electronics reference and tools — iPhone-first PWA for hobbyists and professio
 
 Working proof of concept:
 - Full navigation (Home grid → domain → sub-section → tool)
-- 184 tools/categories listed across 7 domains, matching `REFERENCE.md` exactly
+- 201 tools across 8 domains; the structure is in `js/data.js`
 - Global search across all tool names
 - Favorites (localStorage)
 - **Seven fully working calculators:**
@@ -30,7 +30,7 @@ Plain HTML/CSS/JS. No build step, no framework, no dependencies. Chosen delibera
 ```
 index.html         App shell, loads css/js
 css/styles.css      Full design system (see below)
-js/data.js          Content: 7 domains → sections → tools (single source of truth for structure)
+js/data.js          Content: 8 domains → sections → tools (single source of truth for structure)
 js/formulas.js       Formula reference data for the Formula screen — separate from js/data.js, joined to it by tool name
 js/app.js           Routing (hash-based), screen rendering, calculator logic
 manifest.json        PWA manifest
@@ -54,6 +54,7 @@ MANUAL.md             User manual content: the theory behind each tool, one sect
   - RF & microwave — coral `#E08585`
   - Power electronics — amber `#EF9F27`
   - PCB & interconnect — cyan `#5BC4E0`
+  - Applications — lime `#B4CB5C`: complete circuits with real parts; a tool that gives one calculation stays in its own domain
   - Tools — neutral gray `#9AA0A8`
 - Two-layer naming: technical title + plain-language subtitle (e.g. "Resistors" / "Color code" with subtitle "4 to 6 bands").
 - Icon principle: **navigation icons are literal** (a real resistor body with color bands, not a schematic symbol). **In-calculator circuit diagrams are schematic** (zigzag/box symbols) — they show topology, not identify a part.

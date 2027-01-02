@@ -19,7 +19,7 @@ app.addEventListener("click", (e) => {
 
 // ---------- Theme ----------
 // Dark is the app's own look; light marks <html data-theme="light">, and the
-// stylesheet's light block does the rest. The seven domain colours are read
+// stylesheet's light block does the rest. The eight domain colours are read
 // by the templates as they paint (pills, tiles, chart lines), so the light
 // set is swapped into DOMAINS here rather than mapped in CSS.
 const DOMAIN_LIGHT = {
@@ -29,6 +29,7 @@ const DOMAIN_LIGHT = {
   rf: { color: "#9E2E2D", bg: "#F3D8D8" },
   power: { color: "#8A4F04", bg: "#F5E2C8" },
   pcb: { color: "#0C5F72", bg: "#CFE9F0" },
+  apps: { color: "#525F0C", bg: "#E6ECC8" },
   tools: { color: "#464C55", bg: "#DDE0E4" },
 };
 const DOMAIN_DARK = Object.fromEntries(DOMAINS.map((d) => [d.id, { color: d.color, bg: d.bg }]));
@@ -319,6 +320,7 @@ const ICONS = {
   antenna: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M6.5 3.5 H17.5 L12 11 Z M12 11 V21.5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
   bolt: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M13 2 L4 14 H11 L9 22 L20 9 H13 L15 2 Z" fill="currentColor"/></svg>`,
   pcb: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="16" cy="8" r="1.4" fill="currentColor"/><circle cx="8" cy="16" r="1.4" fill="currentColor"/><path d="M8 9.4 V14.6 M9.4 8 H14.6" stroke="currentColor" stroke-width="1.4"/></svg>`,
+  chip: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><rect x="7" y="4" width="10" height="16" rx="1.5" stroke="currentColor" stroke-width="1.8"/><path d="M3 8 H7 M3 12 H7 M3 16 H7 M17 8 H21 M17 12 H21 M17 16 H21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="7.2" r="1" fill="currentColor"/></svg>`,
   wrench: `<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2-2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
   home: `<svg viewBox="0 0 24 24" fill="none"><path d="M4 11 L12 4 L20 11 V20 H4 Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
   search: `<svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M21 21 L16.5 16.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
@@ -426,8 +428,8 @@ function toolChip(calc) {
 // 2026-12-01 so the home fits one screen; the task pages (renderTask)
 // stay reachable by their old links, and the recent list is still kept.
 function renderHome() {
-  const domains = DOMAINS.filter(d => d.id !== "tools");
-  const toolsDomain = DOMAINS.find(d => d.id === "tools");
+  // Two wide cards close the page: the finished circuits, then the tools.
+  const wide = ["apps", "tools"], domains = DOMAINS.filter((d) => !wide.includes(d.id));
   app.innerHTML = `
     <div class="topbar back-row">
       <span class="icon-btn" style="visibility:hidden">${ICONS.more}</span>
@@ -445,13 +447,14 @@ function renderHome() {
           <div class="card-sub">${d.subtitle}</div>
         </button>`).join("")}
     </div>
-    <button class="full-card" onclick="location.hash='/domain/${toolsDomain.id}'">
-      <div class="chip" style="background:${toolsDomain.bg};color:${toolsDomain.color}">${ICONS[toolsDomain.icon]}</div>
+    ${wide.map((id) => DOMAINS.find((d) => d.id === id)).map((d) => `
+    <button class="full-card" onclick="location.hash='/domain/${d.id}'">
+      <div class="chip" style="background:${d.bg};color:${d.color}">${ICONS[d.icon]}</div>
       <div>
-        <div class="card-title">${toolsDomain.title}</div>
-        <div class="card-sub">${toolsDomain.subtitle}</div>
+        <div class="card-title">${d.title}</div>
+        <div class="card-sub">${d.subtitle}</div>
       </div>
-    </button>
+    </button>`).join("")}
     <div style="height:8px"></div>
     ${tabbarHTML("home")}
   `;

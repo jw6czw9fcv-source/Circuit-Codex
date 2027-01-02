@@ -30,7 +30,6 @@ will key on, since that is the id the app already holds for each tool.
 - Resistors → [Wheatstone bridge](#wheatstone-bridge)
 - Resistors → [Delta-Y transform](#delta-y-transform)
 - Resistors → [NTC/PTC thermistor](#ntcptc-thermistor)
-- Resistors → [RTD & thermocouple](#temp-sensor)
 - Capacitors → [Ceramic cap code](#ceramic-cap-code)
 - Capacitors → [Film capacitor code](#film-capacitor-code)
 - Capacitors → [SMD cap code](#cap-smd-code)
@@ -71,9 +70,6 @@ will key on, since that is the id the app already holds for each tool.
 - Op-amps → [Differentiator](#differentiator)
 - Op-amps → [Summing](#summing)
 - Op-amps → [Differential](#differential)
-- Op-amps → [Instrumentation amp](#inst-amp)
-- Op-amps → [Current sensing](#current-sense)
-- Op-amps → [Photodiode amp](#photodiode-amp)
 - Op-amps → [Sallen-Key filter](#sallen-key)
 - Optoelectronics → [Photocell / LDR](#photocell--ldr)
 - Optoelectronics → [Optocoupler](#optocoupler)
@@ -99,13 +95,11 @@ will key on, since that is the id the app already holds for each tool.
 - Serial interfaces → [SPI clock & modes](#spi-clock)
 - Serial interfaces → [I2C bus timing](#i2c-timing)
 - Serial interfaces → [I2C pull-up resistor](#i2c-pull-up-resistor)
-- Serial interfaces → [RS-485 & CAN bus](#diff-bus)
 - Data conversion → [ADC resolution](#adc-resolution)
 - Data conversion → [DAC resolution](#dac-resolution)
 - Data conversion → [SNR estimation](#snr-estimation)
 - Boards & MCUs → [Microcontroller reference](#mcu-reference)
 - Boards & MCUs → [Board reference](#board-reference)
-- Boards & MCUs → [Logic level shifter](#level-shifter)
 
 ### RF & microwave
 
@@ -151,7 +145,6 @@ will key on, since that is the id the app already holds for each tool.
 - Battery → [Battery runtime](#battery-runtime)
 - Battery → [Quiescent current](#quiescent-current)
 - Battery → [Battery C-rate](#battery-c-rate)
-- Battery → [Li-ion charger](#li-charger)
 - Battery → [Internal resistance](#internal-resistance)
 - Battery → [Battery types & sizes](#battery-types--sizes)
 - Battery → [Button cell sizes](#button-cell-sizes)
@@ -159,13 +152,10 @@ will key on, since that is the id the app already holds for each tool.
 - Motors → [Torque & power conversion](#torque-power)
 - Motors → [RPM ↔ frequency conversion](#rpm-frequency)
 - Motors → [Back-EMF / Lenz's law](#back-emf)
-- Motors → [H-bridge driver](#h-bridge)
 - Motors → [Stepper motor torque/step](#stepper-torque)
 - Motors → [Starting current estimation](#starting-current)
 - Switching & control → [AC phase control](#ac-phase-control)
-- Switching & control → [Power switch](#power-switch)
 - Switching & control → [RC snubber](#rc-snubber)
-- Switching & control → [Relay driver](#relay-driver)
 
 ### PCB & interconnect
 
@@ -211,6 +201,20 @@ will key on, since that is the id the app already holds for each tool.
 - Manufacturing & fabrication → [Flex PCB bend radius](#flex-bend)
 - Manufacturing & fabrication → [IPC-7351 land pattern](#land-pattern)
 
+### Applications
+
+- Sensors → [Photodiode amp](#photodiode-amp)
+- Sensors → [Current sensing](#current-sense)
+- Sensors → [Instrumentation amp](#inst-amp)
+- Sensors → [RTD & thermocouple](#temp-sensor)
+- Sensors → [4-20 mA loop](#loop-4-20)
+- Power → [Li-ion charger](#li-charger)
+- Power → [Power switch](#power-switch)
+- Motors & loads → [H-bridge driver](#h-bridge)
+- Motors & loads → [Relay driver](#relay-driver)
+- Interfaces → [Logic level shifter](#level-shifter)
+- Interfaces → [RS-485 & CAN bus](#diff-bus)
+
 ### Tools
 
 - Calculators → [Calculator](#basic-calculator)
@@ -235,7 +239,6 @@ will key on, since that is the id the app already holds for each tool.
 - Reference → [Glossary](#glossary)
 - Reference → [Physical constants](#physical-constants)
 - Reference → [SI units](#si-units)
-- Reference → [4-20 mA loop](#loop-4-20)
 - Reference → [Lumen/Watt](#lumen-watt)
 - Reference → [Serial buses](#serial-buses)
 - Reference → [Schematic symbols](#schematic-symbols)
@@ -1228,135 +1231,6 @@ The review made the temperature field accept negative values on an iPhone,
 whose number keypad has no minus key; limited the resistance units to Ω, kΩ
 and MΩ; and replaced the table of "typical" B values, which had no source,
 with the Vishay figures.
-
-[↑ Index](#index)
-
----
-
-<a id="temp-sensor"></a>
-## RTD & thermocouple
-
-`calc: temp-sensor` · Passive components › Resistors
-
-### What it shows
-
-Turns the reading of a temperature sensor into a temperature, or a temperature
-into the reading to expect, with the circuit that measures it.
-
-- **Pt100 / Pt1000**: resistance and temperature, the tolerance of the
-  sensor's class, and the error its connecting wires add with 2, 3 or 4 wires.
-  Below: the sensitivity, the resistance band the class allows, the class's
-  temperature range, the voltage across the sensor and its self-heating.
-- **Thermocouple**: voltage and temperature for types K, J, T, E, N, R and S,
-  with the cold junction at the temperature you give; the class tolerance and
-  the microvolts per degree. Below: what the voltage alone would say, what a
-  MAX31855 converter would read, the ranges and the converter to order.
-
-°C or °F applies to every temperature on the screen.
-
-### Sources
-
-- **Platinum curve, classes, wires, current:** IEC 60751:2022, third edition,
-  clauses 4.2, 5.2, 5.3 and 5.5, read as text in the publisher's free preview.
-  The preview stops at clause 6; the tables of Annex A were not read. In this
-  edition the formula is the standard and the tables are only informative.
-- **Circuits for 2, 3 and 4 wires, self-heating coefficients:** Texas
-  Instruments SBAA275A, *A Basic Guide to RTD Measurements*, read as text.
-- **Thermocouple curves:** the ITS-90 reference functions of NIST Monograph
-  175. The IEC 60584-1:2013 preview says the standard uses the same ones for
-  these types. NIST's own site was out of service, so the coefficients were
-  taken from a public-domain Python package (thermocouples_reference 0.20) that
-  copies NIST's files; see "How it was checked".
-- **Thermocouple classes:** Texas Instruments SBAA274A (types K, J, T, E, S)
-  and TC Direct's table (K, J, T, N, R, S). Both print the IEC values; the
-  clause itself was not read.
-- **Converter:** Maxim MAX31855 datasheet 19-5793 Rev 2: sensitivities, the
-  range of each version, pins and order codes.
-
-### What it means
-
-An **RTD** (resistance temperature detector) is a metal resistor used as a
-thermometer. A **Pt100** is platinum, 100 Ω at 0 °C; a Pt1000 is 1000 Ω. It
-gains about 0.385 Ω per °C for each 100 Ω, on a known, slightly bent curve.
-
-- **Class**: how far the sensor may be from the curve. Class B is
-  ±(0.3 + 0.005 |t|) °C: ±0.3 at 0 °C, ±0.8 at 100 °C. Each class holds only
-  over a range, wider for a wire-wound element than for a film one.
-- **2-wire**: the meter sees the sensor and its two leads. On a Pt100, 1 Ω of
-  wire reads as 2.6 °C; on a Pt1000, as 0.26 °C.
-- **3-wire**: two equal currents make equal drops in two leads, which cancel.
-- **4-wire**: two wires carry the current and two others, with no current in
-  them, measure the voltage. Their resistance does not matter.
-- **Self-heating**: the measuring current warms the sensor, by I² R divided by
-  the power needed for one degree.
-
-A **thermocouple** is two wires of different metals joined at one end. It makes
-a small voltage that depends on the temperature of the joined end, the hot
-junction, and on that of the other end, the **cold junction**, where the metals
-meet copper. The published curves assume a cold junction at 0 °C. Yours is at
-room temperature, so its voltage has to be added back before using the curve:
-
-    E(hot) = V + E(cold)
-
-TI's example: a type K gives 24.904 mV with its cold junction at 25 °C. The
-curve gives 1.000 mV for 25 °C, so the total is 25.904 mV: 623.5 °C. The voltage
-alone says 600 °C. Adding 25 °C to that gives 625 °C, wrong too, because the
-curve is not straight.
-
-The **MAX31855** measures its own temperature as the cold junction and corrects
-for it, but takes the curve as a straight line. The screen gives the number it
-returns, so software can be checked against it.
-
-### Why the values are these
-
-    R = R0 (1 + A t + B t²)                     0 to 850 °C
-    R = R0 (1 + A t + B t² + C (t − 100) t³)    −200 to 0 °C
-    A = 3.9083 × 10⁻³, B = −5.775 × 10⁻⁷, C = −4.183 × 10⁻¹²
-
-Above 0 °C the temperature is the solution of the quadratic; below, and for
-thermocouples, it is found by halving the interval until it closes.
-
-| Class | Tolerance, °C | Film, °C | Wire wound, °C |
-|---|---|---|---|
-| AA | 0.1 + 0.0017 \|t\| | 0 to 150 | −50 to 250 |
-| A | 0.15 + 0.002 \|t\| | −30 to 300 | −100 to 450 |
-| B | 0.3 + 0.005 \|t\| | −50 to 500 | −196 to 600 |
-| C | 0.6 + 0.01 \|t\| | −50 to 600 | −196 to 600 |
-
-These are the classes for complete thermometers. The standard asks for 3 or 4
-wires in any class better than B, and for a self-heating of no more than a
-quarter of the tolerance; the screen says so in both cases.
-
-| Type | Class 1 | Class 2 | Class 3 |
-|---|---|---|---|
-| K, N | 1.5 or 0.4 %, −40 to 1000 | 2.5 or 0.75 %, −40 to 1200 | 2.5 or 1.5 %, −200 to 40 |
-| J | 1.5 or 0.4 %, −40 to 750 | 2.5 or 0.75 %, −40 to 750 | none |
-| E | 1.5 or 0.4 %, −40 to 800 | 2.5 or 0.75 %, −40 to 900 | 2.5 or 1.5 %, −200 to 40 |
-| T | 0.5 or 0.4 %, −40 to 350 | 1 or 0.75 %, −40 to 350 | 1 or 1.5 %, −200 to 40 |
-| R, S | 1, plus 0.003 per °C over 1100, 0 to 1600 | 1.5 or 0.25 %, 0 to 1600 | none |
-
-The larger of the two figures applies, in °C.
-
-### Limits
-
-- The self-heating uses TI's typical 2.5 mW/°C for a small film element and
-  65 mW/°C for a large wire-wound one. Your sensor's datasheet has its own.
-- For 3 wires the leads are taken as equal. What does not match remains.
-- The tolerance is that of the sensor as delivered. Drift, the ADC, the
-  converter and the cold-junction sensor add their own errors.
-- Type B is left out: it has no MAX31855 version. Types C and A are too.
-- RREF, the ADC's gain and its filter are not calculated.
-
-### How it was checked
-
-- The platinum formula was calculated separately: 18.52 Ω at −200 °C,
-  138.51 Ω at 100 °C, 390.48 Ω at 850 °C.
-- The thermocouple polynomials join within 0.000001 mV where their pieces
-  meet, and give the end-of-range voltages TI prints, apart from the low end of
-  type E, where TI has −9.385 mV for −9.835. The slopes of the MAX31855
-  datasheet follow from them: 41.276 µV/°C for K, 57.953 for J. All the type K
-  coefficients match those in Adafruit's MAX31855 driver.
-- TI's worked example comes out at 623.5 °C, as printed.
 
 [↑ Index](#index)
 
@@ -5139,383 +5013,6 @@ The review made these changes:
 
 ---
 
-<a id="inst-amp"></a>
-## Instrumentation amp
-
-`calc: inst-amp` · Active & semiconductor devices › Op-amps
-
-### What it shows
-
-An amplifier for a small difference between two wires that both sit at
-some other voltage: a load cell, a strain gauge or any
-[Wheatstone bridge](#wheatstone-bridge). The circuit is drawn, what is
-given in blue and what is calculated in green. Two modes:
-- **One chip**: INA826, INA333, INA821, INA128 or INA849. Everything inside
-  the dashed line is in the chip; the gain resistor RG is outside. The small
-  grey figures are the pin numbers.
-- **3 op-amps**: the same circuit built from a package of four op-amps, one
-  left spare. **A3 ×1, ×2 or ×10** is the part of the gain given to A3.
-
-The boxes: the **gain**; the largest **difference**, from 0 up or both ways
-(±); the **shared** voltage, the one both inputs sit at (the common-mode
-voltage); the **supply**, single or ±; and **REF**, the output's level for
-no difference. REF is proposed, half of a single supply when the difference
-goes both ways and 0 V otherwise, until you type your own. Empty the box to
-get the proposal back.
-
-### Sources
-
-All from Texas Instruments, the tables read as text.
-- **Datasheets INA826 (SBOS562G), INA333 (SBOS445C), INA821 (SBOS893D),
-  INA128 (SBOS051G) and INA849 (SBOS945B).** Gain equation, input range,
-  offset, gain error, CMRR, output swing, bandwidth and order codes. Their
-  graphs of the shared voltage against the output were measured on the lines
-  of the drawing itself.
-- **SBOA282A, "Three Op Amp Instrumentation Amplifier Circuit".** The design
-  with three op-amps and its example.
-- **SLYT226, "Getting the most out of your instrumentation amplifier
-  design" (2005).** What A1 and A2 give, and why a gain in A3 helps.
-- **Datasheets TLV171 (SBOS783), OPA192 (SBOS620E) and TLV9002 (SBOS833R)**,
-  which also cover the packages of four: TLV4171, OPA4192, TLV9004.
-
-### What it means
-
-- **Gain resistor**: the nearest standard value for the tolerance picked in
-  the inputs' heading. Gain = 1 + 49.4 kΩ / RG for the INA826 and INA821,
-  100 kΩ for the INA333, 50 kΩ for the INA128, 6 kΩ for the INA849. With
-  three op-amps, gain = A3 × (1 + 2 × R5 / RG). A gain of 1 needs no RG.
-- **Highest gain**: the most this difference and this shared voltage allow.
-- **Shared voltage**: where both inputs may sit. A1 gives the shared voltage
-  minus half the amplified difference, A2 the same plus half. Both must stay
-  inside the supply, so the more the output swings, the less room is left.
-  "Stopped above by" and "Stopped below by" name what runs out first.
-- **The graph** is the one the makers print: the green area is every shared
-  voltage that works for each output. The thick line is your design, blue
-  when it all fits and red when a part of it does not.
-- **Offset**: a voltage the amplifier adds itself, seen at the input, then
-  multiplied by the gain at the output.
-- **CMRR** (common-mode rejection ratio): how much less the shared voltage
-  is amplified than the difference. "Adds" is what is left of it, seen at the
-  input, counted from the middle of the supply for a chip and from REF for
-  three op-amps.
-- **Stuck below**: with REF at 0 V on a single supply the output cannot come
-  down to 0 V, so the smallest differences all read the same.
-
-**The trap.** When A1 and A2 both reach their limit, the output does not go
-to a rail: TI warns that it can look normal. The example "The trap: REF at
-0 V" shows it: the output of 3.99 V is well within reach, yet A2 would need
-5.3 V on a 5 V supply.
-
-### Worked examples
-
-**Load cell, INA826.** ±10 mV around 2.5 V, gain 200, 5 V supply.
-RG = 49.4 kΩ / 199 = 248.2 Ω, so 249 Ω: the gain is 199.4. With REF at 2.5 V
-the output goes from 0.506 to 4.49 V. A2 sits 0.8 V above its input and
-reaches 100 mV from the supply, so the inputs may go up to
-5 − 0.9 − 0.997 = 3.1 V, and down to −0.7 + 0.997 = 0.297 V.
-
-**TI's design, three op-amps.** ±0.5 V on ±15 V, gain 10, R5 = R6 = 10 kΩ.
-RG = 20 kΩ / 9 = 2222 Ω, so 2.21 kΩ: 10.05. At 7 V shared, A1 gives 4.49 V
-and A2 9.51 V.
-
-**More room.** On 5 V with the TLV9004 and a gain of 200, the inputs stop at
-3.95 V. With A3 at ×2, A1 and A2 swing half as much and the inputs may go up
-to 4.45 V.
-
-### How it was checked
-
-- The ranges were recalculated by brute force in a separate Python program,
-  on ten designs with all five chips and two of the op-amps, and the CMRR
-  over the 16 worst combinations of the four resistors.
-- The limits were compared with 15 corners of TI's graphs. The INA826 and
-  INA333 follow from figures TI prints and agree within 0.1 V; the others
-  were read from the lines and rounded to the safe side.
-- RG agrees with TI's tables: 5.49 kΩ at a gain of 10 for the INA821,
-  1.02 kΩ at 100 for the INA333, 665 Ω at 10 for the INA849.
-
-### What it leaves out
-
-- The bias current of the inputs and the noise. Each input still needs a DC
-  path to ground: a thermocouple or a transformer needs a resistor there.
-- Temperature: every figure is at 25 °C.
-- Between the gains of the tables (1, 10, 100, 1000) the figure on the safe
-  side is used. The INA821 and INA849 have only a typical gain error at 1000.
-- With three op-amps, their own CMRR; the four resistors usually decide. The
-  bandwidth is the gain-bandwidth product divided by the gain of the slower
-  stage, so an estimate.
-- At high gain the copper in series with a small RG counts: place it against
-  the pins.
-
-[↑ Index](#index)
-
----
-
-<a id="current-sense"></a>
-## Current sensing
-
-`calc: current-sense` · Active & semiconductor devices › Op-amps
-
-### What it shows
-
-How to measure a current with a shunt, a small resistor in its path, and a
-chip that reads the shunt's voltage. The circuit is drawn, what is given in
-blue and what is calculated in green. Three modes:
-- **High side**: the shunt sits between the supply and the load, and an
-  amplifier with a fixed gain gives a voltage for an ADC.
-- **Low side**: the same with the shunt between the load and ground. The
-  load's supply is on the drawing, and "Supply lost" gives the part of it
-  the shunt takes. It changes nothing else: the amplifier sits near 0 V.
-- **I²C monitor**: the chip measures by itself and sends numbers. The tool
-  gives the calibration to write into it.
-
-The chip and the shunt's tolerance are picked in the inputs' heading. The
-**Current** box chooses one way or both ways, for a motor that brakes or a
-battery that charges. The shunt and the step (LSB) are proposed by the tool
-until you type your own; empty the box to get the proposal back.
-
-### Sources
-
-All read as text; the graphs were not used.
-- **Texas Instruments INA180 datasheet (SBOS741H) and INA181 datasheet
-  (SBOS793H).** The limits on the shunt and the gain, the error calculation,
-  and a complete example in each.
-- **TI INA240 datasheet (SBOS662C).** The error tables, which add the effect
-  of the bus voltage and of the reference to the offset.
-- **TI INA186 datasheet (SBOS318B).**
-- **TI INA226 (SBOS547C) and INA219 (SBOS448G) datasheets.** The calibration
-  register, the ranges and the size of a count.
-- **Vishay WSL datasheet (document 30100, 20 November 2026) and decade table
-  (30117).** Sizes, ratings at 70 °C, values made, drift and order codes.
-
-The order codes shown are listed as active in TI's datasheets. The shunt's
-code is built with Vishay's own part-number rules; check that a distributor
-stocks it.
-
-### What it means
-
-**The shunt is a compromise.** A larger one gives more signal, so less error,
-but it heats with the square of the current. You give the loss you accept;
-the tool takes the largest shunt that respects it.
-
-**The gain follows.** The amplifier comes in four or five fixed gains. The
-tool takes the highest that keeps the output below its supply at the maximum
-current. In both ways, 0 A sits at half the supply (the REF pin), so there is
-half the room.
-
-**Offset is what ruins small currents.** The amplifier adds a few µV of its
-own. At full current this hardly counts; at a tenth of it, it counts ten
-times more. The row "At …" gives the error at a tenth of the maximum, and
-"Offset reads as" the current the chip may show when there is none.
-
-**High or low side.** On the high side the load keeps its ground and a short
-to ground is seen, but the chip must stand the bus voltage. On the low side
-any bus voltage will do and the INA180's offset is smaller (150 µV instead of
-500), but the load's ground is lifted by the shunt's drop.
-
-**The calibration of a monitor.** The INA226 and INA219 measure the shunt's
-voltage. To give amperes they need one number, in register 05h, made from the
-shunt and the size of a count (the LSB) you choose. A round LSB is easier to
-use: with 100 µA, a reading of 12 345 is 1.2345 A.
-
-### Why the values are these
-
-- **Offsets and gain errors** are the datasheets' maximum at 25 °C. For the
-  INA219, the gain figure is its current measurement error.
-- **The offset is carried to your voltages.** The common-mode rejection adds
-  an error for every volt away from the 12 V of the test, the supply rejection
-  for every volt away from the test's supply, and the INA186 and INA240 add one
-  when REF is not at half the supply. The INA180 and INA181 give their offset
-  at 0 V directly, so it is used as it is on the low side.
-- **The errors are combined as TI does**, by the root of the sum of the
-  squares, because they do not depend on each other. The shunt's tolerance is
-  added the same way.
-- **On the high side the chip's own input current** crosses the shunt. It is
-  counted; it only matters for currents of a few mA, where the INA186, with
-  3 nA, is the one to choose.
-- **The proposed shunt is rounded down to one digit** (0.5, 1, 2 mΩ). Vishay
-  makes every two-digit value.
-- **The shunt part** is the smallest WSL made in that value whose rating
-  covers the loss. The rating is for 70 °C; take a larger size for a hot board.
-
-### Limits
-
-- The error is for 25 °C. Drift with temperature is not added: the row "Its
-  drift" gives the shunt's. A 0.5 mΩ WSL may drift by 400 ppm/°C, which is 2 %
-  for 50 °C.
-- On the low side the amplifier is only spared the supply in normal use. If the
-  shunt fails open, or the load shorts, its inputs can see far more.
-- The solder joints are not counted. On a shunt of 1 mΩ they matter: take the
-  two sense wires from inside the pads (Kelvin connection).
-- Noise, speed and filtering are not calculated; the bandwidth is given as
-  typical.
-- The offsets of the monitors are for a 3.3 V supply.
-
-### How it was checked
-
-A separate calculation in Python gives the same figures as the app for 19
-setups in the three modes. It also gives back the makers' own examples:
-- INA180, 40 A on the low side: 0.563 mΩ at most, so 0.5 mΩ; gain below 248.5,
-  so 200; amplifier error 1.25 %.
-- INA181, ±20 A on 12 V: 1.125 mΩ at most, so 1 mΩ; gain 100; 2.7 %. TI
-  prints 122.5 as the gain limit on the positive side. Its own equation gives
-  123.5; the choice of 100 is the same.
-- INA240, error tables 8-2 and 8-3, with the typical values TI uses: 0.07 %
-  and 0.15 %.
-- INA226, 15 A in 2 mΩ with a step of 1 mA: calibration 2560, or A00h.
-
-[↑ Index](#index)
-
----
-
-<a id="photodiode-amp"></a>
-## Photodiode amp
-
-`calc: photodiode-amp` · Active components › Op-amps
-
-### What it shows
-
-The circuit that turns the tiny current of a light sensor into a voltage,
-also called a transimpedance amplifier. It is drawn with real parts, what is
-given in blue and what is calculated in green. Two modes:
-- **Find R1 and C1**: from the strongest light and the bandwidth you need,
-  the resistor that sets the gain and the capacitor that keeps it stable.
-- **Check R1 and C1**: type the values of your own circuit. Until you type
-  them, the ones just found come along.
-
-Above the boxes: the resistor series, the op-amp and the photodiode. With
-**Your own** photodiode, type its current and its capacitance.
-
-The boxes: **most light** in lux, or directly the current; the
-**bandwidth**; the **supply** of the op-amp; **dark output** and **full
-output**, the voltages without light and at the strongest light; and the
-**reverse bias**, a negative voltage on the diode, 0 for none. Empty the dark
-or the full output to get the proposal back. The chart shows how the output
-follows the frequency, with C1 and without.
-
-### Sources
-
-Read as text, the circuits and graphs as pages; the capacitance curves were
-measured on the lines of the drawings.
-- **TIDU535 (TI, 2014)**, a 1 MHz photodiode amplifier, designed, simulated
-  and measured: the design method used here, and REF.
-- **SBOA220B, SBOA122 and SBOA521 (TI)**: the same circuit at 20 kHz, the
-  noise, and the least C1.
-- **AN951 (Microchip, 2004)**: a second measured circuit, with and without
-  C1, and the 0.2 pF a resistor has by itself.
-- **Photodiodes:** BPW34, BPV10, TEMD6200FITX01, TEMD5510FX01 (Vishay),
-  SFH 213 (ams OSRAM).
-- **Op-amps:** TLV9061, OPA320, OPA365, OPA354 (TI), MCP6001 (Microchip).
-
-### What it means
-
-- **R1** turns current into voltage: 70 µA × 68.1 kΩ = 4.77 V. It is rounded
-  down to a standard value, so the output never passes your full output.
-- **REF** is a small voltage made by R2 and R3. An op-amp on a single supply
-  cannot reach 0 V exactly; REF puts the dark output a little higher, where
-  it still works. Dark output 0 removes it.
-- **C1** is the largest standard value that keeps your bandwidth: a larger
-  one means less noise and more stability. It is never less than the value
-  for no peak. When both cannot be had, the tool says "too slow" and names an
-  op-amp of its list that does it.
-- **Bandwidth**: the frequency where the output has fallen to 71 % (−3 dB).
-- **Phase margin**: how far the loop is from oscillating, in degrees. TI asks
-  for 45° at least; about 65° and more gives no peak.
-- **Capacitance at pin 4**: the photodiode plus the op-amp's own input. This
-  is what makes the circuit peak without C1.
-- **Noise**: the random movement of the output. It adds the heat noise of R1,
-  the noise of the op-amp, and at full light the **shot noise** of the light
-  current itself, which comes in separate electrons. It is also shown as
-  light: 9.69 mlx is the smallest step you could hope to see.
-- **Error in the dark**: the worst input offset of the op-amp at 25 °C, plus
-  its input current and, with a reverse bias, the worst dark current of the
-  diode, both × R1.
-- **Full output up to**: above this frequency the op-amp cannot swing the
-  whole output fast enough (its slew rate), even if the bandwidth is higher.
-- **Reverse bias** shrinks the capacitance of the diode, so the circuit gets
-  faster. It costs a dark current: an error, and some noise.
-
-**Lux and the kind of light.** Datasheets measure lux with a filament lamp
-(2856 K), rich in infrared. A silicon photodiode sees that infrared, your eye
-does not: under LED light the same lux give much less current. The two TEMD
-diodes carry a filter that follows the eye, but their own curves show a
-second bump near 880 nm, so they are better, not perfect.
-
-### The formulas
-
-    R1 = (full output − REF) / light current
-    REF = supply × R3 / (R2 + R3)             R3 = 1 kΩ, C2 = 1 µF
-    C1 ≤ 1 / (2π × R1 × bandwidth)
-    C1 for no peak = √(2 × R1 × C / ω − 1 / ω²) / R1     ω = 2π × GBW
-    Output / current = R1 / (1 + a × s + b × s²)
-        a = R1 × C1 + 1 / ω                   b = R1 × (C + C1) / ω
-    Noise² = (4kT × R1 + 2q × current × R1² + in² × R1²) / 4a
-             + en² × (1 / 4a + (R1 × (C + C1))² / 4ab)
-    Full output up to = slew rate / (π × swing)
-
-- **C** is everything at pin 4. **GBW**, the gain-bandwidth product, says how
-  fast the op-amp is: its gain is GBW / frequency. **s** is 2πf with the
-  phase, **en** and **in** the noise voltage and current of the op-amp.
-- The makers' notes use shortcuts for the bandwidth and the noise. Here both
-  come from the complete response, so no shortcut is needed.
-- Light current: the datasheet's figure at 0 V without a bias, its figure at
-  5 V with one. Between the points of a capacitance curve a straight line is
-  taken. The TEMD5510 has no curve, only 0 V and 3 V.
-- **"Without C1"** still counts the 0.2 pF of the resistor itself.
-
-### Worked examples
-
-**A light meter, BPW34.** 1000 lx give 70 µA. R1 = 68.1 kΩ, C1 = 220 pF for
-10 kHz: 0.1 V in the dark, 4.87 V in full light. Without C1 the output would
-peak by 19.8 dB near 552 kHz: it would ring at every change of light.
-
-**TI's 1 MHz amplifier, SFH 213.** 53.6 kΩ and 2.7 pF with an OPA320.
-
-| | TI simulated | TI measured | this tool |
-| --- | --- | --- | --- |
-| Bandwidth | 1.464 MHz | 1.59 MHz | 1.46 MHz |
-| Phase margin | 68.6° | 62° | 70° |
-| Peak | – | 0.12 dB | none |
-
-**The trap: no C1.** Microchip's 64.9 kΩ circuit with an MCP6001 has 17° of
-phase margin without its capacitor. The tool gives a peak of 10.7 dB; they
-measured 7.4 dB. It asks for 12.5 pF at least; they fitted 18 pF and
-measured 0.1 dB.
-
-**A fast light link, BPV10.** 5 V of reverse bias takes the diode from 11 to
-3.9 pF. With an OPA354, 43.2 kΩ and 1 pF reach 4.76 MHz.
-
-**Lux as the eye sees them, TEMD5510.** 1600 pF, fine at 1 kHz. Without C1 it
-would peak by 30 dB.
-
-### How it was checked
-
-- **The makers' circuits** above, and two more of TI: 2 MΩ with 20 kHz allows
-  3.97 pF as printed, and 200 kΩ, 105 pF, 1.6 pF with 40 MHz gives 56° where
-  TI simulated 57°.
-- **40 random designs**, all diodes and op-amps, were calculated again in a
-  separate Python program: the circuit solved at each frequency, the noise
-  added up numerically, C1 searched by trial. Same R1 and C1 every time, all
-  figures within 0.5 %, the rounding of the display.
-
-### What it leaves out
-
-- **Spread of the op-amp.** GBW and the input capacitance are typical values;
-  AN951 counts on about ±30 %. Keep a margin on C1.
-- **The sample.** R1 is for the typical photodiode. A TEMD6200 may give 2.25
-  times more, and then the output reaches its end at less than half the
-  light: choose a lower full output.
-- **Temperature.** Offset, input current and dark current are those at 25 °C.
-  The dark current rises steeply with heat.
-- **Your board.** One more picofarad of wiring at pin 4 or across R1 matters
-  in a fast circuit. Keep that node short.
-- **The noise below a few kilohertz** (1/f), the output resistance of the
-  op-amp, and what you connect after it.
-- **Phototransistors**, and avalanche photodiodes.
-
-[↑ Index](#index)
-
----
-
 <a id="sallen-key"></a>
 ## Sallen-Key filter
 
@@ -8615,116 +8112,6 @@ The review made these changes:
 
 ---
 
-<a id="diff-bus"></a>
-## RS-485 & CAN bus
-
-`calc: diff-bus` · Digital & logic circuits › Serial interfaces
-
-### What it shows
-
-How to end, bias and size the two buses that run on a twisted pair. The bus is
-drawn, what is given in blue and what is calculated in green. Three modes:
-- **RS-485 bias**: the two resistors that hold an idle bus at a known level,
-  the terminator that goes with them, and how many nodes the bus can still
-  carry.
-- **RS-485 cable**: the longest cable at a bit rate, the longest stub (the
-  branch from the cable to a node) for the transceiver chosen, and TI's
-  cautious figure.
-- **CAN**: the longest cable at a bit rate from the timing of the bit, the
-  stub, the nodes, and the two ways to end the cable.
-
-The transceiver is picked in the inputs' heading. Lengths are in metres or
-feet; changing one unit changes them all.
-
-### Sources
-
-All read as text; the graphs were not used.
-- **Texas Instruments SLYT324, "RS-485: Passive failsafe for an idle bus"
-  (Analog Applications Journal, 1Q 2009).** The bias calculation and its
-  example.
-- **TI SLLA272D, "The RS-485 Design Guide" (May 2021).** 32 unit loads of
-  about 12 kΩ, 120 Ω at each end, the 200 mV threshold, the stub rule and its
-  table, the 10⁷ rule, and about 1200 m for 22 AWG cable.
-- **TI SLLA070D, "RS-422 and RS-485 Standards Overview" (May 2010).** The
-  10⁸ rule, with its example: 500 m, 200 kbit/s.
-- **Microchip AN754, "Understanding Microchip's CAN Module Bit Timing"
-  (2001).** The round trip, and the segments that must cover it.
-- **TI SLLA270, "CAN Physical Layer Requirements" (January 2008).** Length
-  against rate, the product of 50 above 100 m, the split end, the stub by the
-  edge; and, as TI reports them, the 40 m, 30 nodes and 0.3 m of ISO 11898.
-- **Bosch, "CAN Specification 2.0" (1991).** 8 to 25 time quanta in a bit.
-- **TI datasheets**: SN65HVD3082E, 3085E and 3088E (SLLS562O), THVD1410 and
-  THVD1450 (SLLSEY3E), TCAN1042-Q1, TCAN330 (SLLSEQ7F), SN65HVD230 (SLOS346O).
-  The order codes shown are listed there as active.
-
-The standards themselves, TIA-485-A and ISO 11898-2, were not read.
-
-### What it means
-
-**Why bias an idle bus.** Between two messages no driver holds the line, and
-the terminators pull A and B together. A standard receiver is only sure above
-+200 mV or below −200 mV, so it may see false characters. Two resistors, one
-from A to the supply and one from B to ground, keep A about 250 mV above B.
-Recent parts have moved their threshold below zero (−20 mV at most for the
-THVD1450), so 0 V already reads as high; they need no bias.
-
-**What it costs.** A driver must feed at most 32 unit loads, which is 375 Ω.
-Two resistors of 549 Ω leave room for 10 of them: 10 old transceivers, or 80
-rated 1/8 of a load. On a 3.3 V supply the resistors must be so small that
-nothing is left. Lower the noise margin, or use parts that need no bias.
-
-**Which cable length to believe.** TI gives two rules ten times apart. The
-large result is the 10⁸ one, which comes close to the design guide's own
-figures, 40 ft (12 m) at 10 Mbit/s and 4000 ft (1200 m) at 100 kbit/s. The cautious row is the 10⁷ one.
-Between the two, test with the real cable.
-
-**Why CAN is shorter.** On RS-485 a bit only has to arrive. On CAN every node
-answers within the bit, so the signal must go out and back before the level is
-sampled. At 1 Mbit/s and a sample point of 75 % there are 688 ns. A TCAN330
-uses 270 of them, which leaves 41.7 m.
-
-### Why the values are these
-
-- 4.75 V is a 5 V supply 5 % low, and 50 mV the noise TI assumes for a
-  well-balanced line.
-- 4.3 ns/m is the 1.3 ns/ft of the cable in TI's guide; 5 ns/m is TI's figure
-  for CAN cable.
-- A sample point of 75 % is the one TI calls typical. 16 quanta is a choice
-  of this tool within Bosch's 8 to 25.
-- The terminator on the bias side is higher than 120 Ω because the two bias
-  resistors are in parallel with it. Together they make 120 Ω.
-- The rise time is the shortest the datasheet guarantees. The SN65HVD3085E and
-  3088E have only a typical one; the row says so.
-
-### Limits
-
-- The cable rules are rules of thumb. A thin or lossy cable reaches less.
-- The number of nodes counts their resistance, not their capacitance. Nodes
-  packed close together lower the cable's impedance: TI's SLLA279A puts half a
-  metre between CAN nodes of 20 pF on a 40 pF/m cable.
-- An isolator, or a slow controller, adds to the round trip of CAN. Shorten
-  the cable to match: 35 ns more per node costs 7 m.
-- CAN FD's fast data phase is not covered, only its arbitration rate.
-- Ground differences, surge protection and isolation are not covered.
-
-### How it was checked
-
-A separate Python calculation gave the same values as the tool in all three
-modes. The makers' own examples come out:
-- TI SLYT324: 549 Ω, 133 Ω, 59.7 Ω at the driver, 10 unit loads.
-- TI SLLA272D, Table 6-1: stubs of 19 ft for a 250 ns edge and 38 ft for
-  500 ns.
-- TI SLLA270, Table 1: 100, 200, 500 and 1000 m at 500, 250, 100 and
-  50 kbit/s. At 1 Mbit/s the tool gives 33.7 to 41.7 m, by the part, for 40 m
-  in the table.
-- Microchip AN754, Example 3, 800 kbit/s: the tool allows the same 750 ns. The
-  example's 50 m, with its 100 ns transceiver, comes out in the Python version;
-  the tool lists no part that fast.
-
-[↑ Index](#index)
-
----
-
 <a id="adc"></a>
 ## ADC resolution
 
@@ -9655,134 +9042,6 @@ in the Microcontroller reference.
 - The pinouts are diagrams: pin order and sides follow the makers' tables,
   but the positions of the parts are only roughly placed. The Pi 5's ports
   are shown as one box, not port by port.
-
-[↑ Index](#index)
-
----
-
-<a id="level-shifter"></a>
-## Logic level shifter
-
-`calc: level-shifter` · Digital & logic circuits › Boards & MCUs
-
-### What it shows
-
-Whether two chips that run at different voltages can be wired together, and
-the parts to add when they cannot. Three modes:
-- **Check levels**: a signal from one chip to another, each at its own
-  supply. It gives three margins, drawn on one voltage scale: the **high**
-  (what the sender puts out above what the receiver needs), the **low**, and
-  the **pin limit** (what the receiver's pin takes above what it gets). All
-  three must be positive. Below, the levels themselves, a buffer that does
-  the job, and the verdict for the other direction. **Swap** turns the
-  signal round; **Divider** and **MOSFET, both ways** open the other modes
-  at these two voltages.
-- **Divider**: two resistors that bring a high down to a lower supply. R2 is
-  calculated from R1, with the output, its spread and the fastest bit rate.
-- **MOSFET**: one BSS138 and two pull-ups per line, which work both ways, as
-  I²C needs. The pull-ups are calculated for the bus speed, with the current
-  the pin that pulls low must sink.
-
-The chips are the six of the Microcontroller reference and two buffers, the
-74AHCT125 and the 74LVC245A.
-
-### Sources
-
-- **Texas Instruments SCEA035A, "Selecting the Right Level-Translation
-  Solution" (June 2004).** The three conditions (page 3): VOH above VIH, VOL
-  below VIL, and the driver's voltage within what the receiver tolerates.
-  Section 3.2: do not put a pull-up to the higher supply on a CMOS
-  (push-pull) output.
-- **Philips Semiconductors AN97055, "Bi-directional level shifter for
-  I²C-bus and other systems" (4 August 1997)**, read in a distributor's
-  copy. The circuit of the MOSFET mode (its Figure 2), its three states, the
-  rule that the threshold be about 1 V below the lower supply, and the use
-  in standard mode and fast mode (to 400 kbit/s). NXP's later AN10441 could
-  not be fetched and was not read.
-- **NXP UM10204, the I²C-bus specification.** Rise time at most 1000, 300 and
-  120 ns (Table 11); a low of 0.4 V at 3 mA, 20 mA in Fast-mode Plus (Table
-  10); the 30 to 70 % rise is 0.8473 × R × C (section 7.1).
-- **onsemi BSS138 datasheet (Rev. 7, April 2024).** VDS 50 V, VGS(th) 0.8 to
-  1.5 V at 1 mA, SOT-23.
-- **TI SN74AHCT125 (SCLS264R, February 2024).** VCC 4.5 to 5.5 V, VIH 2 V,
-  VIL 0.8 V, inputs to 5.5 V; at VCC 4.5 V and 8 mA, VOH at least 3.8 V and
-  VOL at most 0.44 V. SN74AHCT125N: PDIP, active.
-- **TI SN74LVC245A (SCAS218Y).** Inputs to 5.5 V; from 2.7 to 3.6 V, VIH 2 V
-  and VIL 0.8 V; at 2.7 V and 12 mA, VOH at least 2.2 V and VOL at most
-  0.4 V (−40 to 85 °C). SN74LVC245AN: PDIP, active.
-- **TI TXS0108E (SCES642L, November 2024).** A side 1.4 to 3.6 V, B side 1.65
-  to 5.5 V, 8 bits, for open-drain and push-pull lines.
-- The microcontrollers' levels: the sources of the
-  [Microcontroller reference](#mcu-reference).
-
-### What it means
-
-The usual question is a 3.3 V board on a 5 V Arduino. From the ESP32 to the
-ATmega328P, the ATmega reads a high from 0.6 × VCC, 3 V at 5 V. The ESP32
-puts out almost its full 3.3 V, so on the bench it works with 0.3 V to spare.
-But let the 3.3 V supply sit 5 % low and the 5 V supply 5 % high: 3.13 V is
-sent, 3.15 V is needed, and the reading is no longer guaranteed. A 74AHCT125
-run from 5 V reads a high from 2 V and settles it.
-
-The other way, 5 V on an ESP32 pin exceeds what the pin takes: it must be
-shifted down, by a divider, by a 74LVC245A run from 3.3 V, or by the MOSFET.
-The STM32F103's FT pins take 5.5 V and need nothing.
-
-**Which one.** A divider costs two resistors, works one way and slows the
-edges. A buffer is fast, but one way at a time. The MOSFET works both ways
-without a direction signal, and only on lines with a pull-up, such as I²C.
-
-**The divider's speed.** 10 kΩ and 19.1 kΩ in parallel are 6.56 kΩ; with 20 pF
-of input and trace the edges take 288 ns. The input crosses its level after
-160 ns, and a UART or an SPI input is read in the middle of the bit, so a bit
-cannot be shorter than 320 ns: 3.13 Mbit/s. With 1 kΩ it is ten times faster
-and takes ten times the current.
-
-**The MOSFET's pull-ups.** The largest pull-up is the one that still charges
-the line within the I²C rise time. The pin that pulls low sinks the current
-of both, (3.3 − 0.4) / Rp + (5 − 0.4) / Rp. At 400 pF a side that is 9.6 mA,
-three times what an I²C pin must sink: the line is too long for this speed.
-
-### Why the values are these
-
-- **The output levels.** Datasheets give VOH and VOL at a heavy current: the
-  ESP32's 0.8 VDD is at 40 mA. An input draws microamperes, so taking 2.64 V
-  would condemn connections that are sound. A MOSFET output's voltage drop
-  grows at least in proportion to its current, so at a lower current the
-  drop is at most that proportion of the datasheet's figure. The tool scales
-  it to the line's current, 0.1 mA at the start. The ESP8266's levels are
-  given without a current and are used unscaled.
-- **The drops used** (supply less VOH, VOL, each at its current): ATmega328P
-  0.8 V and 0.9 V at 20 mA from 4.5 V up, 0.7 V and 0.6 V at 10 mA below;
-  PIC16F877A 0.7 V at 3 mA, 0.6 V at 8.5 mA; STM32F103 0.4 V at 8 mA (6 mA
-  below 2.7 V); ESP32 0.2 VDD at 40 mA, 0.15 VDD at 28 mA; RP2040 the
-  table's levels at the 4 mA drive setting; 74AHCT125 0.7 V and 0.44 V at
-  8 mA; 74LVC245A 0.5 V and 0.4 V at 12 mA.
-- **The tolerance.** Each margin is the worst over the two supplies' extremes.
-  Two chips at the same voltage are taken to share a rail, so they move
-  together. The levels shown are rounded to the safe side.
-- **R2 is rounded down**, so that the divider's nominal output never exceeds
-  the lower supply.
-- **The input behind the divider** is taken as an ordinary CMOS input, 0.7 and
-  0.3 of its supply.
-- **2.5 V on the low side** is the BSS138's 1.5 V maximum threshold plus
-  AN97055's 1 V.
-
-### Limits
-
-- The PIC16F877A is checked on its Schmitt trigger inputs, the most
-  demanding; a row gives the margin on ports A and B when they do better.
-- The STM32F103's pin limit is that of its FT pins; its other pins take only
-  VDD + 0.3 V.
-- The pin limits of the ATmega328P, ESP32, ESP8266, PIC16F877A and RP2040 are
-  absolute maximums, not levels to run at.
-- A sender that is powered while the receiver is not can feed it through its
-  pin; the check does not cover it.
-- The MOSFET's own capacitance is not added: the BSS138 has 27 pF of input
-  and 13 pF of output capacitance (typical, at 25 V). Count it in the
-  capacitance of each side. Its on-resistance, a few ohms, is left out.
-- At 1 Mbit/s the pull-ups follow the I²C specification, but AN97055 covers
-  only 100 and 400 kbit/s.
 
 [↑ Index](#index)
 
@@ -13625,6 +12884,1399 @@ passed.
 
 ---
 
+<a id="photodiode-amp"></a>
+## Photodiode amp
+
+`calc: photodiode-amp` · Applications › Sensors
+
+### What it shows
+
+The circuit that turns the tiny current of a light sensor into a voltage,
+also called a transimpedance amplifier. It is drawn with real parts, what is
+given in blue and what is calculated in green. Two modes:
+- **Find R1 and C1**: from the strongest light and the bandwidth you need,
+  the resistor that sets the gain and the capacitor that keeps it stable.
+- **Check R1 and C1**: type the values of your own circuit. Until you type
+  them, the ones just found come along.
+
+Above the boxes: the resistor series, the op-amp and the photodiode. With
+**Your own** photodiode, type its current and its capacitance.
+
+The boxes: **most light** in lux, or directly the current; the
+**bandwidth**; the **supply** of the op-amp; **dark output** and **full
+output**, the voltages without light and at the strongest light; and the
+**reverse bias**, a negative voltage on the diode, 0 for none. Empty the dark
+or the full output to get the proposal back. The chart shows how the output
+follows the frequency, with C1 and without.
+
+### Sources
+
+Read as text, the circuits and graphs as pages; the capacitance curves were
+measured on the lines of the drawings.
+- **TIDU535 (TI, 2014)**, a 1 MHz photodiode amplifier, designed, simulated
+  and measured: the design method used here, and REF.
+- **SBOA220B, SBOA122 and SBOA521 (TI)**: the same circuit at 20 kHz, the
+  noise, and the least C1.
+- **AN951 (Microchip, 2004)**: a second measured circuit, with and without
+  C1, and the 0.2 pF a resistor has by itself.
+- **Photodiodes:** BPW34, BPV10, TEMD6200FITX01, TEMD5510FX01 (Vishay),
+  SFH 213 (ams OSRAM).
+- **Op-amps:** TLV9061, OPA320, OPA365, OPA354 (TI), MCP6001 (Microchip).
+
+### What it means
+
+- **R1** turns current into voltage: 70 µA × 68.1 kΩ = 4.77 V. It is rounded
+  down to a standard value, so the output never passes your full output.
+- **REF** is a small voltage made by R2 and R3. An op-amp on a single supply
+  cannot reach 0 V exactly; REF puts the dark output a little higher, where
+  it still works. Dark output 0 removes it.
+- **C1** is the largest standard value that keeps your bandwidth: a larger
+  one means less noise and more stability. It is never less than the value
+  for no peak. When both cannot be had, the tool says "too slow" and names an
+  op-amp of its list that does it.
+- **Bandwidth**: the frequency where the output has fallen to 71 % (−3 dB).
+- **Phase margin**: how far the loop is from oscillating, in degrees. TI asks
+  for 45° at least; about 65° and more gives no peak.
+- **Capacitance at pin 4**: the photodiode plus the op-amp's own input. This
+  is what makes the circuit peak without C1.
+- **Noise**: the random movement of the output. It adds the heat noise of R1,
+  the noise of the op-amp, and at full light the **shot noise** of the light
+  current itself, which comes in separate electrons. It is also shown as
+  light: 9.69 mlx is the smallest step you could hope to see.
+- **Error in the dark**: the worst input offset of the op-amp at 25 °C, plus
+  its input current and, with a reverse bias, the worst dark current of the
+  diode, both × R1.
+- **Full output up to**: above this frequency the op-amp cannot swing the
+  whole output fast enough (its slew rate), even if the bandwidth is higher.
+- **Reverse bias** shrinks the capacitance of the diode, so the circuit gets
+  faster. It costs a dark current: an error, and some noise.
+
+**Lux and the kind of light.** Datasheets measure lux with a filament lamp
+(2856 K), rich in infrared. A silicon photodiode sees that infrared, your eye
+does not: under LED light the same lux give much less current. The two TEMD
+diodes carry a filter that follows the eye, but their own curves show a
+second bump near 880 nm, so they are better, not perfect.
+
+### The formulas
+
+    R1 = (full output − REF) / light current
+    REF = supply × R3 / (R2 + R3)             R3 = 1 kΩ, C2 = 1 µF
+    C1 ≤ 1 / (2π × R1 × bandwidth)
+    C1 for no peak = √(2 × R1 × C / ω − 1 / ω²) / R1     ω = 2π × GBW
+    Output / current = R1 / (1 + a × s + b × s²)
+        a = R1 × C1 + 1 / ω                   b = R1 × (C + C1) / ω
+    Noise² = (4kT × R1 + 2q × current × R1² + in² × R1²) / 4a
+             + en² × (1 / 4a + (R1 × (C + C1))² / 4ab)
+    Full output up to = slew rate / (π × swing)
+
+- **C** is everything at pin 4. **GBW**, the gain-bandwidth product, says how
+  fast the op-amp is: its gain is GBW / frequency. **s** is 2πf with the
+  phase, **en** and **in** the noise voltage and current of the op-amp.
+- The makers' notes use shortcuts for the bandwidth and the noise. Here both
+  come from the complete response, so no shortcut is needed.
+- Light current: the datasheet's figure at 0 V without a bias, its figure at
+  5 V with one. Between the points of a capacitance curve a straight line is
+  taken. The TEMD5510 has no curve, only 0 V and 3 V.
+- **"Without C1"** still counts the 0.2 pF of the resistor itself.
+
+### Worked examples
+
+**A light meter, BPW34.** 1000 lx give 70 µA. R1 = 68.1 kΩ, C1 = 220 pF for
+10 kHz: 0.1 V in the dark, 4.87 V in full light. Without C1 the output would
+peak by 19.8 dB near 552 kHz: it would ring at every change of light.
+
+**TI's 1 MHz amplifier, SFH 213.** 53.6 kΩ and 2.7 pF with an OPA320.
+
+| | TI simulated | TI measured | this tool |
+| --- | --- | --- | --- |
+| Bandwidth | 1.464 MHz | 1.59 MHz | 1.46 MHz |
+| Phase margin | 68.6° | 62° | 70° |
+| Peak | – | 0.12 dB | none |
+
+**The trap: no C1.** Microchip's 64.9 kΩ circuit with an MCP6001 has 17° of
+phase margin without its capacitor. The tool gives a peak of 10.7 dB; they
+measured 7.4 dB. It asks for 12.5 pF at least; they fitted 18 pF and
+measured 0.1 dB.
+
+**A fast light link, BPV10.** 5 V of reverse bias takes the diode from 11 to
+3.9 pF. With an OPA354, 43.2 kΩ and 1 pF reach 4.76 MHz.
+
+**Lux as the eye sees them, TEMD5510.** 1600 pF, fine at 1 kHz. Without C1 it
+would peak by 30 dB.
+
+### How it was checked
+
+- **The makers' circuits** above, and two more of TI: 2 MΩ with 20 kHz allows
+  3.97 pF as printed, and 200 kΩ, 105 pF, 1.6 pF with 40 MHz gives 56° where
+  TI simulated 57°.
+- **40 random designs**, all diodes and op-amps, were calculated again in a
+  separate Python program: the circuit solved at each frequency, the noise
+  added up numerically, C1 searched by trial. Same R1 and C1 every time, all
+  figures within 0.5 %, the rounding of the display.
+
+### What it leaves out
+
+- **Spread of the op-amp.** GBW and the input capacitance are typical values;
+  AN951 counts on about ±30 %. Keep a margin on C1.
+- **The sample.** R1 is for the typical photodiode. A TEMD6200 may give 2.25
+  times more, and then the output reaches its end at less than half the
+  light: choose a lower full output.
+- **Temperature.** Offset, input current and dark current are those at 25 °C.
+  The dark current rises steeply with heat.
+- **Your board.** One more picofarad of wiring at pin 4 or across R1 matters
+  in a fast circuit. Keep that node short.
+- **The noise below a few kilohertz** (1/f), the output resistance of the
+  op-amp, and what you connect after it.
+- **Phototransistors**, and avalanche photodiodes.
+
+[↑ Index](#index)
+
+---
+
+<a id="current-sense"></a>
+## Current sensing
+
+`calc: current-sense` · Applications › Sensors
+
+### What it shows
+
+How to measure a current with a shunt, a small resistor in its path, and a
+chip that reads the shunt's voltage. The circuit is drawn, what is given in
+blue and what is calculated in green. Three modes:
+- **High side**: the shunt sits between the supply and the load, and an
+  amplifier with a fixed gain gives a voltage for an ADC.
+- **Low side**: the same with the shunt between the load and ground. The
+  load's supply is on the drawing, and "Supply lost" gives the part of it
+  the shunt takes. It changes nothing else: the amplifier sits near 0 V.
+- **I²C monitor**: the chip measures by itself and sends numbers. The tool
+  gives the calibration to write into it.
+
+The chip and the shunt's tolerance are picked in the inputs' heading. The
+**Current** box chooses one way or both ways, for a motor that brakes or a
+battery that charges. The shunt and the step (LSB) are proposed by the tool
+until you type your own; empty the box to get the proposal back.
+
+### Sources
+
+All read as text; the graphs were not used.
+- **Texas Instruments INA180 datasheet (SBOS741H) and INA181 datasheet
+  (SBOS793H).** The limits on the shunt and the gain, the error calculation,
+  and a complete example in each.
+- **TI INA240 datasheet (SBOS662C).** The error tables, which add the effect
+  of the bus voltage and of the reference to the offset.
+- **TI INA186 datasheet (SBOS318B).**
+- **TI INA226 (SBOS547C) and INA219 (SBOS448G) datasheets.** The calibration
+  register, the ranges and the size of a count.
+- **Vishay WSL datasheet (document 30100, 20 November 2026) and decade table
+  (30117).** Sizes, ratings at 70 °C, values made, drift and order codes.
+
+The order codes shown are listed as active in TI's datasheets. The shunt's
+code is built with Vishay's own part-number rules; check that a distributor
+stocks it.
+
+### What it means
+
+**The shunt is a compromise.** A larger one gives more signal, so less error,
+but it heats with the square of the current. You give the loss you accept;
+the tool takes the largest shunt that respects it.
+
+**The gain follows.** The amplifier comes in four or five fixed gains. The
+tool takes the highest that keeps the output below its supply at the maximum
+current. In both ways, 0 A sits at half the supply (the REF pin), so there is
+half the room.
+
+**Offset is what ruins small currents.** The amplifier adds a few µV of its
+own. At full current this hardly counts; at a tenth of it, it counts ten
+times more. The row "At …" gives the error at a tenth of the maximum, and
+"Offset reads as" the current the chip may show when there is none.
+
+**High or low side.** On the high side the load keeps its ground and a short
+to ground is seen, but the chip must stand the bus voltage. On the low side
+any bus voltage will do and the INA180's offset is smaller (150 µV instead of
+500), but the load's ground is lifted by the shunt's drop.
+
+**The calibration of a monitor.** The INA226 and INA219 measure the shunt's
+voltage. To give amperes they need one number, in register 05h, made from the
+shunt and the size of a count (the LSB) you choose. A round LSB is easier to
+use: with 100 µA, a reading of 12 345 is 1.2345 A.
+
+### Why the values are these
+
+- **Offsets and gain errors** are the datasheets' maximum at 25 °C. For the
+  INA219, the gain figure is its current measurement error.
+- **The offset is carried to your voltages.** The common-mode rejection adds
+  an error for every volt away from the 12 V of the test, the supply rejection
+  for every volt away from the test's supply, and the INA186 and INA240 add one
+  when REF is not at half the supply. The INA180 and INA181 give their offset
+  at 0 V directly, so it is used as it is on the low side.
+- **The errors are combined as TI does**, by the root of the sum of the
+  squares, because they do not depend on each other. The shunt's tolerance is
+  added the same way.
+- **On the high side the chip's own input current** crosses the shunt. It is
+  counted; it only matters for currents of a few mA, where the INA186, with
+  3 nA, is the one to choose.
+- **The proposed shunt is rounded down to one digit** (0.5, 1, 2 mΩ). Vishay
+  makes every two-digit value.
+- **The shunt part** is the smallest WSL made in that value whose rating
+  covers the loss. The rating is for 70 °C; take a larger size for a hot board.
+
+### Limits
+
+- The error is for 25 °C. Drift with temperature is not added: the row "Its
+  drift" gives the shunt's. A 0.5 mΩ WSL may drift by 400 ppm/°C, which is 2 %
+  for 50 °C.
+- On the low side the amplifier is only spared the supply in normal use. If the
+  shunt fails open, or the load shorts, its inputs can see far more.
+- The solder joints are not counted. On a shunt of 1 mΩ they matter: take the
+  two sense wires from inside the pads (Kelvin connection).
+- Noise, speed and filtering are not calculated; the bandwidth is given as
+  typical.
+- The offsets of the monitors are for a 3.3 V supply.
+
+### How it was checked
+
+A separate calculation in Python gives the same figures as the app for 19
+setups in the three modes. It also gives back the makers' own examples:
+- INA180, 40 A on the low side: 0.563 mΩ at most, so 0.5 mΩ; gain below 248.5,
+  so 200; amplifier error 1.25 %.
+- INA181, ±20 A on 12 V: 1.125 mΩ at most, so 1 mΩ; gain 100; 2.7 %. TI
+  prints 122.5 as the gain limit on the positive side. Its own equation gives
+  123.5; the choice of 100 is the same.
+- INA240, error tables 8-2 and 8-3, with the typical values TI uses: 0.07 %
+  and 0.15 %.
+- INA226, 15 A in 2 mΩ with a step of 1 mA: calibration 2560, or A00h.
+
+[↑ Index](#index)
+
+---
+
+<a id="inst-amp"></a>
+## Instrumentation amp
+
+`calc: inst-amp` · Applications › Sensors
+
+### What it shows
+
+An amplifier for a small difference between two wires that both sit at
+some other voltage: a load cell, a strain gauge or any
+[Wheatstone bridge](#wheatstone-bridge). The circuit is drawn, what is
+given in blue and what is calculated in green. Two modes:
+- **One chip**: INA826, INA333, INA821, INA128 or INA849. Everything inside
+  the dashed line is in the chip; the gain resistor RG is outside. The small
+  grey figures are the pin numbers.
+- **3 op-amps**: the same circuit built from a package of four op-amps, one
+  left spare. **A3 ×1, ×2 or ×10** is the part of the gain given to A3.
+
+The boxes: the **gain**; the largest **difference**, from 0 up or both ways
+(±); the **shared** voltage, the one both inputs sit at (the common-mode
+voltage); the **supply**, single or ±; and **REF**, the output's level for
+no difference. REF is proposed, half of a single supply when the difference
+goes both ways and 0 V otherwise, until you type your own. Empty the box to
+get the proposal back.
+
+### Sources
+
+All from Texas Instruments, the tables read as text.
+- **Datasheets INA826 (SBOS562G), INA333 (SBOS445C), INA821 (SBOS893D),
+  INA128 (SBOS051G) and INA849 (SBOS945B).** Gain equation, input range,
+  offset, gain error, CMRR, output swing, bandwidth and order codes. Their
+  graphs of the shared voltage against the output were measured on the lines
+  of the drawing itself.
+- **SBOA282A, "Three Op Amp Instrumentation Amplifier Circuit".** The design
+  with three op-amps and its example.
+- **SLYT226, "Getting the most out of your instrumentation amplifier
+  design" (2005).** What A1 and A2 give, and why a gain in A3 helps.
+- **Datasheets TLV171 (SBOS783), OPA192 (SBOS620E) and TLV9002 (SBOS833R)**,
+  which also cover the packages of four: TLV4171, OPA4192, TLV9004.
+
+### What it means
+
+- **Gain resistor**: the nearest standard value for the tolerance picked in
+  the inputs' heading. Gain = 1 + 49.4 kΩ / RG for the INA826 and INA821,
+  100 kΩ for the INA333, 50 kΩ for the INA128, 6 kΩ for the INA849. With
+  three op-amps, gain = A3 × (1 + 2 × R5 / RG). A gain of 1 needs no RG.
+- **Highest gain**: the most this difference and this shared voltage allow.
+- **Shared voltage**: where both inputs may sit. A1 gives the shared voltage
+  minus half the amplified difference, A2 the same plus half. Both must stay
+  inside the supply, so the more the output swings, the less room is left.
+  "Stopped above by" and "Stopped below by" name what runs out first.
+- **The graph** is the one the makers print: the green area is every shared
+  voltage that works for each output. The thick line is your design, blue
+  when it all fits and red when a part of it does not.
+- **Offset**: a voltage the amplifier adds itself, seen at the input, then
+  multiplied by the gain at the output.
+- **CMRR** (common-mode rejection ratio): how much less the shared voltage
+  is amplified than the difference. "Adds" is what is left of it, seen at the
+  input, counted from the middle of the supply for a chip and from REF for
+  three op-amps.
+- **Stuck below**: with REF at 0 V on a single supply the output cannot come
+  down to 0 V, so the smallest differences all read the same.
+
+**The trap.** When A1 and A2 both reach their limit, the output does not go
+to a rail: TI warns that it can look normal. The example "The trap: REF at
+0 V" shows it: the output of 3.99 V is well within reach, yet A2 would need
+5.3 V on a 5 V supply.
+
+### Worked examples
+
+**Load cell, INA826.** ±10 mV around 2.5 V, gain 200, 5 V supply.
+RG = 49.4 kΩ / 199 = 248.2 Ω, so 249 Ω: the gain is 199.4. With REF at 2.5 V
+the output goes from 0.506 to 4.49 V. A2 sits 0.8 V above its input and
+reaches 100 mV from the supply, so the inputs may go up to
+5 − 0.9 − 0.997 = 3.1 V, and down to −0.7 + 0.997 = 0.297 V.
+
+**TI's design, three op-amps.** ±0.5 V on ±15 V, gain 10, R5 = R6 = 10 kΩ.
+RG = 20 kΩ / 9 = 2222 Ω, so 2.21 kΩ: 10.05. At 7 V shared, A1 gives 4.49 V
+and A2 9.51 V.
+
+**More room.** On 5 V with the TLV9004 and a gain of 200, the inputs stop at
+3.95 V. With A3 at ×2, A1 and A2 swing half as much and the inputs may go up
+to 4.45 V.
+
+### How it was checked
+
+- The ranges were recalculated by brute force in a separate Python program,
+  on ten designs with all five chips and two of the op-amps, and the CMRR
+  over the 16 worst combinations of the four resistors.
+- The limits were compared with 15 corners of TI's graphs. The INA826 and
+  INA333 follow from figures TI prints and agree within 0.1 V; the others
+  were read from the lines and rounded to the safe side.
+- RG agrees with TI's tables: 5.49 kΩ at a gain of 10 for the INA821,
+  1.02 kΩ at 100 for the INA333, 665 Ω at 10 for the INA849.
+
+### What it leaves out
+
+- The bias current of the inputs and the noise. Each input still needs a DC
+  path to ground: a thermocouple or a transformer needs a resistor there.
+- Temperature: every figure is at 25 °C.
+- Between the gains of the tables (1, 10, 100, 1000) the figure on the safe
+  side is used. The INA821 and INA849 have only a typical gain error at 1000.
+- With three op-amps, their own CMRR; the four resistors usually decide. The
+  bandwidth is the gain-bandwidth product divided by the gain of the slower
+  stage, so an estimate.
+- At high gain the copper in series with a small RG counts: place it against
+  the pins.
+
+[↑ Index](#index)
+
+---
+
+<a id="temp-sensor"></a>
+## RTD & thermocouple
+
+`calc: temp-sensor` · Applications › Sensors
+
+### What it shows
+
+Turns the reading of a temperature sensor into a temperature, or a temperature
+into the reading to expect, with the circuit that measures it.
+
+- **Pt100 / Pt1000**: resistance and temperature, the tolerance of the
+  sensor's class, and the error its connecting wires add with 2, 3 or 4 wires.
+  Below: the sensitivity, the resistance band the class allows, the class's
+  temperature range, the voltage across the sensor and its self-heating.
+- **Thermocouple**: voltage and temperature for types K, J, T, E, N, R and S,
+  with the cold junction at the temperature you give; the class tolerance and
+  the microvolts per degree. Below: what the voltage alone would say, what a
+  MAX31855 converter would read, the ranges and the converter to order.
+
+°C or °F applies to every temperature on the screen.
+
+### Sources
+
+- **Platinum curve, classes, wires, current:** IEC 60751:2022, third edition,
+  clauses 4.2, 5.2, 5.3 and 5.5, read as text in the publisher's free preview.
+  The preview stops at clause 6; the tables of Annex A were not read. In this
+  edition the formula is the standard and the tables are only informative.
+- **Circuits for 2, 3 and 4 wires, self-heating coefficients:** Texas
+  Instruments SBAA275A, *A Basic Guide to RTD Measurements*, read as text.
+- **Thermocouple curves:** the ITS-90 reference functions of NIST Monograph
+  175. The IEC 60584-1:2013 preview says the standard uses the same ones for
+  these types. NIST's own site was out of service, so the coefficients were
+  taken from a public-domain Python package (thermocouples_reference 0.20) that
+  copies NIST's files; see "How it was checked".
+- **Thermocouple classes:** Texas Instruments SBAA274A (types K, J, T, E, S)
+  and TC Direct's table (K, J, T, N, R, S). Both print the IEC values; the
+  clause itself was not read.
+- **Converter:** Maxim MAX31855 datasheet 19-5793 Rev 2: sensitivities, the
+  range of each version, pins and order codes.
+
+### What it means
+
+An **RTD** (resistance temperature detector) is a metal resistor used as a
+thermometer. A **Pt100** is platinum, 100 Ω at 0 °C; a Pt1000 is 1000 Ω. It
+gains about 0.385 Ω per °C for each 100 Ω, on a known, slightly bent curve.
+
+- **Class**: how far the sensor may be from the curve. Class B is
+  ±(0.3 + 0.005 |t|) °C: ±0.3 at 0 °C, ±0.8 at 100 °C. Each class holds only
+  over a range, wider for a wire-wound element than for a film one.
+- **2-wire**: the meter sees the sensor and its two leads. On a Pt100, 1 Ω of
+  wire reads as 2.6 °C; on a Pt1000, as 0.26 °C.
+- **3-wire**: two equal currents make equal drops in two leads, which cancel.
+- **4-wire**: two wires carry the current and two others, with no current in
+  them, measure the voltage. Their resistance does not matter.
+- **Self-heating**: the measuring current warms the sensor, by I² R divided by
+  the power needed for one degree.
+
+A **thermocouple** is two wires of different metals joined at one end. It makes
+a small voltage that depends on the temperature of the joined end, the hot
+junction, and on that of the other end, the **cold junction**, where the metals
+meet copper. The published curves assume a cold junction at 0 °C. Yours is at
+room temperature, so its voltage has to be added back before using the curve:
+
+    E(hot) = V + E(cold)
+
+TI's example: a type K gives 24.904 mV with its cold junction at 25 °C. The
+curve gives 1.000 mV for 25 °C, so the total is 25.904 mV: 623.5 °C. The voltage
+alone says 600 °C. Adding 25 °C to that gives 625 °C, wrong too, because the
+curve is not straight.
+
+The **MAX31855** measures its own temperature as the cold junction and corrects
+for it, but takes the curve as a straight line. The screen gives the number it
+returns, so software can be checked against it.
+
+### Why the values are these
+
+    R = R0 (1 + A t + B t²)                     0 to 850 °C
+    R = R0 (1 + A t + B t² + C (t − 100) t³)    −200 to 0 °C
+    A = 3.9083 × 10⁻³, B = −5.775 × 10⁻⁷, C = −4.183 × 10⁻¹²
+
+Above 0 °C the temperature is the solution of the quadratic; below, and for
+thermocouples, it is found by halving the interval until it closes.
+
+| Class | Tolerance, °C | Film, °C | Wire wound, °C |
+|---|---|---|---|
+| AA | 0.1 + 0.0017 \|t\| | 0 to 150 | −50 to 250 |
+| A | 0.15 + 0.002 \|t\| | −30 to 300 | −100 to 450 |
+| B | 0.3 + 0.005 \|t\| | −50 to 500 | −196 to 600 |
+| C | 0.6 + 0.01 \|t\| | −50 to 600 | −196 to 600 |
+
+These are the classes for complete thermometers. The standard asks for 3 or 4
+wires in any class better than B, and for a self-heating of no more than a
+quarter of the tolerance; the screen says so in both cases.
+
+| Type | Class 1 | Class 2 | Class 3 |
+|---|---|---|---|
+| K, N | 1.5 or 0.4 %, −40 to 1000 | 2.5 or 0.75 %, −40 to 1200 | 2.5 or 1.5 %, −200 to 40 |
+| J | 1.5 or 0.4 %, −40 to 750 | 2.5 or 0.75 %, −40 to 750 | none |
+| E | 1.5 or 0.4 %, −40 to 800 | 2.5 or 0.75 %, −40 to 900 | 2.5 or 1.5 %, −200 to 40 |
+| T | 0.5 or 0.4 %, −40 to 350 | 1 or 0.75 %, −40 to 350 | 1 or 1.5 %, −200 to 40 |
+| R, S | 1, plus 0.003 per °C over 1100, 0 to 1600 | 1.5 or 0.25 %, 0 to 1600 | none |
+
+The larger of the two figures applies, in °C.
+
+### Limits
+
+- The self-heating uses TI's typical 2.5 mW/°C for a small film element and
+  65 mW/°C for a large wire-wound one. Your sensor's datasheet has its own.
+- For 3 wires the leads are taken as equal. What does not match remains.
+- The tolerance is that of the sensor as delivered. Drift, the ADC, the
+  converter and the cold-junction sensor add their own errors.
+- Type B is left out: it has no MAX31855 version. Types C and A are too.
+- RREF, the ADC's gain and its filter are not calculated.
+
+### How it was checked
+
+- The platinum formula was calculated separately: 18.52 Ω at −200 °C,
+  138.51 Ω at 100 °C, 390.48 Ω at 850 °C.
+- The thermocouple polynomials join within 0.000001 mV where their pieces
+  meet, and give the end-of-range voltages TI prints, apart from the low end of
+  type E, where TI has −9.385 mV for −9.835. The slopes of the MAX31855
+  datasheet follow from them: 41.276 µV/°C for K, 57.953 for J. All the type K
+  coefficients match those in Adafruit's MAX31855 driver.
+- TI's worked example comes out at 623.5 °C, as printed.
+
+[↑ Index](#index)
+
+---
+
+<a id="loop-4-20"></a>
+## 4-20 mA loop
+
+`calc: loop-4-20` · Applications › Sensors
+
+### What it computes
+
+A measurement carried on a 4 to 20 mA current loop. The first row of pills
+chooses the direction: **Value → current** gives the loop current for a
+reading, **Current → value** the reading for a measured current. The second
+row chooses the transmitter: the TI **XTR115**, whose minimum voltage is
+7.5 V, or **another transmitter** whose minimum voltage you enter. From the
+range (the values at 4 mA and at 20 mA), the receiver's sense resistor, the
+loop supply, the wire resistance and any protection drop it gives:
+- **the loop current** or **the value**, shown large, with its share of the
+  span;
+- **the receiver's voltage** across its sense resistor, and its 4 mA and
+  20 mA ends (1 to 5 V across 250 Ω);
+- **the headroom**: what the loop supply has to spare at 20 mA, in red when
+  it falls short, with the supply the loop needs, the most loop resistance it
+  can drive and whether it can still reach NE 43's 21 mA failure signal;
+- **the NAMUR NE 43 band** of the current: measurement, under or over range,
+  between bands, or a failure signal.
+
+The direction, the transmitter, the sense resistor and the loop supply are
+remembered.
+
+### Sources
+
+- **TI XTR115, XTR116 (SBOS124C, January 2000, revised January 2026):** loop
+  supply V+ 7.5 V min., 24 V typ., 36 V max. (40 V absolute maximum); output
+  current linear from 0.25 to 25 mA, over-scale limit 32 mA, under-scale limit
+  0.2 to 0.25 mA. Its "low compliance voltage rating (7.5V)" leaves room for
+  protection: a reverse-polarity diode bridge costs "approximately 1.4V", a
+  series diode 0.7 V. Orderable: XTR115UA/2K5 (active, SOIC-8, RoHS).
+- **TI DAC161S997 (SNAS621A, June 2013, revised December 2014):** default low
+  error current 3.375 mA (3.36 to 3.39), high error current 21.75 mA (21.70
+  to 21.82); a loop error happens when the device cannot sustain its output
+  current, "typically caused by a drop in loop supply, or an increase in load
+  impedance". Orderable: DAC161S997RGHR.
+- **TI SLYT847, "Designing 4mA to 20mA loop-powered transmitters"
+  (Noeman):** loop compliance voltage "is the range of the loop voltage at
+  which the transmitter is functioning"; "the typical loop compliance voltage
+  range is 12V to 36V". That 12 V is the default for another transmitter.
+- **Beckhoff I/O Analog Manual, "NAMUR basic information":** the NE 43
+  boundaries, version of 3 February 2003: failure 0 to 3.6 mA, measurement
+  above 3.8 mA and below 20.5 mA, failure from 21.0 mA. NE 43 itself was not
+  read; this is a maker's summary of it.
+- **TI AFE882H1 (SLASF43A):** its design example asks for output currents
+  "less than 3.6mA and greater than 21mA for NAMUR NE43 sensor-fault signal
+  levels", the same bands.
+
+### What it means
+
+- **A current loop** sends a measurement as a current, not a voltage. The
+  current is the same everywhere around a series loop, so the wire's
+  resistance and the distance do not change the reading, as long as the
+  supply can push the current through.
+- **The live zero.** The bottom of the range is 4 mA, not 0. A two-wire
+  transmitter runs on that minimum current, taken from the loop itself, and
+  a broken wire (0 mA) is told apart from a reading of zero.
+- **The sense resistor** (or burden, or shunt) is where the receiver reads
+  the loop: the current through it makes a voltage, by Ohm's law, which an
+  ADC or a PLC input measures. 250 Ω turns 4 to 20 mA into 1 to 5 V.
+- **Compliance voltage** is the least voltage the transmitter needs across
+  its own terminals to keep regulating the current: 7.5 V for the XTR115.
+- **NAMUR NE 43** is a recommendation of NAMUR, an association of the
+  process industries' automation users. It reserves the currents up to
+  3.6 mA and from 21 mA for failure signals, so a receiver can tell a sensor
+  fault from a reading. Between 3.8 and 4 mA, and between 20 and 20.5 mA, the
+  signal is under or over range but still a measurement.
+
+### Why the formulas are these
+
+    I = 4 mA + 16 mA × (x − x4) / (x20 − x4)
+    x = x4 + (I − 4 mA) / 16 mA × (x20 − x4)
+    Vr = I × Rs
+    Vsupply ≥ Vmin + Vdrop + 20 mA × (Rs + Rwire)      (derived)
+    Rmax = (Vsupply − Vmin − Vdrop) / 20 mA
+
+- **The scaling** is a straight line: 16 mA spans the range from x4, the
+  value at 4 mA, to x20, the value at 20 mA. A range may fall (x20 below x4)
+  for a reverse-acting transmitter.
+- **The supply budget** is Kirchhoff's voltage law around the loop: the
+  supply equals the transmitter's voltage plus the protection drop plus the
+  current times the sense and wire resistances. The transmitter must keep at
+  least its minimum, and the drop is largest at the largest current, so the
+  budget is checked at 20 mA, and again at 21 mA, the lowest NE 43 high
+  failure current. This is derived, not quoted from a source.
+- **The wire resistance** is both conductors, out and back; the Wire sizing
+  tool gives it from the gauge and the length.
+- **Example, a 0 to 100 °C sensor at 25 °C:** 4 + 16 × 25 / 100 = 8 mA,
+  25 % of the span; 8 mA × 250 Ω = 2 V at the receiver. On 24 V with 10 Ω of
+  wire the XTR115 has 24 − 7.5 − 0.02 × 260 = 11.3 V to spare at 20 mA, and the
+  loop could take up to (24 − 7.5) / 0.02 = 825 Ω.
+- **A long line:** 900 Ω of wire and the 250 Ω receiver need 7.5 + 0.02 ×
+  1,150 = 30.5 V at 20 mA, 6.5 V more than a 24 V supply: the transmitter
+  could not reach full scale.
+- **A failure signal:** 3.375 mA, the DAC161S997's default low error
+  current, is under NE 43's 3.6 mA; read as a value it would be −3.91 % of
+  the span, which is why a receiver must check the band before it trusts the
+  reading.
+
+### Limits
+
+- The XTR115's 7.5 V is its minimum on V+; the external transistor and the
+  input circuit around it are as its datasheet shows. Another transmitter's
+  minimum is on its own datasheet.
+- The tool does not model HART signalling, which rides on the loop current.
+- A real transmitter clamps its output (the XTR115 between about 0.2 and
+  32 mA), so a value far outside the range does not give the current the
+  straight line predicts.
+- The NE 43 bands are taken from Beckhoff's summary and TI's AFE882H1; the
+  NE 43 document itself was not read.
+
+[↑ Index](#index)
+
+---
+
+<a id="li-charger"></a>
+## Li-ion charger
+
+`calc: li-charger` · Applications › Power
+
+### What it shows
+
+A charger for one 4.2 V lithium cell (Li-ion or LiPo), built around a chip
+whose charge current is set by one resistor. The circuit is drawn with the
+chip's own pin names and numbers, what is given in blue and what is
+calculated in green. Two modes:
+- **Find the resistor** for the charge current you want.
+- **Check a resistor** already on a board, a ready-made module for example.
+
+Five chips, picked in the inputs' heading with the largest current of each:
+MCP73831, TP4056, BQ21040, BQ24074 and BQ25185. The last two also feed your
+circuit while they charge (a "power path").
+
+The boxes: the **cell**'s capacity; the **charge current**, proposed as 0.2C,
+0.5C or 1C until you type your own; the **supply**; the temperature of the
+**air**; and **chip on board**, how many degrees the chip warms for each watt
+(θJA). That last one is proposed from the datasheet; empty the box to get it
+back.
+
+### Sources
+
+Read as text, the circuits as pages.
+- **MCP73831/2 (Microchip, DS20001984H).** Current = 1000 V / resistor, the
+  accuracy, the current at which it stops, and Figure 4-2, how it lowers the
+  current as it warms up, measured on the lines of the drawing.
+- **TP4056 (NanJing Top Power, 3 pages).** Current = 1200 V / resistor. Its
+  own table gives 130 mA at 10 kΩ where the formula gives 120 mA.
+- **BQ21040 (TI, SLUSCE2D), BQ24074 (TI, SLUS810N), BQ25185 (TI,
+  SLUSF65B).** 540, 890 and 300 V / resistor, accuracy, temperature limits,
+  safety timers, and TI's advice to count the heat with a cell at 3.4 V.
+- **AN947 (Microchip, 2004)**, "Power Management in Portable Applications":
+  how a lithium cell is charged, at under 1C and between 0 and 45 °C, and
+  the measured charges of a 1000 mAh cell at 1C and 0.5C.
+
+### What it means
+
+- **C**: the current that would empty the cell in one hour. 500 mA is 0.5C
+  for a 1000 mAh cell. Most cells take 1C at most; the cell's own datasheet
+  decides.
+- **Two parts.** The chip first gives its full current while the cell climbs
+  to 4.2 V, then holds 4.2 V while the current falls. It stops at 7.5 or 10 %
+  of the current. The falling part often takes the longer time, which is why
+  doubling the current does not halve the charge.
+- **Charge time**: from an empty cell to the stop.
+- **Chip, at start**: these chips are linear, so the voltage the cell does
+  not use becomes heat: (supply − cell) × current. It is worst at the start,
+  when the cell is low.
+- **Held back at first to**: a chip that gets too hot lowers the current
+  itself. Nothing breaks, but the charge takes longer. More copper, a lower
+  supply or a package with a metal pad helps.
+- **Cell under 2.5 to 3 V**: a deeply empty cell first gets a small current
+  until it recovers.
+- **Safety timer**: the TI chips give up after a set time, so a very small
+  current for a large cell never finishes. Held back by heat, the BQ21040
+  counts at half speed and the BQ24074 in step with the current; the BQ25185
+  datasheet names no slowing.
+- **Resistor on ILIM**: on the two power-path chips, the most they take from
+  the supply, here just enough for the charge. On the BQ25185 it selects the
+  cell voltage too.
+
+### The charge time
+
+Microchip's curves, read on the lines of the drawings, show that once the
+cell is at 4.2 V the current falls exponentially, and that the charge still
+missing at that moment is the current × the same time constant τ. So:
+
+    Time = capacity / current + τ × (ln(1 / end) − 1),   τ = 45 minutes
+
+| Measured by Microchip | Measured | Calculated |
+| --- | --- | --- |
+| 1000 mAh at 1C, to 10 % | 120 min | 122 min |
+| 1000 mAh at 0.5C, to 10 % | 177 min | 181 min |
+| 180 mAh at 103 mA, to 7.5 % | 177 min | 176 min |
+| 1000 mAh at 500 mA, chip held by heat | 235 min | 198 min |
+
+The fourth cell needed 19 % more time: τ depends on the cell, its age and
+its temperature. Take the result as an estimate. The fit is this manual's,
+not Microchip's.
+
+### Worked examples
+
+**500 mAh from USB, MCP73831.** 0.5C is 250 mA: 1000 / 0.25 = 4 kΩ, so
+4.02 kΩ and 249 mA. At the start the chip turns about (5 − 3.4) × 0.243 =
+0.39 W into heat, which brings it to 75 °C. Time: 3.2 h.
+
+**The trap: a module and a small cell.** TP4056 modules carry 1.2 kΩ, so
+1 A. For a 250 mAh cell that is 4C. Change the resistor: 125 mA takes 9.6 kΩ.
+
+**TI's design, BQ21040.** 540 / 540 mA = 1 kΩ. At 131 °C/W the chip may turn
+only 100 / 131 = 0.76 W into heat in 25 °C air, so it starts at 478 mA.
+
+**From 12 V, BQ25185.** 8.6 V is lost in the chip. At 68 °C/W and a limit of
+100 °C it can lose 1.1 W, so 128 mA instead of 300 mA, and its 6 h timer ends
+before the cell is full. A switching charger is the right tool there.
+
+### How it was checked
+
+- Ten charges were simulated again in a separate Python program: times,
+  starting current and temperature agree.
+- The resistors agree with the datasheets' own examples: 2 kΩ for 500 mA
+  (MCP73831), 1.2 kΩ for 1 A (TP4056), 1 kΩ for 540 mA (BQ21040) and 1 kΩ for
+  300 mA (BQ25185). TI takes 1.13 kΩ for 800 mA with the BQ24074; 1.1 kΩ is
+  slightly closer.
+
+### What it leaves out
+
+- Other cells: 4.35 V types, LiFePO4, and packs of several cells in series,
+  which need a charger for that voltage and a balancer.
+- The few minutes at small current for a deeply empty cell.
+- The current your own circuit takes, which lowers what is left for the cell.
+- The TP4056 datasheet gives no figure for the voltage the chip needs above
+  the cell, and its °C/W is the one printed beside its charge graph.
+- It does not replace the cell's protection circuit: use a protected cell.
+
+[↑ Index](#index)
+
+---
+
+<a id="power-switch"></a>
+## Power switch
+
+`calc: power-switch` · Applications › Power
+
+### What it shows
+
+A switch in the positive supply line, or a part that blocks a battery
+connected backwards: the voltage it loses, how hot it gets, and the current
+that rushes into your circuit's capacitors at turn-on. The circuit is drawn
+with real parts, what is given in blue and what is calculated in green.
+Three modes:
+- **MOSFET**: a P-channel MOSFET (Q1), turned on by a small N-channel one
+  (Q2) that your logic drives. R1 and C1 are calculated.
+- **Load switch**: a chip that holds the MOSFET, its driver and its slow
+  start. The CT capacitor is calculated.
+- **Reverse battery**: a P-channel MOSFET, the LM66100 or a Schottky diode
+  between the battery and your circuit.
+
+The boxes: the **supply**, the **load** (the current of your circuit), the
+**air**, the **output cap** (all the capacitance your circuit puts after the
+switch), the **inrush limit**, and **part on board**, how many degrees the
+part warms for each watt (θJA). The limit follows the load until you type
+your own; empty either of the last two to get the proposal back.
+
+### Sources
+
+Read as text; the circuits and the graphs as pages, the curves measured on
+the lines of the drawings.
+- **AND9093 (onsemi, 2014)**, "Using MOSFETs in Load Switch Applications":
+  the circuit with R1, R2 and C1, and its equations 4 to 9.
+- **SLVA139 (TI, 2003)**, "Reverse Current/Battery Protection Circuits": the
+  MOSFET whose body diode points to the load.
+- **SLVA670A (TI, 2015)**, "Managing Inrush Current".
+- **MOSFETs:** AO3401A and AO4407A (AOS), DMG2305UX, DMP3099L and 2N7002
+  (Diodes Inc).
+- **Load switches (TI):** TPS22918, TPS22919, TPS22810, TPS22965.
+- **Protection:** LM66100 (TI), B340A (Diodes Inc).
+
+### What it means
+
+- **Voltage lost**: resistance × load. The resistance is the worst one of
+  the datasheet, at the tested gate voltage just below yours, raised for the
+  temperature the part reaches. The typical one is shown beside it when the
+  maker gives it.
+- **Gate voltage**: how far the gate is pulled under the source. Too little
+  and the MOSFET is only half on; above the limit it is destroyed. R1 and R2
+  divide the supply so that it lands on a voltage the datasheet tests.
+- **Inrush**: the current that fills the capacitors. Without a slow start it
+  can pull the whole supply down and reset everything else on it.
+- **Inrush, with the spreads**: for the threshold voltages the datasheet
+  allows, C1 at ±10 % and the tolerance of R1. C1 is chosen so that the
+  upper end stays under your limit.
+- **Turning on, turning off**: while the output climbs or falls, the MOSFET
+  holds part of the voltage and carries current. The heat is compared with
+  the single pulse its datasheet allows for that time. Turning off is slower
+  than turning on, because only R2 empties C1: if it is too long, stop the
+  load first. The load is counted as a resistor.
+- **Takes for itself, when on**: what the switch costs a battery.
+- **Battery backwards**: the gate and the source of the MOSFET are then both
+  at ground, so it stays off and holds the whole battery voltage.
+
+A MOSFET has a **body diode** built in. In the switch it points from output
+to supply: switched off, the output can still feed the supply. For
+protection the MOSFET is turned round, drain to the battery, so the same
+diode passes the first current and blocks a reversed battery. It does not
+stop current going back into a battery connected the right way, as when a
+charger feeds the circuit. For that, take the diode, or the LM66100 with its
+CE pin on VOUT.
+
+### The formulas
+
+    Voltage lost = resistance × load          Heat = voltage lost × load
+    R1 = R2 × (supply / gate voltage − 1)     R2 = 100 kΩ
+    Gate current = (supply − VPL) / R1 − VPL / R2
+    Inrush = output capacitance × gate current / (C1 + Crss)
+    Heat of one turn-on = ½ × C × V² + V × load × time / 6
+    Load switch: inrush = 0.8 × C × supply / rise time
+
+- **VPL** is the gate voltage at which the MOSFET just carries the current.
+  onsemi takes the threshold plus load / transconductance; at small currents
+  that is too low, and the real inrush came out up to 21 % under the formula
+  in a simulation. This tool reads VPL on the datasheet's own curve instead.
+- **0.8**: TI measures the rise time from 10 % to 90 %, which is 80 % of the
+  supply. Its TPS22918 and TPS22810 sheets count it the same way; the
+  SLVA670A note uses the whole supply.
+- **R2 = 100 kΩ** is this tool's choice. onsemi advises 1 to 10 kΩ; the
+  larger value keeps the current of Q2 under the 250 µA at which the 2N7002
+  is sure to be on with 2.5 V, so 3.3 V logic is enough, and costs a battery
+  less.
+- **The divider in the reverse mode** appears when a battery 20 % above the
+  voltage typed would pass the gate's limit: a 12 V lead-acid battery is
+  charged at about 14.4 V. That margin is this tool's choice too.
+
+### Worked examples
+
+**5 V, 1 A, AO3401A.** The gate gets 5 / 1.1 = 4.55 V, so the 60 mΩ line of
+the datasheet counts. Warmed to 33 °C that is 62.3 mΩ: 62.3 mV lost, 62 mW.
+C1 = 47 nF fills 100 µF in 0.7 ms with 0.7 A, 0.9 A at worst.
+
+**24 V, AO4407A.** Its gate takes 25 V. R1 = 20 kΩ with R2 = 100 kΩ leaves
+20 V on the gate, where the datasheet gives 11 mΩ.
+
+**TI's 12 V design, TPS22810.** 4.7 nF on CT: 957 µs, so 0.8 × 22 µF × 12 V
+/ 957 µs = 221 mA. TI prints 220 mA.
+
+**A Li-ion cell, DMG2305UX.** At 3.7 V only the 2.5 V line of the datasheet
+is sure: 100 mΩ, so 104 mV at 1 A. A B340A Schottky diode loses 0.38 V, a
+tenth of the battery.
+
+**The trap.** A TPS22919 may have 292 mΩ when hot. With 1.4 A in 70 °C air
+it would pass its 125 °C limit. The 92.5 mΩ typical figure hides this: design
+with the worst case.
+
+### How it was checked
+
+- **The turn-on** was simulated step by step in a separate Python program,
+  with the datasheet curves. Five cases, the four MOSFETs from 3.3 to 24 V:
+  inrush within 3.1 %, heat within 1 %.
+- **onsemi's example** gives 10.8 nF with its own formula, as printed.
+- **TI's scope pictures**, 22 µF: TPS22918 with 220 pF, 130 mA measured,
+  135 mA here; TPS22810 with 4.7 nF, about 225 mA read, 221 mA here;
+  TPS22965 with 220 pF, about 110 mA at its highest, 154 mA here.
+- **Voltage, heat and temperature** of 13 cases were calculated again
+  separately, and agree.
+
+### What it leaves out
+
+- **The rise of a real chip.** TI's times are typical. In SLVA670A a
+  TPS22965 rose in 83 µs without CT, where its table says 136 µs. That is
+  why a CT is always fitted, and why a margin is wise.
+- **The board.** The °C/W of the datasheets are for 0.5 to 1 square inch of
+  copper (MOSFETs) or TI's standard board. On the smallest pads the DMG2305UX
+  and DMP3099L reach about 210 °C/W, from their own safe-area graphs.
+- **Car batteries.** Their voltage spikes need a clamp; the 30 V parts here
+  are not meant for that.
+- **N-channel switches with a charge pump**, current limiting, and the
+  MOSFET's leakage when off.
+- **The Schottky diode's** voltage is the typical one at 25 °C; the worst is
+  0.50 V at 3 A.
+
+[↑ Index](#index)
+
+---
+
+<a id="h-bridge"></a>
+## H-bridge driver
+
+`calc: h-bridge` · Applications › Motors & loads
+
+### What it shows
+
+How to drive a DC motor both ways with one chip. The four switches are drawn
+around the motor; those that conduct, and the wires that carry the current,
+are green. The four buttons at the top show the ways to use the bridge:
+- **Forward** and **Reverse**: two switches in diagonal conduct.
+- **Brake**: the two lower ones join the motor's ends, and it stops fast.
+- **Coast**: all four are off, and the motor slows by friction.
+
+"IN1 high, IN2 low" and the 1 and 0 on the drawing are the levels to put on
+the chip's pins. "For the speed" says which pin takes the PWM.
+
+The tool then gives the resistor that sets the current limit, the motor's
+stall current and the chip's temperature. Five drivers are offered:
+
+| Driver | Motor supply | Current limit |
+|---|---|---|
+| TI DRV8871 | 6.5 to 45 V | a resistor on ILIM |
+| TI DRV8876 | 4.5 to 37 V | a resistor on IPROPI, and a voltage on VREF |
+| TI DRV8833 (two bridges) | 2.7 to 10.8 V | a sense resistor under the bridge |
+| TI DRV8838 | 0 to 11 V | none |
+| Toshiba TB6612FNG (two bridges) | 4.5 to 13.5 V | none |
+
+### Sources
+
+- **TI SLVA504A**, "Calculating Power Dissipation for a H-Bridge or Half
+  Bridge Driver": where the heat comes from. Read as text.
+- **TI datasheets DRV8871 (SLVSCY9B), DRV8876 (SLVSDS7B), DRV8833 (SLVSAR1E)
+  and DRV8838 (SLVSBA4F).** The text was read as text; the curves of RDS(on)
+  against temperature were read by eye on the rendered pages.
+- **Toshiba TB6612FNG datasheet (30 June 2007).** Its tables and its power
+  curve were read on the rendered pages.
+
+The order codes are listed as active in TI's datasheets. Toshiba's datasheet
+gives the name TB6612FNG only.
+
+### What it means
+
+**The stall current.** A turning motor makes a voltage against its supply, the
+back-EMF. At rest it makes none, so only the winding's resistance holds the
+current back: 12 V on 2 Ω is nearly 5 A for a motor that runs on 1 A. This
+happens at every start. Measure the winding with an ohmmeter, at several
+positions of the shaft, and keep the lowest value.
+
+**The current limit.** When the current reaches the limit, the chip cuts the
+drive for a moment, then tries again, many times a second. Set it above the
+running current, or it will act while the motor works, and below what the chip
+stands. The tool shows its range: the chip's own spread and the tolerance of
+your resistor.
+
+**Without a limit**, the stall current must stay within the chip's maximum.
+Otherwise only its protection remains, and a design should not count on it.
+The TB6612FNG stands 3.2 A, but for 10 ms.
+
+**The heat.** The current always crosses two switches. Each is a small
+resistance, RDS(on), so the chip heats with the square of the current. RDS(on)
+rises as the chip warms, which heats it more; the tool searches for the
+temperature where the two agree. Above 150 °C the chip may shut down.
+
+### Why the values are these
+
+- **RDS(on)** is the typical value, high side plus low side. "With the highest
+  RDS(on)" repeats the calculation with the datasheet's maximum.
+- **The temperature** uses the maker's figure for its test board (41.1 °C/W
+  for the DRV8871, 44.3, 40.5 and 60.9 for the others). Toshiba gives a power
+  instead: 0.89 W at 25 °C on a 50 × 50 mm board, down to nothing at 150 °C,
+  so 140 °C/W. Your board can be better or worse, and it is the largest
+  unknown here.
+- **"Stalled for long"** is the temperature with the motor blocked, at the
+  limit, once it has settled. A start is short; a blocked motor can stay so.
+- **The PWM's heat** has two parts: the edges, and the dead time, when the
+  current crosses a body diode. TI gives no edge time for the DRV8871, and no
+  diode voltage for the DRV8833 and DRV8838; the row says which part is
+  counted.
+- **The DRV8876's limit** has an accuracy up to 2 A only. Its IPROPI pin gives
+  3 mA at most, so the limit stops at 3 A.
+- **The DRV8833 below 5 V** conducts less well: RDS(on) goes from 0.36 Ω at
+  5 V to 0.45 Ω at 2.7 V.
+
+### Checked against
+
+- TI's DRV8871 example, 0.8 A in air at 58 °C: about 0.72 Ω, 0.46 W and 80 °C.
+  The tool gives 0.723 Ω, 0.463 W and 80 °C, with the resistance of the test
+  board instead of the 48 °C/W of the example.
+- TI's DRV8876 example, 0.5 A in air at 85 °C: 97 °C with 35 °C/W. The tool
+  gives 100 °C with the 44.3 °C/W of the datasheet's table.
+- Thirteen other settings, recalculated with a separate program.
+
+### Limits of this tool
+
+- **One bridge at a time.** The DRV8833 and TB6612FNG hold two; when both
+  work, their heat adds up.
+- The running current is taken as steady. A small motor with a slow PWM has a
+  rippled current, which heats a little more.
+- **The DRV8838's and TB6612FNG's RDS(on)** are given at 5 V. On a lower
+  supply the DRV8838 can heat more.
+- **Decoupling is not drawn.** Every one of these chips needs a ceramic
+  capacitor beside its supply pin and a larger one near it; the datasheets give
+  the values.
+
+[↑ Index](#index)
+
+---
+
+<a id="relay-driver"></a>
+## Relay driver
+
+`calc: relay-driver` · Applications › Motors & loads
+
+### What it computes
+
+A relay coil switched from a microcontroller pin. The first row of pills
+chooses the switch: an onsemi **2N3904** NPN transistor, or a Vishay
+**SQ2364EES** logic-level N-MOSFET (see *The MOSFET option*). The second row
+chooses the suppression across the coil: a flyback **Diode**, or a
+**Diode + zener**. For the transistor, from the relay, the coil supply and the
+pin's high voltage it gives:
+- **the base resistor Rb**, shown large: the standard value, in the series
+  the tolerance select names (±5 % · E24 by default), at or below the one that
+  saturates the transistor;
+- **the coil current**, **the current from the pin** and **the diode**;
+- the coil voltage as a share of its rating, in red under the 70 % the relay
+  needs to operate or over its 130 % maximum;
+- the base current, the transistor's loss, the diode and zener to order, the
+  collector's peak at turn-off (red over the 2N3904's 40 V) and the release
+  time.
+
+The relay is an **Omron G5RL-1-E 12 VDC** or **24 VDC**, or **another relay**
+whose rated coil voltage and resistance you enter (its must-operate and
+maximum voltages are then not checked: they are on its own data sheet). The
+coil supply follows the relay's rating until you type your own. The
+switch, the suppression, the relay, the tolerance and the pin voltage are
+remembered.
+
+### Sources
+
+- **Omron G5RL datasheet** (an RS copy), the DC coils: 12 VDC, 33.3 mA,
+  360 Ω and 24 VDC, 16.7 mA, 1,440 Ω, rated current ±10 % at 23 °C; must
+  operate 70 % of rated (max.), must release 10 % (min.), maximum 130 %;
+  about 400 mW; operate time 15 ms max., release time 5 ms max.
+- **onsemi 2N3903/D, Rev. 9 (August 2021)**, the 2N3904: VCEO 40 V, IC
+  200 mA; VCE(sat) at most 0.2 V at 10 mA / 1 mA and 0.3 V at 50 mA / 5 mA;
+  VBE(sat) at most 0.85 V and 0.95 V at the same; ordering codes 2N3904G
+  (bulk) and 2N3904RLRAG (tape and reel).
+- **Panasonic, relay "Cautions for use"** (industry.panasonic.com): a diode
+  across an inductive load "further delays the release time ... (2 to 5 times
+  the release time listed in the catalog)"; in electronic circuits its reverse
+  breakdown "of about 2 to 3 times the power supply voltage", its forward
+  current at least the load current; a diode and zener circuit is "effective
+  when the release time in the diode circuit is too long", with a zener
+  voltage "about the same as the power supply voltage". Its application
+  circuits page: drive the relay from the collector, so it always gets its
+  full voltage, and a diode is "absolutely necessary" against the coil's
+  surge.
+- **Vishay 1N4148, Rev. 1.6 (7 November 2024):** VR 75 V, IF(AV) 150 mA,
+  VF at most 1 V at 10 mA; 1N4148-TAP.
+- **Vishay 1N4001 to 1N4007 (29 April 2020):** VRRM 50 to 1000 V, IF(AV)
+  1 A, VF at most 1.1 V at 1 A; for example 1N4001-E3/54.
+- **Vishay 1N4728A to 1N4761A, Rev. 2.7 (7 November 2024):** 1.3 W zeners,
+  3.3 to 75 V; ordering with -TAP or -TR.
+- **Vishay SQ2364EES, S22-0167-Rev. B (14 February 2022):** VDS 60 V, VGS
+  ±8 V, VGS(th) 0.46 to 1 V; RDS(on) at most 0.240 Ω at VGS = 4.5 V and
+  0.245 Ω at VGS = 1.5 V (ID = 2 A), 0.460 Ω at 4.5 V and 125 °C; ID 2 A;
+  gate leakage at most ±100 nA at ±3 V. **Vishay 79771 (Rev. A,
+  9 November 2020):** a SOT-23 part is ordered as its number plus -T1_GE3
+  or -T1_BE3, so SQ2364EES-T1_GE3.
+
+### What it means
+
+- **A relay** is an electromagnet that moves a contact. Current in its coil
+  pulls the armature in; below its must-release voltage the spring lets it
+  go.
+- **The transistor as a switch.** A microcontroller pin cannot supply a coil's
+  tens of milliamps, so it drives the base of an NPN transistor that switches
+  the coil. Driven hard enough, the transistor **saturates**: it drops only
+  VCE(sat) and the coil gets nearly the whole supply.
+- **Forced gain.** The datasheet gives the saturation figures with the base
+  current a tenth of the collector current, IC / IB = 10. That is the design
+  rule here: far more base current than the transistor's gain would need, so
+  it stays saturated whatever its own gain.
+- **The flyback diode.** A coil is an inductor. When the transistor turns
+  off, the coil keeps its current flowing and the collector voltage jumps far
+  above the supply, enough to destroy the transistor. A diode across the coil,
+  cathode to the supply, gives the current a path and holds the collector one
+  diode drop above the supply.
+- **Release time.** With the diode the coil's current dies slowly, so the
+  relay lets go later: Panasonic gives 2 to 5 times the catalog's release
+  time. A zener in series with the diode lets the collector rise to the
+  supply plus the zener voltage while the current dies, and the relay releases
+  faster.
+
+### Why the formulas are these
+
+    Ic   = (Vs − VCE(sat)) / Rcoil
+    Ib   = Ic / 10
+    Rb  ≤ (Vpin − VBE(sat)) / Ib       (the standard value at or below)
+    Diode: VR ≥ 3 Vs,  IF ≥ Ic
+    Zener: Vz ≤ Vs, and Vs + VF + Vz below 40 V
+    Peak VCE = Vs + VF (+ Vz)
+
+- **The saturation figures** are taken from the datasheet's two rows: 0.2 V
+  and 0.85 V when the coil current is up to 10 mA, 0.3 V and 0.95 V above,
+  up to 50 mA. Beyond 50 mA the datasheet gives no saturation figure, and the
+  tool refuses currents over the 2N3904's 200 mA.
+- **The base resistor** is rounded down, never up: a little more base current
+  keeps the transistor saturated, a little less might not.
+- **The diode** is the 1N4148 when three times the supply is within its 75 V
+  and the coil current within its 150 mA; otherwise the first 1N400x whose
+  VRRM is three times the supply. Panasonic's "2 to 3 times" is taken at its
+  top.
+- **The zener** is the largest of the 1N4728A to 1N4761A series at or below
+  the supply, as Panasonic advises, and low enough that the collector stays
+  below the 2N3904's 40 V at turn-off.
+- **Example, a G5RL 12 VDC from a 3.3 V pin:** 33.3 mA would flow at the full
+  supply, over 10 mA, so VCE(sat) = 0.3 V and VBE(sat) = 0.95 V; Ic = 11.7 V /
+  360 Ω = 32.5 mA, Ib = 3.25 mA, Rb ≤ 2.35 V / 3.25 mA = 723 Ω: 680 Ω in
+  E24, so the pin gives 3.46 mA. The coil gets 11.7 V, 97.5 % of its rating.
+- **With a 24 V relay and a zener:** 24 V plus 1 V of diode leaves 15 V
+  under 40 V; the largest zener below that is 13 V (1N4743A), a 38 V peak.
+
+### The MOSFET option
+
+Many current designs switch a relay with a logic-level N-MOSFET instead of
+a transistor. Its gate draws no current once charged, only leakage, so the
+pin drives it directly: no base resistor, and almost no load on the pin. It
+has to be specified fully on at the pin's voltage, which is what the
+SQ2364EES offers: its on-resistance is given from a gate voltage of 1.5 V,
+so a 1.8, 3.3 or 5 V pin drives it fully, and its gate takes up to 8 V.
+
+    Ic  = Vs / (Rcoil + RDS(on))      (0.245 Ω under 4.5 V of gate, 0.240 Ω from it)
+    VDS = Ic × RDS(on)
+    Zener: Vz ≤ Vs, and Vs + VF + Vz below 60 V
+
+- **Example, the G5RL 12 VDC from a 3.3 V pin:** 12 V / (360 + 0.245) Ω =
+  33.3 mA, and 8.16 mV across the MOSFET: the coil gets 99.9 % of its
+  rating, against 97.5 % with the 2N3904's 0.3 V.
+- **The zener** has more room: below 60 V rather than 40 V, so a 24 V coil
+  can take a 24 V zener (1N4749A), a 49 V peak.
+- **Hot,** at 125 °C, RDS(on) nearly doubles to 0.46 Ω at most, still
+  negligible beside a coil of hundreds of ohms.
+- The flyback diode is as necessary as with the transistor: the coil's
+  surge would otherwise exceed the MOSFET's 60 V.
+
+### Limits
+
+- The switches are the 2N3904 and the SQ2364EES only; other parts have their
+  own ratings.
+- The coil's resistance rises as it warms, which lowers its current; the
+  datasheet figures are at 23 °C.
+- The release times are Panasonic's general ratio applied to the G5RL's
+  catalog figure, not measurements; with a zener Panasonic gives no figure.
+- The pin's own current limit is the microcontroller's: check its datasheet.
+
+[↑ Index](#index)
+
+---
+
+<a id="level-shifter"></a>
+## Logic level shifter
+
+`calc: level-shifter` · Applications › Interfaces
+
+### What it shows
+
+Whether two chips that run at different voltages can be wired together, and
+the parts to add when they cannot. Three modes:
+- **Check levels**: a signal from one chip to another, each at its own
+  supply. It gives three margins, drawn on one voltage scale: the **high**
+  (what the sender puts out above what the receiver needs), the **low**, and
+  the **pin limit** (what the receiver's pin takes above what it gets). All
+  three must be positive. Below, the levels themselves, a buffer that does
+  the job, and the verdict for the other direction. **Swap** turns the
+  signal round; **Divider** and **MOSFET, both ways** open the other modes
+  at these two voltages.
+- **Divider**: two resistors that bring a high down to a lower supply. R2 is
+  calculated from R1, with the output, its spread and the fastest bit rate.
+- **MOSFET**: one BSS138 and two pull-ups per line, which work both ways, as
+  I²C needs. The pull-ups are calculated for the bus speed, with the current
+  the pin that pulls low must sink.
+
+The chips are the six of the Microcontroller reference and two buffers, the
+74AHCT125 and the 74LVC245A.
+
+### Sources
+
+- **Texas Instruments SCEA035A, "Selecting the Right Level-Translation
+  Solution" (June 2004).** The three conditions (page 3): VOH above VIH, VOL
+  below VIL, and the driver's voltage within what the receiver tolerates.
+  Section 3.2: do not put a pull-up to the higher supply on a CMOS
+  (push-pull) output.
+- **Philips Semiconductors AN97055, "Bi-directional level shifter for
+  I²C-bus and other systems" (4 August 1997)**, read in a distributor's
+  copy. The circuit of the MOSFET mode (its Figure 2), its three states, the
+  rule that the threshold be about 1 V below the lower supply, and the use
+  in standard mode and fast mode (to 400 kbit/s). NXP's later AN10441 could
+  not be fetched and was not read.
+- **NXP UM10204, the I²C-bus specification.** Rise time at most 1000, 300 and
+  120 ns (Table 11); a low of 0.4 V at 3 mA, 20 mA in Fast-mode Plus (Table
+  10); the 30 to 70 % rise is 0.8473 × R × C (section 7.1).
+- **onsemi BSS138 datasheet (Rev. 7, April 2024).** VDS 50 V, VGS(th) 0.8 to
+  1.5 V at 1 mA, SOT-23.
+- **TI SN74AHCT125 (SCLS264R, February 2024).** VCC 4.5 to 5.5 V, VIH 2 V,
+  VIL 0.8 V, inputs to 5.5 V; at VCC 4.5 V and 8 mA, VOH at least 3.8 V and
+  VOL at most 0.44 V. SN74AHCT125N: PDIP, active.
+- **TI SN74LVC245A (SCAS218Y).** Inputs to 5.5 V; from 2.7 to 3.6 V, VIH 2 V
+  and VIL 0.8 V; at 2.7 V and 12 mA, VOH at least 2.2 V and VOL at most
+  0.4 V (−40 to 85 °C). SN74LVC245AN: PDIP, active.
+- **TI TXS0108E (SCES642L, November 2024).** A side 1.4 to 3.6 V, B side 1.65
+  to 5.5 V, 8 bits, for open-drain and push-pull lines.
+- The microcontrollers' levels: the sources of the
+  [Microcontroller reference](#mcu-reference).
+
+### What it means
+
+The usual question is a 3.3 V board on a 5 V Arduino. From the ESP32 to the
+ATmega328P, the ATmega reads a high from 0.6 × VCC, 3 V at 5 V. The ESP32
+puts out almost its full 3.3 V, so on the bench it works with 0.3 V to spare.
+But let the 3.3 V supply sit 5 % low and the 5 V supply 5 % high: 3.13 V is
+sent, 3.15 V is needed, and the reading is no longer guaranteed. A 74AHCT125
+run from 5 V reads a high from 2 V and settles it.
+
+The other way, 5 V on an ESP32 pin exceeds what the pin takes: it must be
+shifted down, by a divider, by a 74LVC245A run from 3.3 V, or by the MOSFET.
+The STM32F103's FT pins take 5.5 V and need nothing.
+
+**Which one.** A divider costs two resistors, works one way and slows the
+edges. A buffer is fast, but one way at a time. The MOSFET works both ways
+without a direction signal, and only on lines with a pull-up, such as I²C.
+
+**The divider's speed.** 10 kΩ and 19.1 kΩ in parallel are 6.56 kΩ; with 20 pF
+of input and trace the edges take 288 ns. The input crosses its level after
+160 ns, and a UART or an SPI input is read in the middle of the bit, so a bit
+cannot be shorter than 320 ns: 3.13 Mbit/s. With 1 kΩ it is ten times faster
+and takes ten times the current.
+
+**The MOSFET's pull-ups.** The largest pull-up is the one that still charges
+the line within the I²C rise time. The pin that pulls low sinks the current
+of both, (3.3 − 0.4) / Rp + (5 − 0.4) / Rp. At 400 pF a side that is 9.6 mA,
+three times what an I²C pin must sink: the line is too long for this speed.
+
+### Why the values are these
+
+- **The output levels.** Datasheets give VOH and VOL at a heavy current: the
+  ESP32's 0.8 VDD is at 40 mA. An input draws microamperes, so taking 2.64 V
+  would condemn connections that are sound. A MOSFET output's voltage drop
+  grows at least in proportion to its current, so at a lower current the
+  drop is at most that proportion of the datasheet's figure. The tool scales
+  it to the line's current, 0.1 mA at the start. The ESP8266's levels are
+  given without a current and are used unscaled.
+- **The drops used** (supply less VOH, VOL, each at its current): ATmega328P
+  0.8 V and 0.9 V at 20 mA from 4.5 V up, 0.7 V and 0.6 V at 10 mA below;
+  PIC16F877A 0.7 V at 3 mA, 0.6 V at 8.5 mA; STM32F103 0.4 V at 8 mA (6 mA
+  below 2.7 V); ESP32 0.2 VDD at 40 mA, 0.15 VDD at 28 mA; RP2040 the
+  table's levels at the 4 mA drive setting; 74AHCT125 0.7 V and 0.44 V at
+  8 mA; 74LVC245A 0.5 V and 0.4 V at 12 mA.
+- **The tolerance.** Each margin is the worst over the two supplies' extremes.
+  Two chips at the same voltage are taken to share a rail, so they move
+  together. The levels shown are rounded to the safe side.
+- **R2 is rounded down**, so that the divider's nominal output never exceeds
+  the lower supply.
+- **The input behind the divider** is taken as an ordinary CMOS input, 0.7 and
+  0.3 of its supply.
+- **2.5 V on the low side** is the BSS138's 1.5 V maximum threshold plus
+  AN97055's 1 V.
+
+### Limits
+
+- The PIC16F877A is checked on its Schmitt trigger inputs, the most
+  demanding; a row gives the margin on ports A and B when they do better.
+- The STM32F103's pin limit is that of its FT pins; its other pins take only
+  VDD + 0.3 V.
+- The pin limits of the ATmega328P, ESP32, ESP8266, PIC16F877A and RP2040 are
+  absolute maximums, not levels to run at.
+- A sender that is powered while the receiver is not can feed it through its
+  pin; the check does not cover it.
+- The MOSFET's own capacitance is not added: the BSS138 has 27 pF of input
+  and 13 pF of output capacitance (typical, at 25 V). Count it in the
+  capacitance of each side. Its on-resistance, a few ohms, is left out.
+- At 1 Mbit/s the pull-ups follow the I²C specification, but AN97055 covers
+  only 100 and 400 kbit/s.
+
+[↑ Index](#index)
+
+---
+
+<a id="diff-bus"></a>
+## RS-485 & CAN bus
+
+`calc: diff-bus` · Applications › Interfaces
+
+### What it shows
+
+How to end, bias and size the two buses that run on a twisted pair. The bus is
+drawn, what is given in blue and what is calculated in green. Three modes:
+- **RS-485 bias**: the two resistors that hold an idle bus at a known level,
+  the terminator that goes with them, and how many nodes the bus can still
+  carry.
+- **RS-485 cable**: the longest cable at a bit rate, the longest stub (the
+  branch from the cable to a node) for the transceiver chosen, and TI's
+  cautious figure.
+- **CAN**: the longest cable at a bit rate from the timing of the bit, the
+  stub, the nodes, and the two ways to end the cable.
+
+The transceiver is picked in the inputs' heading. Lengths are in metres or
+feet; changing one unit changes them all.
+
+### Sources
+
+All read as text; the graphs were not used.
+- **Texas Instruments SLYT324, "RS-485: Passive failsafe for an idle bus"
+  (Analog Applications Journal, 1Q 2009).** The bias calculation and its
+  example.
+- **TI SLLA272D, "The RS-485 Design Guide" (May 2021).** 32 unit loads of
+  about 12 kΩ, 120 Ω at each end, the 200 mV threshold, the stub rule and its
+  table, the 10⁷ rule, and about 1200 m for 22 AWG cable.
+- **TI SLLA070D, "RS-422 and RS-485 Standards Overview" (May 2010).** The
+  10⁸ rule, with its example: 500 m, 200 kbit/s.
+- **Microchip AN754, "Understanding Microchip's CAN Module Bit Timing"
+  (2001).** The round trip, and the segments that must cover it.
+- **TI SLLA270, "CAN Physical Layer Requirements" (January 2008).** Length
+  against rate, the product of 50 above 100 m, the split end, the stub by the
+  edge; and, as TI reports them, the 40 m, 30 nodes and 0.3 m of ISO 11898.
+- **Bosch, "CAN Specification 2.0" (1991).** 8 to 25 time quanta in a bit.
+- **TI datasheets**: SN65HVD3082E, 3085E and 3088E (SLLS562O), THVD1410 and
+  THVD1450 (SLLSEY3E), TCAN1042-Q1, TCAN330 (SLLSEQ7F), SN65HVD230 (SLOS346O).
+  The order codes shown are listed there as active.
+
+The standards themselves, TIA-485-A and ISO 11898-2, were not read.
+
+### What it means
+
+**Why bias an idle bus.** Between two messages no driver holds the line, and
+the terminators pull A and B together. A standard receiver is only sure above
++200 mV or below −200 mV, so it may see false characters. Two resistors, one
+from A to the supply and one from B to ground, keep A about 250 mV above B.
+Recent parts have moved their threshold below zero (−20 mV at most for the
+THVD1450), so 0 V already reads as high; they need no bias.
+
+**What it costs.** A driver must feed at most 32 unit loads, which is 375 Ω.
+Two resistors of 549 Ω leave room for 10 of them: 10 old transceivers, or 80
+rated 1/8 of a load. On a 3.3 V supply the resistors must be so small that
+nothing is left. Lower the noise margin, or use parts that need no bias.
+
+**Which cable length to believe.** TI gives two rules ten times apart. The
+large result is the 10⁸ one, which comes close to the design guide's own
+figures, 40 ft (12 m) at 10 Mbit/s and 4000 ft (1200 m) at 100 kbit/s. The cautious row is the 10⁷ one.
+Between the two, test with the real cable.
+
+**Why CAN is shorter.** On RS-485 a bit only has to arrive. On CAN every node
+answers within the bit, so the signal must go out and back before the level is
+sampled. At 1 Mbit/s and a sample point of 75 % there are 688 ns. A TCAN330
+uses 270 of them, which leaves 41.7 m.
+
+### Why the values are these
+
+- 4.75 V is a 5 V supply 5 % low, and 50 mV the noise TI assumes for a
+  well-balanced line.
+- 4.3 ns/m is the 1.3 ns/ft of the cable in TI's guide; 5 ns/m is TI's figure
+  for CAN cable.
+- A sample point of 75 % is the one TI calls typical. 16 quanta is a choice
+  of this tool within Bosch's 8 to 25.
+- The terminator on the bias side is higher than 120 Ω because the two bias
+  resistors are in parallel with it. Together they make 120 Ω.
+- The rise time is the shortest the datasheet guarantees. The SN65HVD3085E and
+  3088E have only a typical one; the row says so.
+
+### Limits
+
+- The cable rules are rules of thumb. A thin or lossy cable reaches less.
+- The number of nodes counts their resistance, not their capacitance. Nodes
+  packed close together lower the cable's impedance: TI's SLLA279A puts half a
+  metre between CAN nodes of 20 pF on a 40 pF/m cable.
+- An isolator, or a slow controller, adds to the round trip of CAN. Shorten
+  the cable to match: 35 ns more per node costs 7 m.
+- CAN FD's fast data phase is not covered, only its arbitration rate.
+- Ground differences, surge protection and isolation are not covered.
+
+### How it was checked
+
+A separate Python calculation gave the same values as the tool in all three
+modes. The makers' own examples come out:
+- TI SLYT324: 549 Ω, 133 Ω, 59.7 Ω at the driver, 10 unit loads.
+- TI SLLA272D, Table 6-1: stubs of 19 ft for a 250 ns edge and 38 ft for
+  500 ns.
+- TI SLLA270, Table 1: 100, 200, 500 and 1000 m at 500, 250, 100 and
+  50 kbit/s. At 1 Mbit/s the tool gives 33.7 to 41.7 m, by the part, for 40 m
+  in the table.
+- Microchip AN754, Example 3, 800 kbit/s: the tool allows the same 750 ns. The
+  example's 50 m, with its 100 ns transceiver, comes out in the Python version;
+  the tool lists no part that fast.
+
+[↑ Index](#index)
+
+---
+
 <a id="basic-calculator"></a>
 ## Calculator
 
@@ -15438,125 +16090,6 @@ The review made these changes:
 
 ---
 
-<a id="loop-4-20"></a>
-## 4-20 mA loop
-
-`calc: loop-4-20` · Tools › Reference
-
-### What it computes
-
-A measurement carried on a 4 to 20 mA current loop. The first row of pills
-chooses the direction: **Value → current** gives the loop current for a
-reading, **Current → value** the reading for a measured current. The second
-row chooses the transmitter: the TI **XTR115**, whose minimum voltage is
-7.5 V, or **another transmitter** whose minimum voltage you enter. From the
-range (the values at 4 mA and at 20 mA), the receiver's sense resistor, the
-loop supply, the wire resistance and any protection drop it gives:
-- **the loop current** or **the value**, shown large, with its share of the
-  span;
-- **the receiver's voltage** across its sense resistor, and its 4 mA and
-  20 mA ends (1 to 5 V across 250 Ω);
-- **the headroom**: what the loop supply has to spare at 20 mA, in red when
-  it falls short, with the supply the loop needs, the most loop resistance it
-  can drive and whether it can still reach NE 43's 21 mA failure signal;
-- **the NAMUR NE 43 band** of the current: measurement, under or over range,
-  between bands, or a failure signal.
-
-The direction, the transmitter, the sense resistor and the loop supply are
-remembered.
-
-### Sources
-
-- **TI XTR115, XTR116 (SBOS124C, January 2000, revised January 2026):** loop
-  supply V+ 7.5 V min., 24 V typ., 36 V max. (40 V absolute maximum); output
-  current linear from 0.25 to 25 mA, over-scale limit 32 mA, under-scale limit
-  0.2 to 0.25 mA. Its "low compliance voltage rating (7.5V)" leaves room for
-  protection: a reverse-polarity diode bridge costs "approximately 1.4V", a
-  series diode 0.7 V. Orderable: XTR115UA/2K5 (active, SOIC-8, RoHS).
-- **TI DAC161S997 (SNAS621A, June 2013, revised December 2014):** default low
-  error current 3.375 mA (3.36 to 3.39), high error current 21.75 mA (21.70
-  to 21.82); a loop error happens when the device cannot sustain its output
-  current, "typically caused by a drop in loop supply, or an increase in load
-  impedance". Orderable: DAC161S997RGHR.
-- **TI SLYT847, "Designing 4mA to 20mA loop-powered transmitters"
-  (Noeman):** loop compliance voltage "is the range of the loop voltage at
-  which the transmitter is functioning"; "the typical loop compliance voltage
-  range is 12V to 36V". That 12 V is the default for another transmitter.
-- **Beckhoff I/O Analog Manual, "NAMUR basic information":** the NE 43
-  boundaries, version of 3 February 2003: failure 0 to 3.6 mA, measurement
-  above 3.8 mA and below 20.5 mA, failure from 21.0 mA. NE 43 itself was not
-  read; this is a maker's summary of it.
-- **TI AFE882H1 (SLASF43A):** its design example asks for output currents
-  "less than 3.6mA and greater than 21mA for NAMUR NE43 sensor-fault signal
-  levels", the same bands.
-
-### What it means
-
-- **A current loop** sends a measurement as a current, not a voltage. The
-  current is the same everywhere around a series loop, so the wire's
-  resistance and the distance do not change the reading, as long as the
-  supply can push the current through.
-- **The live zero.** The bottom of the range is 4 mA, not 0. A two-wire
-  transmitter runs on that minimum current, taken from the loop itself, and
-  a broken wire (0 mA) is told apart from a reading of zero.
-- **The sense resistor** (or burden, or shunt) is where the receiver reads
-  the loop: the current through it makes a voltage, by Ohm's law, which an
-  ADC or a PLC input measures. 250 Ω turns 4 to 20 mA into 1 to 5 V.
-- **Compliance voltage** is the least voltage the transmitter needs across
-  its own terminals to keep regulating the current: 7.5 V for the XTR115.
-- **NAMUR NE 43** is a recommendation of NAMUR, an association of the
-  process industries' automation users. It reserves the currents up to
-  3.6 mA and from 21 mA for failure signals, so a receiver can tell a sensor
-  fault from a reading. Between 3.8 and 4 mA, and between 20 and 20.5 mA, the
-  signal is under or over range but still a measurement.
-
-### Why the formulas are these
-
-    I = 4 mA + 16 mA × (x − x4) / (x20 − x4)
-    x = x4 + (I − 4 mA) / 16 mA × (x20 − x4)
-    Vr = I × Rs
-    Vsupply ≥ Vmin + Vdrop + 20 mA × (Rs + Rwire)      (derived)
-    Rmax = (Vsupply − Vmin − Vdrop) / 20 mA
-
-- **The scaling** is a straight line: 16 mA spans the range from x4, the
-  value at 4 mA, to x20, the value at 20 mA. A range may fall (x20 below x4)
-  for a reverse-acting transmitter.
-- **The supply budget** is Kirchhoff's voltage law around the loop: the
-  supply equals the transmitter's voltage plus the protection drop plus the
-  current times the sense and wire resistances. The transmitter must keep at
-  least its minimum, and the drop is largest at the largest current, so the
-  budget is checked at 20 mA, and again at 21 mA, the lowest NE 43 high
-  failure current. This is derived, not quoted from a source.
-- **The wire resistance** is both conductors, out and back; the Wire sizing
-  tool gives it from the gauge and the length.
-- **Example, a 0 to 100 °C sensor at 25 °C:** 4 + 16 × 25 / 100 = 8 mA,
-  25 % of the span; 8 mA × 250 Ω = 2 V at the receiver. On 24 V with 10 Ω of
-  wire the XTR115 has 24 − 7.5 − 0.02 × 260 = 11.3 V to spare at 20 mA, and the
-  loop could take up to (24 − 7.5) / 0.02 = 825 Ω.
-- **A long line:** 900 Ω of wire and the 250 Ω receiver need 7.5 + 0.02 ×
-  1,150 = 30.5 V at 20 mA, 6.5 V more than a 24 V supply: the transmitter
-  could not reach full scale.
-- **A failure signal:** 3.375 mA, the DAC161S997's default low error
-  current, is under NE 43's 3.6 mA; read as a value it would be −3.91 % of
-  the span, which is why a receiver must check the band before it trusts the
-  reading.
-
-### Limits
-
-- The XTR115's 7.5 V is its minimum on V+; the external transistor and the
-  input circuit around it are as its datasheet shows. Another transmitter's
-  minimum is on its own datasheet.
-- The tool does not model HART signalling, which rides on the loop current.
-- A real transmitter clamps its output (the XTR115 between about 0.2 and
-  32 mA), so a value far outside the range does not give the current the
-  straight line predicts.
-- The NE 43 bands are taken from Beckhoff's summary and TI's AFE882H1; the
-  NE 43 document itself was not read.
-
-[↑ Index](#index)
-
----
-
 <a id="lumen-watt"></a>
 ## Lumen/Watt
 
@@ -16333,129 +16866,6 @@ capacitors.
 - 10 µH + 10 mH is 10.01 mH;
 - a negative value is refused;
 - the remembered connection and tolerance.
-
-[↑ Index](#index)
-
----
-
-<a id="li-charger"></a>
-## Li-ion charger
-
-`calc: li-charger` · Power electronics › Battery
-
-### What it shows
-
-A charger for one 4.2 V lithium cell (Li-ion or LiPo), built around a chip
-whose charge current is set by one resistor. The circuit is drawn with the
-chip's own pin names and numbers, what is given in blue and what is
-calculated in green. Two modes:
-- **Find the resistor** for the charge current you want.
-- **Check a resistor** already on a board, a ready-made module for example.
-
-Five chips, picked in the inputs' heading with the largest current of each:
-MCP73831, TP4056, BQ21040, BQ24074 and BQ25185. The last two also feed your
-circuit while they charge (a "power path").
-
-The boxes: the **cell**'s capacity; the **charge current**, proposed as 0.2C,
-0.5C or 1C until you type your own; the **supply**; the temperature of the
-**air**; and **chip on board**, how many degrees the chip warms for each watt
-(θJA). That last one is proposed from the datasheet; empty the box to get it
-back.
-
-### Sources
-
-Read as text, the circuits as pages.
-- **MCP73831/2 (Microchip, DS20001984H).** Current = 1000 V / resistor, the
-  accuracy, the current at which it stops, and Figure 4-2, how it lowers the
-  current as it warms up, measured on the lines of the drawing.
-- **TP4056 (NanJing Top Power, 3 pages).** Current = 1200 V / resistor. Its
-  own table gives 130 mA at 10 kΩ where the formula gives 120 mA.
-- **BQ21040 (TI, SLUSCE2D), BQ24074 (TI, SLUS810N), BQ25185 (TI,
-  SLUSF65B).** 540, 890 and 300 V / resistor, accuracy, temperature limits,
-  safety timers, and TI's advice to count the heat with a cell at 3.4 V.
-- **AN947 (Microchip, 2004)**, "Power Management in Portable Applications":
-  how a lithium cell is charged, at under 1C and between 0 and 45 °C, and
-  the measured charges of a 1000 mAh cell at 1C and 0.5C.
-
-### What it means
-
-- **C**: the current that would empty the cell in one hour. 500 mA is 0.5C
-  for a 1000 mAh cell. Most cells take 1C at most; the cell's own datasheet
-  decides.
-- **Two parts.** The chip first gives its full current while the cell climbs
-  to 4.2 V, then holds 4.2 V while the current falls. It stops at 7.5 or 10 %
-  of the current. The falling part often takes the longer time, which is why
-  doubling the current does not halve the charge.
-- **Charge time**: from an empty cell to the stop.
-- **Chip, at start**: these chips are linear, so the voltage the cell does
-  not use becomes heat: (supply − cell) × current. It is worst at the start,
-  when the cell is low.
-- **Held back at first to**: a chip that gets too hot lowers the current
-  itself. Nothing breaks, but the charge takes longer. More copper, a lower
-  supply or a package with a metal pad helps.
-- **Cell under 2.5 to 3 V**: a deeply empty cell first gets a small current
-  until it recovers.
-- **Safety timer**: the TI chips give up after a set time, so a very small
-  current for a large cell never finishes. Held back by heat, the BQ21040
-  counts at half speed and the BQ24074 in step with the current; the BQ25185
-  datasheet names no slowing.
-- **Resistor on ILIM**: on the two power-path chips, the most they take from
-  the supply, here just enough for the charge. On the BQ25185 it selects the
-  cell voltage too.
-
-### The charge time
-
-Microchip's curves, read on the lines of the drawings, show that once the
-cell is at 4.2 V the current falls exponentially, and that the charge still
-missing at that moment is the current × the same time constant τ. So:
-
-    Time = capacity / current + τ × (ln(1 / end) − 1),   τ = 45 minutes
-
-| Measured by Microchip | Measured | Calculated |
-| --- | --- | --- |
-| 1000 mAh at 1C, to 10 % | 120 min | 122 min |
-| 1000 mAh at 0.5C, to 10 % | 177 min | 181 min |
-| 180 mAh at 103 mA, to 7.5 % | 177 min | 176 min |
-| 1000 mAh at 500 mA, chip held by heat | 235 min | 198 min |
-
-The fourth cell needed 19 % more time: τ depends on the cell, its age and
-its temperature. Take the result as an estimate. The fit is this manual's,
-not Microchip's.
-
-### Worked examples
-
-**500 mAh from USB, MCP73831.** 0.5C is 250 mA: 1000 / 0.25 = 4 kΩ, so
-4.02 kΩ and 249 mA. At the start the chip turns about (5 − 3.4) × 0.243 =
-0.39 W into heat, which brings it to 75 °C. Time: 3.2 h.
-
-**The trap: a module and a small cell.** TP4056 modules carry 1.2 kΩ, so
-1 A. For a 250 mAh cell that is 4C. Change the resistor: 125 mA takes 9.6 kΩ.
-
-**TI's design, BQ21040.** 540 / 540 mA = 1 kΩ. At 131 °C/W the chip may turn
-only 100 / 131 = 0.76 W into heat in 25 °C air, so it starts at 478 mA.
-
-**From 12 V, BQ25185.** 8.6 V is lost in the chip. At 68 °C/W and a limit of
-100 °C it can lose 1.1 W, so 128 mA instead of 300 mA, and its 6 h timer ends
-before the cell is full. A switching charger is the right tool there.
-
-### How it was checked
-
-- Ten charges were simulated again in a separate Python program: times,
-  starting current and temperature agree.
-- The resistors agree with the datasheets' own examples: 2 kΩ for 500 mA
-  (MCP73831), 1.2 kΩ for 1 A (TP4056), 1 kΩ for 540 mA (BQ21040) and 1 kΩ for
-  300 mA (BQ25185). TI takes 1.13 kΩ for 800 mA with the BQ24074; 1.1 kΩ is
-  slightly closer.
-
-### What it leaves out
-
-- Other cells: 4.35 V types, LiFePO4, and packs of several cells in series,
-  which need a charger for that voltage and a balancer.
-- The few minutes at small current for a deeply empty cell.
-- The current your own circuit takes, which lowers what is left for the cell.
-- The TP4056 datasheet gives no figure for the voltage the chip needs above
-  the cell, and its °C/W is the one printed beside its charge graph.
-- It does not replace the cell's protection circuit: use a protected cell.
 
 [↑ Index](#index)
 
@@ -17498,115 +17908,6 @@ remembered choices; five refusals (the load past stall among them); the four exa
 
 ---
 
-<a id="h-bridge"></a>
-## H-bridge driver
-
-`calc: h-bridge` · Power electronics › Motors
-
-### What it shows
-
-How to drive a DC motor both ways with one chip. The four switches are drawn
-around the motor; those that conduct, and the wires that carry the current,
-are green. The four buttons at the top show the ways to use the bridge:
-- **Forward** and **Reverse**: two switches in diagonal conduct.
-- **Brake**: the two lower ones join the motor's ends, and it stops fast.
-- **Coast**: all four are off, and the motor slows by friction.
-
-"IN1 high, IN2 low" and the 1 and 0 on the drawing are the levels to put on
-the chip's pins. "For the speed" says which pin takes the PWM.
-
-The tool then gives the resistor that sets the current limit, the motor's
-stall current and the chip's temperature. Five drivers are offered:
-
-| Driver | Motor supply | Current limit |
-|---|---|---|
-| TI DRV8871 | 6.5 to 45 V | a resistor on ILIM |
-| TI DRV8876 | 4.5 to 37 V | a resistor on IPROPI, and a voltage on VREF |
-| TI DRV8833 (two bridges) | 2.7 to 10.8 V | a sense resistor under the bridge |
-| TI DRV8838 | 0 to 11 V | none |
-| Toshiba TB6612FNG (two bridges) | 4.5 to 13.5 V | none |
-
-### Sources
-
-- **TI SLVA504A**, "Calculating Power Dissipation for a H-Bridge or Half
-  Bridge Driver": where the heat comes from. Read as text.
-- **TI datasheets DRV8871 (SLVSCY9B), DRV8876 (SLVSDS7B), DRV8833 (SLVSAR1E)
-  and DRV8838 (SLVSBA4F).** The text was read as text; the curves of RDS(on)
-  against temperature were read by eye on the rendered pages.
-- **Toshiba TB6612FNG datasheet (30 June 2007).** Its tables and its power
-  curve were read on the rendered pages.
-
-The order codes are listed as active in TI's datasheets. Toshiba's datasheet
-gives the name TB6612FNG only.
-
-### What it means
-
-**The stall current.** A turning motor makes a voltage against its supply, the
-back-EMF. At rest it makes none, so only the winding's resistance holds the
-current back: 12 V on 2 Ω is nearly 5 A for a motor that runs on 1 A. This
-happens at every start. Measure the winding with an ohmmeter, at several
-positions of the shaft, and keep the lowest value.
-
-**The current limit.** When the current reaches the limit, the chip cuts the
-drive for a moment, then tries again, many times a second. Set it above the
-running current, or it will act while the motor works, and below what the chip
-stands. The tool shows its range: the chip's own spread and the tolerance of
-your resistor.
-
-**Without a limit**, the stall current must stay within the chip's maximum.
-Otherwise only its protection remains, and a design should not count on it.
-The TB6612FNG stands 3.2 A, but for 10 ms.
-
-**The heat.** The current always crosses two switches. Each is a small
-resistance, RDS(on), so the chip heats with the square of the current. RDS(on)
-rises as the chip warms, which heats it more; the tool searches for the
-temperature where the two agree. Above 150 °C the chip may shut down.
-
-### Why the values are these
-
-- **RDS(on)** is the typical value, high side plus low side. "With the highest
-  RDS(on)" repeats the calculation with the datasheet's maximum.
-- **The temperature** uses the maker's figure for its test board (41.1 °C/W
-  for the DRV8871, 44.3, 40.5 and 60.9 for the others). Toshiba gives a power
-  instead: 0.89 W at 25 °C on a 50 × 50 mm board, down to nothing at 150 °C,
-  so 140 °C/W. Your board can be better or worse, and it is the largest
-  unknown here.
-- **"Stalled for long"** is the temperature with the motor blocked, at the
-  limit, once it has settled. A start is short; a blocked motor can stay so.
-- **The PWM's heat** has two parts: the edges, and the dead time, when the
-  current crosses a body diode. TI gives no edge time for the DRV8871, and no
-  diode voltage for the DRV8833 and DRV8838; the row says which part is
-  counted.
-- **The DRV8876's limit** has an accuracy up to 2 A only. Its IPROPI pin gives
-  3 mA at most, so the limit stops at 3 A.
-- **The DRV8833 below 5 V** conducts less well: RDS(on) goes from 0.36 Ω at
-  5 V to 0.45 Ω at 2.7 V.
-
-### Checked against
-
-- TI's DRV8871 example, 0.8 A in air at 58 °C: about 0.72 Ω, 0.46 W and 80 °C.
-  The tool gives 0.723 Ω, 0.463 W and 80 °C, with the resistance of the test
-  board instead of the 48 °C/W of the example.
-- TI's DRV8876 example, 0.5 A in air at 85 °C: 97 °C with 35 °C/W. The tool
-  gives 100 °C with the 44.3 °C/W of the datasheet's table.
-- Thirteen other settings, recalculated with a separate program.
-
-### Limits of this tool
-
-- **One bridge at a time.** The DRV8833 and TB6612FNG hold two; when both
-  work, their heat adds up.
-- The running current is taken as steady. A small motor with a slow PWM has a
-  rippled current, which heats a little more.
-- **The DRV8838's and TB6612FNG's RDS(on)** are given at 5 V. On a lower
-  supply the DRV8838 can heat more.
-- **Decoupling is not drawn.** Every one of these chips needs a ceramic
-  capacitor beside its supply pin and a larger one near it; the datasheets give
-  the values.
-
-[↑ Index](#index)
-
----
-
 <a id="stepper-torque"></a>
 ## Stepper motor torque/step
 
@@ -17880,151 +18181,6 @@ snubber across it", opens the RC snubber tool in its Resistive case with
 this screen's mains voltage, frequency and firing angle. The MOSFET pair
 has one too: it switches off mid-cycle with current flowing, so its button
 opens the RC snubber's MOSFET case, with the cut-off angle and the load.
-
-[↑ Index](#index)
-
----
-
-<a id="power-switch"></a>
-## Power switch
-
-`calc: power-switch` · Power electronics › Switching & control
-
-### What it shows
-
-A switch in the positive supply line, or a part that blocks a battery
-connected backwards: the voltage it loses, how hot it gets, and the current
-that rushes into your circuit's capacitors at turn-on. The circuit is drawn
-with real parts, what is given in blue and what is calculated in green.
-Three modes:
-- **MOSFET**: a P-channel MOSFET (Q1), turned on by a small N-channel one
-  (Q2) that your logic drives. R1 and C1 are calculated.
-- **Load switch**: a chip that holds the MOSFET, its driver and its slow
-  start. The CT capacitor is calculated.
-- **Reverse battery**: a P-channel MOSFET, the LM66100 or a Schottky diode
-  between the battery and your circuit.
-
-The boxes: the **supply**, the **load** (the current of your circuit), the
-**air**, the **output cap** (all the capacitance your circuit puts after the
-switch), the **inrush limit**, and **part on board**, how many degrees the
-part warms for each watt (θJA). The limit follows the load until you type
-your own; empty either of the last two to get the proposal back.
-
-### Sources
-
-Read as text; the circuits and the graphs as pages, the curves measured on
-the lines of the drawings.
-- **AND9093 (onsemi, 2014)**, "Using MOSFETs in Load Switch Applications":
-  the circuit with R1, R2 and C1, and its equations 4 to 9.
-- **SLVA139 (TI, 2003)**, "Reverse Current/Battery Protection Circuits": the
-  MOSFET whose body diode points to the load.
-- **SLVA670A (TI, 2015)**, "Managing Inrush Current".
-- **MOSFETs:** AO3401A and AO4407A (AOS), DMG2305UX, DMP3099L and 2N7002
-  (Diodes Inc).
-- **Load switches (TI):** TPS22918, TPS22919, TPS22810, TPS22965.
-- **Protection:** LM66100 (TI), B340A (Diodes Inc).
-
-### What it means
-
-- **Voltage lost**: resistance × load. The resistance is the worst one of
-  the datasheet, at the tested gate voltage just below yours, raised for the
-  temperature the part reaches. The typical one is shown beside it when the
-  maker gives it.
-- **Gate voltage**: how far the gate is pulled under the source. Too little
-  and the MOSFET is only half on; above the limit it is destroyed. R1 and R2
-  divide the supply so that it lands on a voltage the datasheet tests.
-- **Inrush**: the current that fills the capacitors. Without a slow start it
-  can pull the whole supply down and reset everything else on it.
-- **Inrush, with the spreads**: for the threshold voltages the datasheet
-  allows, C1 at ±10 % and the tolerance of R1. C1 is chosen so that the
-  upper end stays under your limit.
-- **Turning on, turning off**: while the output climbs or falls, the MOSFET
-  holds part of the voltage and carries current. The heat is compared with
-  the single pulse its datasheet allows for that time. Turning off is slower
-  than turning on, because only R2 empties C1: if it is too long, stop the
-  load first. The load is counted as a resistor.
-- **Takes for itself, when on**: what the switch costs a battery.
-- **Battery backwards**: the gate and the source of the MOSFET are then both
-  at ground, so it stays off and holds the whole battery voltage.
-
-A MOSFET has a **body diode** built in. In the switch it points from output
-to supply: switched off, the output can still feed the supply. For
-protection the MOSFET is turned round, drain to the battery, so the same
-diode passes the first current and blocks a reversed battery. It does not
-stop current going back into a battery connected the right way, as when a
-charger feeds the circuit. For that, take the diode, or the LM66100 with its
-CE pin on VOUT.
-
-### The formulas
-
-    Voltage lost = resistance × load          Heat = voltage lost × load
-    R1 = R2 × (supply / gate voltage − 1)     R2 = 100 kΩ
-    Gate current = (supply − VPL) / R1 − VPL / R2
-    Inrush = output capacitance × gate current / (C1 + Crss)
-    Heat of one turn-on = ½ × C × V² + V × load × time / 6
-    Load switch: inrush = 0.8 × C × supply / rise time
-
-- **VPL** is the gate voltage at which the MOSFET just carries the current.
-  onsemi takes the threshold plus load / transconductance; at small currents
-  that is too low, and the real inrush came out up to 21 % under the formula
-  in a simulation. This tool reads VPL on the datasheet's own curve instead.
-- **0.8**: TI measures the rise time from 10 % to 90 %, which is 80 % of the
-  supply. Its TPS22918 and TPS22810 sheets count it the same way; the
-  SLVA670A note uses the whole supply.
-- **R2 = 100 kΩ** is this tool's choice. onsemi advises 1 to 10 kΩ; the
-  larger value keeps the current of Q2 under the 250 µA at which the 2N7002
-  is sure to be on with 2.5 V, so 3.3 V logic is enough, and costs a battery
-  less.
-- **The divider in the reverse mode** appears when a battery 20 % above the
-  voltage typed would pass the gate's limit: a 12 V lead-acid battery is
-  charged at about 14.4 V. That margin is this tool's choice too.
-
-### Worked examples
-
-**5 V, 1 A, AO3401A.** The gate gets 5 / 1.1 = 4.55 V, so the 60 mΩ line of
-the datasheet counts. Warmed to 33 °C that is 62.3 mΩ: 62.3 mV lost, 62 mW.
-C1 = 47 nF fills 100 µF in 0.7 ms with 0.7 A, 0.9 A at worst.
-
-**24 V, AO4407A.** Its gate takes 25 V. R1 = 20 kΩ with R2 = 100 kΩ leaves
-20 V on the gate, where the datasheet gives 11 mΩ.
-
-**TI's 12 V design, TPS22810.** 4.7 nF on CT: 957 µs, so 0.8 × 22 µF × 12 V
-/ 957 µs = 221 mA. TI prints 220 mA.
-
-**A Li-ion cell, DMG2305UX.** At 3.7 V only the 2.5 V line of the datasheet
-is sure: 100 mΩ, so 104 mV at 1 A. A B340A Schottky diode loses 0.38 V, a
-tenth of the battery.
-
-**The trap.** A TPS22919 may have 292 mΩ when hot. With 1.4 A in 70 °C air
-it would pass its 125 °C limit. The 92.5 mΩ typical figure hides this: design
-with the worst case.
-
-### How it was checked
-
-- **The turn-on** was simulated step by step in a separate Python program,
-  with the datasheet curves. Five cases, the four MOSFETs from 3.3 to 24 V:
-  inrush within 3.1 %, heat within 1 %.
-- **onsemi's example** gives 10.8 nF with its own formula, as printed.
-- **TI's scope pictures**, 22 µF: TPS22918 with 220 pF, 130 mA measured,
-  135 mA here; TPS22810 with 4.7 nF, about 225 mA read, 221 mA here;
-  TPS22965 with 220 pF, about 110 mA at its highest, 154 mA here.
-- **Voltage, heat and temperature** of 13 cases were calculated again
-  separately, and agree.
-
-### What it leaves out
-
-- **The rise of a real chip.** TI's times are typical. In SLVA670A a
-  TPS22965 rose in 83 µs without CT, where its table says 136 µs. That is
-  why a CT is always fitted, and why a margin is wise.
-- **The board.** The °C/W of the datasheets are for 0.5 to 1 square inch of
-  copper (MOSFETs) or TI's standard board. On the smallest pads the DMG2305UX
-  and DMP3099L reach about 210 °C/W, from their own safe-area graphs.
-- **Car batteries.** Their voltage spikes need a clamp; the 30 V parts here
-  are not meant for that.
-- **N-channel switches with a charge pump**, current limiting, and the
-  MOSFET's leakage when off.
-- **The Schottky diode's** voltage is the typical one at 25 °C; the worst is
-  0.50 V at 3 A.
 
 [↑ Index](#index)
 
@@ -18316,159 +18472,6 @@ empirical, and Paktron advises checking the result on an oscilloscope.
   contact are a different design, not covered here.
 - The MOSFET case takes the load as a resistor with a wiring inductance in
   series; an inductive load on a trailing-edge dimmer stores far more energy.
-
-[↑ Index](#index)
-
----
-
-<a id="relay-driver"></a>
-## Relay driver
-
-`calc: relay-driver` · Power electronics › Switching & control
-
-### What it computes
-
-A relay coil switched from a microcontroller pin. The first row of pills
-chooses the switch: an onsemi **2N3904** NPN transistor, or a Vishay
-**SQ2364EES** logic-level N-MOSFET (see *The MOSFET option*). The second row
-chooses the suppression across the coil: a flyback **Diode**, or a
-**Diode + zener**. For the transistor, from the relay, the coil supply and the
-pin's high voltage it gives:
-- **the base resistor Rb**, shown large: the standard value, in the series
-  the tolerance select names (±5 % · E24 by default), at or below the one that
-  saturates the transistor;
-- **the coil current**, **the current from the pin** and **the diode**;
-- the coil voltage as a share of its rating, in red under the 70 % the relay
-  needs to operate or over its 130 % maximum;
-- the base current, the transistor's loss, the diode and zener to order, the
-  collector's peak at turn-off (red over the 2N3904's 40 V) and the release
-  time.
-
-The relay is an **Omron G5RL-1-E 12 VDC** or **24 VDC**, or **another relay**
-whose rated coil voltage and resistance you enter (its must-operate and
-maximum voltages are then not checked: they are on its own data sheet). The
-coil supply follows the relay's rating until you type your own. The
-switch, the suppression, the relay, the tolerance and the pin voltage are
-remembered.
-
-### Sources
-
-- **Omron G5RL datasheet** (an RS copy), the DC coils: 12 VDC, 33.3 mA,
-  360 Ω and 24 VDC, 16.7 mA, 1,440 Ω, rated current ±10 % at 23 °C; must
-  operate 70 % of rated (max.), must release 10 % (min.), maximum 130 %;
-  about 400 mW; operate time 15 ms max., release time 5 ms max.
-- **onsemi 2N3903/D, Rev. 9 (August 2021)**, the 2N3904: VCEO 40 V, IC
-  200 mA; VCE(sat) at most 0.2 V at 10 mA / 1 mA and 0.3 V at 50 mA / 5 mA;
-  VBE(sat) at most 0.85 V and 0.95 V at the same; ordering codes 2N3904G
-  (bulk) and 2N3904RLRAG (tape and reel).
-- **Panasonic, relay "Cautions for use"** (industry.panasonic.com): a diode
-  across an inductive load "further delays the release time ... (2 to 5 times
-  the release time listed in the catalog)"; in electronic circuits its reverse
-  breakdown "of about 2 to 3 times the power supply voltage", its forward
-  current at least the load current; a diode and zener circuit is "effective
-  when the release time in the diode circuit is too long", with a zener
-  voltage "about the same as the power supply voltage". Its application
-  circuits page: drive the relay from the collector, so it always gets its
-  full voltage, and a diode is "absolutely necessary" against the coil's
-  surge.
-- **Vishay 1N4148, Rev. 1.6 (7 November 2024):** VR 75 V, IF(AV) 150 mA,
-  VF at most 1 V at 10 mA; 1N4148-TAP.
-- **Vishay 1N4001 to 1N4007 (29 April 2020):** VRRM 50 to 1000 V, IF(AV)
-  1 A, VF at most 1.1 V at 1 A; for example 1N4001-E3/54.
-- **Vishay 1N4728A to 1N4761A, Rev. 2.7 (7 November 2024):** 1.3 W zeners,
-  3.3 to 75 V; ordering with -TAP or -TR.
-- **Vishay SQ2364EES, S22-0167-Rev. B (14 February 2022):** VDS 60 V, VGS
-  ±8 V, VGS(th) 0.46 to 1 V; RDS(on) at most 0.240 Ω at VGS = 4.5 V and
-  0.245 Ω at VGS = 1.5 V (ID = 2 A), 0.460 Ω at 4.5 V and 125 °C; ID 2 A;
-  gate leakage at most ±100 nA at ±3 V. **Vishay 79771 (Rev. A,
-  9 November 2020):** a SOT-23 part is ordered as its number plus -T1_GE3
-  or -T1_BE3, so SQ2364EES-T1_GE3.
-
-### What it means
-
-- **A relay** is an electromagnet that moves a contact. Current in its coil
-  pulls the armature in; below its must-release voltage the spring lets it
-  go.
-- **The transistor as a switch.** A microcontroller pin cannot supply a coil's
-  tens of milliamps, so it drives the base of an NPN transistor that switches
-  the coil. Driven hard enough, the transistor **saturates**: it drops only
-  VCE(sat) and the coil gets nearly the whole supply.
-- **Forced gain.** The datasheet gives the saturation figures with the base
-  current a tenth of the collector current, IC / IB = 10. That is the design
-  rule here: far more base current than the transistor's gain would need, so
-  it stays saturated whatever its own gain.
-- **The flyback diode.** A coil is an inductor. When the transistor turns
-  off, the coil keeps its current flowing and the collector voltage jumps far
-  above the supply, enough to destroy the transistor. A diode across the coil,
-  cathode to the supply, gives the current a path and holds the collector one
-  diode drop above the supply.
-- **Release time.** With the diode the coil's current dies slowly, so the
-  relay lets go later: Panasonic gives 2 to 5 times the catalog's release
-  time. A zener in series with the diode lets the collector rise to the
-  supply plus the zener voltage while the current dies, and the relay releases
-  faster.
-
-### Why the formulas are these
-
-    Ic   = (Vs − VCE(sat)) / Rcoil
-    Ib   = Ic / 10
-    Rb  ≤ (Vpin − VBE(sat)) / Ib       (the standard value at or below)
-    Diode: VR ≥ 3 Vs,  IF ≥ Ic
-    Zener: Vz ≤ Vs, and Vs + VF + Vz below 40 V
-    Peak VCE = Vs + VF (+ Vz)
-
-- **The saturation figures** are taken from the datasheet's two rows: 0.2 V
-  and 0.85 V when the coil current is up to 10 mA, 0.3 V and 0.95 V above,
-  up to 50 mA. Beyond 50 mA the datasheet gives no saturation figure, and the
-  tool refuses currents over the 2N3904's 200 mA.
-- **The base resistor** is rounded down, never up: a little more base current
-  keeps the transistor saturated, a little less might not.
-- **The diode** is the 1N4148 when three times the supply is within its 75 V
-  and the coil current within its 150 mA; otherwise the first 1N400x whose
-  VRRM is three times the supply. Panasonic's "2 to 3 times" is taken at its
-  top.
-- **The zener** is the largest of the 1N4728A to 1N4761A series at or below
-  the supply, as Panasonic advises, and low enough that the collector stays
-  below the 2N3904's 40 V at turn-off.
-- **Example, a G5RL 12 VDC from a 3.3 V pin:** 33.3 mA would flow at the full
-  supply, over 10 mA, so VCE(sat) = 0.3 V and VBE(sat) = 0.95 V; Ic = 11.7 V /
-  360 Ω = 32.5 mA, Ib = 3.25 mA, Rb ≤ 2.35 V / 3.25 mA = 723 Ω: 680 Ω in
-  E24, so the pin gives 3.46 mA. The coil gets 11.7 V, 97.5 % of its rating.
-- **With a 24 V relay and a zener:** 24 V plus 1 V of diode leaves 15 V
-  under 40 V; the largest zener below that is 13 V (1N4743A), a 38 V peak.
-
-### The MOSFET option
-
-Many current designs switch a relay with a logic-level N-MOSFET instead of
-a transistor. Its gate draws no current once charged, only leakage, so the
-pin drives it directly: no base resistor, and almost no load on the pin. It
-has to be specified fully on at the pin's voltage, which is what the
-SQ2364EES offers: its on-resistance is given from a gate voltage of 1.5 V,
-so a 1.8, 3.3 or 5 V pin drives it fully, and its gate takes up to 8 V.
-
-    Ic  = Vs / (Rcoil + RDS(on))      (0.245 Ω under 4.5 V of gate, 0.240 Ω from it)
-    VDS = Ic × RDS(on)
-    Zener: Vz ≤ Vs, and Vs + VF + Vz below 60 V
-
-- **Example, the G5RL 12 VDC from a 3.3 V pin:** 12 V / (360 + 0.245) Ω =
-  33.3 mA, and 8.16 mV across the MOSFET: the coil gets 99.9 % of its
-  rating, against 97.5 % with the 2N3904's 0.3 V.
-- **The zener** has more room: below 60 V rather than 40 V, so a 24 V coil
-  can take a 24 V zener (1N4749A), a 49 V peak.
-- **Hot,** at 125 °C, RDS(on) nearly doubles to 0.46 Ω at most, still
-  negligible beside a coil of hundreds of ohms.
-- The flyback diode is as necessary as with the transistor: the coil's
-  surge would otherwise exceed the MOSFET's 60 V.
-
-### Limits
-
-- The switches are the 2N3904 and the SQ2364EES only; other parts have their
-  own ratings.
-- The coil's resistance rises as it warms, which lowers its current; the
-  datasheet figures are at 23 °C.
-- The release times are Panasonic's general ratio applied to the G5RL's
-  catalog figure, not measurements; with a zener Panasonic gives no figure.
-- The pin's own current limit is the microcontroller's: check its datasheet.
 
 [↑ Index](#index)
 
