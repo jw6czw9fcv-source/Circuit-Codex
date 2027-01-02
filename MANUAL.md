@@ -88,6 +88,7 @@ will key on, since that is the id the app already holds for each tool.
 - Op-amps → [Differentiator](#differentiator)
 - Op-amps → [Summing](#summing)
 - Op-amps → [Differential](#differential)
+- Audio → [Audio amplifier](#audio-amp)
 - Filters → [RC filter](#rc-filter)
 - Filters → [RL filter](#rl-filter)
 - Filters → [LC filter](#lc-filter)
@@ -6409,6 +6410,155 @@ The review made these changes:
 - It limited the units to real ones and remembers them.
 - It rewrote the note in plain words and added examples.
 - The tool was renamed Differential.
+
+[↑ Index](#index)
+
+---
+
+<a id="audio-amp"></a>
+## Audio amplifier
+
+`calc: audio-amp` · Analog & sensors › Audio
+
+### What it shows
+
+The chip that drives a speaker from a small signal: a microcontroller's sound
+output, a phone, a mixer. The tool gives the real power, how loud it is, and
+every part of the circuit, drawn with its pin numbers. Three modes:
+- **Small, 5 V**: the PAM8302A, one speaker, 2.5 to 5.5 V, for a lithium cell
+  or a USB supply.
+- **LM386**: one speaker, 4 to 12 V, 8 pins that fit a breadboard.
+- **Large, 24 V**: the TPA3118D2, two speakers, 4.5 to 26 V.
+
+The boxes: the **supply**; the **signal**, the largest voltage of your source
+in volts rms (what a multimeter reads on a tone); the lowest tone you want,
+**bass from**, which starts at the speaker's own resonance. The menu holds seven
+real speakers, or your own: its ohms, the watts it takes, and its loudness for
+1 W at 1 m.
+
+The chart gives the power at every supply voltage. The dashed line is the most
+the speaker takes.
+
+### The words
+
+- **Clean power**: the most the amplifier gives before the tops of the wave are
+  cut off. The makers give it at 1 % distortion. Their larger figure, at 10 %,
+  is 1.25 times that, and sounds rough.
+- **Class D**: the output switches fully on and off, hundreds of thousands of
+  times a second. Little is lost as heat. The LM386 is of the older kind, class
+  AB, which loses as much as it gives or more.
+- **Bridge**: both speaker wires are driven, in opposite directions. The speaker
+  gets twice the voltage, so four times the power, and needs no large capacitor.
+  Neither wire may touch ground.
+- **Resonance**: the tone below which a speaker gives little sound.
+
+### Sources
+
+- **PAM8302A** (Diodes, DS41333 Rev. 6, May 2021), read as text, its curves from
+  the page images: power into 4 and 8 Ω at 3.6 and 5 V, gain, pins, losses.
+- **LM386** (TI, SNAS545D, August 2023): gain and limits as text. Its power
+  comes from Figure 6-3, output swing against supply, read by eye from the page
+  image for each volt and for 4, 8, 16 Ω and no load.
+- **TPA3118D2** (TI, SLOS708G, December 2017): the power equation, the gain
+  table, the output filter and the pins as text, the losses from its curves.
+- **Speakers**: the sheets or pages of Same Sky, PUI Audio and Visaton.
+
+All power figures are typical values at 25 °C; the makers promise less, or
+nothing.
+
+### The formulas
+
+    Peak = supply × speaker ÷ (speaker + chip)        small and large
+    Clean power = peak² ÷ (2 × speaker)
+    Clean power = swing² ÷ (8 × speaker)              LM386
+    Loudness = dB for 1 W at 1 m + 10 × log(power) − 20 × log(metres)
+
+"Chip" is the resistance inside the chip. For the PAM8302A it is worked out from
+the maker's own power figures: about 1 Ω with a 4 Ω speaker and 0.8 Ω with 8 Ω,
+a little more on a low supply. For the TPA3118D2 it is 0.62 Ω with the coils,
+chosen to match TI's table.
+
+    Gain, PAM8302A = 150 kΩ ÷ (10 kΩ + R)
+    Gain, LM386 = 30 kΩ ÷ (150 Ω + 1.35 kΩ ∥ R)
+    Input capacitor = 1 ÷ (2π × bass × input resistance)
+    Output capacitor, LM386 = 1 ÷ (2π × bass × speaker)
+
+The tool sets the gain so that your largest signal just reaches the clean power,
+or the speaker's limit if that is lower. Resistors and capacitors are the next
+standard value up. The TPA3118D2 has only four gains: the tool takes the lowest
+one that reaches full power, so it can go past a small speaker's limit. It then
+says how large the signal may be.
+
+**LM386, pins 1 and 8.** TI prints a gain of 50 for 1.2 kΩ. Its internal
+resistors give 38 for 1.2 kΩ, and 50 for 680 Ω. The tool follows the resistors.
+
+### Loudness
+
+Makers measure at different distances. To compare, the tool brings every speaker
+to 1 W at 1 m: a figure given at 10 cm loses 20 dB, and at 50 cm 6 dB. That is why
+a 15 mm speaker sold as "91 dB" gives 72.5 dB here.
+
+The result holds straight in front, outdoors or close by, and above the
+resonance. In a room, echoes add to it. The small speakers need a closed box
+behind them: the Same Sky CMS-15118D was measured in one of 1 cm³.
+
+### Heat and current
+
+Music uses on average about an eighth of the power of a steady tone at the same
+peak: the usual rule for heat and battery life. The tool gives both. It warns when the
+chip passes its limit with 40 °C of air around it: 125 °C for the PAM8302A, 150 °C
+for the two others, and 1.25 W for the LM386. The temperature rise uses the
+maker's figure for its test board: 115, 53.4 and 22 °C per watt. The last one
+needs the metal pad soldered to a wide copper area.
+
+### The circuits
+
+- **PAM8302A**: two equal capacitors and resistors. The unused input goes to the
+  ground of the source. Its output needs no filter with short wires; for long
+  wires, Diodes adds ferrite beads.
+- **LM386**: TI's circuit, with a 10 kΩ volume control. The resistor in front of it
+  brings your signal down. The 100 µF on the supply is our choice; TI's circuit
+  shows none. 10 µF on pin 7 keeps supply noise out of the sound.
+- **TPA3118D2**: one channel is drawn. The right one is the same: inputs on pins
+  4 and 5, outputs on 27 and 29, boot capacitors on 26 and 30. AVCC (17) and
+  the other supply pins (19, 31, 32) go to the supply, grounds 22, 25 and 28 to
+  ground. Each channel's supply pins get their own 220 µF and 0.1 µF. SYNC
+  (16) stays open with one chip. FAULTZ (3) goes low on a fault: it needs a
+  pull-up resistor if you read it. TI's own board also has small parts against
+  radio noise (3.3 Ω with 10 nF, and 1 nF), not drawn here.
+
+### Worked examples
+
+**A 3.3 V chip's sound output.** Its full swing is 3.3 V peak to peak, 1.17 V rms.
+On 5 V into 8 Ω the chip gives 1.3 W clean, 3.22 V rms. The gain needed is 2.76:
+150 kΩ ÷ 2.76 − 10 kΩ = 44.4 kΩ, so 45.3 kΩ. Loudness: 78 + 10 × log(1.26) =
+79 dB at 1 m.
+
+**The same on a lithium cell.** 3.7 V gives 0.69 W, about half, and 76 dB. The ear
+hardly hears 3 dB.
+
+**Two speakers on 24 V.** 24 × 8 ÷ 8.62 = 22.3 V peak, 31 W in each. From 1.23 V
+it needs 15.7 V rms, a gain of 12.8: 20 dB is only 10, so 26 dB.
+
+**The trap: 4 Ω on an LM386.** One expects twice the power of 8 Ω. At 9 V it is
+0.39 W against 0.56 W: the chip cannot give the current, and runs hotter.
+
+### How it was checked
+
+Sixteen designs were calculated again in a separate Python program, with the
+datasheet figures typed a second time: power, loudness, gain parts and
+capacitors agree. Against the makers' own figures, at 10 % distortion: LM386,
+0.313 W (TI 0.325) at 6 V and 0.696 W (0.7) at 9 V; TPA3118D2 into 4 Ω, 24.3 W (25) at
+14.4 V and 51.7 W (50) at 21 V.
+
+### What it leaves out
+
+- The box of the speaker, which decides much of the bass.
+- Headphones, and speakers under 4 Ω.
+- A digital input (I2S). These three chips take an analog signal; a
+  microcontroller's PWM output needs a low-pass filter first.
+- A weak supply. At full power a 9 V battery drops well below 9 V: type the
+  voltage it really holds.
 
 [↑ Index](#index)
 

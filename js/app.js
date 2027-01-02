@@ -787,6 +787,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "level-shifter") return renderLevelShifter(domain, tool, favId);
   if (calcId === "diff-bus") return renderDiffBus(domain, tool, favId);
   if (calcId === "current-sense") return renderCurrentSense(domain, tool, favId);
+  if (calcId === "audio-amp") return renderAudioAmp(domain, tool, favId);
   if (calcId === "inst-amp") return renderInstAmp(domain, tool, favId);
   if (calcId === "li-charger") return renderLiCharger(domain, tool, favId);
   if (calcId === "solar-battery") return renderSolarBattery(domain, tool, favId);
@@ -38963,6 +38964,267 @@ function renderSolarBattery(domain, tool, favId) {
         const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
         // an emptied proposal comes back
         state[key] = BOX[key] && Number.isNaN(v) ? null : key === "i" ? v / dmul() : key === "q" || key === "imp" ? v / mul() : key === "cold" && tF() ? (v - 32) / 1.8 : v;
+        show();
+      };
+      if (BOX[key]) el.onblur = () => { if (state[key] === null) el.value = BOX[key](); };
+    });
+  }
+
+  paint();
+}
+
+// ---------- Audio amplifier ----------
+// Read this session. PAM8302A (Diodes DS41333 Rev. 6, May 2021): power at 1 % and 10 % into 4 and 8 ohm at 3.6 and 5 V, gain 150k / (10k + R), pins, 115 C/W (SO-8); efficiency and
+// quiet current from its curves, rendered. LM386 (TI SNAS545D, August 2023): Figure 6-3 (output swing against supply, for 4, 8, 16 ohm and no load) rendered and read at each volt;
+// gain from its internal resistors; 1.25 W and 53.4 C/W (PDIP). TPA3118D2 (TI SLOS708G, December 2017): power equation of 7.3.4, gain table, input impedances, filter of Figure 35, pins,
+// 22 C/W on TI's board; the series resistance is set to match its table (25 W at 14.4 V and 50 W at 21 V, 4 ohm, 10 %), the losses to its efficiency curves.
+// Ten per cent distortion gives 1.25 times the clean power (TI, same page).
+const AA_CHIPS = {
+  pam: { label: "PAM8302A", order: "Diodes PAM8302AADCR", v: 5, lo: 2.5, hi: 5.5, vin: 1.17, spk: "cms40", theta: 115, hot: 125 },
+  lm: { label: "LM386", order: "TI LM386N-1/NOPB", v: 9, lo: 4, hi: 12, vin: 0.316, spk: "fr8", theta: 53.4, hot: 150 },
+  tpa: { label: "TPA3118D2", order: "TI TPA3118D2DAP", v: 24, lo: 4.5, hi: 26, vin: 1.23, spk: "bg20", theta: 22, hot: 150 },
+};
+// Speakers from their makers' sheets; db: the loudness for 1 W at 1 m, worked out where the sheet gives another distance or power (20 log of the distance); f: resonance.
+const AA_SPEAKERS = {
+  cms15: { label: "0.7 W, 15 mm, 8 Ω", name: "Same Sky CMS-15118D-L100", z: 8, w: 0.7, db: 72.5, f: 950, said: "91 dB, 0.7 W at 10 cm" },
+  cms40: { label: "2 W, 40 mm, 8 Ω", name: "Same Sky CMS-402811-28SP", z: 8, w: 2, db: 78, f: 450, said: "84 dB, 1 W at 50 cm" },
+  as04: { label: "3 W, 40 mm, 4 Ω", name: "PUI Audio AS04004PO-2-R", z: 4, w: 3, db: 76, f: 466, said: "82 dB, 1 W at 50 cm" },
+  fr8: { label: "10 W, 8 cm, 8 Ω", name: "Visaton FR 8, 2008", z: 8, w: 10, db: 86, f: 150, said: "86 dB, 1 W at 1 m" },
+  fr10: { label: "30 W, 10 cm, 8 Ω", name: "Visaton FR 10, 2021", z: 8, w: 30, db: 86, f: 90, said: "86 dB, 1 W at 1 m" },
+  dx10: { label: "50 W, 10 cm, 4 Ω", name: "Visaton DX 10, 4610", z: 4, w: 50, db: 88, f: 110, said: "88 dB, 1 W at 1 m" },
+  bg20: { label: "40 W, 20 cm, 8 Ω", name: "Visaton BG 20, 3020", z: 8, w: 40, db: 92, f: 38, said: "92 dB, 1 W at 1 m" },
+};
+const AA_SWING = { 4: [2.05, 2.45, 2.83, 3.14, 3.37, 3.52, 3.59, 3.59, 3.58], 8: [2.25, 3.12, 4, 4.76, 5.45, 5.97, 6.33, 6.52, 6.56], 16: [2.5, 3.4, 4.35, 5.28, 6.25, 7.16, 8.1, 9.06, 10], none: [2.8, 3.83, 4.9, 5.85, 6.87, 7.8, 8.68, 9.5, 10.3] }; // volts peak to peak, at 4 to 12 V
+const AA_GAINS = [{ db: 20, g: 10, zi: 60e3, r1: "5.6 kΩ", r2: "" }, { db: 26, g: 19.95, zi: 30e3, r1: "20 kΩ", r2: "100 kΩ" }, { db: 32, g: 39.81, zi: 15e3, r1: "39 kΩ", r2: "100 kΩ" }, { db: 36, g: 63.1, zi: 9e3, r1: "47 kΩ", r2: "75 kΩ" }];
+const AA_NOTE = "Clean power is the most the amplifier gives before the tops of the sound are cut off (clipping, 1 % distortion); past it you gain a little loudness and much noise. Signal is the largest voltage of your source, in volts rms, the value a multimeter reads on a tone: about 0.32 V for a home line output, 1.23 V for a studio one, 1.17 V for a 3.3 V converter at full scale. Loudness is in dB, straight in front of the speaker, in the open and above its resonance, the tone below which it gives little sound: twice the power adds only 3 dB, and ten times sounds about twice as loud. Music uses on average about an eighth of the power of a steady tone. ";
+const AA_NOTES = {
+  pam: "Class D: the output switches about 250,000 times a second, so little power is lost as heat. Both speaker wires are driven: neither may touch ground. A capacitor and a resistor on each input set the bass and the gain; the unused input goes to the source's ground. SD low turns the chip off.",
+  lm: "The oldest and simplest: it works on a breadboard, but wastes more than it gives. Its gain is 20 with pins 1 and 8 open; a resistor and 10 µF between them raise it to 200 at most. The large capacitor keeps the supply voltage away from the speaker and sets the bass. 10 Ω and 47 nF keep the chip from oscillating.",
+  tpa: "Class D, for two speakers: the drawing shows the left one, and the right one is the same on pins 4, 5 and 26 to 30. Both speaker wires are driven: neither may touch ground. The coils and capacitors take the switching out before the speaker wires. The gain has four steps, read once at power-up. The metal pad under the chip carries the heat and must be soldered to a wide copper area.",
+};
+
+function renderAudioAmp(domain, tool, favId) {
+  const C = "audio-amp", TOLS = [1, 5];
+  const state = {
+    mode: pref(C, "mode", "pam", Object.keys(AA_CHIPS)), spk: "", tol: pref(C, "tol", 1, TOLS), su: pref(C, "su", "", ["m", ""]),
+    v: 5, vin: 1, z: 8, w: 5, db: 85,
+    f: null, // null: the speaker's own resonance, until a value is typed
+  };
+  const chip = () => AA_CHIPS[state.mode], is = (m) => state.mode === m, own = () => state.spk === "own";
+  const start = () => { state.v = chip().v; state.vin = chip().vin; state.f = null; };
+  start(); state.spk = pref(C, "spk", chip().spk, [...Object.keys(AA_SPEAKERS), "own"]);
+  const n2 = (v) => String(Number(v.toPrecision(2))), n3 = (v) => String(Number(v.toPrecision(3))), V = (v) => (v < 0.9995 ? `${n3(v * 1000)} mV` : `${n3(v)} V`), W = (p) => (p < 0.9995e-3 ? `${n3(p * 1e6)} µW` : p < 0.9995 ? `${n3(p * 1000)} mW` : `${n3(p)} W`), A = (i) => (i < 0.9995 ? `${n3(i * 1000)} mA` : `${n3(i)} A`), dB = (x) => `${Math.round(x)} dB`, Hz = (f) => `${n3(f)} Hz`, R = (r) => formatOhms(Number(r.toPrecision(3)));
+  const F = (c) => { const e = c * (1 + 1e-9); return e >= 1e-3 ? `${n3(c * 1e3)} mF` : e >= 1e-6 ? `${n3(c * 1e6)} µF` : e >= 1e-9 ? `${n3(c * 1e9)} nF` : `${n3(c * 1e12)} pF`; };
+  const fmt = boxFmt, mul = () => (state.su === "m" ? 1000 : 1), lerp = (x, a, b, p, q) => p + ((q - p) * (x - a)) / (b - a), at = (list, x) => { const i = Math.max(0, Math.min(list.length - 2, Math.floor(x))); return list[i] + (list[i + 1] - list[i]) * (x - i); };
+  const S = () => (own() ? { name: "your speaker", z: state.z, w: state.w, db: state.db, f: 100 } : AA_SPEAKERS[state.spk]), bass = () => (state.f === null ? S().f : state.f);
+
+  // ---------------- the numbers ----------------
+  // the clean power into a speaker of z ohms from a supply of v volts
+  function clean(v, z) {
+    if (is("lm")) {
+      const g = 1 / z, s = (key) => at(AA_SWING[key], v - 4), pp = g > 1 / 8 ? lerp(g, 1 / 8, 1 / 4, s(8), s(4)) : g > 1 / 16 ? lerp(g, 1 / 16, 1 / 8, s(16), s(8)) : lerp(g, 0, 1 / 16, s("none"), s(16));
+      return (pp * pp) / (8 * z);
+    }
+    // the resistance in the chip, from the maker's own power figures
+    const rs = is("tpa") ? 0.62 : lerp(Math.min(z, 8), 4, 8, lerp(v, 3.6, 5, 1.225, 1), lerp(v, 3.6, 5, 0.931, 0.771));
+    return Math.pow((v * z) / (z + rs), 2) / (2 * z);
+  }
+  const quiet = (v) => (is("pam") ? at([1.2, 1.95, 2.5, 2.75, 3.15, 3.55, 4.1], (v - 2.5) * 2) : is("lm") ? 3.5 + 0.15 * (v - 4) : lerp(Math.max(12, v), 12, 24, 20, 32)) / 1000;
+  // the heat in the chip for p watts in each speaker
+  function heat(p, v, z) {
+    if (is("lm")) return v * (Math.sqrt(2 * p * z) / (Math.PI * z) + quiet(v)) - p;
+    return is("tpa") ? 1.3 * Math.pow(v / 24, 1.5) + (2 * p * 0.42) / z : v * quiet(v) + (p * lerp(Math.min(z, 8), 4, 8, 0.94, 0.64)) / z;
+  }
+  const E6 = [1, 1.5, 2.2, 3.3, 4.7, 6.8], capUp = (c) => { const d = Math.pow(10, Math.floor(Math.log10(c) + 1e-9)), m = E6.find((x) => x >= (c / d) * 0.999); return m ? m * d : 10 * d; };
+  const corner = (r, c) => 1 / (2 * Math.PI * r * c), std = (r) => ceilESeries(r, eSeriesForTolerance(state.tol));
+  function problem() {
+    const c = chip(), s = S();
+    if (!(state.v > 0)) return "Enter the supply voltage.";
+    if (state.v < c.lo || state.v > c.hi) return `The ${c.label} works from ${n3(c.lo)} to ${n3(c.hi)} V.`;
+    if (!(state.vin > 0)) return "Enter the largest signal of your source.";
+    if (!(s.z > 0 && s.w > 0)) return "Enter the ohms and the watts of your speaker.";
+    if (s.z < 4 || s.z > 32) return "These amplifiers take speakers of 4 to 32 Ω.";
+    if (!(s.db >= 40 && s.db <= 120)) return "Enter a loudness of 40 to 120 dB for 1 W at 1 m.";
+    if (!(bass() >= 10 && bass() <= 5000)) return "Enter a lowest tone of 10 to 5000 Hz.";
+    return "";
+  }
+  // worked out once for the drawing and the answers
+  let last = "", kept = null;
+  const calc = () => { const key = JSON.stringify(state); if (key !== last) { last = key; kept = work(); } return kept; };
+  function work() {
+    const s = S(), z = s.z, top = clean(state.v, z), goal = Math.min(top, s.w), vo = Math.sqrt(goal * z), ask = vo / state.vin, k = { s, z, top, held: s.w < top * 0.999 };
+    if (is("pam")) {
+      const r = 150e3 / ask - 10e3;
+      k.r = r > 100 ? std(r) : 0; k.g = 150e3 / (10e3 + k.r); k.c = capUp(corner(10e3 + k.r, bass())); k.fl = corner(10e3 + k.r, k.c);
+    } else if (is("lm")) {
+      // the 10 k volume control in parallel with the chip's 50 k input
+      const load = 1e4 / 1.2; k.g = 20; k.r = 0; k.rg = 0;
+      if (ask < 20) { const r = load * (20 / ask - 1); k.r = r > 100 ? std(r) : 0; }
+      else if (ask >= 200) { k.g = 200; k.short = true; }
+      else { const zg = 30000 / ask - 150, r = zg < 1310 ? (zg * 1350) / (1350 - zg) : Infinity; if (r < 50e3) { k.rg = std(r); k.g = 30000 / (150 + (k.rg * 1350) / (k.rg + 1350)); } }
+      k.part = load / (load + k.r); k.c2 = capUp(corner(z, bass())); k.c = capUp(corner(k.r + load, bass() / 10)); k.fl = corner(z, k.c2);
+    } else {
+      const step = AA_GAINS.find((a) => a.g >= ask * 0.999) || AA_GAINS[3];
+      k.step = step; k.g = step.g; k.c = capUp(corner(step.zi, bass())); k.fl = corner(step.zi, k.c);
+    }
+    k.g *= k.part || 1; // from the source to the speaker
+    k.p = Math.min(top, Math.pow(k.g * state.vin, 2) / z); k.small = k.p < goal * 0.9; k.over = k.p > s.w * 1.02;
+    k.full = Math.sqrt(Math.min(top, s.w) * z) / k.g; k.spl = s.db + 10 * Math.log10(k.p); k.n = is("tpa") ? 2 : 1;
+    k.loss = heat(k.p, state.v, z); k.soft = heat(k.p / 8, state.v, z); k.i = (k.n * k.p + k.loss) / state.v; k.im = ((k.n * k.p) / 8 + k.soft) / state.v;
+    const bad = (x) => (is("lm") && x > 1.25) || 40 + x * chip().theta > chip().hot; k.hot = bad(k.loss); k.cook = bad(k.soft);
+    return k;
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A", AMBER = "#EF9F27";
+  const lbl = (id, x, y, t, c, a = "middle", bar = false) => `<text${bar ? ' text-decoration="overline"' : ""}${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE, more = "") => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"${more}/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`, port = (x, y) => `<circle cx="${x}" cy="${y}" r="3" stroke="${BLUE}" stroke-width="1.5"/>`;
+  const zigV = (x, y, c = BLUE) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + (i % 2 ? -5 : 5)} ${y + 2 + i * 4}`; return w(`${z} L${x} ${y + 24}`, c); };
+  const zigH = (x, y, c = BLUE) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + 2 + i * 4} ${y + (i % 2 ? 5 : -5)}`; return w(`${z} L${x + 24} ${y}`, c); };
+  const gnd = (x, y) => w(`M${x - 8} ${y} H${x + 8} M${x - 5} ${y + 4} H${x + 5} M${x - 2} ${y + 8} H${x + 2}`);
+  const capV = (x, y, c = BLUE) => w(`M${x - 9} ${y} H${x + 9} M${x - 9} ${y + 6} H${x + 9}`, c), capH = (x, y, c = BLUE) => w(`M${x} ${y - 9} V${y + 9} M${x + 6} ${y - 9} V${y + 9}`, c);
+  const coil = (x, y) => w(`M${x} ${y} a4.5 5 0 0 1 9 0 a4.5 5 0 0 1 9 0 a4.5 5 0 0 1 9 0 a4.5 5 0 0 1 9 0`, BLUE), speaker = (x, y) => w(`M${x - 4} ${y} H${x + 4} V${y + 20} H${x - 4} Z M${x + 4} ${y} L${x + 13} ${y - 9} V${y + 29} L${x + 4} ${y + 20}`, BLUE);
+  const down = (x, y, c, t) => w(`M${x} ${y} V${y + 8} M${x} ${y + 14} V${y + 22}`) + capV(x, y + 8, c) + gnd(x, y + 22) + lbl("", x + 12, y + 20, t, BLUE, "start");
+  const vin = () => (state.vin > 0 ? V(state.vin) : "signal"), vs = () => (state.v > 0 ? V(state.v) : "supply"), ohms = () => (S().z > 0 ? `${n3(S().z)} Ω` : "");
+  const DRAW = {
+    pam(k) {
+      const r = k && k.r > 0, rt = k ? (r ? R(k.r) : "") : "R", ct = k ? F(k.c) : "C";
+      let o = w("M132 48 H212 V124 H132 Z", BLUE) + lbl("", 172, 82, "PAM", BLUE) + lbl("", 172, 97, "8302A", BLUE) + w("M152 48 V26 H327 M190 48 V26 M172 124 V138") + gnd(172, 138) + port(330, 26) + dot(190, 26) + dot(236, 26) + dot(286, 26) + lbl("dv", 334, 17, vs(), BLUE, "end");
+      o += down(236, 26, BLUE, "10 µF") + down(286, 26, BLUE, "1 µF") + lbl("", 152, 60, "SD", BLUE, "middle", true) + lbl("", 190, 60, "VDD", BLUE) + lbl("", 147, 42, "1", GREY, "end") + lbl("", 185, 42, "6", GREY, "end") + lbl("", 172, 120, "GND", BLUE) + lbl("", 178, 135, "7", GREY, "start");
+      for (const [y, sgn, pin] of [[72, "+", 3], [104, "−", 4]]) o += w(y === 72 ? `M13 ${y} H34` : `M14 ${y} H34 M14 ${y} V112`) + w(`M40 ${y} H${r ? 72 : 132}${r ? ` M96 ${y} H132` : ""}`) + capH(34, y, GREEN) + (r ? zigH(72, y, GREEN) : "") + lbl("", 137, y + 4, sgn, BLUE, "start") + lbl("", 127, y - 5, pin, GREY, "end");
+      o += port(10, 72) + gnd(14, 112) + lbl("di", 4, 92, vin(), BLUE, "start") + lbl("dc", 37, 58, ct, GREEN) + (rt ? lbl("dr", 84, 58, rt, GREEN) : "") + lbl("", 42, 126, ct, GREEN) + (rt ? lbl("", 88, 126, rt, GREEN) : "");
+      o += w("M212 88 H286 M212 120 H286 M286 88 V94 M286 114 V120") + speaker(286, 94) + lbl("", 208, 92, "+", BLUE, "end") + lbl("", 208, 121, "−", BLUE, "end") + lbl("", 217, 83, "5", GREY, "start") + lbl("", 217, 115, "8", GREY, "start") + lbl("dz", 306, 108, ohms(), BLUE, "start");
+      return [o, 150];
+    },
+    lm(k) {
+      const rt = k ? (k.r > 0 ? R(k.r) : "") : "R", gain = k && (k.rg > 0 || k.short);
+      let o = w("M128 48 V128 L204 88 Z", BLUE) + lbl("", 156, 92, "LM386", BLUE) + lbl("", 132, 72, "−", BLUE, "start") + lbl("", 132, 112, "+", BLUE, "start");
+      o += w("M43 24 H148 M148 24 V58.5 M148 117.5 V134") + port(40, 24) + dot(84, 24) + down(84, 24, BLUE, "") + lbl("", 72, 44, "100 µF", BLUE, "end") + gnd(148, 134) + lbl("dv", 40, 14, vs(), BLUE) + lbl("", 143, 43, "6", GREY, "end") + lbl("", 154, 128, "4", GREY, "start") + w("M128 68 H112 V76") + gnd(112, 76) + lbl("", 123, 63, "2", GREY, "end");
+      // the source, its capacitor and resistor, the volume control
+      o += w(`M13 96 H24 M30 96 H${rt ? 46 : 96}${rt ? " M70 96 H96" : ""} M96 96 V100 M96 124 V130 M102 108 H128`) + w("M108 104 L102 108 L108 112", BLUE) + port(10, 96) + capH(24, 96, GREEN) + (rt ? zigH(46, 96, GREEN) : "") + zigV(96, 100) + gnd(96, 130) + lbl("", 86, 116, "10 kΩ", BLUE, "end") + lbl("di", 4, 114, vin(), BLUE, "start") + lbl("dc", 24, 82, k ? F(k.c) : "C", GREEN) + (rt ? lbl("dr", 68, 82, rt, GREEN) : "") + lbl("", 123, 122, "3", GREY, "end");
+      if (gain) o += w(`M166 68 V40 H${k.rg ? 176 : 210} ${k.rg ? "M200 40 H210" : ""} M216 40 H228 V62 H184 V77.5`) + (k.rg ? zigH(176, 40, GREEN) + lbl("dg", 184, 28, R(k.rg), GREEN) : "") + capH(210, 40) + lbl("", 226, 28, "10 µF", BLUE, "start") + lbl("", 161, 56, "1", GREY, "end") + lbl("", 189, 74, "8", GREY, "start");
+      o += w("M180 100.6 V116 M180 122 V134") + capV(180, 116) + gnd(180, 134) + lbl("", 192, 130, "10 µF", BLUE, "start") + lbl("", 186, 109, "7", GREY, "start");
+      o += w("M204 88 H264 M270 88 H308 V94 M308 114 V130 M236 88 V100 M236 106 V110 M236 134 V138") + dot(236, 88) + capV(236, 100) + zigV(236, 110) + gnd(236, 138) + lbl("", 248, 108, "47 nF", BLUE, "start") + lbl("", 246, 126, "10 Ω", BLUE, "start") + capH(264, 88, GREEN) + lbl("dc2", 268, 72, k ? F(k.c2) : "C", GREEN) + speaker(308, 94) + gnd(308, 130) + lbl("", 211, 83, "5", GREY, "start") + lbl("dz", 312, 78, ohms(), BLUE, "start");
+      return [o, 152];
+    },
+    tpa(k) {
+      const st = k ? k.step : AA_GAINS[1], c = k ? F(k.c) : "C";
+      let o = w("M122 52 H200 V210 H122 Z", BLUE) + w("M134 30 V26 H327 M160 52 V26 M162 210 V222") + zigV(134, 28) + gnd(162, 222) + port(330, 26) + dot(160, 26) + dot(224, 26) + dot(284, 26) + lbl("dv", 334, 17, vs(), BLUE, "end") + down(224, 26, BLUE, "220 µF") + down(284, 26, BLUE, "0.1 µF") + lbl("", 124, 43, "100 kΩ", BLUE, "end");
+      o += lbl("", 134, 64, "SD", BLUE, "middle", true) + lbl("", 162, 64, "PVCC", BLUE) + lbl("", 166, 46, "18", GREY, "start") + lbl("", 162, 206, "GND", BLUE) + lbl("", 168, 220, "9", GREY, "start");
+      // the source
+      o += w("M13 82 H58 M64 82 H122 M14 110 H58 M64 110 H122 M14 110 V114") + port(10, 82) + gnd(14, 114) + capH(58, 82, GREEN) + capH(58, 110, GREEN) + lbl("di", 4, 72, vin(), BLUE, "start") + lbl("dc", 72, 77, c, GREEN, "start") + lbl("", 72, 105, c, GREEN, "start") + lbl("", 126, 86, "LINP", BLUE, "start") + lbl("", 126, 114, "LINN", BLUE, "start") + lbl("", 118, 96, "10", GREY, "end") + lbl("", 118, 124, "11", GREY, "end");
+      // the gain resistors
+      o += w("M30 142 H122 M30 142 V150 M30 156 V164") + capV(30, 150) + gnd(30, 164) + lbl("", 34, 137, "1 µF", BLUE, "start") + lbl("", 126, 146, "GVDD", BLUE, "start") + lbl("", 118, 138, "7", GREY, "end") + w("M62 170 H122 M62 194 V202") + zigV(62, 170, GREEN) + gnd(62, 202) + lbl("dr", 72, 188, st.r1, GREEN, "start") + lbl("", 126, 174, "GAIN", BLUE, "start") + lbl("", 118, 184, "8", GREY, "end");
+      if (st.r2) o += dot(62, 142) + w("M62 142 V144 M62 168 V170") + zigV(62, 144, GREEN) + lbl("dr2", 72, 161, st.r2, GREEN, "start");
+      // the outputs: boot capacitors, coils and capacitors, speaker
+      o += w("M200 78 H212 V89 M212 95 V106 M200 106 H232 M268 106 H316 V119 M280 106 V114 M280 120 V128 M316 139 V152 M200 152 H232 M268 152 H316 M280 152 V160 M280 166 V174 M200 182 H212 V170 M212 164 V152") + dot(212, 106) + dot(212, 152) + dot(280, 106) + dot(280, 152) + capV(212, 89) + capV(212, 164) + coil(232, 106) + coil(232, 152) + capV(280, 114) + capV(280, 160) + gnd(280, 128) + gnd(280, 174) + speaker(316, 119);
+      o += lbl("", 226, 88, "0.22 µF", BLUE, "start") + lbl("", 226, 186, "0.22 µF", BLUE, "start") + lbl("", 246, 124, "10 µH", BLUE) + lbl("", 246, 170, "10 µH", BLUE) + lbl("", 292, 172, "0.68 µF", BLUE, "start") + lbl("", 196, 82, "BSPL", BLUE, "end") + lbl("", 196, 110, "OUTPL", BLUE, "end") + lbl("", 196, 156, "OUTNL", BLUE, "end") + lbl("", 196, 186, "BSNL", BLUE, "end") + lbl("", 204, 73, "24", GREY, "start") + lbl("", 204, 119, "23", GREY, "start") + lbl("", 204, 147, "21", GREY, "start") + lbl("", 204, 195, "20", GREY, "start") + lbl("dz", 322, 96, ohms(), BLUE, "middle");
+      return [o, 232];
+    },
+  };
+  function diagram() {
+    const [o, h] = DRAW[state.mode](problem() ? null : calc());
+    return `<svg width="340" height="${h}" viewBox="0 4 340 ${h}" fill="none">${o}</svg>`;
+  }
+  // the clean power, and with 10 % distortion, against the supply
+  function curve(k) {
+    const c = chip(), a = c.lo, b = c.hi, X0 = 46, X1 = 322, Y0 = 130, Y1 = 22, hi = 1.25 * clean(b, k.z), x = (v) => X0 + ((v - a) / (b - a)) * (X1 - X0), nice = (raw) => { const s = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 5, 10].map((m) => m * s).find((m) => m >= raw * 0.999); };
+    const sy = nice(hi / 4), sx = nice((b - a) / 7), y = (p) => Y0 - (p / (sy * Math.ceil(hi / sy))) * (Y0 - Y1), line = (f) => Array.from({ length: 31 }, (_, i) => { const v = a + ((b - a) * i) / 30; return `${i ? "L" : "M"}${x(v).toFixed(1)} ${y(f * clean(v, k.z)).toFixed(1)}`; }).join(" ");
+    let grid = "", o = "";
+    for (let p = 0; p <= sy * Math.ceil(hi / sy) * 1.001; p += sy) { grid += `M${X0} ${y(p).toFixed(1)} H${X1} `; o += lbl("", X0 - 6, y(p) + 4, hi < 1 ? n3(p * 1000) : n3(p), GREY, "end"); }
+    for (let v = Math.ceil(a / sx - 1e-9) * sx; v <= b + 1e-9; v += sx) { grid += `M${x(v).toFixed(1)} ${Y1} V${Y0} `; o += lbl("", x(v), Y0 + 15, n3(v), GREY); }
+    o = w(grid.trim(), "currentColor", ' opacity="0.15"') + o + w(line(1.25), AMBER) + w(line(1), GREEN) + `<circle data-res="cd" cx="${x(state.v).toFixed(1)}" cy="${y(k.top).toFixed(1)}" r="4" fill="${GREEN}"/>`;
+    if (k.s.w < hi) o += w(`M${X0} ${y(k.s.w).toFixed(1)} H${X1}`, RED, ' stroke-dasharray="5 4"');
+    return `<svg width="330" height="174" viewBox="0 0 330 174" fill="none" role="img" aria-label="Power into the speaker against the supply voltage">${o}${lbl("", 4, 10, hi < 1 ? "mW" : "W", GREY, "start")}${lbl("", 322, Y0 + 30, "supply, V", GREY, "end")}${lbl("", 46, Y0 + 30, "clean", GREEN, "start")}${lbl("", 92, Y0 + 30, "10 % distortion", GREY, "start")}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), c = chip(), s = k.s, hot = (x) => `${n2(x * c.theta)} °C`;
+    const [sub, colour] = k.over ? [`over the speaker's ${W(s.w)}: keep under ${V(k.full)}`, RED] : k.cook ? ["the chip overheats, even with music", RED] : k.small ? [`the signal is too small: ${W(Math.min(k.top, s.w))} is possible`, AMBER]
+      : k.hot ? ["too hot for a steady tone, fine with music", AMBER] : k.held ? [`the gain holds it at the speaker's ${W(s.w)}`, ""] : [`clean; ${W(1.25 * k.top)} with 10 % distortion`, ""];
+    const knob = is("tpa") ? cell("Gain", `${k.step.db} dB`, "t3") : is("lm") && (k.rg || k.short) ? cell("Gain resistor", k.rg ? R(k.rg) : "none", "t3") : cell(is("lm") ? "Resistor" : "Resistors", k.r ? R(k.r) : "none", "t3");
+    const trio = cell(is("tpa") ? "Each speaker" : "Power", W(k.p), "t1", k.over ? RED : "") + cell("Loud at 1 m", dB(k.spl), "t2") + knob;
+    let rows = row("Chip", c.order, "chip") + row("Speaker", s.name, "spk") + (own() ? "" : row("Its maker says", s.said, "said")) + row("For 1 W at 1 m", `${n3(s.db)} dB`, "sens") + row("Loud at 3 m", dB(k.spl - 20 * Math.log10(3)), "far");
+    rows += row("Clean power", W(k.top), "top") + row("With 10 % distortion", W(1.25 * k.top), "dist") + row("The speaker takes", W(s.w), "takes", k.over ? RED : "") + row("Across the speaker", `${V(Math.sqrt(k.p * k.z))} rms`, "vo") + row("Gain", `× ${n3(k.g)}, ${n3(20 * Math.log10(k.g))} dB`, "gain") + row("Full power from", `${V(k.full)} rms`, "full", k.small ? AMBER : "");
+    rows += row(is("lm") ? "Input capacitor" : "Input capacitors", is("lm") ? F(k.c) : `2 × ${F(k.c)}${is("tpa") ? " a channel" : ""}`, "cin") + (is("lm") ? row("Output capacitor", F(k.c2), "cout") + row("Pins 1 and 8", k.rg ? `${R(k.rg)} and 10 µF` : k.short ? "10 µF alone" : "open, gain of 20", "pins") : "") + row("Bass from", `${Hz(k.fl)}, −3 dB`, "fl");
+    rows += row("Heat, steady tone", `${W(k.loss)}, ${hot(k.loss)} hotter`, "heat", k.hot ? AMBER : "") + row("Heat, music", `${W(k.soft)}, ${hot(k.soft)} hotter`, "music", k.cook ? RED : "") + row("Supply current, steady tone", A(k.i), "i") + row("Supply current, music", A(k.im), "im") + row("Supply current, silence", A(quiet(state.v)), "iq");
+    if (is("tpa")) rows += row("To ground", "MODSEL, MUTE, AM0, AM1, AM2", "low") + row("Power limit, pin 6", "to GVDD, no limit", "limit");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label" data-res="head">${c.label}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${colour ? ` style="color:${colour}"` : ""}>${sub}</div>
+        </div>
+        <div class="diagram-box" data-res="chart">${curve(k)}</div>
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${AA_NOTE}${AA_NOTES[state.mode]}</div></div>`;
+  }
+  const BOX = { f: () => fmt(bass()) };
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    Object.keys(BOX).forEach((key) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && state[key] === null && el !== document.activeElement) el.value = BOX[key](); });
+  }
+
+  const PREFS = ["mode", "spk", "tol", "su"];
+  const example = (st) => () => {
+    Object.assign(state, { mode: "pam", tol: 1, su: "" }, st); start(); state.spk = chip().spk; Object.assign(state, st);
+    PREFS.forEach((key) => setPref(C, key, state[key]));
+    paint();
+  };
+  useExamples([
+    { title: "A 3.3 V chip's sound output", note: "5 V and a 2 W speaker: 1.3 W, 79 dB at one metre.",
+      apply: example({}) },
+    { title: "The same on a lithium cell", note: "3.7 V gives half the power, and only 3 dB less.",
+      apply: example({ v: 3.7 }) },
+    { title: "The LM386 on a 9 V battery", note: "Half a watt from a home line output, on a breadboard.",
+      apply: example({ mode: "lm" }) },
+    { title: "Two speakers on 24 V", note: "A studio line output, 30 W in each 8 Ω speaker.",
+      apply: example({ mode: "tpa" }) },
+    { title: "The trap: 4 Ω on an LM386", note: "Less power than with 8 Ω: the chip runs out of current.",
+      apply: example({ mode: "lm", spk: "as04" }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const sel = (attr, list, cur, cls = "") => `<select ${cls ? `class="${cls}" ` : ""}${attr}>${list.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const box = (name, key, v, unit, grow = 1) => `<div class="field"${grow !== 1 ? ` style="flex:${grow}"` : ""}><label><span class="field-name">${name}</span></label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${v}" />${unit}</div></div>`;
+    const MODES = [["pam", "Small, 5 V"], ["lm", "LM386"], ["tpa", "Large, 24 V"]];
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "A chip, a speaker, how loud")}
+
+      <div class="mode-pills">${MODES.map(([key, name]) => `<button class="pill ${key === state.mode ? "active" : ""}" data-pill="${key}" style="${key === state.mode ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        ${is("tpa") ? "" : sel("data-tol", TOLS.map((t) => [t, `±${t}% · ${eSeriesForTolerance(t)}`]), state.tol, "label-select")}${sel("data-spk", [...Object.entries(AA_SPEAKERS).map(([key, s]) => [key, s.label]), ["own", "Your speaker"]], state.spk, "label-select")}
+      </div>
+      <div class="field-pair">${box("Supply", "v", fmt(state.v), fixed("V"))}${box("Signal, rms", "vin", fmt(state.vin * mul()), sel("data-su", [["m", "mV"], ["", "V"]], state.su), 1.3)}${box("Bass from", "f", BOX.f(), fixed("Hz"))}</div>
+      ${own() ? `<div class="field-pair">${box("Speaker", "z", fmt(state.z), fixed("Ω"))}${box("It takes", "w", fmt(state.w), fixed("W"))}${box("1 W at 1 m", "db", fmt(state.db), fixed("dB"))}</div>` : ""}
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(is("lm") ? ["Clean power = swing² ÷ (8 × speaker)", "Gain = 30 kΩ ÷ (150 Ω + 1.35 kΩ ∥ R)", "Output capacitor = 1 ÷ (2π × bass × speaker)"] : ["Peak = supply × speaker ÷ (speaker + chip)", "Clean power = peak² ÷ (2 × speaker)", is("pam") ? "Gain = 150 kΩ ÷ (10 kΩ + R)" : "Input capacitor = 1 ÷ (2π × bass × input)"],
+        `Loudness = the speaker's dB for 1 W at 1 m + 10 × log(power) − 20 × log(metres). ${is("lm") ? "The swing, from peak to peak, is read on TI's curve for your supply and speaker. The resistor in front of the volume control brings your signal down to what the chip takes at full power." : is("pam") ? "Chip is the resistance of its own switches, worked out from the maker's power figures. The resistors are the next value up, so that your largest signal just reaches the clean power, or the speaker's own limit." : "Chip is the resistance of its switches and of the coils, 0.62 Ω here. The tool takes the lowest gain that reaches full power with your signal, as TI advises: less gain, less noise."}`)}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (m) => { state.mode = m; setPref(C, "mode", m); start(); state.spk = chip().spk; setPref(C, "spk", state.spk); paint(); });
+    const on = (attr, fn) => app.querySelectorAll(`[${attr}]`).forEach((el) => { el.onchange = () => { fn(el.value); paint(); }; }), keep = (key, v) => { state[key] = v; setPref(C, key, v); };
+    on("data-tol", (v) => keep("tol", Number(v)));
+    on("data-spk", (v) => { if (v === "own" && !own()) { const s = S(); Object.assign(state, { z: s.z, w: s.w, db: s.db, f: bass() }); } else state.f = null; keep("spk", v); });
+    on("data-su", (v) => keep("su", v));
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
+        // an emptied proposal comes back
+        state[key] = BOX[key] && Number.isNaN(v) ? null : key === "vin" ? v / mul() : v;
         show();
       };
       if (BOX[key]) el.onblur = () => { if (state[key] === null) el.value = BOX[key](); };

@@ -127,6 +127,9 @@ const DOMAINS = [
         { name: "Summing", was: "Summing amplifier", wasDomain: "active", calc: "opamp-summing" },
         { name: "Differential", was: "Differential amplifier", wasDomain: "active", calc: "opamp-differential" },
       ] },
+      { title: "Audio", tools: [
+        { name: "Audio amplifier", calc: "audio-amp" },
+      ] },
       { title: "Filters", tools: [
         { name: "RC filter", wasDomain: "passive", wasSection: "Passive filters", calc: "rc-filter" },
         { name: "RL filter", wasDomain: "passive", wasSection: "Passive filters", calc: "rl-filter" },
@@ -432,6 +435,7 @@ const DOMAINS = [
       { title: "Motors & loads", tools: [
         { name: "H-bridge driver", opens: "h-bridge" },
         { name: "Relay driver", opens: "relay-driver" },
+        { name: "Audio amplifier", opens: "audio-amp" },
       ] },
       { title: "Interfaces", tools: [
         { name: "Logic level shifter", opens: "level-shifter" },
@@ -510,6 +514,7 @@ const TOOL_KEYWORDS = {
   "opamp-summing": "op amp summing amplifier adder mixer",
   "current-sense": "current sensing current sense amplifier shunt resistor shunt monitor milliohm high side low side high-side low-side bidirectional measure current ammeter kelvin connection four wire offset error gain error common mode calibration register current lsb i2c power monitor ina180 ina181 ina186 ina219 ina226 ina240 wsl2512 op-amp opamp active op-amps",
   "photodiode-amp": "photodiode amplifier transimpedance amplifier tia light sensor light meter lux current to voltage converter i/v feedback capacitor stability phase margin gain peaking noise shot noise bandwidth reverse bias photoconductive photovoltaic junction capacitance bpw34 bpv10 sfh213 sfh 213 temd6200 temd5510 opa320 opa365 opa354 tlv9061 mcp6001 op-amp opamp active op-amps",
+  "audio-amp": "audio amplifier amp speaker loudspeaker sound loudness spl decibel sensitivity watts music class d class-d class ab lm386 pam8302 pam8302a tpa3118 tpa3116 stereo mono bridge btl clipping distortion thd volume gain line level coupling capacitor bass zobel headphone dac 8 ohm 4 ohm same sky pui visaton",
   "inst-amp": "instrumentation amplifier instrumentation amp in-amp inamp ina three op amp 3 op-amp bridge amplifier load cell strain gauge sensor amplifier gain resistor rg common mode voltage range vcm vs vout ref pin reference cmrr offset ina826 ina333 ina821 ina128 ina849 tlv9004 tlv4171 opa4192 ad620 opamp active op-amps",
   "opamp-differential": "op amp differential difference amplifier subtractor",
   "photocell-ldr": "ldr light sensor photoresistor lux",
@@ -700,6 +705,7 @@ const RELATED = {
   "rectifier-halfwave-cap": ["cap-stored-energy"],
   "thyristor-firing": ["rms-calculator"],
   "photodiode-amp": ["photocell-ldr", "opamp-inverting", "adc", "spectrum-chart"],
+  "audio-amp": ["db-absolute", "opamp-noninverting", "rc-filter", "battery-runtime"],
   "inst-amp": ["wheatstone-bridge", "opamp-differential", "current-sense", "adc"],
   "current-sense": ["resistor-power-rating", "opamp-differential", "adc"],
   "opamp-inverting": ["opamp-noninverting", "opamp-summing", "opamp-differential"],
