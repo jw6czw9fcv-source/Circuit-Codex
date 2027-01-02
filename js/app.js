@@ -39111,7 +39111,7 @@ function renderAudioAmp(domain, tool, favId) {
     tpa(k) {
       const st = k ? k.step : AA_GAINS[1], c = k ? F(k.c) : "C";
       let o = w("M122 52 H200 V210 H122 Z", BLUE) + w("M134 30 V26 H327 M160 52 V26 M162 210 V222") + zigV(134, 28) + gnd(162, 222) + port(330, 26) + dot(160, 26) + dot(224, 26) + dot(284, 26) + lbl("dv", 334, 17, vs(), BLUE, "end") + down(224, 26, BLUE, "220 µF") + down(284, 26, BLUE, "0.1 µF") + lbl("", 124, 43, "100 kΩ", BLUE, "end");
-      o += lbl("", 134, 64, "SD", BLUE, "middle", true) + lbl("", 162, 64, "PVCC", BLUE) + lbl("", 166, 46, "18", GREY, "start") + lbl("", 162, 206, "GND", BLUE) + lbl("", 168, 220, "9", GREY, "start");
+      o += lbl("", 134, 64, "SD", BLUE, "middle", true) + lbl("", 162, 64, "PVCC", BLUE) + lbl("", 166, 46, "18", GREY, "start") + lbl("dn", 161, 131, "TPA3118D2", BLUE) + lbl("", 162, 206, "GND", BLUE) + lbl("", 168, 220, "9", GREY, "start");
       // the source
       o += w("M13 82 H58 M64 82 H122 M14 110 H58 M64 110 H122 M14 110 V114") + port(10, 82) + gnd(14, 114) + capH(58, 82, GREEN) + capH(58, 110, GREEN) + lbl("di", 4, 72, vin(), BLUE, "start") + lbl("dc", 72, 77, c, GREEN, "start") + lbl("", 72, 105, c, GREEN, "start") + lbl("", 126, 86, "LINP", BLUE, "start") + lbl("", 126, 114, "LINN", BLUE, "start") + lbl("", 118, 96, "10", GREY, "end") + lbl("", 118, 124, "11", GREY, "end");
       // the gain resistors

@@ -11828,7 +11828,7 @@ const CHECK_CASES = {
     { name: "an LM386 on a 9 V battery", do: [["click", ".example-btn"], ["click", '.example-item[data-ex="2"]']],
       expect: [[".pill.active", "LM386"], ["[data-res=chip]", "TI LM386N-1/NOPB"], ["[data-res=t1]", "545 mW"], ["[data-res=t2]", "83 dB"], ["[data-res=t3]", "16.9 kΩ"], ["[data-res=dist]", "696 mW"], ["[data-res=cout]", "150 µF"], ["[data-res=cin]", "470 nF"], ["[data-res=pins]", "open, gain of 20"], ["[data-res=spk]", "Visaton FR 8, 2008"]] },
     { name: "two speakers on 24 V", do: [["click", ".example-btn"], ["click", '.example-item[data-ex="3"]']],
-      expect: [[".pill.active", "Large, 24 V"], ["[data-res=chip]", "TI TPA3118D2DAP"], ["[data-res=t1]", "31 W"], ["[data-res=t2]", "107 dB"], ["[data-res=t3]", "26 dB"], ["[data-res=dr]", "20 kΩ"], ["[data-res=dr2]", "100 kΩ"], ["[data-res=cin]", "2 × 150 nF a channel"], ["[data-res=i]", "2.77 A"], ["[data-res=im]", "394 mA"], ["[data-res=heat]", "4.56 W, 100 °C hotter"]] },
+      expect: [[".pill.active", "Large, 24 V"], ["[data-res=chip]", "TI TPA3118D2DAP"], ["[data-res=dn]", "TPA3118D2"], ["[data-res=t1]", "31 W"], ["[data-res=t2]", "107 dB"], ["[data-res=t3]", "26 dB"], ["[data-res=dr]", "20 kΩ"], ["[data-res=dr2]", "100 kΩ"], ["[data-res=cin]", "2 × 150 nF a channel"], ["[data-res=i]", "2.77 A"], ["[data-res=im]", "394 mA"], ["[data-res=heat]", "4.56 W, 100 °C hotter"]] },
     { name: "4 ohm on an LM386 gives less than 8 ohm", do: [["click", ".example-btn"], ["click", '.example-item[data-ex="4"]']],
       expect: [["[data-res=t1]", "387 mW"], ["[data-res=dz]", "4 Ω"], ["[data-res=heat]", "911 mW, 49 °C hotter"]] },
     { name: "TI's figure: 325 mW at 6 V, read as 313", do: [["click", '[data-pill="lm"]'], ["set", "input[data-key=v]", "6"]],
