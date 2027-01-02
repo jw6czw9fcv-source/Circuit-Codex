@@ -172,6 +172,7 @@ will key on, since that is the id the app already holds for each tool.
 - Battery → [Quiescent current](#quiescent-current)
 - Battery → [Battery C-rate](#battery-c-rate)
 - Battery → [Li-ion charger](#li-charger)
+- Battery → [Solar battery power](#solar-battery)
 - Battery → [Internal resistance](#internal-resistance)
 - Battery → [Battery types & sizes](#battery-types--sizes)
 - Battery → [Button cell sizes](#button-cell-sizes)
@@ -18214,6 +18215,145 @@ before the cell is full. A switching charger is the right tool there.
 - The current your own circuit takes, which lowers what is left for the cell.
 - The TP4056 datasheet gives no figure for the voltage the chip needs above
   the cell, and its °C/W is the one printed beside its charge graph.
+- It does not replace the cell's protection circuit: use a protected cell.
+
+[↑ Index](#index)
+
+---
+
+<a id="solar-battery"></a>
+## Solar battery power
+
+`calc: solar-battery` · Power electronics › Battery
+
+### What it shows
+
+A small solar panel, a charger chip and one 4.2 V lithium cell, sized together
+so that a device runs all year outdoors. The circuit is drawn with the pin
+names and numbers of the chip, what is given in blue and what is calculated in
+green. Two modes:
+- **Find panel and cell**: the smallest panel of the list and the smallest
+  cell that carry your device through the darkest month.
+- **Check a design**: a panel and a cell you already have. "Your panel" opens
+  three more boxes, the figures printed on the back of a panel.
+
+The boxes: the **device**'s average current, sleep included (the Battery
+runtime and Quiescent current tools help to find it); the days with **no sun**;
+the **coldest** temperature; the hours of full **sun** a day, for 26 cities or
+typed by you; and the **losses**. The chart compares what the panel gives in
+each month with what the device uses.
+
+### Sources
+
+- **BQ24074 (TI, SLUS810N)**, read as text: input 4.35 to 10.2 V, 890 / R for
+  the charge current, and the input regulation at 4.5 V. TI writes about weak
+  USB ports there, not about solar panels; **Adafruit**'s solar charger board is
+  built on this chip and its guide asks for a 6 to 10 V panel.
+- **Panels: Voltaic Systems**, data sheets P122, P123, P124, P126 and P105 of
+  August 2026. The current and voltage at full power are the "expected" ones,
+  after the real losses; the open voltage and the short-circuit current are the
+  "nominal" ones, which are higher, because they serve as limits.
+- **Cells: SunPower Maxeon Gen III**, −1.74 mV/°C for a cell of 0.73 V.
+- **Sun: NASA POWER**, climatology of January 2001 to December 2025, read from
+  its service on 1 January 2027 and rounded to 0.1 h. These data were obtained
+  from the NASA Langley Research Center POWER Project.
+- **Method: IEEE 1562-2007.** The standard itself was not read, only the
+  summary published by SunWize, a maker of solar systems: count in
+  ampere-hours, for the month with the least sun; 10 to 20 % of losses; a panel
+  that gives 1.1 to 1.2 times the need, or 1.3 to 1.4 times where there is
+  little sun; 5 to 7 days without sun, or 7 to 14 for critical loads.
+
+### What it means
+
+- **An hour of full sun** (peak sun hour) is 1000 W on each square metre for
+  one hour. A winter day may last nine hours and give only two of them.
+- **Tilted, upright, flat**: tilted is your latitude plus 15°, which favours
+  the winter; upright is a wall or a pole. Both face the midday sun. Flat is the
+  easiest to fix and the worst in winter.
+- **Milliampere-hours, not watts.** The charger is linear: each milliampere of
+  the panel puts one in the cell, and the volts left over become heat. A 6 V
+  panel stores 62 % of its power; a 9 V panel of the same current stores less
+  and charges no faster.
+- **Panel ÷ need**: what the panel gives in a day over what the device uses,
+  in the darkest month. Under 1 the cell empties; from 1 to 1.3 a run of grey
+  days is enough to lose the device.
+- **From empty to full**: the days it takes, while the device keeps running.
+- **C**: the current that would empty the cell in one hour. The tool keeps the
+  fastest charge at 0.5C when it chooses the cell, which is why a very small
+  device still gets a cell of 138 mAh.
+- **Panel open**: the voltage with nothing connected, higher in the cold. It
+  must stay under the 10.2 V at which the chip stops.
+
+### The circuit
+
+- **EN1 to OUT, EN2 to ground**: the chip takes 500 mA at most and lowers that
+  current by itself when the panel falls to 4.5 V. This is the setting that
+  makes a panel usable: without it, the panel's voltage would collapse.
+- **TMR to ground** stops the safety timers, as in TI's own standalone circuit.
+  Left open, a 5-hour timer runs, slower when the current is held back, and it
+  can end a long charge too early.
+- **TS**: the 10 kΩ sensor must touch the cell. A lithium cell must not charge
+  under 0 °C, and with the sensor the chip waits until it is warmer. A fixed
+  resistor there would remove that protection.
+- **ILIM** is not used at this setting, but the chip does not charge when it is
+  left open: 3.01 kΩ is inside its range.
+- **No diode** in series with the panel: at night the chip isolates the cell
+  from its input.
+
+### The formulas
+
+    Panel current = 1.3 × device × 24 h / (sun hours × (1 − losses))
+    Cell = device × 24 h × days without sun / 0.8
+    Charge resistor = 890 / charge current
+
+The 0.8 keeps a fifth of the cell for the cold and its ageing; it is this
+tool's choice, not a figure of the standard. The charge current is set 12 %
+above the panel's short-circuit current, so that the chip's ±10 % never holds
+the panel back, between 100 and 500 mA.
+
+### Worked examples
+
+**5 mA in New York, panel tilted.** 120 mAh a day. December gives 2.9 h:
+120 × 1.3 / (2.9 × 0.8) = 67 mA, so the 0.6 W panel, which gives 100 mA. Seven
+days without sun: 120 × 7 / 0.8 = 1050 mAh.
+
+**200 µA on a pole in Berlin.** 4.8 mAh a day: the smallest panel gives 8.6
+times that in December. The cell is set by the charge current, not by the days.
+
+**40 mA in Madrid.** 960 mAh a day, 411 mA of panel, 8.4 Ah. The chip takes
+450 mA of the 830 mA of the 5 W panel: this is its limit.
+
+**The trap: a panel laid flat.** In Montréal, 1.1 h in December instead of 2.0 h
+when tilted: the panel gives 88 mAh a day to a device that uses 120.
+
+**The trap: a 12 V panel.** 21.6 V open, 23.2 V at 0 °C. The chip stops at
+10.2 V and never loads the panel, so the voltage never comes down.
+
+### Why this chip
+
+- **BQ25185 (TI)** follows the cell's voltage and has a wide input, but its
+  6-hour safety timer cannot be stopped: on a long day the charge can end around
+  noon, until the next morning.
+- **BQ24210 (TI)** is TI's linear charger for solar panels, but it stops
+  at 7.3 to 7.7 V. The 6 V panels listed here reach 7.3 V open at 25 °C and
+  7.7 V at 0 °C. It suits a panel of about 6 V open.
+
+### How it was checked
+
+Twelve designs, for twelve cities and the three positions of the panel, were
+calculated again in a separate Python program from NASA's files: currents,
+capacities, resistors, ratios and days agree.
+
+### What it leaves out
+
+- Snow, shade, dust and a panel that does not face the sun. They can cost far
+  more than the 20 % of losses.
+- Several grey days in a row: the sun figures are averages over 25 years. The
+  days without sun are there for that; for a critical device take 14.
+- The days under 0 °C, when the cell does not charge: count them as days
+  without sun.
+- The cell's own discharge, and the 4 to 7 µA the chip takes from the cell at
+  night.
 - It does not replace the cell's protection circuit: use a protected cell.
 
 [↑ Index](#index)

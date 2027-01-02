@@ -6,7 +6,7 @@ Electronics reference and tools — iPhone-first PWA for hobbyists and professio
 
 Working proof of concept:
 - Full navigation (Home grid → domain → sub-section → tool)
-- 201 tools in 11 sections, plus Applications, a list of shortcuts to the complete circuits; the structure is in `js/data.js`
+- 202 tools in 11 sections, plus Applications, a list of shortcuts to the complete circuits; the structure is in `js/data.js`
 - Global search across all tool names
 - Favorites (localStorage)
 - **Seven fully working calculators:**

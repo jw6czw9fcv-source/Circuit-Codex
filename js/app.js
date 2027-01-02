@@ -788,6 +788,7 @@ function renderTool(rawKey, calcId) {
   if (calcId === "current-sense") return renderCurrentSense(domain, tool, favId);
   if (calcId === "inst-amp") return renderInstAmp(domain, tool, favId);
   if (calcId === "li-charger") return renderLiCharger(domain, tool, favId);
+  if (calcId === "solar-battery") return renderSolarBattery(domain, tool, favId);
   if (calcId === "power-switch") return renderPowerSwitch(domain, tool, favId);
   if (calcId === "photodiode-amp") return renderPhotodiodeAmp(domain, tool, favId);
   if (calcId === "h-bridge") return renderHBridge(domain, tool, favId);
@@ -38709,6 +38710,258 @@ function renderLiCharger(domain, tool, favId) {
         const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
         // an emptied proposal comes back
         state[key] = BOX[key] && Number.isNaN(v) ? null : key === "q" || key === "i" ? v / mul() : key === "ta" && tF() ? (v - 32) / 1.8 : v;
+        show();
+      };
+      if (BOX[key]) el.onblur = () => { if (state[key] === null) el.value = BOX[key](); };
+    });
+  }
+
+  paint();
+}
+
+// ---------- Solar battery power ----------
+// Read this session, as text: BQ24074 (TI SLUS810N): input 4.35 to 10.2 V, 28 V without damage; with EN1 high and EN2 low it takes 450 to 500 mA and lowers its input current to hold
+// 4.5 V (4.63 V at most, VIN-DPM), which is what a panel needs; TMR to VSS stops the safety timers, as in TI's own standalone circuit (Figure 10-12); ISET 890 / R, 590 ohm to 8.9 kohm;
+// ILIM must not stay open. TI does not write about solar panels; Adafruit's solar charger is built on this chip, and gives a 6 to 10 V panel.
+// Not taken: BQ25185 (its 6 h timer cannot be stopped: a day of sun is longer) and BQ24210 (stops at 7.3 V; a 6 V panel gives more, open, in the cold).
+// Panels: Voltaic data sheets of August 2026, [V and A at full power as expected by Voltaic, open volts and short-circuit A as nominal, the higher figure].
+// Cells: SunPower Maxeon Gen III, -1.74 mV/C for 0.73 V, so -0.24 %/C; other panels are counted at 0.3 %/C.
+// The method, in ampere-hours for the month with the least sun, is that of IEEE 1562, known here through SunWize's published summary, not the standard itself: losses 10 to 20 %,
+// array-to-load ratio 1.1 to 1.2, or 1.3 to 1.4 where there is little sun; 5 to 7 days without sun, or 7 to 14.
+const SOLAR_PANELS = {
+  p122: { label: "P122", w: 0.3, vmp: 6.01, imp: 0.057, voc: 7.28, isc: 0.069, size: "52 × 52 mm" },
+  p123: { label: "P123", w: 0.6, vmp: 6.01, imp: 0.1, voc: 7.28, isc: 0.12, size: "66 × 66 mm" },
+  p124: { label: "P124", w: 1.2, vmp: 6.01, imp: 0.19, voc: 7.28, isc: 0.23, size: "113 × 66 mm" },
+  p126: { label: "P126", w: 2, vmp: 7.21, imp: 0.31, voc: 8.74, isc: 0.37, size: "136 × 112 mm" },
+  p105: { label: "P105", w: 5, vmp: 6.01, imp: 0.83, voc: 7.28, isc: 1, size: "223 × 148 mm" },
+};
+// Hours of full sun a day, in tenths, January to December: tilted at the latitude + 15 degrees, vertical, flat; the first two face the equator.
+// NASA POWER climatology, January 2001 to December 2025, read from its service on 2027-01-01.
+const SOLAR_SUN = {
+  "Athens": "343947525356596156473730 283032282522233035353026 223043566776786953372519",
+  "Beijing": "404149484739363941403840 353335302622212428313336 233043525749444440312421",
+  "Berlin": "122129393939383735241410 111824292827262728211209 061324404852484231170805",
+  "Bogotá": "494639373636373943434347 292317151515151516212529 464439393940414244424143",
+  "Cairo": "485158596061616364595247 393838322624243138434240 344254647379777062493832",
+  "Delhi": "385158595346384047504339 293635282321202127343231 304255646456454548443429",
+  "Denver": "475357555355555761575145 434542342827283341464542 273649596573706455412924",
+  "Dubai": "515456575857555558575450 393632262220232430364039 394655626971656359514237",
+  "Houston": "414046474848485049534638 342928232019202328373732 293344525861595749443427",
+  "Johannesburg": "525355556161646565595552 202430374952534838262120 646054474339435059636666",
+  "London": "192532383939393636272017 182326292828272729241916 091627404952504233191007",
+  "Los Angeles": "535863636160616669665951 464542332521233142505146 324155687782807564493729",
+  "Madrid": "384549515356616157474038 343836323029313639383535 223143556575786852352420",
+  "Mexico City": "586262564942424442515859 423931211716161821304045 475461625851495044484746",
+  "Montréal": "273644424243444544322520 253336292625272933272319 152436445257575040241511",
+  "Nairobi": "556062565247484956554951 151516252928282418161615 636664555044454857585458",
+  "New York": "334042454344464545403629 293330272423242731313126 202837495358595143302216",
+  "Paris": "182835434344444242312117 172428322929293033271916 101830455257564738231208",
+  "Rome": "314046515456585952453330 283333322927283336362927 192841556675766648342117",
+  "São Paulo": "414647484444465045444243 171924313234353425201717 495247433533354143485052",
+  "Singapore": "414745423836363737383737 232318161514141515182021 404646444139393938383736",
+  "Stockholm": "081732414444434134211005 081628343433333329191005 030922415662574528120402",
+  "Sydney": "494949484438445054524948 202329343632373834262119 635648393024283748566164",
+  "Tokyo": "474644434134374238363943 413529242018192224263238 293441485043464938312725",
+  "Toronto": "243039424445464645332620 222630272525262832262319 152234455560595242251612",
+  "Vancouver": "162830364241484842301915 152424272827303232261714 091826395256635337211007",
+};
+const SOLAR_NOTE = "For one 4.2 V lithium cell (Li-ion or LiPo). Device is the average current drawn from the cell, sleep included. An hour of full sun is 1000 W on each square metre: a winter day may last nine hours and give only two of them. Tilted means at your latitude plus 15°, upright means on a wall or a pole, both facing the midday sun; the hours are 25-year averages from NASA, without snow, shade or dirt. mAh is the charge: 1 mA for 1000 hours is 1000 mAh. C compares a current with the cell: 0.5C fills it in about two hours. The chip lowers its current so that the panel never falls under 4.5 V, and no diode is needed: at night it does not let the cell feed the panel. The sensor (NTC, a resistor that changes with temperature) must touch the cell: a lithium cell must not charge under 0 °C, and the chip then waits. TMR to ground stops the safety timers, which could end a long charge too early.";
+const SOLAR_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function renderSolarBattery(domain, tool, favId) {
+  const C = "solar-battery", TOLS = [0.5, 1, 5], GOOD = 1.3, USED = 0.8, VMIN = 4.63, VMAX = 10.2, IMAX = 0.45, TILTS = [["steep", "tilted"], ["vert", "upright"], ["flat", "flat"]];
+  const state = {
+    mode: pref(C, "mode", "find", ["find", "check"]), place: pref(C, "place", "New York", Object.keys(SOLAR_SUN)), tilt: pref(C, "tilt", "steep", TILTS.map((t) => t[0])), panel: pref(C, "panel", "p123", [...Object.keys(SOLAR_PANELS), "own"]),
+    tol: pref(C, "tol", 1, TOLS), du: pref(C, "du", "m", ["m", "u"]), u: pref(C, "u", "m", ["m", ""]), tu: pref(C, "tu", "C", ["C", "F"]),
+    i: 0.005, days: 7, q: 1, loss: 20, cold: 0, vmp: 5, imp: 0.2, voc: 6,
+    sun: null, // null: the darkest month of the place, until a value is typed
+  };
+  const n2 = (v) => String(Number(v.toPrecision(2))), n3 = (v) => String(Number(v.toPrecision(3))).replace("-", "−"), V = (v) => `${n3(v)} V`, A = (v) => siFormat(Number(v.toPrecision(3)), "A", 3), fmt = boxFmt;
+  const finding = () => state.mode === "find", own = () => !finding() && state.panel === "own", mul = () => (state.u === "m" ? 1000 : 1), dmul = () => (state.du === "m" ? 1e3 : 1e6), tF = () => state.tu === "F", toT = (c) => (tF() ? c * 1.8 + 32 : c);
+  const T = (c) => `${Math.round(toT(c))} ${tF() ? "°F" : "°C"}`.replace("-", "−"), Q = (q) => (q >= 10 ? `${n3(q)} Ah` : `${n3(q * mul())} ${state.u}Ah`), day = (q) => `${n3(q * 1000)} mAh a day`;
+  const months = () => { const s = SOLAR_SUN[state.place].split(" ")[TILTS.findIndex((t) => t[0] === state.tilt)]; return s.match(/../g).map((x) => Number(x) / 10); };
+  const worst = () => { const m = months(); return m.indexOf(Math.min(...m)); };
+  const sun = () => (state.sun === null ? months()[worst()] : state.sun), when = () => (state.sun === null ? `in ${SOLAR_MONTHS[worst()]}` : "with this sun");
+  const range = (v, lo, hi) => v >= lo && v <= hi;
+
+  // ---------------- the numbers ----------------
+  const share = () => 1 - state.loss / 100, need = () => state.i * 24;
+  const ask = () => (need() * GOOD) / (sun() * share()); // the panel current that gives 1.3 times the need
+  function problem() {
+    if (!(state.i > 0)) return "Enter the average current of your device.";
+    if (finding() && !range(state.days, 0.5, 60)) return "Enter 0.5 to 60 days without sun.";
+    if (!finding() && !(state.q > 0)) return "Enter the capacity of the cell.";
+    if (!range(sun(), 0.1, 12)) return "Enter 0.1 to 12 hours of full sun a day.";
+    if (!range(state.loss, 0, 80)) return "Enter losses of 0 to 80 %.";
+    if (!range(state.cold, -40, 60)) return `Enter a coldest day from ${T(-40)} to ${T(60)}.`;
+    if (finding()) return ask() > IMAX ? `It needs ${A(ask())} in full sun: this chip takes ${A(IMAX)}.` : "";
+    if (!own()) return state.q < 0.1 ? "This chip charges at 100 mA: use 100 mAh or more." : "";
+    if (!(state.vmp > 0 && state.imp > 0 && state.voc > 0)) return "Enter the three figures of the panel.";
+    if (state.voc <= state.vmp) return "The open voltage is above the one at full power.";
+    if (state.vmp < VMIN) return `This chip needs a panel of ${V(VMIN)} or more in the sun.`;
+    if (vCold(panelOf("own")) > VMAX) return `Open, it reaches ${V(vCold(panelOf("own")))}: this chip stops at ${V(VMAX)}.`;
+    return state.q < 0.1 ? "This chip charges at 100 mA: use 100 mAh or more." : "";
+  }
+  const panelOf = (key) => (key === "own" ? { label: "your panel", vmp: state.vmp, imp: state.imp, voc: state.voc, isc: state.imp * 1.08, tc: 0.003 } : { tc: 1.74 / 730, ...SOLAR_PANELS[key] });
+  const vCold = (p) => p.voc * (1 + p.tc * (25 - state.cold)), vHot = (p) => p.vmp - p.voc * p.tc * 40; // a panel at 65 C
+  // worked out once for the drawing and the answers
+  let last = "", kept = null;
+  const calc = () => { const key = JSON.stringify(state); if (key !== last) { last = key; kept = work(); } return kept; };
+  function size(p, q) {
+    const want = Math.max(0.1, Math.min(0.5, 1.12 * p.isc, 0.5 * q)), r = Math.max(590, Math.min(8870, nearestESeries(890 / want, eSeriesForTolerance(state.tol)).value)), i = 890 / r;
+    const gets = Math.min(p.imp, IMAX, i * (797 / 890)), top = Math.min(p.isc, 0.5, i);
+    return { p, q, r, i, gets, top, rate: top / q, give: gets * sun() * share() };
+  }
+  function work() {
+    let k;
+    if (finding()) {
+      const auto = (need() * state.days) / USED;
+      for (const key of Object.keys(SOLAR_PANELS)) {
+        const p = panelOf(key), q = Math.max(auto, 2 * Math.min(p.isc, 0.5)); // never above 0.5C
+        k = size(p, q); k.byRate = q > auto * 1.0001;
+        if (k.give >= need() * GOOD * 0.9999) break;
+      }
+    } else k = size(panelOf(state.panel), state.q);
+    k.need = need(); k.ratio = k.give / k.need; k.days = (k.q * USED) / k.need; k.refill = k.give > k.need ? (k.q * USED) / (k.give - k.need) : Infinity;
+    k.year = state.sun === null ? months().map((h) => h * k.gets * share()) : null; k.hot = vHot(k.p) < VMIN;
+    return k;
+  }
+
+  // ---------------- the drawing ----------------
+  const BLUE = "#8FC1F5", WIRE = "#5A6169", GREY = "#8A9099", GREEN = "#5DCAA5", RED = "#E24B4A", AMBER = "#EF9F27";
+  const lbl = (id, x, y, t, c, a = "middle") => `<text${id ? ` data-res="${id}"` : ""} x="${x}" y="${y}" fill="${c}" font-size="11" font-weight="600" text-anchor="${a}">${t}</text>`;
+  const w = (d, c = WIRE, more = "") => `<path d="${d}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"${more}/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="${WIRE}"/>`, port = (x, y) => `<circle cx="${x}" cy="${y}" r="3" stroke="${BLUE}" stroke-width="1.5"/>`;
+  const zigV = (x, y) => { let z = `M${x} ${y}`; for (let i = 0; i < 6; i++) z += ` L${x + (i % 2 ? -5 : 5)} ${y + 2 + i * 4}`; return `${z} L${x} ${y + 24}`; };
+  const gnd = (x, y) => w(`M${x - 8} ${y} H${x + 8} M${x - 5} ${y + 4} H${x + 5} M${x - 2} ${y + 8} H${x + 2}`);
+  const capV = (x, y) => w(`M${x - 9} ${y} H${x + 9} M${x - 9} ${y + 6} H${x + 9}`, BLUE);
+  function diagram() {
+    const k = problem() ? null : calc(), found = finding() ? GREEN : BLUE, p = k ? k.p : finding() ? null : panelOf(state.panel);
+    let o = w("M134 24 H224 V136 H134 Z", BLUE) + lbl("", 179, 72, "BQ24074", BLUE);
+    // the panel: ten cells behind glass, and the light falling on it
+    o += w("M36 62 V44 H134 M36 112 V122") + w("M14 62 H58 V112 H14 Z M36 62 V112 M14 72 H58 M14 82 H58 M14 92 H58 M14 102 H58", found) + w("M78 52 L65 63 M65 63 L71 62 M65 63 L67 57 M84 64 L65 80 M65 80 L71 79 M65 80 L67 74", AMBER) + gnd(36, 122);
+    o += lbl("dp", 14, 36, p ? (p.w ? `${p.label} · ${p.w} W` : p.label) : "panel", found, "start") + lbl("dv", 8, 149, p && p.vmp > 0 && p.imp > 0 ? `${V(p.vmp)}, ${A(p.imp)}` : "", found, "start");
+    o += w("M98 44 V76 M98 82 V98") + dot(98, 44) + capV(98, 76) + gnd(98, 98) + lbl("", 109, 94, "1 µF", BLUE, "start") + lbl("", 139, 48, "IN", BLUE, "start") + lbl("", 130, 39, "13", GREY, "end");
+    // the device, fed by the panel or by the cell
+    o += w("M224 40 H263 M240 40 V50 M240 56 V62") + dot(240, 40) + capV(240, 50) + gnd(240, 62) + port(266, 40) + lbl("", 274, 34, "device", BLUE, "start") + lbl("di", 274, 49, state.i > 0 ? `${n3(state.i * dmul())} ${state.du === "m" ? "mA" : "µA"}` : "", BLUE, "start") + lbl("", 219, 44, "OUT", BLUE, "end") + lbl("", 228, 35, "10", GREY, "start") + lbl("", 252, 66, "4.7 µF", BLUE, "start");
+    // the cell
+    o += w("M224 92 H306 V104 M240 92 V106 M240 112 V126 M306 122 V126") + dot(240, 92) + capV(240, 106) + gnd(240, 126) + gnd(306, 126) + w("M294 104 H318 M300 110 H312 M294 116 H318 M300 122 H312", found);
+    o += lbl("", 252, 113, "4.7 µF", BLUE, "start") + lbl("dq", 326, 84, k ? Q(k.q) : state.q > 0 && !finding() ? Q(state.q) : "cell", found, "end") + lbl("", 219, 96, "BAT", BLUE, "end") + lbl("", 228, 87, "2", GREY, "start");
+    // what sets the chip, and the sensor on the cell
+    o += w("M150 136 V146 M150 170 V176 M180 136 V176 M208 136 V146 M208 170 V176") + gnd(150, 176) + gnd(180, 176) + gnd(208, 176) + w(zigV(150, 146), GREEN) + w(zigV(208, 146), BLUE) + w("M197 168 H201 L215 149", BLUE);
+    o += lbl("dr", 139, 168, k ? formatOhms(k.r) : "R", GREEN, "end") + lbl("", 150, 131, "ISET", BLUE) + lbl("", 145, 147, "16", GREY, "end") + lbl("", 180, 131, "VSS", BLUE) + lbl("", 184, 147, "8", GREY, "start") + lbl("", 208, 131, "TS", BLUE) + lbl("", 213, 147, "1", GREY, "start") + lbl("", 222, 166, "10 kΩ NTC on the cell", BLUE, "start");
+    return `<svg width="340" height="166" viewBox="0 22 340 166" fill="none">${o}</svg>`;
+  }
+  // what the panel gives in each month, against what the device uses
+  function chart(k) {
+    const X0 = 40, X1 = 322, Y0 = 142, Y1 = 28, most = Math.max(...k.year, k.need) * 1000, s = Math.pow(10, Math.floor(Math.log10(most / 3))), step = [1, 2, 2.5, 5, 10].map((m) => m * s).find((m) => m * 3 >= most * 0.9999), y = (v) => Y0 - (v / (3 * step)) * (Y0 - Y1), bw = (X1 - X0) / 12;
+    let grid = "", o = "";
+    for (let n = 0; n <= 3; n++) { const gy = y(n * step); grid += `M${X0} ${gy.toFixed(1)} H${X1} `; o += lbl("", X0 - 5, gy + 4, n3(n * step), GREY, "end"); }
+    o = w(grid.trim(), "currentColor", ' opacity="0.15"') + o;
+    k.year.forEach((g, n) => { const c = g < k.need * 0.9999 ? RED : g < k.need * GOOD * 0.9999 ? AMBER : GREEN, top = y(g * 1000); o += `<rect data-res="m${n}" x="${(X0 + n * bw + 4).toFixed(1)}" y="${top.toFixed(1)}" width="${(bw - 8).toFixed(1)}" height="${(Y0 - top).toFixed(1)}" fill="${c}"/>` + lbl("", X0 + (n + 0.5) * bw, Y0 + 15, SOLAR_MONTHS[n][0], n === worst() ? "currentColor" : GREY); });
+    const ny = y(k.need * 1000).toFixed(1);
+    o += w(`M${X0} ${ny} H${X1}`, BLUE, ' stroke-dasharray="5 3"');
+    return `<svg width="330" height="164" viewBox="0 0 330 164" fill="none" role="img" aria-label="Charge from the panel in each month, against the use of the device">${o}${lbl("", 4, 14, "from the panel, mAh a day", GREEN, "start")}${lbl("", 322, 14, "device - - -", BLUE, "end")}</svg>`;
+  }
+
+  // ---------------- the answers ----------------
+  const row = (label, value, key, colour) => `<div class="notation-row"><span>${label}</span><span data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div>`;
+  const cell = (label, value, key, colour) => `<div><div class="trio-label">${label}</div><div class="result-value"><span class="num" data-res="${key}"${colour ? ` style="color:${colour}"` : ""}>${value}</span></div></div>`;
+  const times = (x) => (x >= 100 ? `${Math.round(x)}×` : `${n2(x)}×`), span = (d) => (d < 1 ? `${n2(d * 24)} h` : d < 10 ? `${n2(d)} days` : `${n3(Math.round(d))} days`);
+  function resultHTML() {
+    const err = problem();
+    if (err) return `<div class="error-text" data-res="err">${err}</div>`;
+    const k = calc(), p = k.p, tone = k.ratio < 1 ? RED : k.ratio < GOOD * 0.9999 ? AMBER : "", fast = k.rate > 1.02;
+    const [sub, colour] = k.ratio < 1 ? [`the cell empties: panel gives ${times(k.ratio)} the need ${when()}`, RED] : fast ? [`the panel charges this cell at ${n2(k.rate)}C: 1C at most`, RED] : k.hot ? [`a hot panel falls to ${V(vHot(p))}: this chip needs ${V(VMIN)}`, AMBER]
+      : tone ? [`little margin: ${times(k.ratio)} the need ${when()}, aim for ${GOOD}×`, AMBER] : state.cold < 0 ? [`no charge under ${T(0)}: count those days as without sun`, AMBER] : [`gives ${times(k.ratio)} the need ${when()}`, ""];
+    const trio = (finding() ? cell("Panel", `${p.w} W`, "t1") + cell("Cell", Q(k.q), "t2") : cell("Without sun", span(k.days), "t1") + cell("Panel ÷ need", times(k.ratio), "t2", tone)) + cell("Charge resistor", formatOhms(k.r), "t3");
+    let rows = row("Device uses", day(k.need), "use") + row(state.sun === null ? `Panel gives in ${SOLAR_MONTHS[worst()]}` : "Panel gives", day(k.give), "give", tone);
+    if (finding()) rows += row("Panel current needed", `${A(ask())} in full sun`, "ask");
+    rows += row("Panel", own() ? `${V(p.vmp)}, ${A(p.imp)}` : `Voltaic ${p.label}, ${p.size}`, "panel");
+    if (k.year) { const dark = k.year.map((g, n) => (g < k.need * 0.9999 ? SOLAR_MONTHS[n].slice(0, 3) : "")).filter(Boolean); rows += row("Months that fall short", dark.length > 5 ? `${dark.length} of 12` : dark.join(", ") || "none", "dark", dark.length ? RED : ""); }
+    if (finding()) rows += row("Runs without sun", span(k.days), "days");
+    rows += row("From empty to full", k.refill === Infinity ? "never, with this sun" : `${span(k.refill)} of this sun`, "refill", k.refill === Infinity ? RED : "") + row("Fastest charge", `${A(k.top)}, ${n2(k.rate)}C`, "rate", fast ? RED : "") + row("Charge limit set to", A(k.i), "iset");
+    if (p.imp > k.gets * 1.0001) rows += row("Panel current used", `${A(k.gets)} of ${A(p.imp)}`, "gets");
+    rows += row(`Panel open at ${T(state.cold)}`, `${V(vCold(p))}, ${V(VMAX)} allowed`, "cold") + row("Panel power stored", `${Math.round((k.gets * 3.7 * 100) / (p.imp * p.vmp))} %, the rest is heat`, "eff");
+    rows += row("Device gets", "4.4 V in the sun, or the cell", "out") + row("To ground", "EN2, CE, TMR", "low") + row("Other pins", "EN1 to OUT, 3.01 kΩ on ILIM", "other") + row("Chip", "TI BQ24074RGTR", "chip");
+    return `<div class="result-field">
+          <div class="result-head"><span class="label">${finding() ? "The smallest that run all year" : "This design"}</span></div>
+          <div class="result-trio">${trio}</div>
+          <div class="result-sub" data-res="sub"${colour ? ` style="color:${colour}"` : ""}>${sub}</div>
+        </div>
+        ${k.year ? `<div class="diagram-box" data-res="chart">${chart(k)}</div>` : ""}
+        <div class="field notation-box">${rows}<div class="cx-note" data-res="note">${SOLAR_NOTE}</div></div>`;
+  }
+  const BOX = { sun: () => fmt(sun()) };
+  const sunName = () => (state.sun === null ? `Sun, ${SOLAR_MONTHS[worst()].slice(0, 3)}` : "Sun");
+  const placeOpts = () => (state.sun === null ? [] : [["", "your own"]]).concat(Object.keys(SOLAR_SUN).map((n) => [n, n])).map(([v, t]) => `<option value="${v}"${v === (state.sun === null ? state.place : "") ? " selected" : ""}>${t}</option>`).join("");
+  function show() {
+    app.querySelector(".diagram-box").innerHTML = diagram();
+    app.querySelector('[data-res="result"]').innerHTML = resultHTML();
+    Object.keys(BOX).forEach((key) => { const el = app.querySelector(`input[data-key="${key}"]`); if (el && state[key] === null && el !== document.activeElement) el.value = BOX[key](); });
+    app.querySelector("[data-place]").innerHTML = placeOpts(); app.querySelector("[data-sunname]").textContent = sunName();
+  }
+
+  const PREFS = ["mode", "place", "tilt", "panel", "tol", "du", "u", "tu"];
+  const example = (st) => () => {
+    Object.assign(state, { mode: "find", place: "New York", tilt: "steep", panel: "p123", tol: 1, du: "m", u: "m", tu: "C", i: 0.005, days: 7, q: 1, loss: 20, cold: 0, sun: null }, st);
+    PREFS.forEach((key) => setPref(C, key, state[key]));
+    paint();
+  };
+  useExamples([
+    { title: "A 5 mA sensor in New York", note: "December gives 2.9 h of full sun a day: 0.6 W and 1050 mAh.",
+      apply: example({}) },
+    { title: "A radio node on 200 µA", note: "Upright on a pole in Berlin: the smallest panel is enough.",
+      apply: example({ i: 0.0002, du: "u", place: "Berlin", tilt: "vert", days: 14 }) },
+    { title: "40 mA, day and night, Madrid", note: "A small camera or gateway: 5 W of panel and 8.4 Ah.",
+      apply: example({ i: 0.04, place: "Madrid", u: "" }) },
+    { title: "The trap: a panel laid flat", note: "On a roof in Montréal, it empties the cell in December.",
+      apply: example({ mode: "check", panel: "p123", i: 0.005, q: 2, place: "Montréal", tilt: "flat" }) },
+    { title: "The trap: a 12 V panel", note: "Open, it gives 21.6 V: this chip stops charging at 10.2 V.",
+      apply: example({ mode: "check", panel: "own", vmp: 17.5, imp: 0.57, voc: 21.6, q: 2 }) },
+  ]);
+
+  function paint() {
+    const fixed = (u) => `<span class="unit-fixed">${u}</span>`;
+    const sel = (attr, list, cur, cls = "") => `<select ${cls ? `class="${cls}" ` : ""}${attr}>${list.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const box = (name, key, v, unit, grow = 1, extra = "") => `<div class="field"${grow !== 1 ? ` style="flex:${grow}"` : ""}><label><span class="field-name"${extra ? ' data-sunname style="flex:none"' : ""}>${name}</span>${extra}</label><div class="field-row"><input type="number" inputmode="decimal" step="any" data-key="${key}" value="${v}" />${unit}</div></div>`;
+    const MODES = [["find", "Find panel and cell"], ["check", "Check a design"]];
+    app.innerHTML = `
+      ${calcHeader(tool, favId, "Panel, cell and charger to run all year")}
+
+      <div class="mode-pills">${MODES.map(([key, name]) => `<button class="pill ${key === state.mode ? "active" : ""}" data-pill="${key}" style="${key === state.mode ? `background:${domain.bg};color:#8FC1F5` : ""}">${name}</button>`).join("")}</div>
+
+      <div class="diagram-box">${diagram()}</div>
+
+      <div class="section-label" style="color:#8FC1F5">Your inputs
+        ${finding() ? "" : sel("data-panel", Object.entries(SOLAR_PANELS).map(([key, p]) => [key, `${p.label} · ${p.w} W`]).concat([["own", "Your panel"]]), state.panel, "label-select")}${sel("data-tol", TOLS.map((x) => [x, `±${x}% · ${eSeriesForTolerance(x)}`]), state.tol, "label-select")}
+      </div>
+      ${own() ? `<div class="field-pair">${box("Full power", "vmp", fmt(state.vmp), fixed("V"))}${box("Current", "imp", fmt(state.imp * mul()), sel('data-u="imp"', [["m", "mA"], ["", "A"]], state.u), 1.2)}${box("Open", "voc", fmt(state.voc), fixed("V"))}</div>` : ""}
+      <div class="field-pair">${box("Device", "i", fmt(state.i * dmul()), sel("data-du", [["m", "mA"], ["u", "µA"]], state.du), 1.35)}${finding() ? box("No sun for", "days", fmt(state.days), fixed("days")) : box("Cell", "q", fmt(state.q * mul()), sel('data-u="q"', [["m", "mAh"], ["", "Ah"]], state.u), 1.25)}${box("Coldest", "cold", fmt(toT(state.cold)), sel("data-tu", [["C", "°C"], ["F", "°F"]], state.tu), 1.05)}</div>
+      <div class="field-pair">${box(sunName(), "sun", BOX.sun(), `${fixed("h/day")}${sel("data-tilt", TILTS, state.tilt)}`, 2.3, `<select class="label-select" data-place>${placeOpts()}</select>`)}${box("Losses", "loss", fmt(state.loss), fixed("%"), 0.9)}</div>
+
+      <div class="section-label" style="color:#5DCAA5">Output</div>
+      <div data-res="result">${resultHTML()}</div>
+
+      ${formulaSection(["Panel current = 1.3 × device × 24 h / (sun hours × (1 − losses))", "Cell = device × 24 h × days without sun / 0.8", "Charge resistor = 890 / charge current"],
+        "Everything is counted in milliampere-hours, for the darkest month: in a linear charger, each milliampere of the panel puts one in the cell, and the volts left over become heat. This is the method of IEEE 1562, as SunWize summarises it: losses of 10 to 20 %, and a panel that gives 1.3 to 1.4 times the need where there is little sun. 0.8 keeps a fifth of the cell for the cold and for its ageing. The charge current is set just above what the panel can give, and never over half the cell's capacity per hour.")}
+      ${calcFooter("")}
+    `;
+    wireCalc(favId, () => paint(), (m) => { state.mode = m; setPref(C, "mode", m); paint(); });
+    const on = (attr, fn) => app.querySelectorAll(`[${attr}]`).forEach((el) => { el.onchange = () => { fn(el.value); paint(); }; }), keep = (key, v) => { state[key] = v; setPref(C, key, v); };
+    on("data-panel", (v) => keep("panel", v));
+    on("data-tol", (v) => keep("tol", Number(v)));
+    on("data-du", (v) => keep("du", v));
+    on("data-u", (v) => keep("u", v));
+    on("data-tu", (v) => keep("tu", v));
+    on("data-tilt", (v) => { keep("tilt", v); state.sun = null; });
+    on("data-place", (v) => { if (v) { keep("place", v); state.sun = null; } });
+    app.querySelectorAll("input[data-key]").forEach((el) => {
+      const key = el.dataset.key;
+      el.oninput = () => {
+        const v = el.value.trim() === "" ? NaN : parseFloat(el.value);
+        // an emptied proposal comes back
+        state[key] = BOX[key] && Number.isNaN(v) ? null : key === "i" ? v / dmul() : key === "q" || key === "imp" ? v / mul() : key === "cold" && tF() ? (v - 32) / 1.8 : v;
         show();
       };
       if (BOX[key]) el.onblur = () => { if (state[key] === null) el.value = BOX[key](); };
